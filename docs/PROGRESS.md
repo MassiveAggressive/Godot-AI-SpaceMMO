@@ -46,7 +46,7 @@
 - Doğrulandı: ekransız avcı istemci art arda Drifter öldürüp ödül aldı, ikinci istemci aynı ölümleri gördü; video kaydında HUD, çubuklar, halka, lazer ve hasar sayıları görünüyor.
 - Kullanıcı denedi: sorun yok. Panel düzeltmesi: sunucu derlemesi arka planda, hata metni UTF-8, derlemeyi kilitleyen eski sunucular kapatılıyor.
 
-## Faz 3: Ölçek 🔶 (dal `faz-3-olcek`, kullanıcı denemesi bekleniyor)
+## Faz 3: Ölçek ✅ (`main`'e birleştirildi)
 - Görüş alanı: Sunucu her oyuncunun hangi gemileri gördüğünü 100 m'lik bir ızgarayla hesaplıyor. Gemi 260 m'de görüşe giriyor, 320 m'de çıkıyor (kenarda titreme olmasın diye); kalabalıkta en yakın 150 gemi gösteriliyor; kendi gemisi ve kilitli hedefi her zaman görünüyor. Paketler yalnızca gemiyi görenlere gidiyor.
 - Toplu gönderim: Protokol v4, `Batch` paketi. Dünya olayları oyuncu başına toplanıp tick sonunda tek mesajda gidiyor; oyuncunun kendi komutlarının cevabı beklemeden gidiyor.
 - Ölçüm: Sunucu her 10 sn'de tick süresini (harita / görüş / gönderim), işlemci, bellek ve bant genişliğini kayda yazıyor.
