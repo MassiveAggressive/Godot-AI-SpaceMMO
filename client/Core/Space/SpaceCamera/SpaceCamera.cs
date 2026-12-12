@@ -12,13 +12,14 @@ public partial class SpaceCamera : Camera3D
 {
     /// <summary>Angle below the horizon, in degrees (90 = straight down).</summary>
     [Export(PropertyHint.Range, "30,90")] public float PitchDegrees { get; set; } = 60f;
-    [Export] public float Distance { get; set; } = 90f;
-    [Export] public float MinDistance { get; set; } = 40f;
+    [Export] public float Distance { get; set; } = 60f;
+    [Export] public float MinDistance { get; set; } = 30f;
     /// <summary>
-    /// Kept so the screen corners stay within the server's view radius (260 m, <c>InterestSettings</c>): farther
-    /// out, ships would pop in and out on screen.
+    /// Fully zoomed out, a starter ship (about 8.5 m long) still spans about an eighth of the screen height. Must
+    /// keep the screen corners within the server's view radius (260 m, <c>InterestSettings</c>), or ships would pop
+    /// in and out on screen.
     /// </summary>
-    [Export] public float MaxDistance { get; set; } = 160f;
+    [Export] public float MaxDistance { get; set; } = 65f;
     /// <summary>Higher follows more tightly.</summary>
     [Export] public float FollowSharpness { get; set; } = 10f;
 

@@ -23,7 +23,26 @@ public partial class ShipView : Node3D
     /// <summary>A course change farther than this from the shown position snaps instead of smoothing.</summary>
     private const float SnapDistance = 30f;
     private const float ErrorDecayPerSecond = 8f;
-    private const float TurnSharpness = 10f;
+    // Turning: the heading chases the course quickly, like the reference footage: a sharp turn swings most of the
+    // way within about a quarter of a second, and while the course keeps changing (button held and circled) the
+    // nose trails it by about a tenth of a second.
+    /// <summary>Turn rate per radian of heading still to turn (1/s), until <see cref="MaxTurnRate"/>.</summary>
+    private const float TurnGain = 12f;
+    /// <summary>Fastest turn, rad/s (about 1000°/s).</summary>
+    private const float MaxTurnRate = 17f;
+    /// <summary>How quickly the turn rate follows its target (1/s).</summary>
+    private const float TurnRateSharpness = 40f;
+
+    // Banking: a clear lean into the turn. It is full from a moderate turn rate on (so even a short, quick turn
+    // shows it) and levels out again within about a fifth of a second after the turn.
+    private const float MaxBank = 0.35f;         // ~20°
+    /// <summary>Turn rate (rad/s) from which the ship leans by the full <see cref="MaxBank"/>.</summary>
+    private const float FullBankTurnRate = 2.5f;
+    /// <summary>Lean per share of the speed that goes sideways; from about two thirds sideways the lean is full.</summary>
+    private const float SlideBankGain = 1.5f;
+    private const float BankStiffness = 22f;     // natural frequency, rad/s
+    private const float BankDamping = 0.85f;     // just under critical: settles without visible sway
+    private const float MaxStep = 1f / 60f;      // integrate in small steps so a slow frame stays stable
     private const float SameTargetTolerance = 0.5f;
     /// <summary>Full width of a bar fill, in meters (matches the fill quads in the scene).</summary>
     private const float BarWidth = 6f;
@@ -39,13 +58,19 @@ public partial class ShipView : Node3D
     public static readonly Color GroupColor = new(1f, 0.5f, 0.9f);
     private static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
 
-    /// <summary>Turns toward the direction of travel; the ship's 3D model goes under it.</summary>
+    /// <summary>Turns toward the direction of travel (or the ship it fires on); the ship's 3D model goes under it.</summary>
     [Export] public Node3D Model { get; set; } = null!;
     [Export] public MeshInstance3D Hull { get; set; } = null!;
     [Export] public Label3D NameLabel { get; set; } = null!;
     [Export] public MeshInstance3D SelectionRing { get; set; } = null!;
     [Export] public Node3D HullBarFill { get; set; } = null!;
     [Export] public Node3D ShieldBarFill { get; set; } = null!;
+
+    /// <summary>
+    /// 3D model of the starter ship (imported .glb: nose toward -Z, origin at its center, real size in metres).
+    /// Ship types without a model show the placeholder <see cref="Hull"/>.
+    /// </summary>
+    [Export] public PackedScene? StarterModel { get; set; }
 
     public int EntityId { get; private set; }
     public EntityKind Kind { get; private set; }
@@ -59,16 +84,35 @@ public partial class ShipView : Node3D
     /// <summary>A member of the player's group (shown in the group color).</summary>
     public bool IsGroupMember { get; private set; }
     public bool IsPlayer { get; private set; }
+    /// <summary>
+    /// The player holds the button and steers the ship every frame: server courses (sent only now and then) are
+    /// not adopted until the button is released.
+    /// </summary>
+    public bool Steering { get; set; }
     public int HullPoints { get; private set; }
+    /// <summary>
+    /// A ship this one keeps its nose on, whichever way it flies (the player's target while firing on it).
+    /// </summary>
+    public ShipView? FaceTarget { get; set; }
+    /// <summary>Rough radius of the ship's body in metres, for picking it with the pointer.</summary>
+    public float Radius => 4.5f * ScaleFor(Type);
     public int ShieldPoints { get; private set; }
 
     private MoveState _move;          // course being shown
     private MoveState _serverMove;    // latest course from the server
     private GameVector _errorOffset;
     private float _yaw;
+    private float _yawRate;      // rad/s, positive = turning left (counter-clockwise seen from above)
+    private float _bank;         // rad, roll about the ship's forward axis; positive = right wing up
+    private float _bankVelocity;
     private GameVector? _predictedTarget;
     private double _predictionExpiresLocalMs;
     private StandardMaterial3D? _ringMaterial;
+    private Node3D? _model;
+    private ShipView? _shotTarget;            // the ship this one last fired on...
+    private double _faceShotTargetUntilLocalMs; // ...and until when it keeps facing it
+    /// <summary>How long a ship keeps facing the ship it fired on (they fire about once a second).</summary>
+    private const double FaceShotTargetMs = 1500;
 
     private static double ServerNow => NetworkClient.Instance.ServerNowMs;
 
@@ -105,6 +149,7 @@ public partial class ShipView : Node3D
         _move = _serverMove = spawn.Move;
         _errorOffset = GameVector.Zero;
         if (spawn.Move.Direction != GameVector.Zero) _yaw = YawOf(spawn.Move.Direction);
+        _yawRate = _bank = _bankVelocity = 0f;
         UpdateTransform(0.0);
     }
 
@@ -128,6 +173,19 @@ public partial class ShipView : Node3D
         var catalog = ShipCatalog.IsKnown(type) ? ShipCatalog.Get(type) : ShipCatalog.Get(ShipType.Starter);
         Stats = catalog with { MaxHull = maxHull, MaxShield = maxShield };
 
+        _model?.QueueFree();
+        _model = null;
+        if (ModelFor(type) is { } scene)
+        {
+            _model = scene.Instantiate<Node3D>();
+            Model.AddChild(_model);
+            Hull.Visible = false;
+            Model.Scale = Vector3.One; // modeled at its real size
+            SelectionRing.Scale = Vector3.One * ScaleFor(type);
+            return;
+        }
+
+        Hull.Visible = true;
         var color = ColorFor(type, IsPlayer);
         Hull.MaterialOverride = new StandardMaterial3D
         {
@@ -163,8 +221,8 @@ public partial class ShipView : Node3D
         _serverMove = move;
 
         if (_predictedTarget is { } predicted && NetworkClient.LocalNowMs < _predictionExpiresLocalMs
-            && GameVector.Distance(move.To, predicted) > SameTargetTolerance)
-            return; // answer to an older click; the answer to the latest one is on its way
+            && (Steering || GameVector.Distance(move.To, predicted) > SameTargetTolerance))
+            return; // answer to an older click (or the player is steering); the answer to the latest one is on its way
 
         _predictedTarget = null;
         Adopt(move);
@@ -175,7 +233,14 @@ public partial class ShipView : Node3D
     {
         var now = ServerNow;
         var clamped = WorldConfig.ClampToMap(target);
-        _move = new MoveState(ShownPosition(now), clamped, Stats.Speed, (long)now);
+        // Courses start on whole milliseconds: start the line slightly behind the ship so that it is exactly where
+        // it is shown now (otherwise steering every frame while the button is held would nudge it up to 1 ms ahead
+        // each time).
+        var shown = ShownPosition(now);
+        var start = (long)System.Math.Floor(now);
+        var direction = clamped == shown ? GameVector.Zero : GameVector.Normalize(clamped - shown);
+        var from = shown - direction * Stats.Speed * (float)((now - start) / 1000.0);
+        _move = new MoveState(from, clamped, Stats.Speed, start);
         _errorOffset = GameVector.Zero;
         _predictedTarget = clamped;
         _predictionExpiresLocalMs = NetworkClient.LocalNowMs + confirmWithinMs;
@@ -210,12 +275,71 @@ public partial class ShipView : Node3D
         var now = ServerNow;
         Position = WorldCoords.ToGodot(ShownPosition(now));
 
-        if (_move.IsMovingAt(now))
+        var moving = _move.IsMovingAt(now);
+        var heading = moving ? YawOf(_move.Direction) : _yaw;
+        var facing = false;
+        if (FacedShip() is { } faced)
         {
-            var weight = delta <= 0.0 ? 1f : 1f - Mathf.Exp(-TurnSharpness * (float)delta);
-            _yaw = Mathf.LerpAngle(_yaw, YawOf(_move.Direction), weight);
+            var toFaced = faced.GamePosition - GamePosition;
+            if (toFaced.LengthSquared() > 0.25f)
+            {
+                heading = YawOf(GameVector.Normalize(toFaced));
+                facing = true;
+            }
         }
-        Model.Rotation = new Vector3(0f, _yaw, 0f);
+        // Facing a ship, it may fly sideways (e.g. circling it): then it leans the way it slides, not the way its
+        // nose turns (circling clockwise turns the nose right but slides the ship to its left).
+        GameVector? travel = facing ? (moving ? _move.Direction : GameVector.Zero) : null;
+        for (var left = (float)delta; left > 0f; left -= MaxStep)
+            StepTurn(Mathf.Min(left, MaxStep), heading, travel);
+        // Euler order YXZ: yaw first, then roll about the ship's own forward axis.
+        Model.Rotation = new Vector3(0f, _yaw, _bank);
+    }
+
+    /// <summary>This ship fired on <paramref name="target"/>: it turns to face it for a while.</summary>
+    public void FaceAfterShot(ShipView target)
+    {
+        _shotTarget = target;
+        _faceShotTargetUntilLocalMs = NetworkClient.LocalNowMs + FaceShotTargetMs;
+    }
+
+    private ShipView? FacedShip()
+    {
+        if (FaceTarget is { } target && IsInstanceValid(target) && !target.IsQueuedForDeletion()) return target;
+        if (_shotTarget is { } shot && NetworkClient.LocalNowMs < _faceShotTargetUntilLocalMs
+            && IsInstanceValid(shot) && !shot.IsQueuedForDeletion())
+            return shot;
+        return null;
+    }
+
+    /// <param name="travel">
+    /// Direction of travel while facing another ship (zero when standing), or null when the ship simply turns toward
+    /// where it flies.
+    /// </param>
+    private void StepTurn(float dt, float heading, GameVector? travel)
+    {
+        var remaining = Mathf.AngleDifference(_yaw, heading);
+        var targetRate = Mathf.Clamp(remaining * TurnGain, -MaxTurnRate, MaxTurnRate);
+        _yawRate = Mathf.Lerp(_yawRate, targetRate, 1f - Mathf.Exp(-TurnRateSharpness * dt));
+        // Never turn past the heading in one step.
+        var turn = _yawRate * dt;
+        if (Mathf.Abs(turn) > Mathf.Abs(remaining)) turn = remaining;
+        _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
+
+        // Positive bank lifts the right wing (leans left). Turning left (positive rate): lean into the turn.
+        float lean;
+        if (travel is { } direction)
+        {
+            // Sliding sideways: lean toward the slide. The ship's right on the game plane is (cos yaw, -sin yaw).
+            var slideLeft = -(direction.X * Mathf.Cos(_yaw) - direction.Y * Mathf.Sin(_yaw));
+            lean = slideLeft * SlideBankGain;
+        }
+        else lean = _yawRate / FullBankTurnRate;
+        var targetBank = Mathf.Clamp(lean, -1f, 1f) * MaxBank;
+        var acceleration = BankStiffness * BankStiffness * (targetBank - _bank)
+                           - 2f * BankDamping * BankStiffness * _bankVelocity;
+        _bankVelocity += acceleration * dt;
+        _bank += _bankVelocity * dt;
     }
 
     /// <summary>Shrinks a bar toward its left end. The camera never turns sideways, so local X is screen X.</summary>
@@ -268,6 +392,12 @@ public partial class ShipView : Node3D
         ShipType.Lancer => LancerColor,
         ShipType.Bastion => BastionColor,
         _ => OtherPlayerColor,
+    };
+
+    private PackedScene? ModelFor(ShipType type) => type switch
+    {
+        ShipType.Starter => StarterModel,
+        _ => null,
     };
 
     private static float ScaleFor(ShipType type) => type switch

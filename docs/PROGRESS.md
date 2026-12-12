@@ -209,3 +209,13 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Ekran görüntüsünde sohbet paneli, davet kutusu, Klan ve Arkadaşlar sekmeleri düzgün.
   - 40 yük botu iki sürece dağılıp sorunsuz oynadı.
 - Kullanıcı denedi: sorun yok.
+
+## Gemi modeli ve uçuş hissi (`gemi-modeli-cyborg` dalı, main'e birleştirildi)
+- Başlangıç gemisi Blender'daki Cyborg modeli (`Assets/Ships/Cyborg`): kaplama Blender'da hazırlandı, `.glb` olarak alındı. Modeli olmayan tipler geçici üçgen gövdeyi gösterir.
+- Dönüş: Gemi rotaya hızlı döner (90° yaklaşık 0,2 sn, tam geri dönüş yaklaşık 0,25 sn). Dönerken en fazla yaklaşık 20° yatar ve dönüş bitince yaklaşık 0,4 sn içinde düzleşir.
+- Saldırırken gemi hedefe dönük kalır, menzilde olmasa da. Hedefe dönükken yana kaydığı tarafa yatar. Diğer gemiler ateş ettikleri gemiye yaklaşık 1,5 sn döner.
+- Basılı tutarak uçuş: Kendi gemin her karede imlece yönlenir, sunucuya 0,1 sn'de bir haber verilir. Hedef geminin en az 0,4 sn'lik yol önünde tutulur, böylece imleç gemiye yakınken gemi durup kalkmaz. Sunucu çok sık gelen hareket komutunu atmaz, kısa süre bekletip uygular.
+- Saldırı açılınca hedef menzil dışındaysa gemi menzile uçar. Gemiler ekrandaki boyutlarına göre tıklanır.
+- Kamera yaklaştı: en uzak 65 m, varsayılan 60 m, en yakın 30 m. Gemi en uzak zoom'da ekran genişliğinin yaklaşık %7'sini kaplar.
+- Arka plan: Izgara kaldırıldı; yerine kamerayla sarmalanan yaklaşık 9.000 parlak toz tanesi var (`Core/Space/SpaceDust`).
+- Kullanıcı denedi: sorun yok.

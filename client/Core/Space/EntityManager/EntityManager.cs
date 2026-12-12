@@ -95,16 +95,21 @@ public partial class EntityManager : Node3D
     /// <summary>The ship (other than the player's own) under a screen point, or null.</summary>
     public ShipView? PickAt(Vector2 screenPoint)
     {
-        var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        var minRadius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        var right = Camera.GlobalBasis.X;
         ShipView? best = null;
-        var bestDistance = radius;
+        var bestScore = float.MaxValue;
         foreach (var ship in _ships.Values)
         {
             if (ship == PlayerShip || Camera.IsPositionBehind(ship.GlobalPosition)) continue;
-            var distance = Camera.UnprojectPosition(ship.GlobalPosition).DistanceTo(screenPoint);
-            if (distance > bestDistance) continue;
+            var center = Camera.UnprojectPosition(ship.GlobalPosition);
+            // The ship's size on screen, so a click anywhere on a close-up ship hits it.
+            var radius = Mathf.Max(minRadius,
+                Camera.UnprojectPosition(ship.GlobalPosition + right * ship.Radius).DistanceTo(center));
+            var score = center.DistanceTo(screenPoint) / radius; // nearest relative to size wins
+            if (score > 1f || score >= bestScore) continue;
             best = ship;
-            bestDistance = distance;
+            bestScore = score;
         }
         return best;
     }
@@ -116,6 +121,13 @@ public partial class EntityManager : Node3D
         _selectedId = entityId;
         _selectedAttacking = attacking;
         Find(entityId)?.SetSelected(true, attacking);
+        UpdatePlayerFacing();
+    }
+
+    /// <summary>While firing, the player's ship keeps its nose on the target, in range or not.</summary>
+    private void UpdatePlayerFacing()
+    {
+        if (PlayerShip is { } player) player.FaceTarget = _selectedAttacking ? Find(_selectedId) : null;
     }
 
     /// <summary>Moves the player's ship right away; the server's answer follows.</summary>
@@ -145,6 +157,7 @@ public partial class EntityManager : Node3D
             Camera.Follow(ship);
             UpdatePlayerStats();
         }
+        UpdatePlayerFacing(); // the target (or the player's own ship) may have just come into view
         if (isPlayer || NetworkClient.Instance.Verbose) // ships come and go with the view; log only on request
             GD.Print($"[Entities] Spawn {spawn.EntityId} '{spawn.Name}'{(isPlayer ? " (you)" : "")}. Visible: {_ships.Count}.");
     }
@@ -168,6 +181,7 @@ public partial class EntityManager : Node3D
         if (!_ships.TryGetValue(shot.AttackerId, out var attacker) || !_ships.TryGetValue(shot.TargetId, out var target))
             return;
 
+        if (!attacker.IsPlayer) attacker.FaceAfterShot(target); // the player's own ship faces its target already
         var color = attacker.Kind == EntityKind.Npc ? NpcLaserColor
             : attacker.IsPlayer ? PlayerLaserColor : OtherLaserColor;
         var text = shot.Hit ? $"-{shot.Damage}" : "Iska";

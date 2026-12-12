@@ -74,6 +74,7 @@ public sealed class ZoneServer
     private readonly Dictionary<long, Session> _sessionsByPilot = new();  // loading or playing, by pilot id
     private readonly Dictionary<string, long> _usedTickets = new();       // ticket id -> server time it expires
     private readonly Dictionary<int, MapHost> _maps = new();              // by map id
+    private readonly HashSet<Session> _deferredMoves = new();             // sessions with a held-back move command
     private readonly EntityIdSource _ids = new();
     private readonly GameTokens _tokens;
     private readonly PilotStore _store;
@@ -152,6 +153,7 @@ public sealed class ZoneServer
             {
                 var t0 = _clock.Elapsed;
                 var now = NowMs;
+                ApplyDeferredMoves(now);
                 foreach (var host in _maps.Values) host.Map.Update(now);
                 var t1 = _clock.Elapsed;
                 foreach (var host in _maps.Values) host.Interest.Update(host.Map.Ships, now);
@@ -474,6 +476,8 @@ public sealed class ZoneServer
         host.Map.RemovePlayerShip(ship);
         session.Ship = null;
         session.Host = null;
+        session.DeferredMoveTarget = null;
+        _deferredMoves.Remove(session);
         PacketBatch.Begin(session.Outbox); // whatever was queued about the old map is no longer of use
     }
 
@@ -720,11 +724,35 @@ public sealed class ZoneServer
         }
 
         var now = NowMs;
+        var target = new Vector2(move.X, move.Y);
         if (now - session.LastMoveCommandMs < MinMoveCommandIntervalMs)
-            return; // too frequent: drop silently, the next one will get through
+        {
+            // Too frequent (e.g. two commands bunched up on the way): keep only the latest and apply it later.
+            session.DeferredMoveTarget = target;
+            _deferredMoves.Add(session);
+            return;
+        }
+        session.DeferredMoveTarget = null;
+        _deferredMoves.Remove(session);
         session.LastMoveCommandMs = now;
+        session.Host!.Map.MoveTo(session.Ship!, target, now);
+    }
 
-        session.Host!.Map.MoveTo(session.Ship!, new Vector2(move.X, move.Y), now);
+    /// <summary>Applies move commands that were held back by the rate limit, once their interval has passed.</summary>
+    private void ApplyDeferredMoves(long now)
+    {
+        if (_deferredMoves.Count == 0) return;
+        _deferredMoves.RemoveWhere(session =>
+        {
+            if (now - session.LastMoveCommandMs < MinMoveCommandIntervalMs) return false;
+            if (session.DeferredMoveTarget is { } target && session.Ship is { } ship && session.Host is { } host)
+            {
+                session.LastMoveCommandMs = now;
+                host.Map.MoveTo(ship, target, now);
+            }
+            session.DeferredMoveTarget = null;
+            return true;
+        });
     }
 
     // ---- Map events that concern the player (called by the map hosts) ----

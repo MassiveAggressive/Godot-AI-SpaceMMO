@@ -37,6 +37,12 @@ public sealed class Session : Observer
     /// <summary>Server time of the last accepted move command, for rate limiting.</summary>
     public long LastMoveCommandMs { get; set; } = long.MinValue / 2; // "long ago", without overflow in now - last
 
+    /// <summary>
+    /// A move command that came too soon after the previous one; it is applied once the interval has passed instead
+    /// of being dropped (the client already flies there, so dropping it would pull its ship back).
+    /// </summary>
+    public Vector2? DeferredMoveTarget { get; set; }
+
     /// <summary>The pilot's progress, loaded from the database and saved back regularly.</summary>
     public long Xp { get; set; }
     public HangarState Hangar { get; set; } = new();

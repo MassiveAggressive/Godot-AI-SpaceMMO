@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" uid="uid://dtrl8p1klcdqq" path="res://Core/Space/ShipView/ShipView.cs" id="1_ship"]
+[ext_resource type="PackedScene" uid="uid://d1lpsijoxloyk" path="res://Assets/Ships/Cyborg/Cyborg.glb" id="2_cyborg"]
 
 [sub_resource type="PrismMesh" id="PrismMesh_hull"]
 size = Vector3(3, 6, 1.2)
@@ -46,6 +47,7 @@ NameLabel = NodePath("NameLabel")
 SelectionRing = NodePath("SelectionRing")
 HullBarFill = NodePath("Bars/HullFill")
 ShieldBarFill = NodePath("Bars/ShieldFill")
+StarterModel = ExtResource("2_cyborg")
 metadata/_custom_type_script = "uid://dtrl8p1klcdqq"
 
 [node name="Model" type="Node3D" parent="."]

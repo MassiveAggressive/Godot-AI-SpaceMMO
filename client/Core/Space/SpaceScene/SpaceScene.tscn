@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" uid="uid://dtfpjiyccytnd" path="res://Core/Space/SpaceScene/SpaceScene.cs" id="1_scene"]
-[ext_resource type="PackedScene" path="res://Core/Space/SpaceGrid/SpaceGrid.tscn" id="2_grid"]
+[ext_resource type="PackedScene" path="res://Core/Space/SpaceDust/SpaceDust.tscn" id="2_dust"]
 [ext_resource type="Script" uid="uid://1negisnvammr" path="res://Core/Space/EntityManager/EntityManager.cs" id="3_entities"]
 [ext_resource type="PackedScene" path="res://Core/Space/ShipView/ShipView.tscn" id="4_ship"]
 [ext_resource type="Script" uid="uid://ddbtn5u0u8s5y" path="res://Core/Space/SpaceCamera/SpaceCamera.cs" id="5_camera"]
@@ -35,7 +35,8 @@ environment = SubResource("Environment_space")
 transform = Transform3D(1, 0, 0, 0, 0.5736, -0.8192, 0, 0.8192, 0.5736, 0, 50, 0)
 light_energy = 1.2
 
-[node name="SpaceGrid" parent="." instance=ExtResource("2_grid")]
+[node name="SpaceDust" parent="." node_paths=PackedStringArray("Camera") instance=ExtResource("2_dust")]
+Camera = NodePath("../Camera")
 
 [node name="MapView" type="Node3D" parent="." node_paths=PackedStringArray("Station")]
 script = ExtResource("14_mapview")
