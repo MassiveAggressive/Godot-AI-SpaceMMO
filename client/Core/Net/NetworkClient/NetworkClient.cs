@@ -3,8 +3,10 @@ using Godot;
 using LiteNetLib;
 using LiteNetLib.Utils;
 using SpaceMMO.Client.Dev;
+using SpaceMMO.Shared.Account;
 using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.Net;
 
@@ -13,8 +15,13 @@ namespace SpaceMMO.Client.Net;
 /// raised from <see cref="_Process"/> (inside <c>PollEvents</c>), so handlers run on the main thread.
 /// <para>
 /// <see cref="Join"/> gets a game ticket from <see cref="AccountClient"/> and connects to the zone server the API
-/// names. A lost connection is retried with a fresh ticket; a kick or a refused ticket ends the game
-/// (<see cref="Left"/>).
+/// names (the one hosting the pilot's map). A lost connection is retried with a fresh ticket, and so is a map that is
+/// offline or on another server; any other kick or a refused ticket ends the game (<see cref="Left"/>).
+/// </para>
+/// <para>
+/// Maps: every <see cref="WelcomePacket"/> puts the player on a map (<see cref="CurrentMap"/>); a second one on the
+/// same connection is a jump within the server and raises <see cref="Joined"/> again. A jump to another server comes
+/// as a <see cref="TransferPacket"/>: the client drops this connection and joins that server with the ticket inside.
 /// </para>
 /// <para>Command line (after <c>--</c>): <c>--server=host:port</c> overrides the zone server, <c>--verbose-net</c>.</para>
 /// </summary>
@@ -37,6 +44,7 @@ public partial class NetworkClient : Node
     [Signal] public delegate void StatusChangedEventHandler(string status);
 
     // Packet events carry structs, which Godot signals cannot.
+    /// <summary>The player was put on a map (after joining, or after a jump): the old map's view must go.</summary>
     public event Action<WelcomePacket>? Joined;
     public event Action<EntitySpawnPacket>? EntitySpawned;
     public event Action<EntityMovePacket>? EntityMoved;
@@ -49,6 +57,8 @@ public partial class NetworkClient : Node
     public event Action<HangarPacket>? HangarReceived;
     public event Action<AmmoPacket>? AmmoChanged;
     public event Action<ShipChangedPacket>? ShipChanged;
+    /// <summary>A short message from the server to show the player.</summary>
+    public event Action<string>? Noticed;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
     public event Action? ConnectionLost;
     /// <summary>The game ended for good (kicked, ticket refused, session over); carries the reason to show.</summary>
@@ -64,6 +74,8 @@ public partial class NetworkClient : Node
     public int PlayerEntityId { get; private set; } = -1;
     /// <summary>The pilot as the zone server described it on joining; null outside the game.</summary>
     public WelcomePacket? Welcome { get; private set; }
+    /// <summary>The map the player is on; null outside the game.</summary>
+    public MapDefinition? CurrentMap { get; private set; }
     public bool Verbose { get; } = CommandLine.Has("verbose-net");
 
     /// <summary>Estimated current server time in milliseconds (the clock all <c>MoveState</c>s use).</summary>
@@ -167,7 +179,7 @@ public partial class NetworkClient : Node
 
         if (result.Value is not { } ticket)
         {
-            if (result.Error!.Code == AccountClient.Unreachable)
+            if (result.Error!.Code is AccountClient.Unreachable or ApiErrorCodes.MapOffline)
             {
                 _reconnectAtMs = LocalNowMs + ReconnectDelayMs;
                 SetStatus(State.Disconnected, $"{result.Error.Message} Yeniden deneniyor...");
@@ -213,6 +225,14 @@ public partial class NetworkClient : Node
             var error = ErrorPacket.Read(info.AdditionalData);
             GD.Print($"[Net] Kicked: {error.Code}: {error.Message}");
             if (wasInGame) ConnectionLost?.Invoke();
+            if (error.Code == ErrorCode.WrongServer)
+            {
+                // The map is elsewhere: the account API knows where. A --server override would send us back here.
+                _reconnectAtMs = LocalNowMs + ReconnectDelayMs;
+                SetStatus(State.Disconnected, error.Message +
+                                              (_serverOverride is null ? "" : " (--server bunu engelliyor olabilir)"));
+                return;
+            }
             End(error.Message);
             return;
         }
@@ -226,6 +246,7 @@ public partial class NetworkClient : Node
     {
         PlayerEntityId = -1;
         Welcome = null;
+        CurrentMap = null;
     }
 
     private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -301,6 +322,14 @@ public partial class NetworkClient : Node
             case PacketType.ShipChanged:
                 ShipChanged?.Invoke(ShipChangedPacket.Read(reader));
                 break;
+            case PacketType.Notice:
+                var notice = NoticePacket.Read(reader);
+                GD.Print($"[Net] Notice: {notice.Message}");
+                Noticed?.Invoke(notice.Message);
+                break;
+            case PacketType.Transfer:
+                HandleTransfer(TransferPacket.Read(reader));
+                return true; // this connection is gone; nothing after it matters
             default:
                 GD.PushWarning($"Unhandled packet {type}.");
                 return false;
@@ -310,15 +339,37 @@ public partial class NetworkClient : Node
 
     private void HandleWelcome(NetPeer peer, WelcomePacket welcome)
     {
+        var sameServer = CurrentState == State.InGame; // a jump to another map of this server: same clock
         PlayerEntityId = welcome.PlayerEntityId;
         Welcome = welcome;
-        _clock = new ClockSync();
-        _clock.SetInitial(welcome.ServerTimeMs, LocalNowMs, peer.RoundTripTime / 2.0);
-        _timeSyncsSent = 0;
-        _nextTimeSyncMs = LocalNowMs;
+        CurrentMap = MapCatalog.Find(welcome.MapId) ?? MapCatalog.Default;
+        if (!sameServer)
+        {
+            _clock = new ClockSync();
+            _clock.SetInitial(welcome.ServerTimeMs, LocalNowMs, peer.RoundTripTime / 2.0);
+            _timeSyncsSent = 0;
+            _nextTimeSyncMs = LocalNowMs;
+        }
 
-        SetStatus(State.InGame, $"Oyunda: {welcome.PilotName} ({welcome.TickRate} Hz)");
+        SetStatus(State.InGame, $"Oyunda: {welcome.PilotName}, {CurrentMap.Name} ({welcome.TickRate} Hz)");
         Joined?.Invoke(welcome);
+    }
+
+    /// <summary>
+    /// The pilot now belongs to another zone server (already saved there): drop this connection and join that one
+    /// with the ticket this server signed. If that fails, the usual reconnect (through the account API) follows.
+    /// </summary>
+    private void HandleTransfer(TransferPacket transfer)
+    {
+        var old = _server;
+        _server = null; // OnDisconnected ignores the old connection from here on
+        old?.Disconnect();
+        ResetGame();
+        ConnectionLost?.Invoke();
+
+        _ticket = transfer.Ticket;
+        SetStatus(State.Connecting, $"Başka bir sunucuya geçiliyor ({transfer.Host}:{transfer.Port})...");
+        _server = _net.Connect(transfer.Host, transfer.Port, NetConfig.ConnectionKey);
     }
 
     private void SetStatus(State state, string status)

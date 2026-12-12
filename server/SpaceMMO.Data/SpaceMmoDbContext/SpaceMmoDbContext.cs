@@ -11,6 +11,7 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Pilot> Pilots => Set<Pilot>();
     public DbSet<CreditTransaction> CreditTransactions => Set<CreditTransaction>();
+    public DbSet<MapServer> MapServers => Set<MapServer>();
 
     public static DbContextOptions<SpaceMmoDbContext> CreateOptions(string connectionString) =>
         new DbContextOptionsBuilder<SpaceMmoDbContext>()
@@ -44,6 +45,14 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
             transaction.Property(t => t.Reference).HasMaxLength(200);
             transaction.HasIndex(t => new { t.PilotId, t.CreatedAt });
             transaction.HasOne<Pilot>().WithMany().HasForeignKey(t => t.PilotId);
+        });
+
+        model.Entity<MapServer>(server =>
+        {
+            server.HasKey(s => s.MapId);
+            server.Property(s => s.MapId).ValueGeneratedNever();
+            server.Property(s => s.Host).HasMaxLength(255);
+            server.Property(s => s.ServerId).HasMaxLength(64);
         });
     }
 }

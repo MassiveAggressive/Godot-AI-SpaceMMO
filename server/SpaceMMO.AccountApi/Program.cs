@@ -8,7 +8,8 @@ using SpaceMMO.Shared.Account;
 using SpaceMMO.Shared.Net;
 
 // Account API: registration, login, pilot creation and game tickets.
-// Usage: SpaceMMO.AccountApi [--urls http://localhost:5080] [--zone 127.0.0.1:7777] [--log-file path]
+// Game tickets send each pilot to the zone server hosting its map, as the map directory (map_servers) says.
+// Usage: SpaceMMO.AccountApi [--urls http://localhost:5080] [--log-file path]
 var builder = WebApplication.CreateBuilder(args);
 
 if (string.IsNullOrEmpty(builder.Configuration["urls"]))
@@ -19,10 +20,6 @@ builder.Logging.AddFilter("Microsoft", LogLevel.Warning);
 builder.Logging.AddFilter("Microsoft.Hosting.Lifetime", LogLevel.Information);
 // EF logs an error for the migration history check on a fresh database; real failures surface as exceptions.
 builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.None);
-
-var zone = builder.Configuration["zone"] ?? $"127.0.0.1:{NetConfig.DefaultZonePort}";
-var zoneColon = zone.LastIndexOf(':');
-builder.Services.AddSingleton(new ApiSettings(zone[..zoneColon], int.Parse(zone[(zoneColon + 1)..])));
 
 var connectionString = ServerConfig.ConnectionString();
 builder.Services.AddDbContext<SpaceMmoDbContext>(options =>
@@ -78,8 +75,8 @@ app.MapTicketEndpoints();
 if (app.Environment.IsDevelopment())
     app.MapDevEndpoints();
 
-app.Logger.LogInformation("Account API on {Urls} ({Environment}); tickets point to zone {Zone}.",
-    string.Join(", ", app.Urls.DefaultIfEmpty(NetConfig.DefaultAccountApiUrl)), app.Environment.EnvironmentName, zone);
+app.Logger.LogInformation("Account API on {Urls} ({Environment}).",
+    string.Join(", ", app.Urls.DefaultIfEmpty(NetConfig.DefaultAccountApiUrl)), app.Environment.EnvironmentName);
 app.Run();
 return 0;
 

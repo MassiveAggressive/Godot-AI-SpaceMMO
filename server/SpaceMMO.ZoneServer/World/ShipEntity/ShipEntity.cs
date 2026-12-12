@@ -33,6 +33,9 @@ public sealed class ShipEntity
 
     /// <summary>The pilot's hangar (equipment and ammunition); null for NPCs.</summary>
     public HangarState? Hangar { get; init; }
+
+    /// <summary>The pilot's faction; 0 (none) for NPCs.</summary>
+    public Faction Faction { get; init; }
     public bool IsPlayer => Kind == EntityKind.PlayerShip;
 
     public MoveState Move { get; internal set; }
@@ -66,5 +69,5 @@ public sealed class ShipEntity
     public Vector2 PositionAt(long timeMs) => Move.PositionAt(timeMs);
 
     public EntitySpawnPacket ToSpawnPacket() =>
-        new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield);
+        new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield, Faction);
 }

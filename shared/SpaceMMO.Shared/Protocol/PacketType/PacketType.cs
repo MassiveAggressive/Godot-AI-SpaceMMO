@@ -13,6 +13,7 @@ public enum PacketType : byte
     SelectTarget = 4,
     Attack = 5,
     HangarAction = 6,
+    Jump = 7,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -31,4 +32,6 @@ public enum PacketType : byte
     Hangar = 112,
     Ammo = 113,
     ShipChanged = 114,
+    Transfer = 115,
+    Notice = 116,
 }

@@ -12,12 +12,13 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
-/// Real-time server for the map it hosts. Everything (network events and simulation) runs on the thread
-/// that calls <see cref="Run"/>, so game code needs no locks. Packets are handled as soon as they arrive
-/// (the loop wakes about every millisecond); the simulation steps at the fixed tick rate.
+/// Real-time server for the maps it hosts (<see cref="ZoneServerOptions.MapIds"/>). Everything (network events and
+/// simulation of every map) runs on the thread that calls <see cref="Run"/>, so game code needs no locks. Packets
+/// are handled as soon as they arrive (the loop wakes about every millisecond); the maps step at the fixed tick rate.
 /// <para>
-/// Commands go to the <see cref="Map"/>; what changes comes back through <see cref="IMapEvents"/> and is sent to
-/// the clients that can see it, as decided by the <see cref="InterestManager"/>.
+/// Each map is a <see cref="MapHost"/>: commands go to its <see cref="Map"/>; what changes comes back through
+/// <see cref="IMapEvents"/> and is sent to the clients that can see it, as decided by its
+/// <see cref="InterestManager"/>.
 /// </para>
 /// <para>
 /// Packets about the world are collected per client and go out once per tick as one <see cref="PacketBatch"/>.
@@ -25,16 +26,18 @@ namespace SpaceMMO.ZoneServer;
 /// batch is sent first so that order is kept.
 /// </para>
 /// <para>
-/// Players join with a game ticket from the account API, checked here by its signature. Pilots are loaded and
-/// saved by the <see cref="PilotStore"/> on its own thread; progress is saved every half minute, on logout and on
-/// shutdown. While a pilot is online this server is the only one writing its progress.
+/// Players join with a game ticket from the account API (or from another zone server handing them over), checked
+/// here by its signature. Pilots are loaded and saved by the <see cref="PilotStore"/> on its own thread; progress is
+/// saved every half minute, on logout, on shutdown and at once after purchases and map changes. While a pilot is
+/// online this server is the only one writing its progress.
 /// </para>
 /// <para>
-/// The shop and hangar are commands to this server too (<see cref="HangarActionPacket"/>), checked by the shared
-/// <see cref="HangarRules"/> and allowed only at the station. A purchase is saved right away, with a ledger line.
+/// Jump gates take a player to another map. One of this server's maps: the ship moves over and the client gets a
+/// new Welcome. A map of another server (found in the <see cref="MapDirectory"/>): the pilot is saved with its new
+/// map first, then the client gets a <see cref="TransferPacket"/> with a ticket for that server.
 /// </para>
 /// </summary>
-public sealed class ZoneServer : IMapEvents, IInterestEvents
+public sealed class ZoneServer
 {
     /// <summary>Move commands closer together than this are ignored (a held mouse button sends ~10 per second).</summary>
     private const long MinMoveCommandIntervalMs = 50;
@@ -48,42 +51,44 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     /// <summary>Hangar actions closer together than this are ignored (each one is saved).</summary>
     private const long MinHangarActionIntervalMs = 100;
 
+    /// <summary>Jump commands closer together than this are ignored.</summary>
+    private const long MinJumpIntervalMs = 1000;
+
     /// <summary>Most credits one development grant gives.</summary>
     private const int MaxDevGrant = 1_000_000;
 
-    private readonly int _port;
-    private readonly int _maxPlayers;
-    private readonly bool _devMode;
+    private readonly ZoneServerOptions _options;
     private readonly NetManager _net;
     private readonly NetDataWriter _writer = new();
     private readonly Dictionary<int, Session> _sessions = new();          // by peer id
     private readonly Dictionary<int, Session> _sessionsByShip = new();    // by entity id of the player's ship
     private readonly Dictionary<long, Session> _sessionsByPilot = new();  // loading or playing, by pilot id
     private readonly Dictionary<string, long> _usedTickets = new();       // ticket id -> server time it expires
+    private readonly Dictionary<int, MapHost> _maps = new();              // by map id
+    private readonly EntityIdSource _ids = new();
     private readonly GameTokens _tokens;
     private readonly PilotStore _store;
+    private readonly MapDirectory _directory;
     private long _nextTicketPruneMs;
-    private readonly Map _map;
-    private readonly InterestManager _interest;
     private readonly ServerStats _stats = new();
     private readonly Stopwatch _clock = new();
+    private readonly Random _random = new();
     private bool _pendingSend;
 
     public long Tick { get; private set; }
 
     /// <summary>Server time in milliseconds since start. This is the clock clients synchronize to.</summary>
-    private long NowMs => _clock.ElapsedMilliseconds;
+    internal long NowMs => _clock.ElapsedMilliseconds;
 
-    /// <param name="devMode">Development server: accepts <see cref="HangarActionType.DevGrantCredits"/>.</param>
-    public ZoneServer(int port, int maxPlayers, bool devMode = false)
+    public ZoneServer(ZoneServerOptions options)
     {
-        _port = port;
-        _maxPlayers = maxPlayers;
-        _devMode = devMode;
-        _map = new Map(this, spawners: MapLayout.DefaultSpawners) { StationSafeZone = true };
-        _interest = new InterestManager(this, _map.Find);
+        _options = options;
+        foreach (var mapId in options.MapIds)
+            _maps[mapId] = new MapHost(this, MapCatalog.Get(mapId), _ids);
         _tokens = new GameTokens(ServerConfig.SigningKey());
-        _store = new PilotStore(ServerConfig.ConnectionString());
+        var connectionString = ServerConfig.ConnectionString();
+        _store = new PilotStore(connectionString);
+        _directory = new MapDirectory(connectionString, options.PublicHost, options.Port, options.MapIds);
 
         var listener = new EventBasedNetListener();
         listener.ConnectionRequestEvent += OnConnectionRequest;
@@ -94,13 +99,24 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         _net = new NetManager(listener) { AutoRecycle = true, EnableStatistics = true };
     }
 
-    /// <summary>Runs the server loop until <paramref name="stop"/> is cancelled.</summary>
-    public void Run(CancellationToken stop)
+    /// <summary>
+    /// Runs the server loop until <paramref name="stop"/> is cancelled. Returns false if the server could not take
+    /// its maps (another live server hosts one of them, or the database is unreachable).
+    /// </summary>
+    public bool Run(CancellationToken stop)
     {
-        if (!_net.Start(_port))
-            throw new InvalidOperationException($"Could not open UDP port {_port}.");
-        Log.Info($"Zone server listening on UDP {_port}, {NetConfig.TickRate} Hz, max {_maxPlayers} players" +
-                 (_devMode ? ", development mode." : "."));
+        if (!_net.Start(_options.Port))
+            throw new InvalidOperationException($"Could not open UDP port {_options.Port}.");
+        if (ClaimMaps(stop) is { } problem)
+        {
+            Log.Error($"{problem} Shutting down.");
+            _net.Stop();
+            return false;
+        }
+        Log.Info($"Zone server listening on UDP {_options.Port} as {_options.PublicHost}:{_options.Port}, " +
+                 $"{NetConfig.TickRate} Hz, max {_options.MaxPlayers} players" +
+                 (_options.DevMode ? ", development mode" : "") +
+                 $". Maps: {string.Join(", ", _maps.Values.Select(m => $"{m.Definition.Name} ({m.Definition.Id})"))}.");
 
         using var timerResolution = new TimerResolution();
         var tickLength = TimeSpan.FromSeconds(1.0 / NetConfig.TickRate);
@@ -112,15 +128,15 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             // Handle packets right away instead of once per tick: a command or time sync would otherwise wait
             // up to a whole tick (50 ms) before the server even reads it.
             _net.PollEvents();
-            _store.RunCompletions(); // pilots loaded meanwhile join the map now
+            _store.RunCompletions(); // pilots loaded (or handed over) meanwhile go on now
 
             if (_clock.Elapsed >= nextTick)
             {
                 var t0 = _clock.Elapsed;
                 var now = NowMs;
-                _map.Update(now);
+                foreach (var host in _maps.Values) host.Map.Update(now);
                 var t1 = _clock.Elapsed;
-                _interest.Update(_map.Ships, now);
+                foreach (var host in _maps.Values) host.Interest.Update(host.Map.Ships, now);
                 var t2 = _clock.Elapsed;
                 FlushAll();
                 var t3 = _clock.Elapsed;
@@ -146,19 +162,47 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             Thread.Sleep(1);
         }
 
-        // Save everyone before going: the database is the only thing that outlives this process.
+        // Leave the directory first, so no new player is sent here; then save everyone: the database is the only
+        // thing that outlives this process.
+        _directory.Release();
         foreach (var session in _sessionsByShip.Values) Save(session, NowMs);
         Log.Info($"Saving {_store.Pending} pilot(s)...");
         if (!_store.Drain(TimeSpan.FromSeconds(15))) Log.Error("Saving did not finish in time; recent progress may be lost.");
         _net.Stop();
         Log.Info("Zone server stopped.");
+        return true;
+    }
+
+    /// <summary>
+    /// Registers this server's maps in the directory. The database may still be getting ready (the account API,
+    /// started at the same time, applies the migrations), so that is retried for a while; a map that another live
+    /// server hosts is not.
+    /// </summary>
+    private string? ClaimMaps(CancellationToken stop)
+    {
+        var giveUpAt = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+        while (true)
+        {
+            try
+            {
+                return _directory.Claim();
+            }
+            catch (Exception e)
+            {
+                var reason = e.GetBaseException().Message;
+                if (DateTime.UtcNow >= giveUpAt || stop.IsCancellationRequested)
+                    return $"The map directory is unreachable: {reason}";
+                Log.Warn($"The map directory is not ready ({reason}); retrying...");
+                stop.WaitHandle.WaitOne(TimeSpan.FromSeconds(2));
+            }
+        }
     }
 
     // ---- Connection events ----
 
     private void OnConnectionRequest(ConnectionRequest request)
     {
-        if (_net.ConnectedPeersCount >= _maxPlayers)
+        if (_net.ConnectedPeersCount >= _options.MaxPlayers)
         {
             request.Reject();
             return;
@@ -176,9 +220,11 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     {
         if (!_sessions.TryGetValue(peer.Id, out var session))
             return; // already ended (kicked)
+        var transferred = session.IsTransferring;
         EndSession(session);
-        Log.Info($"Peer {peer.Id} ({session.PlayerName ?? "not accepted"}) disconnected: {info.Reason}. " +
-                 $"Online: {_sessionsByShip.Count}.");
+        Log.Info($"Peer {peer.Id} ({session.PlayerName ?? "not accepted"}) " +
+                 (transferred ? "left for another server." : $"disconnected: {info.Reason}.") +
+                 $" Online: {_sessionsByShip.Count}.");
     }
 
     /// <summary>
@@ -192,12 +238,9 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             _sessionsByPilot.Remove(session.PilotId);
         session.IsLoading = false;
 
-        if (session.Ship is not { } ship) return;
+        if (session.Ship is null) return; // never joined, or already handed over (and saved) to another server
         Save(session, NowMs);
-        _sessionsByShip.Remove(ship.Id);
-        _interest.RemoveObserver(session);
-        _map.RemovePlayerShip(ship);
-        session.Ship = null;
+        LeaveMap(session);
     }
 
     private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -216,8 +259,9 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             // Until its pilot is on the map, Hello is the only packet a client may send.
             if (!session.IsAccepted && type != PacketType.Hello)
             {
-                if (!session.IsLoading) Kick(session, ErrorCode.BadPacket, "Önce giriş paketi bekleniyordu.");
-                return; // loading: ignore, the client will resend once it is in
+                if (!session.IsLoading && !session.IsTransferring)
+                    Kick(session, ErrorCode.BadPacket, "Önce giriş paketi bekleniyordu.");
+                return; // loading: ignore, the client will resend once it is in; transferring: it is leaving
             }
 
             switch (type)
@@ -233,13 +277,16 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
                     HandleMoveTo(session, MoveToPacket.Read(reader));
                     break;
                 case PacketType.SelectTarget:
-                    _map.SelectTarget(session.Ship!, SelectTargetPacket.Read(reader).TargetId, NowMs);
+                    session.Host!.Map.SelectTarget(session.Ship!, SelectTargetPacket.Read(reader).TargetId, NowMs);
                     break;
                 case PacketType.Attack:
-                    _map.SetAttacking(session.Ship!, AttackPacket.Read(reader).Enabled, NowMs);
+                    session.Host!.Map.SetAttacking(session.Ship!, AttackPacket.Read(reader).Enabled, NowMs);
                     break;
                 case PacketType.HangarAction:
                     HandleHangarAction(session, HangarActionPacket.Read(reader));
+                    break;
+                case PacketType.Jump:
+                    HandleJump(session, JumpPacket.Read(reader));
                     break;
                 default:
                     Kick(session, ErrorCode.BadPacket, $"Beklenmeyen paket: {type}.");
@@ -253,11 +300,11 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         }
     }
 
-    // ---- Commands ----
+    // ---- Joining ----
 
     private void HandleHello(Session session, HelloPacket hello)
     {
-        if (session.IsAccepted || session.IsLoading)
+        if (session.IsAccepted || session.IsLoading || session.IsTransferring)
         {
             Kick(session, ErrorCode.BadPacket, "Giriş paketi iki kez gönderildi.");
             return;
@@ -288,13 +335,15 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             Kick(previous, ErrorCode.LoggedInElsewhere, "Bu pilotla başka bir yerden giriş yapıldı.");
 
         session.PilotId = ticket.PilotId;
+        session.AccountId = ticket.AccountId;
         session.PlayerName = ticket.PilotName;
+        session.ArrivalHealth = ticket is { Hull: { } hull, Shield: { } shield } ? (hull, shield) : null;
         session.IsLoading = true;
         _sessionsByPilot[ticket.PilotId] = session;
         _store.Load(ticket.PilotId, result => OnPilotLoaded(session, result));
     }
 
-    /// <summary>The database answered (game thread): put the pilot on the map.</summary>
+    /// <summary>The database answered (game thread): put the pilot on its map, if that map is here.</summary>
     private void OnPilotLoaded(Session session, PilotLoadResult result)
     {
         if (!session.IsLoading || !_sessions.TryGetValue(session.Peer.Id, out var current) || current != session)
@@ -308,32 +357,65 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             return;
         }
 
-        var now = NowMs;
-        Vector2? position = pilot.Position is { } saved && float.IsFinite(saved.X) && float.IsFinite(saved.Y)
+        var mapId = MapCatalog.Resolve(pilot.MapId, pilot.Faction);
+        if (!_maps.TryGetValue(mapId, out var host))
+        {
+            // The account API sends pilots to their map's server; this happens when a handover's save failed, or a
+            // ticket was used on the wrong server by hand. The client asks the API again.
+            Kick(session, ErrorCode.WrongServer, $"{MapCatalog.Get(mapId).Name} başka bir sunucuda; yönlendiriliyorsun.");
+            return;
+        }
+
+        Vector2? position = mapId == pilot.MapId && pilot.Position is { } saved
+                                                 && float.IsFinite(saved.X) && float.IsFinite(saved.Y)
             ? WorldConfig.ClampToMap(saved)
             : null;
 
-        // Spawning announces the ship to the players around it; this session gets its own view after Welcome,
-        // which must come first (all reliable-ordered).
-        var ship = _map.SpawnPlayerShip(pilot.Name, now, position, pilot.Hangar);
+        var now = NowMs;
         session.PlayerName = pilot.Name;
         session.Faction = pilot.Faction;
-        session.Ship = ship;
         session.Xp = session.SavedXp = pilot.Xp;
         session.Hangar = pilot.Hangar;
         session.SavedCredits = pilot.Hangar.Credits;
-        session.SavedPosition = ship.PositionAt(now);
         session.NextSaveMs = now + SaveIntervalMs;
+        Enter(session, host, position, session.ArrivalHealth, now);
+        session.ArrivalHealth = null;
+
+        Log.Info($"Peer {session.Peer.Id} joined as '{pilot.Name}' (pilot {pilot.Id}, entity {session.Ship!.Id}) " +
+                 $"on {host.Definition.Name}. Online: {_sessionsByShip.Count}.");
+    }
+
+    /// <summary>
+    /// Puts the session's ship on <paramref name="host"/>'s map and tells the client where it is: Welcome, its
+    /// hangar, then everything in view (its own ship included).
+    /// </summary>
+    private void Enter(Session session, MapHost host, Vector2? position, (int Hull, int Shield)? health, long now)
+    {
+        // Spawning announces the ship to the players around it; this session gets its own view after Welcome,
+        // which must come first (all reliable-ordered).
+        var ship = host.Map.SpawnPlayerShip(session.PlayerName!, now, position, session.Hangar, session.Faction, health);
+        session.Host = host;
+        session.Ship = ship;
+        session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;
 
-        Send(session, new WelcomePacket(ship.Id, NetConfig.TickRate, now, pilot.Name, pilot.Faction, session.Xp,
-            session.Credits));
+        Send(session, new WelcomePacket(ship.Id, host.Definition.Id, NetConfig.TickRate, now, session.PlayerName!,
+            session.Faction, session.Xp, session.Credits));
         Send(session, new HangarPacket(HangarError.None, session.Hangar));
-        _interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
+        host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
         Flush(session);
+    }
 
-        Log.Info($"Peer {session.Peer.Id} joined as '{pilot.Name}' (pilot {pilot.Id}, entity {ship.Id}). " +
-                 $"Online: {_sessionsByShip.Count}.");
+    /// <summary>Takes the session's ship off its map (logout or a jump). Others in view see it vanish.</summary>
+    private void LeaveMap(Session session)
+    {
+        if (session.Ship is not { } ship || session.Host is not { } host) return;
+        _sessionsByShip.Remove(ship.Id);
+        host.Interest.RemoveObserver(session);
+        host.Map.RemovePlayerShip(ship);
+        session.Ship = null;
+        session.Host = null;
+        PacketBatch.Begin(session.Outbox); // whatever was queued about the old map is no longer of use
     }
 
     private void PruneUsedTickets(long now)
@@ -342,6 +424,98 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         _nextTicketPruneMs = now + 10_000;
         foreach (var (id, expires) in _usedTickets)
             if (expires < now) _usedTickets.Remove(id);
+    }
+
+    // ---- Moving between maps ----
+
+    private void HandleJump(Session session, JumpPacket jump)
+    {
+        var now = NowMs;
+        if (now - session.LastJumpMs < MinJumpIntervalMs) return; // too frequent: drop
+        session.LastJumpMs = now;
+
+        var ship = session.Ship!;
+        var map = session.Host!.Definition;
+        if (ship.IsDead) return;
+        if (map.FindGate(jump.GateId) is not { } gate)
+        {
+            // Not kicked: a jump sent just before an earlier one moved the ship names a gate of the old map.
+            Send(session, new NoticePacket("Bu haritada böyle bir kapı yok."));
+            return;
+        }
+        if (!map.IsInGateRange(gate, ship.PositionAt(now)))
+        {
+            Send(session, new NoticePacket("Atlamak için kapıya biraz daha yaklaş."));
+            return;
+        }
+
+        var (targetMap, position) = MapCatalog.Arrival(gate);
+        if (!MoveToMap(session, targetMap, position, (ship.Hull, ship.Shield)))
+            Send(session, new NoticePacket($"{MapCatalog.Get(targetMap).Name} şu an kapalı. Biraz sonra yeniden dene."));
+    }
+
+    /// <summary>
+    /// A player destroyed on a map without a station comes back at its faction's home station. If that map is not
+    /// reachable right now, it comes back where it is instead.
+    /// </summary>
+    internal void OnRespawnDue(MapHost host, ShipEntity ship)
+    {
+        if (SessionOf(ship) is not { } session)
+        {
+            host.Map.Respawn(ship, NowMs);
+            return;
+        }
+
+        var home = MapCatalog.HomeOf(session.Faction);
+        if (MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), health: null)) return;
+        host.Map.Respawn(ship, NowMs);
+        Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; burada yeniden doğdun."));
+    }
+
+    /// <summary>
+    /// Sends the session's pilot to <paramref name="mapId"/> at <paramref name="position"/>. On this server the ship
+    /// moves over at once (and the change is saved); on another one the pilot is saved there and the client is
+    /// told to follow. Returns false, changing nothing, if no running server hosts the map.
+    /// </summary>
+    private bool MoveToMap(Session session, int mapId, Vector2 position, (int Hull, int Shield)? health)
+    {
+        var now = NowMs;
+        var from = session.Host!.Definition.Name;
+        if (_maps.TryGetValue(mapId, out var target))
+        {
+            LeaveMap(session);
+            Enter(session, target, position, health, now);
+            Save(session, now); // a map change is kept at once
+            Log.Info($"'{session.PlayerName}' moved from {from} to {target.Definition.Name}.");
+            return true;
+        }
+
+        if (_directory.Find(mapId) is not var (host, port)) return false;
+
+        // Single writer: the other server loads the pilot only after this save is in the database, which is why
+        // the client hears about the transfer only once it is done.
+        var snapshot = TakeSnapshot(session, mapId, position);
+        LeaveMap(session);
+        session.IsTransferring = true;
+        _store.Save(snapshot, ok => OnHandoverSaved(session, ok, mapId, host, port, health));
+        Log.Info($"'{session.PlayerName}' is leaving {from} for {MapCatalog.Get(mapId).Name} on {host}:{port}.");
+        return true;
+    }
+
+    /// <summary>The pilot's new map is saved (game thread): give the client its ticket for the other server.</summary>
+    private void OnHandoverSaved(Session session, bool saved, int mapId, string host, int port,
+        (int Hull, int Shield)? health)
+    {
+        if (!_sessions.TryGetValue(session.Peer.Id, out var current) || current != session)
+            return; // gone meanwhile; it will log in on the new map anyway
+        if (!saved)
+        {
+            Kick(session, ErrorCode.ServerError, "Harita geçişi kaydedilemedi. Yeniden giriş yap.");
+            return;
+        }
+        var ticket = _tokens.CreateTicket(session.AccountId, session.PilotId, session.PlayerName!, health: health);
+        Send(session, new TransferPacket(host, port, ticket));
+        Log.Info($"'{session.PlayerName}' handed over to {host}:{port} ({MapCatalog.Get(mapId).Name}).");
     }
 
     // ---- Saving ----
@@ -359,19 +533,25 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
 
     private void Save(Session session, long now, bool onlyIfChanged = false)
     {
-        if (session.Ship is not { } ship || session.PilotId == 0) return;
+        if (session.Ship is not { } ship || session.Host is not { } host || session.PilotId == 0) return;
         var position = ship.PositionAt(now);
         if (onlyIfChanged && session.Xp == session.SavedXp && session.Credits == session.SavedCredits
             && !session.HangarDirty && session.UnsavedLedger.Count == 0
             && Vector2.Distance(position, session.SavedPosition) < 1f)
             return;
 
+        _store.Save(TakeSnapshot(session, host.Definition.Id, position));
+    }
+
+    /// <summary>The pilot's progress to save, at <paramref name="mapId"/>/<paramref name="position"/>; marks it saved.</summary>
+    private static PilotSnapshot TakeSnapshot(Session session, int mapId, Vector2 position)
+    {
         var ledger = new List<CreditEntry>(session.UnsavedLedger);
         if (session.UnsavedCredits != 0)
             ledger.Add(new CreditEntry(CreditTransactionKinds.NpcRewards, session.UnsavedCredits,
                 $"{session.UnsavedKills} kills"));
-        _store.Save(new PilotSnapshot(session.PilotId, session.Xp, session.Credits, position,
-            HangarJson.Write(session.Hangar), ledger));
+        var snapshot = new PilotSnapshot(session.PilotId, session.Xp, session.Credits, mapId, position,
+            HangarJson.Write(session.Hangar), ledger);
         session.SavedXp = session.Xp;
         session.SavedCredits = session.Credits;
         session.SavedPosition = position;
@@ -379,6 +559,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         session.UnsavedKills = 0;
         session.UnsavedLedger.Clear();
         session.HangarDirty = false;
+        return snapshot;
     }
 
     // ---- Hangar ----
@@ -394,6 +575,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         session.LastHangarActionMs = now;
 
         var ship = session.Ship!;
+        var map = session.Host!.Map;
         var hangar = session.Hangar;
         HangarResult result;
         if (action.Action == HangarActionType.SelectAmmo)
@@ -402,7 +584,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             result = DevGrant(session, action.Arg);
         else if (ship.IsDead)
             result = HangarError.ShipDestroyed;
-        else if (!WorldConfig.IsAtStation(ship.PositionAt(now)))
+        else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
         else
             result = action.Action switch
@@ -423,7 +605,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             if (result.CreditsSpent != 0)
                 session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.Purchase, -result.CreditsSpent,
                     result.Reference));
-            if (result.LoadoutChanged) _map.ApplyLoadout(ship, now);
+            if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             if (action.Action != HangarActionType.SelectAmmo) Save(session, now); // purchases are kept at once
         }
         Send(session, new HangarPacket(result.Error, hangar));
@@ -431,7 +613,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
 
     private HangarResult DevGrant(Session session, int credits)
     {
-        if (!_devMode) return HangarError.NotAllowed;
+        if (!_options.DevMode) return HangarError.NotAllowed;
         if (credits < 1 || credits > MaxDevGrant) return HangarError.InvalidCount;
         session.Hangar.Credits += credits;
         session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.DevGrant, credits, "dev"));
@@ -452,51 +634,17 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             return; // too frequent: drop silently, the next one will get through
         session.LastMoveCommandMs = now;
 
-        _map.MoveTo(session.Ship!, new Vector2(move.X, move.Y), now);
+        session.Host!.Map.MoveTo(session.Ship!, new Vector2(move.X, move.Y), now);
     }
 
-    // ---- Map events -> packets ----
+    // ---- Map events that concern the player (called by the map hosts) ----
 
-    void IMapEvents.ShipSpawned(ShipEntity ship) => _interest.ShipAppeared(ship, NowMs);
+    /// <summary>The session playing <paramref name="ship"/>, if it is a connected player's.</summary>
+    internal Session? SessionOf(ShipEntity ship) => _sessionsByShip.GetValueOrDefault(ship.Id);
 
-    void IMapEvents.ShipMoved(ShipEntity ship)
+    internal void OnRewarded(ShipEntity player, int xp, int credits)
     {
-        // The owner gets its own new course at once (it confirms the client's prediction); the rest at tick end.
-        var owner = _sessionsByShip.GetValueOrDefault(ship.Id);
-        SendToObservers(ship, new EntityMovePacket(ship.Id, ship.Move), except: owner);
-        if (owner is not null && owner.Visible.Contains(ship))
-            Send(owner, new EntityMovePacket(ship.Id, ship.Move));
-    }
-
-    void IMapEvents.ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit) =>
-        SendToObservers(attacker, new ShotPacket(attacker.Id, target.Id, damage, hit));
-
-    void IMapEvents.HealthChanged(ShipEntity ship) =>
-        SendToObservers(ship, new HealthPacket(ship.Id, ship.Hull, ship.Shield));
-
-    void IMapEvents.ShipDied(ShipEntity ship, ShipEntity? killer)
-    {
-        SendToObservers(ship, new DeathPacket(ship.Id, killer?.Id ?? 0));
-        _interest.ShipGone(ship);
-        if (ship.IsPlayer)
-            Log.Info($"'{ship.Name}' was destroyed by '{killer?.Name ?? "?"}'.");
-    }
-
-    void IMapEvents.ShipRemoved(ShipEntity ship)
-    {
-        SendToObservers(ship, new EntityDespawnPacket(ship.Id));
-        _interest.ShipGone(ship);
-    }
-
-    void IMapEvents.CombatStateChanged(ShipEntity ship)
-    {
-        if (_sessionsByShip.TryGetValue(ship.Id, out var owner))
-            Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking));
-    }
-
-    void IMapEvents.Rewarded(ShipEntity player, int xp, int credits)
-    {
-        if (!_sessionsByShip.TryGetValue(player.Id, out var owner)) return;
+        if (SessionOf(player) is not { } owner) return;
         owner.Xp += xp;
         owner.Hangar.Credits += credits;
         owner.UnsavedCredits += credits;
@@ -504,26 +652,13 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits));
     }
 
-    void IMapEvents.ShipChanged(ShipEntity ship) =>
-        SendToObservers(ship, new ShipChangedPacket(ship.Id, ship.Type, ship.Stats.MaxHull, ship.Stats.MaxShield,
-            ship.Hull, ship.Shield));
-
-    void IMapEvents.AmmoChanged(ShipEntity ship)
+    internal void OnAmmoChanged(ShipEntity ship)
     {
-        if (!_sessionsByShip.TryGetValue(ship.Id, out var owner)) return;
+        if (SessionOf(ship) is not { } owner) return;
         owner.HangarDirty = true;
         var hangar = owner.Hangar;
-        Enqueue(owner, PacketIO.Write(_writer,
-            new AmmoPacket(hangar.SelectedAmmo, hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo))));
+        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo)));
     }
-
-    // ---- Visibility -> packets ----
-
-    void IInterestEvents.Entered(Observer observer, ShipEntity ship) =>
-        Enqueue((Session)observer, PacketIO.Write(_writer, ship.ToSpawnPacket()));
-
-    void IInterestEvents.Left(Observer observer, ShipEntity ship) =>
-        Enqueue((Session)observer, PacketIO.Write(_writer, new EntityDespawnPacket(ship.Id)));
 
     // ---- Sending ----
 
@@ -531,7 +666,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     /// Sends at once. A reliable packet first flushes the session's pending batch, so the client still gets
     /// everything in the order it happened.
     /// </summary>
-    private void Send<T>(Session session, in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered)
+    internal void Send<T>(Session session, in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered)
         where T : IPacket
     {
         if (method == DeliveryMethod.ReliableOrdered) Flush(session);
@@ -540,13 +675,17 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     }
 
     /// <summary>Queues a packet about <paramref name="subject"/> for every client that sees it.</summary>
-    private void SendToObservers<T>(ShipEntity subject, in T packet, Session? except = null) where T : IPacket
+    internal void SendToObservers<T>(ShipEntity subject, in T packet, Session? except = null) where T : IPacket
     {
         if (subject.Observers.Count == 0) return;
         PacketIO.Write(_writer, packet); // encoded once, copied into each batch
         foreach (var observer in subject.Observers)
             if (observer != except) Enqueue((Session)observer, _writer);
     }
+
+    /// <summary>Queues a packet for the session's next batch.</summary>
+    internal void Enqueue<T>(Session session, in T packet) where T : IPacket =>
+        Enqueue(session, PacketIO.Write(_writer, packet));
 
     private void Enqueue(Session session, NetDataWriter written)
     {
@@ -573,10 +712,17 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         var online = _sessionsByShip.Count;
         var visible = 0L;
         foreach (var session in _sessionsByShip.Values) visible += session.Visible.Count;
+        var ships = 0;
+        var viewChanges = 0L;
+        foreach (var host in _maps.Values)
+        {
+            ships += host.Map.Ships.Count;
+            viewChanges += host.Interest.ViewChanges;
+            host.Interest.ViewChanges = 0;
+        }
         var statistics = _net.Statistics;
-        var report = _stats.TryReport(nowMs, online, _map.Ships.Count, online == 0 ? 0 : (double)visible / online,
-            _interest.ViewChanges, _store.Pending, statistics.BytesSent, statistics.BytesReceived);
-        _interest.ViewChanges = 0;
+        var report = _stats.TryReport(nowMs, online, ships, online == 0 ? 0 : (double)visible / online,
+            viewChanges, _store.Pending, statistics.BytesSent, statistics.BytesReceived);
         if (report is not null) Log.Info(report);
     }
 

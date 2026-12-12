@@ -14,4 +14,6 @@ public static class ApiErrorCodes
     public const string PilotExists = "pilot_exists";
     public const string NoPilot = "no_pilot";
     public const string TooManyRequests = "too_many_requests";
+    /// <summary>No running zone server hosts the pilot's map right now; worth retrying in a few seconds.</summary>
+    public const string MapOffline = "map_offline";
 }

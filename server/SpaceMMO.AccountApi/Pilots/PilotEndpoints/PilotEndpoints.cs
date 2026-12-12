@@ -4,6 +4,7 @@ using SpaceMMO.Data;
 using SpaceMMO.Shared.Account;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Validation;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.AccountApi;
 
@@ -51,6 +52,7 @@ public static class PilotEndpoints
             Name = name,
             NameNormalized = AccountRules.Normalize(name),
             Faction = request.Faction,
+            MapId = MapCatalog.HomeOf(request.Faction),
             CreatedAt = now,
             UpdatedAt = now,
         };

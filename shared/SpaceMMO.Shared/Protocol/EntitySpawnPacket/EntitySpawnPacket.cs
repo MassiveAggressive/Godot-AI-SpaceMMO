@@ -6,11 +6,11 @@ namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
 /// Server -> client: an entity came into view (or the client just arrived and sees it for the first time).
-/// Maximums are sent because a player's depend on its equipment.
+/// Maximums are sent because a player's depend on its equipment. <see cref="Faction"/> is 0 for NPCs.
 /// </summary>
 public readonly record struct EntitySpawnPacket(
     int EntityId, EntityKind Kind, ShipType ShipType, string Name, MoveState Move, int Hull, int Shield,
-    int MaxHull, int MaxShield) : IPacket
+    int MaxHull, int MaxShield, Faction Faction) : IPacket
 {
     public PacketType Type => PacketType.EntitySpawn;
 
@@ -25,9 +25,11 @@ public readonly record struct EntitySpawnPacket(
         writer.Put(Shield);
         writer.Put(MaxHull);
         writer.Put(MaxShield);
+        writer.Put((byte)Faction);
     }
 
     public static EntitySpawnPacket Read(NetDataReader reader) => new(
         reader.GetInt(), (EntityKind)reader.GetByte(), (ShipType)reader.GetByte(), reader.GetString(),
-        MoveState.Read(reader), reader.GetInt(), reader.GetInt(), reader.GetInt(), reader.GetInt());
+        MoveState.Read(reader), reader.GetInt(), reader.GetInt(), reader.GetInt(), reader.GetInt(),
+        (Faction)reader.GetByte());
 }

@@ -9,8 +9,9 @@ namespace SpaceMMO.ZoneServer;
 
 /// <summary>
 /// One connected client. A valid Hello (a game ticket) starts loading its pilot from the database
-/// (<see cref="IsLoading"/>); once loaded the session is accepted and gets an <see cref="Observer.Ship"/>. As an
-/// <see cref="Observer"/> it sees the ships around that ship.
+/// (<see cref="IsLoading"/>); once loaded the session is accepted and gets an <see cref="Observer.Ship"/> on one of
+/// the server's maps (<see cref="Host"/>). As an <see cref="Observer"/> it sees the ships around that ship.
+/// A jump to a map of another server ends with <see cref="IsTransferring"/>: no ship, waiting for the client to go.
 /// </summary>
 public sealed class Session : Observer
 {
@@ -30,6 +31,7 @@ public sealed class Session : Observer
 
     /// <summary>The pilot this client plays (from its game ticket); 0 before Hello.</summary>
     public long PilotId { get; set; }
+    public long AccountId { get; set; }
     public Faction Faction { get; set; }
 
     /// <summary>Server time of the last accepted move command, for rate limiting.</summary>
@@ -56,6 +58,21 @@ public sealed class Session : Observer
 
     /// <summary>Server time of the last hangar action, for rate limiting.</summary>
     internal long LastHangarActionMs { get; set; } = long.MinValue / 2;
+
+    /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
+    internal long LastJumpMs { get; set; } = long.MinValue / 2;
+
+    /// <summary>The map the ship is on; null while loading or transferring.</summary>
+    internal MapHost? Host { get; set; }
+
+    /// <summary>Hull and shield to arrive with, from a handover ticket; null for a fresh login (fully repaired).</summary>
+    internal (int Hull, int Shield)? ArrivalHealth { get; set; }
+
+    /// <summary>
+    /// The pilot was handed to another zone server: it has been saved there, the client got its
+    /// <see cref="TransferPacket"/> (or will, once the save is done) and its packets are ignored until it leaves.
+    /// </summary>
+    internal bool IsTransferring { get; set; }
 
     /// <summary>Packets waiting to go out together as one <see cref="PacketBatch"/> (sent at the end of the tick).</summary>
     internal NetDataWriter Outbox { get; } = new();

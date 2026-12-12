@@ -13,6 +13,8 @@
 [ext_resource type="PackedScene" path="res://Core/Combat/Explosion/Explosion.tscn" id="11_explosion"]
 [ext_resource type="Script" uid="uid://dnge2ln5rvtx1" path="res://Core/Economy/PlayerHangar/PlayerHangar.cs" id="12_hangar"]
 [ext_resource type="PackedScene" path="res://Core/Space/Station/Station.tscn" id="13_station"]
+[ext_resource type="Script" uid="uid://wfvimaru55ot" path="res://Core/Space/MapView/MapView.cs" id="14_mapview"]
+[ext_resource type="PackedScene" path="res://Core/Space/JumpGate/JumpGate.tscn" id="15_gate"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -34,7 +36,13 @@ light_energy = 1.2
 
 [node name="SpaceGrid" parent="." instance=ExtResource("2_grid")]
 
-[node name="Station" parent="." instance=ExtResource("13_station")]
+[node name="MapView" type="Node3D" parent="." node_paths=PackedStringArray("Station")]
+script = ExtResource("14_mapview")
+GateScene = ExtResource("15_gate")
+Station = NodePath("Station")
+metadata/_custom_type_script = "uid://wfvimaru55ot"
+
+[node name="Station" parent="MapView" instance=ExtResource("13_station")]
 
 [node name="Entities" type="Node3D" parent="." node_paths=PackedStringArray("Camera", "Hangar")]
 script = ExtResource("3_entities")

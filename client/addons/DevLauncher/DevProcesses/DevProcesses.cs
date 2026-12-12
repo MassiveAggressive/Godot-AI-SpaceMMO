@@ -11,12 +11,13 @@ using SpaceMMO.Shared.Net;
 namespace SpaceMMO.Client.DevLauncher;
 
 /// <summary>
-/// Starts and stops the local servers (zone server and account API), extra game clients and load-test bots for
-/// testing. The servers need the local PostgreSQL service, which Windows starts on its own.
+/// Starts and stops the local servers (the zone servers of <see cref="DevZone.All"/> and the account API), extra game
+/// clients and load-test bots for testing. The servers need the local PostgreSQL service, which Windows starts on its
+/// own.
 /// <para>
 /// Process ids are kept in <c>.dev/processes.txt</c> rather than in memory: the editor reloads C# code after each
 /// build, which wipes this object, while the processes keep running. No output is read through pipes either
-/// (that needs background threads, which block the reload); the server writes its log to <c>.dev/zone.log</c>.
+/// (that needs background threads, which block the reload); each zone server writes its own log in <c>.dev</c>.
 /// </para>
 /// <para>
 /// Building runs in the background so the editor does not freeze: <see cref="StartServer"/> starts
@@ -27,7 +28,6 @@ namespace SpaceMMO.Client.DevLauncher;
 /// </summary>
 public sealed class DevProcesses
 {
-    private const string ServerKind = "server";
     private const string ApiKind = "api";
     private const string ClientKind = "client";
     private const string BotsKind = "bots";
@@ -37,14 +37,12 @@ public sealed class DevProcesses
     public string RepoRoot { get; }
     public string ClientDir { get; }
     public string DevDir { get; }
-    public string ServerLogPath { get; }
     public string BotsLogPath { get; }
     public string ApiLogPath { get; }
 
     private readonly string _processFile;
     private readonly string _buildPendingFile;
     private readonly string _buildLogPath;
-    private readonly string _serverStopFile;
     private readonly string _serversFilter;
     private readonly string _serverExe;
     private readonly string _serverProcessName;
@@ -60,13 +58,11 @@ public sealed class DevProcesses
         ClientDir = ProjectSettings.GlobalizePath("res://").TrimEnd('/', '\\');
         RepoRoot = Path.GetDirectoryName(ClientDir)!;
         DevDir = Path.Combine(RepoRoot, ".dev");
-        ServerLogPath = Path.Combine(DevDir, "zone.log");
         BotsLogPath = Path.Combine(DevDir, "bots.log");
         ApiLogPath = Path.Combine(DevDir, "api.log");
         _processFile = Path.Combine(DevDir, "processes.txt");
         _buildPendingFile = Path.Combine(DevDir, "build.pending");
         _buildLogPath = Path.Combine(DevDir, "build.log");
-        _serverStopFile = Path.Combine(DevDir, "zone.stop");
 
         _serversFilter = Path.Combine(RepoRoot, "SpaceMMO.Servers.slnf");
         (_serverProcessName, _serverExe) = Program("server", "SpaceMMO.ZoneServer");
@@ -82,18 +78,22 @@ public sealed class DevProcesses
 
     public const int DatabasePort = 5432;
 
-    /// <summary>True if anything (ours or not) listens on the zone server port.</summary>
-    public static bool IsServerPortOpen() =>
-        IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners()
-            .Any(endpoint => endpoint.Port == NetConfig.DefaultZonePort);
+    /// <summary>The log file of a zone server.</summary>
+    public string ZoneLogPath(DevZone zone) => Path.Combine(DevDir, zone.LogFile);
+
+    /// <summary>True if anything (ours or not) listens on the zone server's port.</summary>
+    public static bool IsZonePortOpen(DevZone zone) =>
+        IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Any(endpoint => endpoint.Port == zone.Port);
+
+    public static bool IsAnyZonePortOpen() => DevZone.All.Any(IsZonePortOpen);
 
     public static bool IsApiPortOpen() => IsTcpPortOpen(ApiPort);
 
     /// <summary>True if PostgreSQL (or anything) listens on its port.</summary>
     public static bool IsDatabasePortOpen() => IsTcpPortOpen(DatabasePort);
 
-    /// <summary>Both servers are listening.</summary>
-    public static bool AreServersUp() => IsServerPortOpen() && IsApiPortOpen();
+    /// <summary>Every zone server and the API are listening.</summary>
+    public static bool AreServersUp() => DevZone.All.All(IsZonePortOpen) && IsApiPortOpen();
 
     private static bool IsTcpPortOpen(int port) =>
         IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(endpoint => endpoint.Port == port);
@@ -102,7 +102,9 @@ public sealed class DevProcesses
         (project, Path.Combine(RepoRoot, folder, project, "bin", "Debug", "net10.0",
             project + (OperatingSystem.IsWindows() ? ".exe" : "")));
 
-    public int? OwnServerPid => Load().FirstOrDefault(e => e.Kind == ServerKind)?.Pid;
+    public int? OwnZonePid(DevZone zone) => Load().FirstOrDefault(e => e.Kind == zone.Kind)?.Pid;
+
+    private static bool IsZoneKind(string kind) => DevZone.All.Any(zone => zone.Kind == kind);
 
     public int? OwnApiPid => Load().FirstOrDefault(e => e.Kind == ApiKind)?.Pid;
 
@@ -114,18 +116,19 @@ public sealed class DevProcesses
     public bool IsBuilding => ReadPending() is { } pending && IsAlive(pending.Pid, "dotnet");
 
     /// <summary>
-    /// Builds the servers and bots, then starts the zone server and the account API. With <paramref name="wait"/>
+    /// Builds the servers and bots, then starts the zone servers and the account API. With <paramref name="wait"/>
     /// false the build runs in the background and <see cref="PollBuild"/> finishes the job. Returns a log message.
     /// </summary>
     public string StartServer(bool wait)
     {
         var message = "";
-        if (IsServerPortOpen() || IsApiPortOpen())
+        if (IsAnyZonePortOpen() || IsApiPortOpen())
         {
-            if (AreServersUp() && OwnServerPid is { } pid && OwnApiPid is { } apiPid)
-                return $"Sunucular zaten çalışıyor (oyun PID {pid}, API PID {apiPid}).";
-            if (OwnServerPid is null && IsServerPortOpen())
-                return $"UDP {NetConfig.DefaultZonePort} başka bir süreç tarafından kullanılıyor; dışarıdan başlatılmış bir sunucu olabilir.";
+            if (AreServersUp() && DevZone.All.All(zone => OwnZonePid(zone) is not null) && OwnApiPid is { } apiPid)
+                return $"Sunucular zaten çalışıyor (oyun PID {string.Join(", ", DevZone.All.Select(z => OwnZonePid(z)))}, API PID {apiPid}).";
+            foreach (var zone in DevZone.All)
+                if (OwnZonePid(zone) is null && IsZonePortOpen(zone))
+                    return $"UDP {zone.Port} başka bir süreç tarafından kullanılıyor; dışarıdan başlatılmış bir sunucu olabilir.";
             if (OwnApiPid is null && IsApiPortOpen())
                 return $"TCP {ApiPort} başka bir süreç tarafından kullanılıyor; dışarıdan başlatılmış bir API olabilir.";
             message = StopServer() + "\n"; // only one of ours is up: start both afresh
@@ -190,7 +193,7 @@ public sealed class DevProcesses
             return FinishBuild(process.ExitCode == 0);
         }
 
-        File.WriteAllText(_buildPendingFile, $"{process.Id} {ServerKind}");
+        File.WriteAllText(_buildPendingFile, $"{process.Id} servers");
         return startedMessage;
     }
 
@@ -210,7 +213,7 @@ public sealed class DevProcesses
         var errors = File.Exists(_buildLogPath) ? File.ReadAllText(_buildLogPath).Trim() : "";
         var ok = succeeded ?? (errors.Length == 0 && File.Exists(_serverExe) && File.Exists(_apiExe));
         if (!ok) return "Sunucular derlenemedi:\n" + (errors.Length > 0 ? errors : "(hata kaydı yok)");
-        return LaunchApi() + "\n" + LaunchServer();
+        return LaunchApi() + "\n" + string.Join("\n", DevZone.All.Select(LaunchZone));
     }
 
     private string LaunchBots(int count)
@@ -254,7 +257,8 @@ public sealed class DevProcesses
         return $"Hesap API'si başlatıldı (PID {process.Id}, {NetConfig.DefaultAccountApiUrl}).";
     }
 
-    private string LaunchServer()
+    /// <summary>Starts one zone server for its maps; it finds the others through the map directory.</summary>
+    private string LaunchZone(DevZone zone)
     {
         Directory.CreateDirectory(DevDir);
         var start = new ProcessStartInfo(_serverExe)
@@ -263,16 +267,18 @@ public sealed class DevProcesses
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(_serverExe)!,
         };
-        start.ArgumentList.Add("--log-file");
-        start.ArgumentList.Add(ServerLogPath);
-        start.ArgumentList.Add("--stop-file");
-        start.ArgumentList.Add(_serverStopFile);
-        start.ArgumentList.Add("--dev"); // test credits from the hangar window
+        foreach (var arg in new[]
+                 {
+                     "--port", zone.Port.ToString(), "--maps", zone.Maps, "--name", zone.Name,
+                     "--log-file", ZoneLogPath(zone), "--stop-file", Path.Combine(DevDir, zone.StopFile),
+                     "--dev", // test credits from the hangar window
+                 })
+            start.ArgumentList.Add(arg);
 
         using var process = Process.Start(start);
-        if (process is null) return "Sunucu başlatılamadı.";
-        Save(Load().Append(new Entry(ServerKind, process.Id)));
-        return $"Oyun sunucusu başlatıldı (PID {process.Id}).";
+        if (process is null) return $"Oyun sunucusu {zone.Name} başlatılamadı.";
+        Save(Load().Append(new Entry(zone.Kind, process.Id)));
+        return $"Oyun sunucusu {zone.Name} başlatıldı (PID {process.Id}, UDP {zone.Port}: {zone.MapNames}).";
     }
 
     /// <summary>
@@ -312,34 +318,37 @@ public sealed class DevProcesses
         }
     }
 
-    /// <summary>Stops the zone server, the account API and the load-test bots that use them.</summary>
+    /// <summary>Stops the zone servers, the account API and the load-test bots that use them.</summary>
     public string StopServer()
     {
         var entries = Load();
-        var servers = entries.Where(e => e.Kind is ServerKind or ApiKind or BotsKind).ToList();
+        var servers = entries.Where(e => IsZoneKind(e.Kind) || e.Kind is ApiKind or BotsKind).ToList();
         if (servers.Count == 0)
-            return IsServerPortOpen() || IsApiPortOpen()
+            return IsAnyZonePortOpen() || IsApiPortOpen()
                 ? "Bu panelin başlatmadığı bir sunucu çalışıyor; onu başlattığın yerden kapat."
                 : "Sunucular zaten kapalı.";
 
+        // Ask every zone server to stop first, then wait: they save their players at the same time.
+        var zones = servers.Where(e => IsZoneKind(e.Kind)).ToList();
+        foreach (var zone in zones)
+            File.WriteAllText(Path.Combine(DevDir, DevZone.All.First(z => z.Kind == zone.Kind).StopFile), "");
         var saved = true;
-        foreach (var server in servers.Where(e => e.Kind == ServerKind)) saved &= StopZoneServer(server);
-        foreach (var other in servers.Where(e => e.Kind != ServerKind)) Kill(other);
+        foreach (var zone in zones) saved &= WaitForZoneServer(zone);
+        foreach (var other in servers.Where(e => !IsZoneKind(e.Kind))) Kill(other);
         Save(entries.Except(servers));
         return saved ? "Sunucular durduruldu." : "Sunucular durduruldu (oyun sunucusu zamanında kapanmadı, son ilerleme kaydedilmemiş olabilir).";
     }
 
     /// <summary>
-    /// Asks the zone server to shut down through its stop file, so it saves every online pilot first, and waits a
-    /// little for it. Kills it if it does not exit in time. Returns false in that case.
+    /// Waits a little for a zone server asked to shut down through its stop file (it saves every online pilot
+    /// first). Kills it if it does not exit in time. Returns false in that case.
     /// </summary>
-    private bool StopZoneServer(Entry server)
+    private bool WaitForZoneServer(Entry server)
     {
         if (!IsAlive(server)) return true;
         try
         {
             using var process = Process.GetProcessById(server.Pid);
-            File.WriteAllText(_serverStopFile, "");
             if (process.WaitForExit(ZoneStopTimeoutMs)) return true;
         }
         catch (ArgumentException)
@@ -350,8 +359,11 @@ public sealed class DevProcesses
         return false;
     }
 
-    /// <summary>Starts another game client. Headless clients have no window and just add a ship to the map.</summary>
-    public string StartClient(string playerName, bool headless, bool autopilot)
+    /// <summary>
+    /// Starts another game client. Headless clients have no window and just add a ship to the map. With
+    /// <paramref name="travel"/> the autopilot flies from gate to gate instead of hunting.
+    /// </summary>
+    public string StartClient(string playerName, bool headless, bool autopilot, bool travel = false)
     {
         var start = new ProcessStartInfo(_godotExe) { UseShellExecute = false, CreateNoWindow = headless };
         start.ArgumentList.Add("--path");
@@ -359,12 +371,12 @@ public sealed class DevProcesses
         if (headless) start.ArgumentList.Add("--headless");
         start.ArgumentList.Add("--");
         start.ArgumentList.Add($"--name={playerName}");
-        if (autopilot) start.ArgumentList.Add("--autopilot");
+        if (autopilot) start.ArgumentList.Add(travel ? "--autopilot=jump" : "--autopilot");
 
         using var process = Process.Start(start);
         if (process is null) return "İstemci başlatılamadı.";
         Save(Load().Append(new Entry(ClientKind, process.Id)));
-        return $"'{playerName}' başlatıldı ({(headless ? "penceresiz" : "pencereli")}{(autopilot ? ", otomatik pilot" : "")}).";
+        return $"'{playerName}' başlatıldı ({(headless ? "penceresiz" : "pencereli")}{(travel ? ", kapıları geziyor" : autopilot ? ", otomatik pilot" : "")}).";
     }
 
     public string StopClients()
@@ -407,7 +419,7 @@ public sealed class DevProcesses
 
     private string ExpectedName(Entry entry) => entry.Kind switch
     {
-        ServerKind => _serverProcessName,
+        _ when IsZoneKind(entry.Kind) => _serverProcessName,
         ApiKind => _apiProcessName,
         BotsKind => _botsProcessName,
         _ => _godotProcessName,

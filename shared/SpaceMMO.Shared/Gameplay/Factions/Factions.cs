@@ -1,6 +1,6 @@
 namespace SpaceMMO.Shared.Gameplay;
 
-/// <summary>Display data of the factions. From Phase 6 on each will have its own home maps.</summary>
+/// <summary>Display data of the factions. Each has a home map (<c>World.MapCatalog.HomeOf</c>).</summary>
 public static class Factions
 {
     public static readonly IReadOnlyList<Faction> All = [Faction.Helion, Faction.Vanta, Faction.Kestrel];

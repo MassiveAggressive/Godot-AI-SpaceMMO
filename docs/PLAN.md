@@ -213,6 +213,67 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 - Haritalar birden fazla Zone Server sürecine dağıtılabilir. "Hangi harita hangi sunucuda?" bilgisini bir dizin servisi tutar.
 - ✅ Oyuncu kapıdan geçip başka bir haritaya (gerekirse başka bir sürece) sorunsuz aktarılır.
 
+#### Faz 6 tasarımı
+- **Haritalar** (`Shared/World/MapCatalog`): Dört harita. Tanımlar `Shared`'da durur, istemci de aynısını okur. Hepsi şimdilik 2000×1200 m; farklı boyut gerekirse tanıma eklenir.
+
+  | No | Ad | Tür | İstasyon | Oyuncuya saldırı |
+  |---|---|---|---|---|
+  | 1 | Aurelia | Helion ana haritası | Var | Yok |
+  | 2 | Noktis | Vanta ana haritası | Var | Yok |
+  | 3 | Ferrum | Kestrel ana haritası | Var | Yok |
+  | 4 | Kesişim Kuşağı | Ortak sınır bölgesi | Yok | Farklı fraksiyonlar arasında var |
+
+  - Her ana haritanın doğu kenarında Kesişim'e giden bir kapı var. Kesişim'de her ana haritaya giden üç kapı var.
+  - Herkes her haritaya girebilir. Ana haritalar savaşa kapalı olduğu için başka fraksiyonun ana haritası tehlikeli değildir, istasyonu da herkese hizmet verir.
+  - NPC'ler: Ana haritalar bugünkü düzeni kullanır. Kesişim'de daha çok Marauder var.
+- **Kapılar:**
+  - Kapının 60 m yakınındaki oyuncu "Atla" düğmesine (J) basar ve `Jump(kapıNo)` gönderir.
+  - Sunucu mesafeyi ve geminin sağlam olduğunu kontrol eder.
+  - Oyuncu hedef haritada, karşı kapının 80 m kadar içeride doğar ki hemen geri dönmesin.
+  - Hasarı ve kalkanı geçişte korunur.
+- **Ölüm:**
+  - İstasyonu olan haritada ölen oyuncu, bugünkü gibi o istasyonda doğar.
+  - Kesişim'de ölen oyuncu kendi fraksiyonunun ana haritasının istasyonunda doğar. Bu da bir harita geçişidir.
+- **Oyuncuya saldırı:**
+  - Yalnızca savaşa açık haritada, farklı fraksiyondan oyuncuya ve iki taraf da güvenli bölge dışındayken mümkün.
+  - Gemiler artık fraksiyonlarını da taşır. İstemci düşman oyuncuların adını kırmızı gösterir.
+- **Süreçler:**
+  - Bir oyun sunucusu süreci bir veya birkaç harita barındırır (`--maps 1,2,4`).
+  - Haritaları tek iş parçacığında sırayla çalıştırır, oyun mantığı kilitsiz kalır. Daha fazla güç gerekince haritalar başka süreçlere, sonra başka makinelere dağıtılır.
+  - Varlık (entity) numaraları süreç içinde tektir.
+- **Dizin servisi:**
+  - Veritabanında `map_servers` tablosu tutulur: harita, adres, port, sunucu kimliği, son sinyal zamanı.
+  - Her süreç açılışta kendi haritalarını buraya yazar ve 5 sn'de bir sinyal verir. Düzgün kapanırken satırlarını siler.
+  - Sinyali 15 sn'den eski satır ölü sayılır. Aynı harita canlı başka bir süreçteyse sunucu açılmaz.
+  - Ayrı bir program gerekmez: PostgreSQL zaten var. Faz 7'de Redis gelince taşınabilir.
+- **Giriş:**
+  - Pilotun haritası artık kaydedilir (`pilots.map_id`).
+  - API bilet verirken dizine bakar ve pilotu haritasının sunucusuna yollar. O harita kapalıysa "haritan şu an kapalı" der, istemci birkaç saniyede bir yeniden dener.
+  - Sunucu, haritası kendisinde olmayan pilotu `WrongServer` ile geri çevirir. İstemci API'den yeni bilet alıp doğru sunucuya gider.
+  - Yeni pilot fraksiyonunun ana haritasında başlar. Faz 4–5'te açılmış pilotlar da migration'la kendi ana haritalarına taşınır.
+- **Geçiş akışı:**
+  - *Aynı süreç:*
+    - Sunucu gemiyi bir haritadan alıp diğerine koyar.
+    - İstemciye yeni bir `Welcome` gider (yeni harita ve yeni varlık numarası).
+    - İstemci sahneyi temizleyip yeni haritayı kurar. Bağlantı kopmaz.
+  - *Başka süreç:*
+    1. Sunucu gemiyi haritadan kaldırır ve pilotu yeni harita ve konumla hemen kaydeder.
+    2. Kayıt bitince (tek yazar ilkesi: yeni sunucu pilotu ancak bundan sonra yükler) istemciye `Transfer(adres, port, bilet)` yollar. Bileti kendisi imzalar, çünkü anahtar sunucularda zaten var. Bilette gövde ve kalkan da yazar.
+    3. İstemci bağlantıyı kapatıp bu biletle yeni sunucuya bağlanır.
+    4. Bir şey ters giderse normal yeniden bağlanmaya düşer: API'den bilet alır, dizin onu doğru sunucuya yollar.
+- **Protokol v7:**
+  - `Jump` (istemciden) ve `Transfer` (sunucudan) paketleri.
+  - `Welcome` harita numarasını, `EntitySpawn` fraksiyonu taşır.
+  - Yeni hata kodu `WrongServer`.
+- **Panel:**
+  - "Sunucuyu Başlat" iki oyun sunucusu süreci açar: A (UDP 7777) Aurelia, Noktis ve Kesişim'i; B (UDP 7778) Ferrum'u barındırır.
+  - Helion ve Vanta pilotları Kesişim'e aynı süreç içinde geçer. Ferrum'a giden herkes süreç değiştirir. İki yol da panelden denenebilir.
+  - Kayıtlar `.dev/zone.log` ve `.dev/zone-b.log`.
+- **Kapsam dışı (sonraya):**
+  - Harita başına farklı boyut ve görünüm, mini harita.
+  - Kapı kullanımında bekleme süresi.
+  - Aynı pilotun iki süreçte birden açılmasına karşı merkezi kilit (Faz 7, Redis).
+
 ### Faz 7: Sosyal
 - Sohbet (genel, harita, klan, özel mesaj), gruplar, klanlar, arkadaş listesi.
 - Sunucular arası iletişim için burada Redis devreye girer.

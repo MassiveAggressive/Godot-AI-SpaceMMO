@@ -117,9 +117,10 @@ public class MapCombatTests
     [Fact]
     public void Destroyed_player_respawns_at_the_spawn_point_with_full_health()
     {
-        var map = new Map(_events, new Random(5));
-        var victim = map.SpawnPlayerShip("Victim", 0);
-        var killer = map.SpawnPlayerShip("Killer", 0);
+        // A map with a station where players of different factions may fight.
+        var map = new Map(_events, new Random(5), definition: MapCatalog.Default with { PvpAllowed = true });
+        var victim = map.SpawnPlayerShip("Victim", 0, faction: Faction.Helion);
+        var killer = map.SpawnPlayerShip("Killer", 0, faction: Faction.Vanta);
         Place(victim, new Vector2(100, 100), 0);
         Place(killer, new Vector2(120, 100), 0);
         Attack(map, killer, victim, 0);
@@ -200,5 +201,69 @@ public class MapCombatTests
 
         map.SetAttacking(ship, true, 0);
         Assert.False(ship.Attacking);
+    }
+
+    [Fact]
+    public void Players_fight_players_only_on_pvp_maps_and_of_other_factions()
+    {
+        foreach (var (definition, attackerFaction, allowed) in new[]
+                 {
+                     (MapCatalog.Get(MapCatalog.Aurelia), Faction.Vanta, false),   // home maps are peaceful
+                     (MapCatalog.Get(MapCatalog.Frontier), Faction.Helion, false), // same faction
+                     (MapCatalog.Get(MapCatalog.Frontier), Faction.Vanta, true),
+                 })
+        {
+            var map = new Map(new RecordingMapEvents(), new Random(1), definition: definition);
+            var victim = map.SpawnPlayerShip("Victim", 0, faction: Faction.Helion);
+            var attacker = map.SpawnPlayerShip("Attacker", 0, faction: attackerFaction);
+            Place(victim, new Vector2(500, 300), 0);
+            Place(attacker, new Vector2(520, 300), 0);
+
+            Attack(map, attacker, victim, 0);
+            Assert.Equal(allowed, attacker.Attacking);
+            Run(map, 0, 3000);
+            Assert.Equal(allowed, victim.Hull < victim.Stats.MaxHull);
+        }
+    }
+
+    [Fact]
+    public void Player_destroyed_on_a_map_without_station_is_left_to_the_server()
+    {
+        var spawner = new SpawnerConfig(ShipType.Marauder, new Vector2(1000, 600), Radius: 1, Count: 1,
+            RespawnDelayMs: 60_000);
+        var map = new Map(_events, new Random(2), [spawner], MapCatalog.Get(MapCatalog.Frontier));
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: new Shared.Economy.HangarState());
+        Place(player, npc.PositionAt(0) + new Vector2(30, 0), 0); // no equipment: no shield, no lasers
+
+        var diedAt = RunUntil(map, 0, () => player.IsDead);
+        Run(map, diedAt + TickMs, diedAt + WorldConfig.PlayerRespawnDelayMs + TickMs);
+        Assert.True(player.IsDead); // not brought back here
+        Assert.Contains($"respawn due {player.Id}", _events.Log);
+
+        map.Respawn(player, diedAt + WorldConfig.PlayerRespawnDelayMs + 2 * TickMs); // the server's fallback
+        Assert.False(player.IsDead);
+        Assert.Equal(player.Stats.MaxHull, player.Hull);
+    }
+
+    [Fact]
+    public void Maps_of_one_server_share_entity_ids()
+    {
+        var ids = new EntityIdSource();
+        var a = new Map(_events, ids: ids, definition: MapCatalog.Get(MapCatalog.Aurelia));
+        var b = new Map(_events, ids: ids, definition: MapCatalog.Get(MapCatalog.Frontier));
+        var first = a.SpawnPlayerShip("Alpha", 0);
+        var second = b.SpawnPlayerShip("Bravo", 0);
+        Assert.NotEqual(first.Id, second.Id);
+    }
+
+    [Fact]
+    public void Jump_keeps_hull_and_shield_within_the_ship_maximums()
+    {
+        var map = new Map(_events);
+        var ship = map.SpawnPlayerShip("Alpha", 0, health: (1500, 99_999));
+        Assert.Equal(1500, ship.Hull);
+        Assert.Equal(ship.Stats.MaxShield, ship.Shield);
     }
 }

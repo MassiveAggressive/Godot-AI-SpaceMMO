@@ -29,8 +29,21 @@ public class ProtocolTests
     [Fact]
     public void Welcome_round_trips()
     {
-        var sent = new WelcomePacket(3, 20, 123_456_789_012L, "Kaptan_Şule", Faction.Kestrel, 9_000_000_000L, 42);
+        var sent = new WelcomePacket(3, 4, 20, 123_456_789_012L, "Kaptan_Şule", Faction.Kestrel, 9_000_000_000L, 42);
         Assert.Equal(sent, WelcomePacket.Read(RoundTrip(sent, PacketType.Welcome)));
+    }
+
+    [Fact]
+    public void Jump_transfer_and_notice_round_trip()
+    {
+        var jump = new JumpPacket(43);
+        Assert.Equal(jump, JumpPacket.Read(RoundTrip(jump, PacketType.Jump)));
+
+        var transfer = new TransferPacket("10.0.0.7", 7778, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln");
+        Assert.Equal(transfer, TransferPacket.Read(RoundTrip(transfer, PacketType.Transfer)));
+
+        var notice = new NoticePacket("Ferrum şu an kapalı.");
+        Assert.Equal(notice, NoticePacket.Read(RoundTrip(notice, PacketType.Notice)));
     }
 
     [Fact]
@@ -62,7 +75,11 @@ public class ProtocolTests
     {
         var move = new MoveState(new Vector2(1, 2), new Vector2(300, 400), 30f, 4_000_000_000L);
 
-        var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Marauder, "Marauder", move, 1500, 300, 2200, 1200);
+        var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Marauder, "Marauder", move, 1500, 300, 2200, 1200, 0);
+        Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
+
+        spawn = new EntitySpawnPacket(8, EntityKind.PlayerShip, ShipType.Lancer, "Kaptan", move, 8000, 2000, 8000, 2000,
+            Faction.Vanta);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
         var moved = new EntityMovePacket(7, move);

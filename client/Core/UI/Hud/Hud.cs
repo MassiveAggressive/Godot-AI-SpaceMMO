@@ -13,10 +13,10 @@ using GameVector = System.Numerics.Vector2;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// In-game HUD: the pilot's name and faction with a logout button; the player's hull, shield, XP and credits; the
-/// locked target with an attack button; ammunition buttons and the hangar button (open at the station); the death
-/// notice, reward pop-ups and short notices. The buttons do what the keyboard shortcuts (Space, Esc, H, 1-3) do, so
-/// touch screens need no keys.
+/// In-game HUD: the pilot's name, faction and map with a logout button; the player's hull, shield, XP and credits;
+/// the locked target with an attack button; ammunition buttons and the hangar button (open at the station); the jump
+/// button (next to a gate); the minimap (press on it to fly there); the death notice, reward pop-ups and short notices (the server's too). The buttons do what
+/// the keyboard shortcuts (Space, Esc, H, J, 1-3) do, so touch screens need no keys.
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
 [GlobalClass]
@@ -24,6 +24,8 @@ public partial class Hud : Control
 {
     private const float RewardShowSeconds = 2.5f;
     private const float NoticeShowSeconds = 3f;
+    /// <summary>The jump button waits this long after a press (the server answers with a new map or a notice).</summary>
+    private const double JumpRetryMs = 1200;
 
     [Signal] public delegate void LogoutRequestedEventHandler();
 
@@ -57,9 +59,12 @@ public partial class Hud : Control
     [Export] public Container AmmoBar { get; set; } = null!;
     [Export] public Button HangarButton { get; set; } = null!;
     [Export] public HangarWindow HangarWindow { get; set; } = null!;
+    [Export] public Button JumpButton { get; set; } = null!;
+    [Export] public Minimap Minimap { get; set; } = null!;
 
     private float _rewardTimeLeft;
     private float _noticeTimeLeft;
+    private double _jumpAllowedAtMs;
     /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once at the station (screenshot tests).</summary>
     private int _openHangarTab = -1;
     private readonly System.Collections.Generic.Dictionary<AmmoType, Button> _ammoButtons = new();
@@ -70,11 +75,14 @@ public partial class Hud : Control
         ClearTargetButton.Pressed += OnClearTargetPressed;
         LogoutButton.Pressed += OnLogoutPressed;
         HangarButton.Pressed += ToggleHangar;
+        JumpButton.Pressed += Jump;
+        NetworkClient.Instance.Noticed += ShowNotice;
         Combat.Rewarded += OnRewarded;
         Hangar.Changed += UpdateAmmo;
         Hangar.Refused += OnHangarRefused;
         Hangar.AmmoRanOut += OnAmmoRanOut;
         HangarWindow.Setup(Hangar);
+        Minimap.Setup(Entities, Combat);
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -104,6 +112,7 @@ public partial class Hud : Control
         Hangar.Changed -= UpdateAmmo;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
+        NetworkClient.Instance.Noticed -= ShowNotice;
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
@@ -113,6 +122,9 @@ public partial class Hud : Control
         {
             case Key.H:
                 ToggleHangar();
+                break;
+            case Key.J:
+                Jump();
                 break;
             case Key.Key1:
                 SelectAmmo(AmmoType.Standard);
@@ -137,6 +149,7 @@ public partial class Hud : Control
         UpdateTarget(inGame);
         UpdateDeath(inGame);
         UpdateStation(inGame);
+        UpdateJump(inGame);
 
         if (_noticeTimeLeft > 0f)
         {
@@ -154,8 +167,10 @@ public partial class Hud : Control
 
     private void UpdatePilot()
     {
-        var welcome = NetworkClient.Instance.Welcome;
-        PilotLabel.Text = welcome is { } w ? $"{w.PilotName}\n{Factions.Name(w.Faction)}" : "";
+        var net = NetworkClient.Instance;
+        PilotLabel.Text = net.Welcome is { } w
+            ? $"{w.PilotName}\n{Factions.Name(w.Faction)}\n{net.CurrentMap?.Name}"
+            : "";
     }
 
     private void UpdatePlayer(bool inGame)
@@ -211,7 +226,8 @@ public partial class Hud : Control
         DeathLabel.Visible = inGame && Combat.IsDead;
         if (!DeathLabel.Visible) return;
         var seconds = Mathf.Max(0.0, (Combat.RespawnAtLocalMs - NetworkClient.LocalNowMs) / 1000.0);
-        DeathLabel.Text = $"Gemin yok edildi\n{Mathf.CeilToInt(seconds)} sn içinde yeniden doğacaksın";
+        var where = NetworkClient.Instance.CurrentMap is { HasStation: false } ? "ana haritanda " : "";
+        DeathLabel.Text = $"Gemin yok edildi\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
     }
 
     /// <summary>The hangar button works only at the station; the window closes when the ship leaves it.</summary>
@@ -232,7 +248,36 @@ public partial class Hud : Control
 
     private bool IsDocked(bool inGame) =>
         inGame && !Combat.IsDead && Hangar.State is not null && Entities.PlayerShip is { } me
-        && WorldConfig.IsAtStation(me.GamePosition);
+        && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
+
+    /// <summary>The gate the player's ship is next to, if any (the jump button shows only then).</summary>
+    private GateDefinition? GateInRange(bool inGame) =>
+        inGame && !Combat.IsDead && Entities.PlayerShip is { } me
+            ? NetworkClient.Instance.CurrentMap?.GateInRange(me.GamePosition)
+            : null;
+
+    private void UpdateJump(bool inGame)
+    {
+        var gate = GateInRange(inGame);
+        JumpButton.Visible = gate is not null;
+        if (gate is null) return;
+        JumpButton.Text = $"Atla: {MapCatalog.Get(gate.TargetMapId).Name} (J)";
+        JumpButton.Disabled = NetworkClient.LocalNowMs < _jumpAllowedAtMs;
+    }
+
+    private void Jump()
+    {
+        if (GateInRange(NetworkClient.Instance.CurrentState == NetworkClient.State.InGame) is not { } gate)
+        {
+            ShowNotice("Atlamak için bir kapıya yaklaş.");
+            return;
+        }
+        if (NetworkClient.LocalNowMs < _jumpAllowedAtMs) return;
+        _jumpAllowedAtMs = NetworkClient.LocalNowMs + JumpRetryMs;
+        HangarWindow.Close();
+        NetworkClient.Instance.Send(new JumpPacket(gate.Id));
+        GD.Print($"[Hud] Jumping through gate {gate.Id} to {MapCatalog.Get(gate.TargetMapId).Name}.");
+    }
 
     private void ToggleHangar()
     {

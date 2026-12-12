@@ -33,4 +33,11 @@ public interface IMapEvents
 
     /// <summary>Shots used some of a player's ammunition, or it ran out and the selection fell back to standard.</summary>
     void AmmoChanged(ShipEntity ship);
+
+    /// <summary>
+    /// A destroyed player's wait is over on a map without a station. The map does not bring it back: the listener
+    /// takes it off the map (to its faction's home station) or calls <see cref="Map.Respawn"/>. Raised every
+    /// update until one of the two happens.
+    /// </summary>
+    void RespawnDue(ShipEntity ship);
 }

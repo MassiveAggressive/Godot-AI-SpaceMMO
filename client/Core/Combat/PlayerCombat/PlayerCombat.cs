@@ -104,10 +104,11 @@ public partial class PlayerCombat : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Joined or jumped to another map: no target there yet, and the ship is whole again.</summary>
     private void OnJoined(WelcomePacket welcome)
     {
         Xp = welcome.Xp;
-        Changed?.Invoke();
+        Reset();
     }
 
     private void OnRewarded(RewardPacket reward)

@@ -1,14 +1,35 @@
 using SpaceMMO.Shared.Net;
+using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
 
-// Usage: SpaceMMO.ZoneServer [--port 7777] [--max-players 2000] [--log-file path] [--stop-file path] [--dev]
+// Usage: SpaceMMO.ZoneServer [--port 7777] [--maps 1,2,3,4] [--public-host 127.0.0.1] [--name zone]
+//                            [--max-players 2000] [--log-file path] [--stop-file path] [--dev]
+// --maps: the maps this process hosts (default: all). Each map must be hosted by exactly one running server; they
+//   find each other through the map directory in the database.
+// --public-host: the address clients reach this server at (written to the map directory with the port).
+// --name: shown in the log lines (to tell several servers apart).
 // --dev: development server (free test credits for players who ask; the editor panel starts it like this).
 // Ctrl+C, or creating the stop file, shuts the server down cleanly: every online pilot is saved first. The stop
 // file is for launchers that run the server without a console (the editor panel).
 var port = ReadIntArg(args, "--port", NetConfig.DefaultZonePort);
 var maxPlayers = ReadIntArg(args, "--max-players", 2000);
+var publicHost = ReadArg(args, "--public-host") ?? "127.0.0.1";
+var name = ReadArg(args, "--name");
+if (name is not null) Log.Tag = name;
 if (ReadArg(args, "--log-file") is { } logFile)
     Log.OpenFile(logFile);
+
+IReadOnlyList<int> maps = MapCatalog.All.Select(m => m.Id).ToList();
+if (ReadArg(args, "--maps") is { } mapList)
+{
+    var ids = mapList.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+    if (ids.Count == 0 || !ids.All(id => int.TryParse(id, out var mapId) && MapCatalog.Exists(mapId)))
+    {
+        Log.Error($"--maps must list existing map ids ({string.Join(", ", MapCatalog.All.Select(m => m.Id))}).");
+        return 2;
+    }
+    maps = ids.Select(int.Parse).Distinct().ToList();
+}
 
 using var stop = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) =>
@@ -19,7 +40,8 @@ Console.CancelKeyPress += (_, e) =>
 
 using var stopFileWatch = ReadArg(args, "--stop-file") is { } stopFile ? WatchStopFile(stopFile, stop) : null;
 
-new ZoneServer(port, maxPlayers, devMode: args.Contains("--dev")).Run(stop.Token);
+var options = new ZoneServerOptions(port, maxPlayers, maps, publicHost, name ?? "zone", args.Contains("--dev"));
+return new ZoneServer(options).Run(stop.Token) ? 0 : 1;
 
 static Timer WatchStopFile(string path, CancellationTokenSource stop)
 {
