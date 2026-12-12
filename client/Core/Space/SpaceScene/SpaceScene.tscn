@@ -11,6 +11,8 @@
 [ext_resource type="PackedScene" path="res://Core/Combat/LaserBolt/LaserBolt.tscn" id="9_laser"]
 [ext_resource type="PackedScene" path="res://Core/Combat/DamageNumber/DamageNumber.tscn" id="10_number"]
 [ext_resource type="PackedScene" path="res://Core/Combat/Explosion/Explosion.tscn" id="11_explosion"]
+[ext_resource type="Script" uid="uid://dnge2ln5rvtx1" path="res://Core/Economy/PlayerHangar/PlayerHangar.cs" id="12_hangar"]
+[ext_resource type="PackedScene" path="res://Core/Space/Station/Station.tscn" id="13_station"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -32,14 +34,21 @@ light_energy = 1.2
 
 [node name="SpaceGrid" parent="." instance=ExtResource("2_grid")]
 
-[node name="Entities" type="Node3D" parent="." node_paths=PackedStringArray("Camera")]
+[node name="Station" parent="." instance=ExtResource("13_station")]
+
+[node name="Entities" type="Node3D" parent="." node_paths=PackedStringArray("Camera", "Hangar")]
 script = ExtResource("3_entities")
 ShipScene = ExtResource("4_ship")
 LaserScene = ExtResource("9_laser")
 DamageNumberScene = ExtResource("10_number")
 ExplosionScene = ExtResource("11_explosion")
 Camera = NodePath("../Camera")
+Hangar = NodePath("../PlayerHangar")
 metadata/_custom_type_script = "uid://1negisnvammr"
+
+[node name="PlayerHangar" type="Node" parent="."]
+script = ExtResource("12_hangar")
+metadata/_custom_type_script = "uid://dnge2ln5rvtx1"
 
 [node name="Camera" type="Camera3D" parent="."]
 current = true

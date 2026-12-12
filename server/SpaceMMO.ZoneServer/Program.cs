@@ -1,7 +1,8 @@
 using SpaceMMO.Shared.Net;
 using SpaceMMO.ZoneServer;
 
-// Usage: SpaceMMO.ZoneServer [--port 7777] [--max-players 2000] [--log-file path] [--stop-file path]
+// Usage: SpaceMMO.ZoneServer [--port 7777] [--max-players 2000] [--log-file path] [--stop-file path] [--dev]
+// --dev: development server (free test credits for players who ask; the editor panel starts it like this).
 // Ctrl+C, or creating the stop file, shuts the server down cleanly: every online pilot is saved first. The stop
 // file is for launchers that run the server without a console (the editor panel).
 var port = ReadIntArg(args, "--port", NetConfig.DefaultZonePort);
@@ -18,7 +19,7 @@ Console.CancelKeyPress += (_, e) =>
 
 using var stopFileWatch = ReadArg(args, "--stop-file") is { } stopFile ? WatchStopFile(stopFile, stop) : null;
 
-new ZoneServer(port, maxPlayers).Run(stop.Token);
+new ZoneServer(port, maxPlayers, devMode: args.Contains("--dev")).Run(stop.Token);
 
 static Timer WatchStopFile(string path, CancellationTokenSource stop)
 {

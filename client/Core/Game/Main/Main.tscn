@@ -15,9 +15,10 @@ metadata/_custom_type_script = "uid://j61ahca43ni5"
 
 [node name="HudLayer" type="CanvasLayer" parent="." unique_id=853096936]
 
-[node name="Hud" parent="HudLayer" unique_id=1998552091 node_paths=PackedStringArray("Combat", "Entities") instance=ExtResource("3_hud")]
+[node name="Hud" parent="HudLayer" unique_id=1998552091 node_paths=PackedStringArray("Combat", "Entities", "Hangar") instance=ExtResource("3_hud")]
 Combat = NodePath("../../SpaceScene/PlayerCombat")
 Entities = NodePath("../../SpaceScene/Entities")
+Hangar = NodePath("../../SpaceScene/PlayerHangar")
 
 [node name="LoginLayer" type="CanvasLayer" parent="." unique_id=1207084502]
 layer = 2

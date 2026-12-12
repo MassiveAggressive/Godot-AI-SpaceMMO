@@ -1,5 +1,6 @@
 using System.Numerics;
 using LiteNetLib.Utils;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Net;
@@ -61,7 +62,7 @@ public class ProtocolTests
     {
         var move = new MoveState(new Vector2(1, 2), new Vector2(300, 400), 30f, 4_000_000_000L);
 
-        var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Marauder, "Marauder", move, 1500, 300);
+        var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Marauder, "Marauder", move, 1500, 300, 2200, 1200);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
         var moved = new EntityMovePacket(7, move);
@@ -70,6 +71,33 @@ public class ProtocolTests
         var despawn = new EntityDespawnPacket(7);
         Assert.Equal(despawn, EntityDespawnPacket.Read(RoundTrip(despawn, PacketType.EntityDespawn)));
     }
+
+    [Fact]
+    public void Hangar_packets_round_trip()
+    {
+        var action = new HangarActionPacket(HangarActionType.BuyAmmo, (int)AmmoType.Plasma, 500);
+        Assert.Equal(action, HangarActionPacket.Read(RoundTrip(action, PacketType.HangarAction)));
+
+        var state = HangarState.CreateStarter(123_456_789_012L);
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        state.Items[1].Level = 4;
+        state.Items[2].EquippedOn = null;
+        state.Ammo[AmmoType.Dense] = 777;
+        state.SelectedAmmo = AmmoType.Dense;
+        var sent = new HangarPacket(HangarError.NoFreeSlot, state);
+        var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
+        Assert.Equal(HangarError.NoFreeSlot, read.Error);
+        Assert.Equal(Bytes(sent), Bytes(read));
+        Assert.Equal(state.NextItemId, read.State.NextItemId);
+
+        var ammo = new AmmoPacket(AmmoType.Standard, AmmoType.Plasma, 12);
+        Assert.Equal(ammo, AmmoPacket.Read(RoundTrip(ammo, PacketType.Ammo)));
+
+        var changed = new ShipChangedPacket(9, ShipType.Bastion, 16000, 9000, 15000, 100);
+        Assert.Equal(changed, ShipChangedPacket.Read(RoundTrip(changed, PacketType.ShipChanged)));
+    }
+
+    private static byte[] Bytes<T>(T packet) where T : IPacket => PacketIO.Write(new NetDataWriter(), packet).CopyData();
 
     [Fact]
     public void Combat_packets_round_trip()

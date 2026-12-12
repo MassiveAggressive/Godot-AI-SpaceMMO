@@ -267,6 +267,7 @@ public sealed class DevProcesses
         start.ArgumentList.Add(ServerLogPath);
         start.ArgumentList.Add("--stop-file");
         start.ArgumentList.Add(_serverStopFile);
+        start.ArgumentList.Add("--dev"); // test credits from the hangar window
 
         using var process = Process.Start(start);
         if (process is null) return "Sunucu başlatılamadı.";

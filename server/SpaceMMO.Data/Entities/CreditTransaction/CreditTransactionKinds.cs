@@ -4,4 +4,8 @@ namespace SpaceMMO.Data;
 public static class CreditTransactionKinds
 {
     public const string NpcRewards = "npc_rewards";
+    /// <summary>Ship, item, upgrade or ammunition bought (negative credits; the reference names it).</summary>
+    public const string Purchase = "purchase";
+    /// <summary>Free credits on a development server.</summary>
+    public const string DevGrant = "dev_grant";
 }

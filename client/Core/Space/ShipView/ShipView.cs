@@ -32,6 +32,8 @@ public partial class ShipView : Node3D
     private static readonly Color OtherPlayerColor = new(0.55f, 1f, 0.55f);
     private static readonly Color DrifterColor = new(0.95f, 0.8f, 0.3f);
     private static readonly Color MarauderColor = new(1f, 0.3f, 0.25f);
+    private static readonly Color LancerColor = new(0.45f, 0.65f, 1f);
+    private static readonly Color BastionColor = new(0.7f, 0.55f, 1f);
     private static readonly Color SelectedColor = new(1f, 1f, 1f, 0.85f);
     private static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
 
@@ -69,25 +71,10 @@ public partial class ShipView : Node3D
     {
         EntityId = spawn.EntityId;
         Kind = spawn.Kind;
-        Type = spawn.ShipType;
-        Stats = ShipCatalog.IsKnown(spawn.ShipType) ? ShipCatalog.Get(spawn.ShipType) : ShipCatalog.Get(ShipType.Starter);
         ShipName = spawn.Name;
         IsPlayer = isPlayer;
         Name = $"Ship{spawn.EntityId}";
-
-        var color = ColorFor(spawn.ShipType, isPlayer);
-        Hull.MaterialOverride = new StandardMaterial3D
-        {
-            AlbedoColor = color,
-            Metallic = 0.4f,
-            Roughness = 0.5f,
-            EmissionEnabled = true, // placeholder hull: keep it readable from any angle
-            Emission = color,
-            EmissionEnergyMultiplier = 0.35f,
-        };
-        var scale = ScaleFor(spawn.ShipType);
-        Model.Scale = Vector3.One * scale;
-        SelectionRing.Scale = Vector3.One * scale;
+        SetLook(spawn.ShipType, spawn.MaxHull, spawn.MaxShield);
 
         NameLabel.Text = spawn.Name;
         NameLabel.Modulate = spawn.Kind == EntityKind.Npc ? new Color(1f, 0.65f, 0.55f) : new Color(0.85f, 0.92f, 1f);
@@ -107,6 +94,41 @@ public partial class ShipView : Node3D
         _errorOffset = GameVector.Zero;
         if (spawn.Move.Direction != GameVector.Zero) _yaw = YawOf(spawn.Move.Direction);
         UpdateTransform(0.0);
+    }
+
+    /// <summary>Another ship type or other maximums (a player changed ship or equipment).</summary>
+    public void ApplyChange(ShipChangedPacket change)
+    {
+        SetLook(change.ShipType, change.MaxHull, change.MaxShield);
+        SetHealth(change.Hull, change.Shield);
+    }
+
+    /// <summary>The player's own ship: all its values, worked out from its hangar.</summary>
+    public void SetOwnStats(ShipStats stats)
+    {
+        Stats = stats;
+        SetHealth(HullPoints, ShieldPoints);
+    }
+
+    private void SetLook(ShipType type, int maxHull, int maxShield)
+    {
+        Type = type;
+        var catalog = ShipCatalog.IsKnown(type) ? ShipCatalog.Get(type) : ShipCatalog.Get(ShipType.Starter);
+        Stats = catalog with { MaxHull = maxHull, MaxShield = maxShield };
+
+        var color = ColorFor(type, IsPlayer);
+        Hull.MaterialOverride = new StandardMaterial3D
+        {
+            AlbedoColor = color,
+            Metallic = 0.4f,
+            Roughness = 0.5f,
+            EmissionEnabled = true, // placeholder hull: keep it readable from any angle
+            Emission = color,
+            EmissionEnergyMultiplier = 0.35f,
+        };
+        var scale = ScaleFor(type);
+        Model.Scale = Vector3.One * scale;
+        SelectionRing.Scale = Vector3.One * scale;
     }
 
     public void SetHealth(int hull, int shield)
@@ -197,13 +219,18 @@ public partial class ShipView : Node3D
     {
         ShipType.Drifter => DrifterColor,
         ShipType.Marauder => MarauderColor,
-        _ => isPlayer ? PlayerColor : OtherPlayerColor,
+        _ when isPlayer => PlayerColor,
+        ShipType.Lancer => LancerColor,
+        ShipType.Bastion => BastionColor,
+        _ => OtherPlayerColor,
     };
 
     private static float ScaleFor(ShipType type) => type switch
     {
         ShipType.Drifter => 0.8f,
         ShipType.Marauder => 1.4f,
+        ShipType.Lancer => 1.2f,
+        ShipType.Bastion => 1.5f,
         _ => 1f,
     };
 

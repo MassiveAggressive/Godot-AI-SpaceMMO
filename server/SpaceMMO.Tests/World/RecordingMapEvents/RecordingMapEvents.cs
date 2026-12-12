@@ -28,4 +28,7 @@ public sealed class RecordingMapEvents : IMapEvents
         Rewards.Add((player.Id, xp, credits));
         Log.Add($"reward {player.Id}");
     }
+
+    public void ShipChanged(ShipEntity ship) => Log.Add($"changed {ship.Id}");
+    public void AmmoChanged(ShipEntity ship) => Log.Add($"ammo {ship.Id}");
 }

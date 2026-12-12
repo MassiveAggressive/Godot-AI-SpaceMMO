@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://4ad4e1ryj1wo" path="res://Core/UI/Hud/Hud.cs" id="1_hud"]
 [ext_resource type="Script" uid="uid://dk74pd4dtpi23" path="res://Core/UI/ConnectionStatus/ConnectionStatus.cs" id="2_status"]
+[ext_resource type="PackedScene" path="res://Core/UI/HangarWindow/HangarWindow.tscn" id="3_hangar"]
 
 [sub_resource type="StyleBoxFlat" id="Style_panel"]
 content_margin_left = 10.0
@@ -28,7 +29,7 @@ bg_color = Color(0.3, 0.8, 0.3, 1)
 [sub_resource type="StyleBoxFlat" id="Style_shield_fill"]
 bg_color = Color(0.25, 0.55, 1, 1)
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "PilotPanel", "PilotLabel", "LogoutButton", "PlayerPanel", "PlayerHullBar", "PlayerHullText", "PlayerShieldBar", "PlayerShieldText", "PlayerStatsLabel", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "PilotPanel", "PilotLabel", "LogoutButton", "PlayerPanel", "PlayerHullBar", "PlayerHullText", "PlayerShieldBar", "PlayerShieldText", "PlayerStatsLabel", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "AmmoBar", "HangarButton", "HangarWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -55,6 +56,10 @@ AttackButton = NodePath("TargetPanel/Box/Buttons/Attack")
 ClearTargetButton = NodePath("TargetPanel/Box/Buttons/Clear")
 DeathLabel = NodePath("DeathLabel")
 RewardLabel = NodePath("RewardLabel")
+NoticeLabel = NodePath("NoticeLabel")
+AmmoBar = NodePath("ActionPanel/Box/Ammo")
+HangarButton = NodePath("ActionPanel/Box/Hangar")
+HangarWindow = NodePath("HangarWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
 [node name="Status" type="Label" parent="."]
@@ -265,3 +270,58 @@ theme_override_font_sizes/font_size = 26
 text = "+0 XP"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="ActionPanel" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -480.0
+offset_top = -72.0
+offset_right = -16.0
+offset_bottom = -16.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Box" type="HBoxContainer" parent="ActionPanel"]
+layout_mode = 2
+alignment = 2
+theme_override_constants/separation = 8
+
+[node name="Ammo" type="HBoxContainer" parent="ActionPanel/Box"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="Hangar" type="Button" parent="ActionPanel/Box"]
+custom_minimum_size = Vector2(110, 40)
+layout_mode = 2
+focus_mode = 0
+text = "Hangar (H)"
+
+[node name="NoticeLabel" type="Label" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -360.0
+offset_top = -130.0
+offset_right = 360.0
+offset_bottom = -96.0
+grow_horizontal = 2
+grow_vertical = 0
+theme_override_colors/font_color = Color(1, 0.8, 0.55, 1)
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 6
+theme_override_font_sizes/font_size = 18
+text = "Bildirim"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="HangarWindow" parent="." instance=ExtResource("3_hangar")]
+layout_mode = 1

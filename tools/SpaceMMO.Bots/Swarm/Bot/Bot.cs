@@ -238,6 +238,15 @@ public sealed class Bot
             case PacketType.TimeSyncResponse:
                 TimeSyncResponsePacket.Read(reader);
                 break;
+            case PacketType.Hangar:
+                HangarPacket.Read(reader);
+                break;
+            case PacketType.Ammo:
+                AmmoPacket.Read(reader);
+                break;
+            case PacketType.ShipChanged:
+                ShipChangedPacket.Read(reader);
+                break;
             default:
                 return false; // unknown: the rest of a batch cannot be read
         }

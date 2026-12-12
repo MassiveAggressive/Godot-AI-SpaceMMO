@@ -1,5 +1,6 @@
 using System.Numerics;
 using SpaceMMO.Shared.Combat;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
@@ -10,6 +11,10 @@ namespace SpaceMMO.ZoneServer;
 /// <summary>
 /// Game state of one map, without any networking: the server feeds it commands and <see cref="Update"/> calls, and
 /// it reports every change through <see cref="IMapEvents"/>. Times are server milliseconds.
+/// <para>
+/// With <see cref="StationSafeZone"/> the base station is a safe zone: nobody fires from it or at a player in it,
+/// and aggressive NPCs ignore players there.
+/// </para>
 /// </summary>
 public sealed class Map
 {
@@ -30,6 +35,13 @@ public sealed class Map
 
     public Random Random { get; }
 
+    /// <summary>Whether the station (<see cref="WorldConfig.StationPosition"/>) is a safe zone. Off in most tests.</summary>
+    public bool StationSafeZone { get; init; }
+
+    /// <summary>True if <paramref name="ship"/> is protected by the safe zone right now.</summary>
+    public bool IsInSafeZone(ShipEntity ship, long nowMs) =>
+        StationSafeZone && WorldConfig.IsAtStation(ship.PositionAt(nowMs));
+
     /// <summary>All ships, including destroyed player ships waiting to respawn.</summary>
     public IReadOnlyCollection<ShipEntity> Ships => _ships.Values;
 
@@ -41,12 +53,18 @@ public sealed class Map
 
     /// <summary>
     /// Places a player ship at <paramref name="position"/> (where the pilot logged out) or, without one, at a random
-    /// point near the spawn center.
+    /// point near the spawn center. The ship and its values come from <paramref name="hangar"/> (a new pilot's
+    /// starter kit if null).
     /// </summary>
-    public ShipEntity SpawnPlayerShip(string name, long nowMs, Vector2? position = null)
+    public ShipEntity SpawnPlayerShip(string name, long nowMs, Vector2? position = null, HangarState? hangar = null)
     {
-        var ship = new ShipEntity(_nextEntityId++, EntityKind.PlayerShip, ShipType.Starter, name,
-            MoveState.Stationary(position is { } at ? WorldConfig.ClampToMap(at) : RandomSpawnPoint(), nowMs));
+        hangar ??= HangarState.CreateStarter();
+        var ship = new ShipEntity(_nextEntityId++, EntityKind.PlayerShip, hangar.ActiveShip, name,
+            MoveState.Stationary(position is { } at ? WorldConfig.ClampToMap(at) : RandomSpawnPoint(), nowMs),
+            LoadoutMath.Compute(hangar))
+        {
+            Hangar = hangar,
+        };
         _ships.Add(ship.Id, ship);
         _events.ShipSpawned(ship);
         return ship;
@@ -70,6 +88,25 @@ public sealed class Map
     {
         if (!_ships.Remove(ship.Id)) return;
         _events.ShipRemoved(ship);
+    }
+
+    /// <summary>
+    /// The player's hangar changed its active ship or equipment: takes over the new values. Another ship comes fully
+    /// repaired (it was waiting in the hangar); other equipment keeps the damage taken, within the new maximums.
+    /// </summary>
+    public void ApplyLoadout(ShipEntity ship, long nowMs)
+    {
+        if (ship.Hangar is not { } hangar) return;
+        var newShip = hangar.ActiveShip != ship.Type;
+        ship.Type = hangar.ActiveShip;
+        ship.Stats = LoadoutMath.Compute(hangar);
+        ship.Hull = newShip ? ship.Stats.MaxHull : Math.Min(ship.Hull, ship.Stats.MaxHull);
+        ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(ship.Shield, ship.Stats.MaxShield);
+        var moving = ship.Move.IsMovingAt(nowMs);
+        if (moving) // keep going where it was going, at the new speed
+            ship.Move = new MoveState(ship.PositionAt(nowMs), ship.Move.To, ship.Stats.Speed, nowMs);
+        _events.ShipChanged(ship);
+        if (moving) _events.ShipMoved(ship);
     }
 
     // ---- Commands ----
@@ -150,12 +187,24 @@ public sealed class Map
 
         if (nowMs < ship.NextFireMs) return;
         var stats = ship.Stats;
+        if (stats.LaserDamageMax <= 0) return; // no lasers fitted
         if (Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) > stats.LaserRange)
             return; // keeps attacking; fires once back in range
+        if (IsInSafeZone(ship, nowMs) || (target.IsPlayer && IsInSafeZone(target, nowMs)))
+            return; // the station's safe zone: keeps attacking, fires once both are out
 
         ship.NextFireMs = nowMs + stats.FireIntervalMs;
+        var multiplier = 1f;
+        if (ship.Hangar is { } hangar)
+        {
+            var before = (hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo));
+            multiplier = HangarRules.ConsumeAmmo(hangar, LoadoutMath.LaserCount(hangar));
+            if ((hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo)) != before) _events.AmmoChanged(ship);
+        }
         var hit = CombatMath.RollHit(Random, stats.HitChance);
-        var damage = hit ? CombatMath.RollDamage(Random, stats.LaserDamageMin, stats.LaserDamageMax) : 0;
+        var damage = hit
+            ? (int)MathF.Round(CombatMath.RollDamage(Random, stats.LaserDamageMin, stats.LaserDamageMax) * multiplier)
+            : 0;
         _events.ShotFired(ship, target, damage, hit);
         if (hit) Damage(target, damage, ship, nowMs);
     }

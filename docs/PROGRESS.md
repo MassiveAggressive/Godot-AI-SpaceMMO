@@ -101,3 +101,30 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - İkinci girişte kaldığı yerden devam etti. Sunucu dur dosyasıyla kapanırken son ilerlemeyi de kaydetti (40 → 70 XP).
   - 60 yük botu biletle girdi; çıkınca hepsinin kaydı yazıldı.
 - Kullanıcı denedi: sorun yok.
+
+## Faz 5: Gemi geliştirme ve ekonomi ✅ (`main`'e birleştirildi)
+- Tasarım `docs/PLAN.md` içinde ("Faz 5 tasarımı").
+- `Shared/Economy`:
+  - Kataloglar: gemiler (Çaylak, Mızrak, Kale), eşyalar (LZ lazerler, KJ kalkan jeneratörleri, MT motorlar) ve cephane (Standart, Yoğun, Plazma).
+  - Hangar durumu (`HangarState`) ve kuralları (`HangarRules`: satın alma, takma, çıkarma, yükseltme, gemi değiştirme, cephane).
+  - Geminin son değerleri (`LoadoutMath`). İstemci ve sunucu aynı kodu kullanır.
+- Protokol v6: `HangarAction` (istemciden), `Hangar`, `Ammo`, `ShipChanged` (sunucudan). `EntitySpawn` artık en yüksek gövde ve kalkanı da taşıyor.
+- Oyun sunucusu:
+  - Hangar komutlarını yalnızca üs istasyonunda kabul eder; cephane seçimi her yerde yapılır.
+  - Gemi değerleri donanımdan hesaplanır. Her atışta lazer başına bir mermi harcanır; mermi bitince standarda dönülür.
+  - İstasyon güvenli bölgedir: ateş edilmez, saldırgan NPC'ler saldırmaz.
+  - Satın almalar hemen kaydedilir ve her biri `credit_transactions`'a bir satır yazar.
+  - `--dev` ile başlatılırsa test kredisi verir. Panel sunucuyu böyle başlatır.
+- Veritabanı: `pilots.hangar` (`jsonb`) sütunu, migration `AddHangar`. Eski pilotlar ilk girişte başlangıç donanımını alır.
+- İstemci:
+  - Haritanın ortasında üs istasyonu ve güvenli bölge halkası.
+  - HUD: cephane düğmeleri (1/2/3, kalan mermiyle), "Hangar (H)" düğmesi (yalnızca istasyonda açılır), kısa bildirimler.
+  - Hangar penceresinde dört sekme: Gemiler, Donanım, Mağaza, Cephane. Debug derlemede "Test: +50.000 kredi" düğmesi de var.
+  - Diğer oyuncuların gemi tipi boyut ve renkten anlaşılıyor.
+  - `--open-hangar[=sekme]`: debug derlemede istasyondaysa pencereyi kendiliğinden açar (ekran görüntüsüyle test için).
+- Testler: 93 (hangar kuralları, donanım hesabı, cephane harcama, güvenli bölge, gemi değişimi, hangar JSON'u, yeni paketler).
+- Doğrulandı:
+  - Gerçek protokolle test kredisi, gemi alma ve geçme, eşya takma, alma ve yükseltme, cephane alma çalıştı. Kredi hareketleri veritabanında, toplamları krediyle tutuyor.
+  - Hangar penceresinin üç sekmesi ekran görüntüsünde düzgün.
+  - Otomatik pilot yoğun cephaneyle avladı: mermiler lazer başına harcandı ve kaydedildi.
+- Kullanıcı denedi: başarılı.

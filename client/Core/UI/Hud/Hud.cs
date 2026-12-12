@@ -1,27 +1,35 @@
 using Godot;
 using SpaceMMO.Client.Combat;
+using SpaceMMO.Client.Dev;
+using SpaceMMO.Client.Economy;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.World;
 using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// In-game HUD: the pilot's name and faction with a logout button; the player's hull, shield, XP and credits; the
-/// locked target with an attack button; the death notice and reward pop-ups. The buttons do what the keyboard shortcuts do, so touch screens need no keys.
+/// locked target with an attack button; ammunition buttons and the hangar button (open at the station); the death
+/// notice, reward pop-ups and short notices. The buttons do what the keyboard shortcuts (Space, Esc, H, 1-3) do, so
+/// touch screens need no keys.
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
 [GlobalClass]
 public partial class Hud : Control
 {
     private const float RewardShowSeconds = 2.5f;
+    private const float NoticeShowSeconds = 3f;
 
     [Signal] public delegate void LogoutRequestedEventHandler();
 
     [Export] public PlayerCombat Combat { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
+    [Export] public PlayerHangar Hangar { get; set; } = null!;
 
     [Export] public Control PilotPanel { get; set; } = null!;
     [Export] public Label PilotLabel { get; set; } = null!;
@@ -44,20 +52,82 @@ public partial class Hud : Control
 
     [Export] public Label DeathLabel { get; set; } = null!;
     [Export] public Label RewardLabel { get; set; } = null!;
+    [Export] public Label NoticeLabel { get; set; } = null!;
+
+    [Export] public Container AmmoBar { get; set; } = null!;
+    [Export] public Button HangarButton { get; set; } = null!;
+    [Export] public HangarWindow HangarWindow { get; set; } = null!;
 
     private float _rewardTimeLeft;
+    private float _noticeTimeLeft;
+    /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once at the station (screenshot tests).</summary>
+    private int _openHangarTab = -1;
+    private readonly System.Collections.Generic.Dictionary<AmmoType, Button> _ammoButtons = new();
 
     public override void _Ready()
     {
         AttackButton.Pressed += OnAttackPressed;
         ClearTargetButton.Pressed += OnClearTargetPressed;
         LogoutButton.Pressed += OnLogoutPressed;
+        HangarButton.Pressed += ToggleHangar;
         Combat.Rewarded += OnRewarded;
+        Hangar.Changed += UpdateAmmo;
+        Hangar.Refused += OnHangarRefused;
+        Hangar.AmmoRanOut += OnAmmoRanOut;
+        HangarWindow.Setup(Hangar);
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
+        NoticeLabel.Visible = false;
+
+        foreach (var type in AmmoCatalog.All)
+        {
+            var button = new Button
+            {
+                ToggleMode = true,
+                FocusMode = FocusModeEnum.None,
+                CustomMinimumSize = new Vector2(104, 40),
+                TooltipText = $"{AmmoCatalog.Get(type).Name} cephane (x{AmmoCatalog.Get(type).DamageMultiplier:0} hasar)",
+            };
+            button.Pressed += () => SelectAmmo(type);
+            AmmoBar.AddChild(button);
+            _ammoButtons[type] = button;
+        }
+        UpdateAmmo();
+
+        if (OS.IsDebugBuild() && (CommandLine.Has("open-hangar") || CommandLine.Value("open-hangar") is not null))
+            _openHangarTab = int.TryParse(CommandLine.Value("open-hangar"), out var tab) ? tab : 0;
     }
 
-    public override void _ExitTree() => Combat.Rewarded -= OnRewarded;
+    public override void _ExitTree()
+    {
+        Combat.Rewarded -= OnRewarded;
+        Hangar.Changed -= UpdateAmmo;
+        Hangar.Refused -= OnHangarRefused;
+        Hangar.AmmoRanOut -= OnAmmoRanOut;
+    }
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (!IsVisibleInTree() || @event is not InputEventKey { Pressed: true, Echo: false } key) return;
+        switch (key.Keycode)
+        {
+            case Key.H:
+                ToggleHangar();
+                break;
+            case Key.Key1:
+                SelectAmmo(AmmoType.Standard);
+                break;
+            case Key.Key2:
+                SelectAmmo(AmmoType.Dense);
+                break;
+            case Key.Key3:
+                SelectAmmo(AmmoType.Plasma);
+                break;
+            default:
+                return;
+        }
+        GetViewport().SetInputAsHandled();
+    }
 
     public override void _Process(double delta)
     {
@@ -66,6 +136,13 @@ public partial class Hud : Control
         UpdatePlayer(inGame);
         UpdateTarget(inGame);
         UpdateDeath(inGame);
+        UpdateStation(inGame);
+
+        if (_noticeTimeLeft > 0f)
+        {
+            _noticeTimeLeft -= (float)delta;
+            NoticeLabel.Visible = _noticeTimeLeft > 0f;
+        }
 
         if (_rewardTimeLeft > 0f)
         {
@@ -100,7 +177,7 @@ public partial class Hud : Control
             PlayerHullText.Text = "Gövde 0";
             PlayerShieldText.Text = "Kalkan 0";
         }
-        PlayerStatsLabel.Text = $"XP {Combat.Xp}    Kredi {Combat.Credits}";
+        PlayerStatsLabel.Text = $"XP {Combat.Xp:N0}    Kredi {Hangar.Credits:N0}";
     }
 
     private void UpdateTarget(bool inGame)
@@ -135,6 +212,72 @@ public partial class Hud : Control
         if (!DeathLabel.Visible) return;
         var seconds = Mathf.Max(0.0, (Combat.RespawnAtLocalMs - NetworkClient.LocalNowMs) / 1000.0);
         DeathLabel.Text = $"Gemin yok edildi\n{Mathf.CeilToInt(seconds)} sn içinde yeniden doğacaksın";
+    }
+
+    /// <summary>The hangar button works only at the station; the window closes when the ship leaves it.</summary>
+    private void UpdateStation(bool inGame)
+    {
+        var docked = IsDocked(inGame);
+        HangarButton.Disabled = !docked;
+        HangarButton.TooltipText = docked ? "Mağaza ve hangar" : "Mağaza ve hangar yalnızca üs istasyonunda açılır.";
+        AmmoBar.Visible = inGame && Hangar.State is not null;
+        HangarButton.Visible = inGame;
+        if (HangarWindow.Visible && !docked) HangarWindow.Close();
+        if (_openHangarTab >= 0 && docked)
+        {
+            HangarWindow.Open(_openHangarTab);
+            _openHangarTab = -1;
+        }
+    }
+
+    private bool IsDocked(bool inGame) =>
+        inGame && !Combat.IsDead && Hangar.State is not null && Entities.PlayerShip is { } me
+        && WorldConfig.IsAtStation(me.GamePosition);
+
+    private void ToggleHangar()
+    {
+        if (HangarWindow.Visible) HangarWindow.Close();
+        else if (IsDocked(NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)) HangarWindow.Open();
+        else ShowNotice("Mağaza ve hangar için üs istasyonuna dön.");
+    }
+
+    private void SelectAmmo(AmmoType type)
+    {
+        if (Hangar.State is not { } state) return;
+        if (!AmmoCatalog.Get(type).IsUnlimited && state.AmmoCount(type) == 0)
+        {
+            ShowNotice($"{AmmoCatalog.Get(type).Name} cephanen yok. Üs istasyonundan alabilirsin.");
+            UpdateAmmo();
+            return;
+        }
+        Hangar.SelectAmmo(type);
+    }
+
+    private void UpdateAmmo()
+    {
+        var state = Hangar.State;
+        foreach (var (type, button) in _ammoButtons)
+        {
+            var ammo = AmmoCatalog.Get(type);
+            var count = state is null ? 0 : state.AmmoCount(type);
+            button.Text = $"{ammo.Key} {ammo.Name}\n{(ammo.IsUnlimited ? "∞" : count.ToString("N0"))}";
+            button.SetPressedNoSignal(state?.SelectedAmmo == type);
+        }
+    }
+
+    private void OnHangarRefused(string message)
+    {
+        if (!HangarWindow.Visible) ShowNotice(message); // the open window shows it itself
+    }
+
+    private void OnAmmoRanOut(AmmoType type) =>
+        ShowNotice($"{AmmoCatalog.Get(type).Name} cephane bitti, standart cephaneye geçildi.");
+
+    private void ShowNotice(string text)
+    {
+        NoticeLabel.Text = text;
+        NoticeLabel.Visible = true;
+        _noticeTimeLeft = NoticeShowSeconds;
     }
 
     private void OnRewarded(RewardPacket reward)

@@ -4,7 +4,7 @@ namespace SpaceMMO.Data;
 
 /// <summary>
 /// The account's character. While the pilot is online its zone server is the only writer of the progress fields
-/// (XP, credits, position), saved every half minute and on logout.
+/// (XP, credits, position, hangar), saved every half minute, on logout and right after every purchase.
 /// </summary>
 public sealed class Pilot
 {
@@ -27,6 +27,12 @@ public sealed class Pilot
     /// <summary>Last saved position; null for a new pilot (spawns at the map's spawn point).</summary>
     public float? PositionX { get; set; }
     public float? PositionY { get; set; }
+
+    /// <summary>
+    /// Ships, items and ammunition as JSON (<c>jsonb</c>), written by the zone server from its <c>HangarState</c>;
+    /// null until the pilot first joins (it then gets the starter kit). Credits are in <see cref="Credits"/>.
+    /// </summary>
+    public string? Hangar { get; set; }
 
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

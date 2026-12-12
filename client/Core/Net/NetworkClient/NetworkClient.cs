@@ -46,6 +46,9 @@ public partial class NetworkClient : Node
     public event Action<DeathPacket>? EntityDied;
     public event Action<RewardPacket>? Rewarded;
     public event Action<CombatStatePacket>? CombatStateChanged;
+    public event Action<HangarPacket>? HangarReceived;
+    public event Action<AmmoPacket>? AmmoChanged;
+    public event Action<ShipChangedPacket>? ShipChanged;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
     public event Action? ConnectionLost;
     /// <summary>The game ended for good (kicked, ticket refused, session over); carries the reason to show.</summary>
@@ -288,6 +291,15 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.CombatState:
                 CombatStateChanged?.Invoke(CombatStatePacket.Read(reader));
+                break;
+            case PacketType.Hangar:
+                HangarReceived?.Invoke(HangarPacket.Read(reader));
+                break;
+            case PacketType.Ammo:
+                AmmoChanged?.Invoke(AmmoPacket.Read(reader));
+                break;
+            case PacketType.ShipChanged:
+                ShipChanged?.Invoke(ShipChangedPacket.Read(reader));
                 break;
             default:
                 GD.PushWarning($"Unhandled packet {type}.");

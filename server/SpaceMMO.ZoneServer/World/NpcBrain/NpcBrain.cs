@@ -5,8 +5,8 @@ namespace SpaceMMO.ZoneServer;
 /// <summary>
 /// Simple NPC behaviour, thought through twice a second:
 /// <list type="bullet">
-/// <item>No target: an aggressive NPC picks the nearest player within its aggro radius; otherwise it roams its
-/// spawn area, pausing between trips.</item>
+/// <item>No target: an aggressive NPC picks the nearest player within its aggro radius (not in the station's
+/// safe zone); otherwise it roams its spawn area, pausing between trips.</item>
 /// <item>Attacked: it fights back against the attacker (if it has no target yet).</item>
 /// <item>Target: it keeps at about 70% of its laser range and fires. It gives up when the target is far away or it
 /// strays too far from home, and flies back.</item>
@@ -56,7 +56,7 @@ public sealed class NpcBrain(NpcSpawner home)
         var targetPosition = target.PositionAt(nowMs);
         var distance = Vector2.Distance(position, targetPosition);
         var awayFromHome = Vector2.Distance(position, Home.Config.Center) - Home.Config.Radius;
-        if (distance > GiveUpDistance || awayFromHome > LeashDistance)
+        if (distance > GiveUpDistance || awayFromHome > LeashDistance || (target.IsPlayer && map.IsInSafeZone(target, nowMs)))
         {
             map.SelectTarget(npc, 0, nowMs);
             map.MoveTo(npc, Home.RandomPoint(map.Random), nowMs);
@@ -98,7 +98,7 @@ public sealed class NpcBrain(NpcSpawner home)
         var best = radius;
         foreach (var ship in map.Ships)
         {
-            if (!ship.IsPlayer || ship.IsDead) continue;
+            if (!ship.IsPlayer || ship.IsDead || map.IsInSafeZone(ship, nowMs)) continue;
             var distance = Vector2.Distance(position, ship.PositionAt(nowMs));
             if (distance > best) continue;
             best = distance;

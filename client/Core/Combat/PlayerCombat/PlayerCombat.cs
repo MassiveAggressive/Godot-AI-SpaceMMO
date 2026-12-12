@@ -8,8 +8,8 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.Combat;
 
 /// <summary>
-/// The player's side of combat: the locked target, whether we are firing, death and respawn, and the XP and
-/// credits earned. Commands are sent to the server and shown at once; the server's <see cref="CombatStatePacket"/>
+/// The player's side of combat: the locked target, whether we are firing, death and respawn, and the XP earned
+/// (credits are in the hangar). Commands are sent to the server and shown at once; the server's <see cref="CombatStatePacket"/>
 /// has the last word (it clears the target when it dies, refuses invalid ones, and so on).
 /// </summary>
 [GlobalClass]
@@ -25,7 +25,6 @@ public partial class PlayerCombat : Node
     /// <summary>Local time when the ship comes back, while <see cref="IsDead"/>.</summary>
     public double RespawnAtLocalMs { get; private set; }
     public long Xp { get; private set; }
-    public long Credits { get; private set; }
 
     public ShipView? Target => TargetId == NoTarget ? null : Entities.Find(TargetId);
 
@@ -108,15 +107,13 @@ public partial class PlayerCombat : Node
     private void OnJoined(WelcomePacket welcome)
     {
         Xp = welcome.Xp;
-        Credits = welcome.Credits;
         Changed?.Invoke();
     }
 
     private void OnRewarded(RewardPacket reward)
     {
         Xp = reward.TotalXp;
-        Credits = reward.TotalCredits;
-        GD.Print($"[Combat] +{reward.Xp} XP, +{reward.Credits} credits (total {Xp} XP, {Credits} credits)");
+        GD.Print($"[Combat] +{reward.Xp} XP, +{reward.Credits} credits (total {Xp} XP, {reward.TotalCredits} credits)");
         Rewarded?.Invoke(reward);
         Changed?.Invoke();
     }
