@@ -31,7 +31,7 @@
 - HUD: "Ping" saf ağ süresi; "Tepki" paketin iki programda da işlenmesiyle birlikte gidiş-dönüş.
 - Paneldeki "+ Bot" düğmesinin adı "+ Test Oyuncusu" oldu. Bunlar penceresiz çalışan gerçek oyun istemcileri; düşman NPC'ler (Faz 2) sunucunun içinde çalışacak, yük testi botları (Faz 3) Godot'suz hafif bir konsol uygulaması olacak.
 
-## Faz 2: Savaş ve NPC'ler 🔶 (dal `faz-2-savas`, kullanıcı denemesi bekleniyor)
+## Faz 2: Savaş ve NPC'ler ✅ (`main`'e birleştirildi)
 - Protokol v3: `SelectTarget`, `Attack` (istemciden); `Shot`, `Health`, `Death`, `Reward`, `CombatState` (sunucudan). `EntitySpawn` artık tür, gemi tipi, gövde ve kalkanı da taşıyor.
 - `Shared`: `ShipCatalog` (Starter, Drifter, Marauder değerleri), `CombatMath` (isabet, hasar aralığı, kalkanın hasarın %80'ini emmesi, son hasardan 5 sn sonra kalkan, 10 sn sonra gövde onarımı).
 - Sunucu: hedef kilitleme ve ateş (menzil, atış aralığı, isabet hep sunucuda); ölüm, ödül (XP ve kredi), oyuncunun 5 sn sonra yeniden doğması; NPC doğurucuları ve beyni (pasif Drifter vurulunca karşılık verir, saldırgan Marauder yakındaki oyuncuya saldırır, çok uzaklaşınca evine döner). Harita düzeni `MapLayout`'ta.
@@ -44,4 +44,4 @@
   - Düzeltme: gemi modeli Faz 1'den beri geriye bakıyordu, artık burnu gidiş yönünde.
 - Testler: 51 (savaş hesapları, atış aralığı, menzil, karşılık verme, öldürme, ödül, yeniden doğma, kalkan onarımı, saldırganlık, paket gidiş-dönüşleri).
 - Doğrulandı: ekransız avcı istemci art arda Drifter öldürüp ödül aldı, ikinci istemci aynı ölümleri gördü; video kaydında HUD, çubuklar, halka, lazer ve hasar sayıları görünüyor.
-- Açık: elle oynayınca savaş hissi (atış hızı, hasar, NPC zorluğu) kullanıcı tarafından denenmeli.
+- Kullanıcı denedi: sorun yok. Panel düzeltmesi: sunucu derlemesi arka planda, hata metni UTF-8, derlemeyi kilitleyen eski sunucular kapatılıyor.
