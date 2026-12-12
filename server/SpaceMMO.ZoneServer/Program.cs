@@ -1,9 +1,9 @@
 ﻿using SpaceMMO.Shared.Net;
 using SpaceMMO.ZoneServer;
 
-// Usage: SpaceMMO.ZoneServer [--port 7777] [--max-players 500] [--log-file path]
+// Usage: SpaceMMO.ZoneServer [--port 7777] [--max-players 2000] [--log-file path]
 var port = ReadIntArg(args, "--port", NetConfig.DefaultZonePort);
-var maxPlayers = ReadIntArg(args, "--max-players", 500);
+var maxPlayers = ReadIntArg(args, "--max-players", 2000);
 if (ReadArg(args, "--log-file") is { } logFile)
     Log.OpenFile(logFile);
 

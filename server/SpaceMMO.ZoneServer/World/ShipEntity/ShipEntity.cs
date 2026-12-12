@@ -49,6 +49,12 @@ public sealed class ShipEntity
     /// <summary>Hull or shield changed this tick; the map reports it once at the end of the tick.</summary>
     internal bool HealthDirty { get; set; }
 
+    /// <summary>Position when <see cref="InterestManager"/> last looked (once per tick).</summary>
+    internal Vector2 ViewPosition { get; set; }
+
+    /// <summary>Players who currently see this ship (kept by <see cref="InterestManager"/>).</summary>
+    internal HashSet<Observer> Observers { get; } = new();
+
     /// <summary>AI of an NPC; null for players.</summary>
     internal NpcBrain? Brain { get; init; }
 

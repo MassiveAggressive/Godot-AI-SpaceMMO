@@ -11,28 +11,30 @@ using SpaceMMO.Shared.Net;
 namespace SpaceMMO.Client.DevLauncher;
 
 /// <summary>
-/// Starts and stops the local zone server and extra game clients for testing.
+/// Starts and stops the local zone server, extra game clients and load-test bots for testing.
 /// <para>
 /// Process ids are kept in <c>.dev/processes.txt</c> rather than in memory: the editor reloads C# code after each
 /// build, which wipes this object, while the processes keep running. No output is read through pipes either
 /// (that needs background threads, which block the reload); the server writes its log to <c>.dev/zone.log</c>.
 /// </para>
 /// <para>
-/// Building the server runs in the background so the editor does not freeze: <see cref="StartServer"/> starts
-/// <c>dotnet build</c> (errors go to <c>.dev/build.log</c>, written as UTF-8) and <see cref="PollBuild"/>, called
-/// regularly by the panel, launches the server once the build is over. The build's pid is kept in
-/// <c>.dev/build.pending</c> for the same reload reason.
+/// Building runs in the background so the editor does not freeze: <see cref="StartServer"/> and
+/// <see cref="StartBots"/> start <c>dotnet build</c> (errors go to <c>.dev/build.log</c>, written as UTF-8) and
+/// <see cref="PollBuild"/>, called regularly by the panel, launches the program once the build is over. The build's
+/// pid and what to launch after it are kept in <c>.dev/build.pending</c> for the same reload reason.
 /// </para>
 /// </summary>
 public sealed class DevProcesses
 {
     private const string ServerKind = "server";
     private const string ClientKind = "client";
+    private const string BotsKind = "bots";
 
     public string RepoRoot { get; }
     public string ClientDir { get; }
     public string DevDir { get; }
     public string ServerLogPath { get; }
+    public string BotsLogPath { get; }
 
     private readonly string _processFile;
     private readonly string _buildPendingFile;
@@ -40,6 +42,9 @@ public sealed class DevProcesses
     private readonly string _serverProject;
     private readonly string _serverExe;
     private readonly string _serverProcessName;
+    private readonly string _botsProject;
+    private readonly string _botsExe;
+    private readonly string _botsProcessName;
     private readonly string _godotExe;
     private readonly string _godotProcessName;
 
@@ -49,6 +54,7 @@ public sealed class DevProcesses
         RepoRoot = Path.GetDirectoryName(ClientDir)!;
         DevDir = Path.Combine(RepoRoot, ".dev");
         ServerLogPath = Path.Combine(DevDir, "zone.log");
+        BotsLogPath = Path.Combine(DevDir, "bots.log");
         _processFile = Path.Combine(DevDir, "processes.txt");
         _buildPendingFile = Path.Combine(DevDir, "build.pending");
         _buildLogPath = Path.Combine(DevDir, "build.log");
@@ -58,6 +64,12 @@ public sealed class DevProcesses
         _serverProcessName = "SpaceMMO.ZoneServer";
         _serverExe = Path.Combine(serverDir, "bin", "Debug", "net10.0",
             _serverProcessName + (OperatingSystem.IsWindows() ? ".exe" : ""));
+
+        var botsDir = Path.Combine(RepoRoot, "tools", "SpaceMMO.Bots");
+        _botsProject = Path.Combine(botsDir, "SpaceMMO.Bots.csproj");
+        _botsProcessName = "SpaceMMO.Bots";
+        _botsExe = Path.Combine(botsDir, "bin", "Debug", "net10.0",
+            _botsProcessName + (OperatingSystem.IsWindows() ? ".exe" : ""));
 
         _godotExe = OS.GetExecutablePath();
         _godotProcessName = Path.GetFileNameWithoutExtension(_godotExe);
@@ -72,8 +84,10 @@ public sealed class DevProcesses
 
     public int ClientCount => Load().Count(e => e.Kind == ClientKind);
 
-    /// <summary>True while a server build started by <see cref="StartServer"/> is still running.</summary>
-    public bool IsBuilding => BuildPid() is { } pid && IsAlive(pid, "dotnet");
+    public int BotProcessCount => Load().Count(e => e.Kind == BotsKind);
+
+    /// <summary>True while a background build is still running.</summary>
+    public bool IsBuilding => ReadPending() is { } pending && IsAlive(pending.Pid, "dotnet");
 
     /// <summary>
     /// Builds the server, then starts it. With <paramref name="wait"/> false the build runs in the background and
@@ -85,53 +99,105 @@ public sealed class DevProcesses
             return OwnServerPid is { } pid
                 ? $"Sunucu zaten çalışıyor (PID {pid})."
                 : $"UDP {NetConfig.DefaultZonePort} başka bir süreç tarafından kullanılıyor; dışarıdan başlatılmış bir sunucu olabilir.";
-        if (IsBuilding) return "Sunucu zaten derleniyor...";
+        if (IsBuilding) return "Bir derleme zaten sürüyor, bitince tekrar dene.";
 
         var message = StopStrayServers();
+        return message + Build(_serverProject, ServerKind, wait,
+            "Sunucu derleniyor (editör donmaz, bitince kendiliğinden başlar)...");
+    }
 
+    /// <summary>
+    /// Builds the load-test bots, then starts <paramref name="count"/> of them in one background process that logs
+    /// to <see cref="BotsLogPath"/>. They connect to the local server.
+    /// </summary>
+    public string StartBots(int count)
+    {
+        if (!IsServerPortOpen()) return "Önce sunucuyu başlat.";
+        if (IsBuilding) return "Bir derleme zaten sürüyor, bitince tekrar dene.";
+        return Build(_botsProject, $"{BotsKind} {count}", wait: false, $"Yük botları derleniyor ({count} bot)...");
+    }
+
+    public string StopBots()
+    {
+        var entries = Load();
+        var bots = entries.Where(e => e.Kind == BotsKind).ToList();
+        foreach (var bot in bots) Kill(bot);
+        Save(entries.Except(bots));
+        return bots.Count == 0 ? "Çalışan yük botu yok." : "Yük botları kapatıldı.";
+    }
+
+    /// <summary>If a background build has just finished, starts what it was for (or reports the errors).</summary>
+    public string? PollBuild()
+    {
+        if (ReadPending() is not { } pending || IsAlive(pending.Pid, "dotnet")) return null;
+        File.Delete(_buildPendingFile);
+        return FinishBuild(pending.Then, succeeded: null);
+    }
+
+    /// <summary>Starts <c>dotnet build</c>; <paramref name="then"/> says what to launch after it.</summary>
+    private string Build(string project, string then, bool wait, string startedMessage)
+    {
         Directory.CreateDirectory(DevDir);
         File.Delete(_buildLogPath);
         var start = new ProcessStartInfo("dotnet") { UseShellExecute = false, CreateNoWindow = true };
         foreach (var arg in new[]
                  {
-                     "build", _serverProject, "-nologo", "-v", "q",
+                     "build", project, "-nologo", "-v", "q",
                      $"-flp:logfile={_buildLogPath};errorsonly;encoding=utf-8",
                  })
             start.ArgumentList.Add(arg);
 
         using var process = Process.Start(start);
-        if (process is null) return message + "dotnet bulunamadı.";
+        if (process is null) return "dotnet bulunamadı.";
 
         if (wait)
         {
             process.WaitForExit();
-            return message + FinishBuild(process.ExitCode == 0);
+            return FinishBuild(then, process.ExitCode == 0);
         }
 
-        File.WriteAllText(_buildPendingFile, process.Id.ToString());
-        return message + "Sunucu derleniyor (editör donmaz, bitince kendiliğinden başlar)...";
+        File.WriteAllText(_buildPendingFile, $"{process.Id} {then}");
+        return startedMessage;
     }
 
-    /// <summary>If a background build has just finished, starts the server (or reports the errors).</summary>
-    public string? PollBuild()
+    private (int Pid, string Then)? ReadPending()
     {
-        if (BuildPid() is not { } pid || IsAlive(pid, "dotnet")) return null;
-        File.Delete(_buildPendingFile);
-        return FinishBuild(succeeded: null);
+        if (!File.Exists(_buildPendingFile)) return null;
+        var parts = File.ReadAllText(_buildPendingFile).Trim().Split(' ', 2);
+        return parts.Length == 2 && int.TryParse(parts[0], out var pid) ? (pid, parts[1]) : null;
     }
-
-    private int? BuildPid() =>
-        File.Exists(_buildPendingFile) && int.TryParse(File.ReadAllText(_buildPendingFile).Trim(), out var pid) ? pid : null;
 
     /// <summary>
-    /// After a build: starts the server or returns the errors. Without an exit code (background build, which may
+    /// After a build: launches the program or returns the errors. Without an exit code (background build, which may
     /// have outlived a C# reload) the error log decides.
     /// </summary>
-    private string FinishBuild(bool? succeeded)
+    private string FinishBuild(string then, bool? succeeded)
     {
+        var isServer = then == ServerKind;
         var errors = File.Exists(_buildLogPath) ? File.ReadAllText(_buildLogPath).Trim() : "";
-        var ok = succeeded ?? (errors.Length == 0 && File.Exists(_serverExe));
-        return ok ? LaunchServer() : "Sunucu derlenemedi:\n" + (errors.Length > 0 ? errors : "(hata kaydı yok)");
+        var ok = succeeded ?? (errors.Length == 0 && File.Exists(isServer ? _serverExe : _botsExe));
+        if (!ok)
+            return (isServer ? "Sunucu" : "Yük botları") + " derlenemedi:\n" + (errors.Length > 0 ? errors : "(hata kaydı yok)");
+        if (isServer) return LaunchServer();
+        return int.TryParse(then.Split(' ').Last(), out var count) ? LaunchBots(count) : "Bilinmeyen derleme hedefi.";
+    }
+
+    private string LaunchBots(int count)
+    {
+        var batch = BotProcessCount + 1;
+        var start = new ProcessStartInfo(_botsExe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = Path.GetDirectoryName(_botsExe)!,
+        };
+        foreach (var arg in new[] { "--count", count.ToString(), "--prefix", $"Yuk{batch}_", "--log-file", BotsLogPath })
+            start.ArgumentList.Add(arg);
+
+        using var process = Process.Start(start);
+        if (process is null) return "Yük botları başlatılamadı.";
+        Save(Load().Append(new Entry(BotsKind, process.Id)));
+        return $"{count} yük botu başlatıldı (saniyede 50 bağlanır). Ölçümler her 10 sn'de kayda düşer.";
     }
 
     private string LaunchServer()
@@ -250,7 +316,12 @@ public sealed class DevProcesses
         File.WriteAllLines(_processFile, entries.Select(e => $"{e.Kind} {e.Pid}"));
     }
 
-    private string ExpectedName(Entry entry) => entry.Kind == ServerKind ? _serverProcessName : _godotProcessName;
+    private string ExpectedName(Entry entry) => entry.Kind switch
+    {
+        ServerKind => _serverProcessName,
+        BotsKind => _botsProcessName,
+        _ => _godotProcessName,
+    };
 
     private bool IsAlive(Entry entry) => IsAlive(entry.Pid, ExpectedName(entry));
 

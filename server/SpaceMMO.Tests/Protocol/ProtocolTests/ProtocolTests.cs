@@ -96,6 +96,35 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void Batch_carries_packets_back_to_back()
+    {
+        var move = new EntityMovePacket(7, new MoveState(new Vector2(1, 2), new Vector2(30, 40), 30f, 1234));
+        var health = new HealthPacket(7, 100, 50);
+        var despawn = new EntityDespawnPacket(9);
+
+        var batch = new NetDataWriter();
+        PacketBatch.Begin(batch);
+        PacketBatch.Append(batch, move);
+        PacketBatch.AppendWritten(batch, PacketIO.Write(new NetDataWriter(), health));
+        PacketBatch.Append(batch, despawn);
+
+        var reader = new NetDataReader(batch.CopyData());
+        Assert.True(PacketIO.TryReadType(reader, out var type));
+        Assert.Equal(PacketType.Batch, type);
+
+        Assert.True(PacketIO.TryReadType(reader, out type));
+        Assert.Equal(PacketType.EntityMove, type);
+        Assert.Equal(move, EntityMovePacket.Read(reader));
+        Assert.True(PacketIO.TryReadType(reader, out type));
+        Assert.Equal(PacketType.Health, type);
+        Assert.Equal(health, HealthPacket.Read(reader));
+        Assert.True(PacketIO.TryReadType(reader, out type));
+        Assert.Equal(PacketType.EntityDespawn, type);
+        Assert.Equal(despawn, EntityDespawnPacket.Read(reader));
+        Assert.Equal(0, reader.AvailableBytes);
+    }
+
+    [Fact]
     public void Writer_is_reset_between_packets()
     {
         var writer = new NetDataWriter();
