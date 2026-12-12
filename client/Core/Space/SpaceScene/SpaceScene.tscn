@@ -7,6 +7,10 @@
 [ext_resource type="Script" uid="uid://ddbtn5u0u8s5y" path="res://Core/Space/SpaceCamera/SpaceCamera.cs" id="5_camera"]
 [ext_resource type="Script" uid="uid://crtjxsmj4blwh" path="res://Core/Space/SpaceInput/SpaceInput.cs" id="6_input"]
 [ext_resource type="Script" uid="uid://b4b7jdso6ugdj" path="res://Core/Dev/Autopilot/Autopilot.cs" id="7_autopilot"]
+[ext_resource type="Script" uid="uid://c2k8dmn3xrikx" path="res://Core/Combat/PlayerCombat/PlayerCombat.cs" id="8_combat"]
+[ext_resource type="PackedScene" path="res://Core/Combat/LaserBolt/LaserBolt.tscn" id="9_laser"]
+[ext_resource type="PackedScene" path="res://Core/Combat/DamageNumber/DamageNumber.tscn" id="10_number"]
+[ext_resource type="PackedScene" path="res://Core/Combat/Explosion/Explosion.tscn" id="11_explosion"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -31,6 +35,9 @@ light_energy = 1.2
 [node name="Entities" type="Node3D" parent="." node_paths=PackedStringArray("Camera")]
 script = ExtResource("3_entities")
 ShipScene = ExtResource("4_ship")
+LaserScene = ExtResource("9_laser")
+DamageNumberScene = ExtResource("10_number")
+ExplosionScene = ExtResource("11_explosion")
 Camera = NodePath("../Camera")
 metadata/_custom_type_script = "uid://1negisnvammr"
 
@@ -41,13 +48,20 @@ far = 3000.0
 script = ExtResource("5_camera")
 metadata/_custom_type_script = "uid://ddbtn5u0u8s5y"
 
-[node name="Input" type="Node" parent="." node_paths=PackedStringArray("Camera", "Entities")]
+[node name="PlayerCombat" type="Node" parent="." node_paths=PackedStringArray("Entities")]
+script = ExtResource("8_combat")
+Entities = NodePath("../Entities")
+metadata/_custom_type_script = "uid://c2k8dmn3xrikx"
+
+[node name="Input" type="Node" parent="." node_paths=PackedStringArray("Camera", "Entities", "Combat")]
 script = ExtResource("6_input")
 Camera = NodePath("../Camera")
 Entities = NodePath("../Entities")
+Combat = NodePath("../PlayerCombat")
 metadata/_custom_type_script = "uid://crtjxsmj4blwh"
 
-[node name="Autopilot" type="Node" parent="." node_paths=PackedStringArray("Entities")]
+[node name="Autopilot" type="Node" parent="." node_paths=PackedStringArray("Entities", "Combat")]
 script = ExtResource("7_autopilot")
 Entities = NodePath("../Entities")
+Combat = NodePath("../PlayerCombat")
 metadata/_custom_type_script = "uid://b4b7jdso6ugdj"

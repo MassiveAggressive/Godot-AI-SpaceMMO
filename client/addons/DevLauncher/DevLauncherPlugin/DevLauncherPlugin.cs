@@ -73,10 +73,12 @@ public partial class DevLauncherPlugin : EditorPlugin
     public override bool _Build()
     {
         var autoStart = !EnsureUi() || _autoStart!.ButtonPressed;
-        if (!autoStart || DevProcesses.IsServerPortOpen()) return true;
+        if (!autoStart || DevProcesses.IsServerPortOpen() || Processes.IsBuilding) return true;
 
+        // Waits for the build: the game's own build runs right after, and two builds of the shared project at
+        // once would collide. Running the game shows a busy editor anyway.
         Append("F5: sunucu başlatılıyor...");
-        Append(Processes.StartServer());
+        Append(Processes.StartServer(wait: true));
 
         var clock = Stopwatch.StartNew();
         while (!DevProcesses.IsServerPortOpen() && clock.ElapsedMilliseconds < ServerStartTimeoutMs)
@@ -97,14 +99,14 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     // ---- Buttons ----
 
-    public void OnStartServer() => Append(Processes.StartServer());
+    public void OnStartServer() => Append(Processes.StartServer(wait: false));
 
     public void OnStopServer() => Append(Processes.StopServer());
 
     public void OnRestartServer()
     {
         Append(Processes.StopServer());
-        Append(Processes.StartServer());
+        Append(Processes.StartServer(wait: false));
     }
 
     public void OnAddBot()
@@ -206,11 +208,12 @@ public partial class DevLauncherPlugin : EditorPlugin
     {
         if (!EnsureUi()) return;
 
+        if (Processes.PollBuild() is { } buildResult) Append(buildResult);
         if (LogTail.ReadNew(Processes.ServerLogPath, ref _logOffset) is { } text) AppendRaw(text);
 
         var server = DevProcesses.IsServerPortOpen()
             ? Processes.OwnServerPid is { } pid ? $"çalışıyor (PID {pid})" : "çalışıyor (dışarıdan başlatılmış)"
-            : "kapalı";
+            : Processes.IsBuilding ? "derleniyor..." : "kapalı";
         _status!.Text = $"Sunucu: {server}   |   Ek istemciler: {Processes.ClientCount}";
     }
 

@@ -1,15 +1,17 @@
 using Godot;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
+using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// Shows one ship. Its position comes from a <see cref="MoveState"/> evaluated at the estimated server time.
-/// When the course changes, the jump between the old and the new position is spread over a few frames
-/// (<see cref="_errorOffset"/>) instead of snapping.
+/// Shows one ship: model, name, hull and shield bars, selection ring. Its position comes from a
+/// <see cref="MoveState"/> evaluated at the estimated server time. When the course changes, the jump between the
+/// old and the new position is spread over a few frames (<see cref="_errorOffset"/>) instead of snapping.
 /// <para>
 /// The player's own ship is predicted: a click starts moving it at once, and server courses that are older than
 /// the latest click are skipped until the server catches up.
@@ -23,17 +25,32 @@ public partial class ShipView : Node3D
     private const float ErrorDecayPerSecond = 8f;
     private const float TurnSharpness = 10f;
     private const float SameTargetTolerance = 0.5f;
+    /// <summary>Full width of a bar fill, in meters (matches the fill quads in the scene).</summary>
+    private const float BarWidth = 6f;
 
     private static readonly Color PlayerColor = new(0.35f, 0.8f, 1f);
-    private static readonly Color OtherColor = new(1f, 0.55f, 0.3f);
+    private static readonly Color OtherPlayerColor = new(0.55f, 1f, 0.55f);
+    private static readonly Color DrifterColor = new(0.95f, 0.8f, 0.3f);
+    private static readonly Color MarauderColor = new(1f, 0.3f, 0.25f);
+    private static readonly Color SelectedColor = new(1f, 1f, 1f, 0.85f);
+    private static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
 
     /// <summary>Turns toward the direction of travel; the ship's 3D model goes under it.</summary>
     [Export] public Node3D Model { get; set; } = null!;
     [Export] public MeshInstance3D Hull { get; set; } = null!;
     [Export] public Label3D NameLabel { get; set; } = null!;
+    [Export] public MeshInstance3D SelectionRing { get; set; } = null!;
+    [Export] public Node3D HullBarFill { get; set; } = null!;
+    [Export] public Node3D ShieldBarFill { get; set; } = null!;
 
     public int EntityId { get; private set; }
+    public EntityKind Kind { get; private set; }
+    public ShipType Type { get; private set; }
+    public ShipStats Stats { get; private set; } = ShipCatalog.Get(ShipType.Starter);
+    public string ShipName { get; private set; } = "";
     public bool IsPlayer { get; private set; }
+    public int HullPoints { get; private set; }
+    public int ShieldPoints { get; private set; }
 
     private MoveState _move;          // course being shown
     private MoveState _serverMove;    // latest course from the server
@@ -41,16 +58,24 @@ public partial class ShipView : Node3D
     private float _yaw;
     private GameVector? _predictedTarget;
     private double _predictionExpiresLocalMs;
+    private StandardMaterial3D? _ringMaterial;
 
     private static double ServerNow => NetworkClient.Instance.ServerNowMs;
 
-    public void Setup(int entityId, string shipName, bool isPlayer, MoveState move)
+    /// <summary>Where the ship is shown right now, on the game plane.</summary>
+    public GameVector GamePosition => ShownPosition(ServerNow);
+
+    public void Setup(EntitySpawnPacket spawn, bool isPlayer)
     {
-        EntityId = entityId;
+        EntityId = spawn.EntityId;
+        Kind = spawn.Kind;
+        Type = spawn.ShipType;
+        Stats = ShipCatalog.IsKnown(spawn.ShipType) ? ShipCatalog.Get(spawn.ShipType) : ShipCatalog.Get(ShipType.Starter);
+        ShipName = spawn.Name;
         IsPlayer = isPlayer;
-        Name = $"Ship{entityId}";
-        NameLabel.Text = shipName;
-        var color = isPlayer ? PlayerColor : OtherColor;
+        Name = $"Ship{spawn.EntityId}";
+
+        var color = ColorFor(spawn.ShipType, isPlayer);
         Hull.MaterialOverride = new StandardMaterial3D
         {
             AlbedoColor = color,
@@ -60,11 +85,42 @@ public partial class ShipView : Node3D
             Emission = color,
             EmissionEnergyMultiplier = 0.35f,
         };
+        var scale = ScaleFor(spawn.ShipType);
+        Model.Scale = Vector3.One * scale;
+        SelectionRing.Scale = Vector3.One * scale;
 
-        _move = _serverMove = move;
+        NameLabel.Text = spawn.Name;
+        NameLabel.Modulate = spawn.Kind == EntityKind.Npc ? new Color(1f, 0.65f, 0.55f) : new Color(0.85f, 0.92f, 1f);
+
+        _ringMaterial = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+            Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+            AlbedoColor = SelectedColor,
+        };
+        SelectionRing.MaterialOverride = _ringMaterial;
+        SelectionRing.Visible = false;
+
+        SetHealth(spawn.Hull, spawn.Shield);
+
+        _move = _serverMove = spawn.Move;
         _errorOffset = GameVector.Zero;
-        if (move.Direction != GameVector.Zero) _yaw = YawOf(move.Direction);
+        if (spawn.Move.Direction != GameVector.Zero) _yaw = YawOf(spawn.Move.Direction);
         UpdateTransform(0.0);
+    }
+
+    public void SetHealth(int hull, int shield)
+    {
+        HullPoints = hull;
+        ShieldPoints = shield;
+        SetBar(HullBarFill, Stats.MaxHull > 0 ? (float)hull / Stats.MaxHull : 0f);
+        SetBar(ShieldBarFill, Stats.MaxShield > 0 ? (float)shield / Stats.MaxShield : 0f);
+    }
+
+    public void SetSelected(bool selected, bool attacking)
+    {
+        SelectionRing.Visible = selected;
+        if (_ringMaterial is not null) _ringMaterial.AlbedoColor = attacking ? AttackingColor : SelectedColor;
     }
 
     /// <summary>A course from the server (spawn update or move).</summary>
@@ -85,7 +141,7 @@ public partial class ShipView : Node3D
     {
         var now = ServerNow;
         var clamped = WorldConfig.ClampToMap(target);
-        _move = new MoveState(ShownPosition(now), clamped, WorldConfig.DefaultShipSpeed, (long)now);
+        _move = new MoveState(ShownPosition(now), clamped, Stats.Speed, (long)now);
         _errorOffset = GameVector.Zero;
         _predictedTarget = clamped;
         _predictionExpiresLocalMs = NetworkClient.LocalNowMs + confirmWithinMs;
@@ -127,6 +183,29 @@ public partial class ShipView : Node3D
         }
         Model.Rotation = new Vector3(0f, _yaw, 0f);
     }
+
+    /// <summary>Shrinks a bar toward its left end. The camera never turns sideways, so local X is screen X.</summary>
+    private static void SetBar(Node3D fill, float fraction)
+    {
+        fraction = Mathf.Clamp(fraction, 0f, 1f);
+        fill.Visible = fraction > 0f;
+        fill.Scale = new Vector3(Mathf.Max(fraction, 0.001f), 1f, 1f);
+        fill.Position = fill.Position with { X = -(1f - fraction) * BarWidth / 2f };
+    }
+
+    private static Color ColorFor(ShipType type, bool isPlayer) => type switch
+    {
+        ShipType.Drifter => DrifterColor,
+        ShipType.Marauder => MarauderColor,
+        _ => isPlayer ? PlayerColor : OtherPlayerColor,
+    };
+
+    private static float ScaleFor(ShipType type) => type switch
+    {
+        ShipType.Drifter => 0.8f,
+        ShipType.Marauder => 1.4f,
+        _ => 1f,
+    };
 
     /// <summary>Yaw that points the model's forward (-Z) along a game-plane direction.</summary>
     private static float YawOf(GameVector direction) => Mathf.Atan2(-direction.X, -direction.Y);

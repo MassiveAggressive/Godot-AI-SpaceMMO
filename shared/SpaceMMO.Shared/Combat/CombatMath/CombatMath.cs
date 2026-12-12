@@ -1,0 +1,30 @@
+namespace SpaceMMO.Shared.Combat;
+
+/// <summary>Combat rules shared by server (which decides) and client (which displays and predicts).</summary>
+public static class CombatMath
+{
+    /// <summary>Share of each hit the shield takes while it has points left; the rest goes to the hull.</summary>
+    public const float ShieldAbsorption = 0.8f;
+
+    /// <summary>Regeneration starts this long after the last damage taken...</summary>
+    public const int ShieldRegenDelayMs = 5000;
+    public const int HullRegenDelayMs = 10_000;
+
+    /// <summary>...and restores this share of the maximum per second.</summary>
+    public const float ShieldRegenPerSecond = 0.10f;
+    public const float HullRegenPerSecond = 0.02f;
+
+    public static bool RollHit(Random random, float hitChance) => random.NextDouble() < hitChance;
+
+    public static int RollDamage(Random random, int min, int max) => random.Next(min, max + 1);
+
+    public static DamageResult Apply(int hull, int shield, int damage)
+    {
+        var toShield = Math.Min(shield, (int)MathF.Round(damage * ShieldAbsorption));
+        var toHull = Math.Min(hull, damage - toShield);
+        return new DamageResult(hull - toHull, shield - toShield, toShield, toHull);
+    }
+
+    /// <summary>Amount restored per regeneration step (one second), at least 1 so small pools still fill up.</summary>
+    public static int RegenAmount(int max, float perSecond) => Math.Max(1, (int)MathF.Round(max * perSecond));
+}

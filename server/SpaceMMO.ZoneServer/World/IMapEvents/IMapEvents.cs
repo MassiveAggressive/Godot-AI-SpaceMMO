@@ -1,0 +1,30 @@
+namespace SpaceMMO.ZoneServer;
+
+/// <summary>
+/// What happened on a map, reported by <see cref="Map"/> as it happens. The zone server turns these into packets
+/// for the clients that can see them; tests record them.
+/// </summary>
+public interface IMapEvents
+{
+    /// <summary>A ship appeared: a player joined or respawned, or an NPC spawned.</summary>
+    void ShipSpawned(ShipEntity ship);
+
+    /// <summary>A ship changed course (<see cref="ShipEntity.Move"/>).</summary>
+    void ShipMoved(ShipEntity ship);
+
+    void ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit);
+
+    /// <summary>Hull or shield changed; at most once per ship per tick.</summary>
+    void HealthChanged(ShipEntity ship);
+
+    /// <summary>A ship was destroyed. Clients remove it; there is no separate removal event.</summary>
+    void ShipDied(ShipEntity ship, ShipEntity? killer);
+
+    /// <summary>A ship left the map without dying (a player disconnected).</summary>
+    void ShipRemoved(ShipEntity ship);
+
+    /// <summary>The ship's target or attack state changed (by a command or by the server).</summary>
+    void CombatStateChanged(ShipEntity ship);
+
+    void Rewarded(ShipEntity player, int xp, int credits);
+}

@@ -36,6 +36,11 @@ public partial class NetworkClient : Node
     public event Action<EntitySpawnPacket>? EntitySpawned;
     public event Action<EntityMovePacket>? EntityMoved;
     public event Action<int>? EntityDespawned;
+    public event Action<ShotPacket>? ShotFired;
+    public event Action<HealthPacket>? HealthChanged;
+    public event Action<DeathPacket>? EntityDied;
+    public event Action<RewardPacket>? Rewarded;
+    public event Action<CombatStatePacket>? CombatStateChanged;
     public event Action? ConnectionLost;
 
     public static NetworkClient Instance { get; private set; } = null!;
@@ -185,6 +190,21 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.EntityDespawn:
                 EntityDespawned?.Invoke(EntityDespawnPacket.Read(reader).EntityId);
+                break;
+            case PacketType.Shot:
+                ShotFired?.Invoke(ShotPacket.Read(reader));
+                break;
+            case PacketType.Health:
+                HealthChanged?.Invoke(HealthPacket.Read(reader));
+                break;
+            case PacketType.Death:
+                EntityDied?.Invoke(DeathPacket.Read(reader));
+                break;
+            case PacketType.Reward:
+                Rewarded?.Invoke(RewardPacket.Read(reader));
+                break;
+            case PacketType.CombatState:
+                CombatStateChanged?.Invoke(CombatStatePacket.Read(reader));
                 break;
             default:
                 GD.PushWarning($"Unhandled packet {type}.");

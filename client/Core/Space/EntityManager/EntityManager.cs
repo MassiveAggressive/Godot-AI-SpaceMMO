@@ -1,25 +1,45 @@
 using System.Collections.Generic;
 using Godot;
+using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.Space;
 
-/// <summary>Creates, updates and removes ship views as the server reports entities.</summary>
+/// <summary>
+/// Creates, updates and removes ship views as the server reports entities, and shows combat as it happens:
+/// laser bolts, damage numbers, explosions.
+/// </summary>
 [GlobalClass]
 public partial class EntityManager : Node3D
 {
     /// <summary>How long a predicted move may wait for the server's answer, on top of the round trip.</summary>
     private const double PredictionGraceMs = 250;
+    /// <summary>A click this close to a ship on screen (in pixels at 720p) picks it.</summary>
+    private const float PickRadiusPixels = 36f;
+
+    private static readonly Color PlayerLaserColor = new(0.4f, 1f, 1f);
+    private static readonly Color OtherLaserColor = new(0.5f, 1f, 0.5f);
+    private static readonly Color NpcLaserColor = new(1f, 0.35f, 0.25f);
+    private static readonly Color DamageDealtColor = new(1f, 0.95f, 0.6f);
+    private static readonly Color DamageTakenColor = new(1f, 0.35f, 0.3f);
+    private static readonly Color MissColor = new(0.75f, 0.75f, 0.8f);
 
     [Export] public PackedScene ShipScene { get; set; } = null!;
+    [Export] public PackedScene LaserScene { get; set; } = null!;
+    [Export] public PackedScene DamageNumberScene { get; set; } = null!;
+    [Export] public PackedScene ExplosionScene { get; set; } = null!;
     [Export] public SpaceCamera Camera { get; set; } = null!;
 
     public ShipView? PlayerShip { get; private set; }
     public int Count => _ships.Count;
+    public IEnumerable<ShipView> Ships => _ships.Values;
 
     private readonly Dictionary<int, ShipView> _ships = new();
+    private int _selectedId;
+    private bool _selectedAttacking;
 
     public override void _Ready()
     {
@@ -27,6 +47,9 @@ public partial class EntityManager : Node3D
         net.EntitySpawned += OnEntitySpawned;
         net.EntityMoved += OnEntityMoved;
         net.EntityDespawned += OnEntityDespawned;
+        net.ShotFired += OnShotFired;
+        net.HealthChanged += OnHealthChanged;
+        net.EntityDied += OnEntityDied;
         net.ConnectionLost += Clear;
     }
 
@@ -36,7 +59,38 @@ public partial class EntityManager : Node3D
         net.EntitySpawned -= OnEntitySpawned;
         net.EntityMoved -= OnEntityMoved;
         net.EntityDespawned -= OnEntityDespawned;
+        net.ShotFired -= OnShotFired;
+        net.HealthChanged -= OnHealthChanged;
+        net.EntityDied -= OnEntityDied;
         net.ConnectionLost -= Clear;
+    }
+
+    public ShipView? Find(int entityId) => _ships.GetValueOrDefault(entityId);
+
+    /// <summary>The ship (other than the player's own) under a screen point, or null.</summary>
+    public ShipView? PickAt(Vector2 screenPoint)
+    {
+        var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        ShipView? best = null;
+        var bestDistance = radius;
+        foreach (var ship in _ships.Values)
+        {
+            if (ship == PlayerShip || Camera.IsPositionBehind(ship.GlobalPosition)) continue;
+            var distance = Camera.UnprojectPosition(ship.GlobalPosition).DistanceTo(screenPoint);
+            if (distance > bestDistance) continue;
+            best = ship;
+            bestDistance = distance;
+        }
+        return best;
+    }
+
+    /// <summary>Shows the ring under the locked target (red while firing).</summary>
+    public void SetSelection(int entityId, bool attacking)
+    {
+        if (_selectedId != entityId) Find(_selectedId)?.SetSelected(false, false);
+        _selectedId = entityId;
+        _selectedAttacking = attacking;
+        Find(entityId)?.SetSelected(true, attacking);
     }
 
     /// <summary>Moves the player's ship right away; the server's answer follows.</summary>
@@ -48,21 +102,24 @@ public partial class EntityManager : Node3D
         if (_ships.TryGetValue(spawn.EntityId, out var existing))
         {
             existing.SetServerMove(spawn.Move);
+            existing.SetHealth(spawn.Hull, spawn.Shield);
             return;
         }
 
         var isPlayer = spawn.EntityId == NetworkClient.Instance.PlayerEntityId;
         var ship = ShipScene.Instantiate<ShipView>();
         AddChild(ship);
-        ship.Setup(spawn.EntityId, spawn.Name, isPlayer, spawn.Move);
+        ship.Setup(spawn, isPlayer);
         _ships.Add(spawn.EntityId, ship);
+        if (spawn.EntityId == _selectedId) ship.SetSelected(true, _selectedAttacking);
 
         if (isPlayer)
         {
             PlayerShip = ship;
             Camera.Follow(ship);
         }
-        GD.Print($"[Entities] Spawn {spawn.EntityId} '{spawn.Name}'{(isPlayer ? " (you)" : "")}. Visible: {_ships.Count}.");
+        if (spawn.Kind == EntityKind.PlayerShip || NetworkClient.Instance.Verbose)
+            GD.Print($"[Entities] Spawn {spawn.EntityId} '{spawn.Name}'{(isPlayer ? " (you)" : "")}. Visible: {_ships.Count}.");
     }
 
     private void OnEntityMoved(EntityMovePacket move)
@@ -75,14 +132,57 @@ public partial class EntityManager : Node3D
 
     private void OnEntityDespawned(int entityId)
     {
-        if (!_ships.Remove(entityId, out var ship)) return;
+        if (Remove(entityId))
+            GD.Print($"[Entities] Despawn {entityId}. Visible: {_ships.Count}.");
+    }
+
+    private void OnShotFired(ShotPacket shot)
+    {
+        if (!_ships.TryGetValue(shot.AttackerId, out var attacker) || !_ships.TryGetValue(shot.TargetId, out var target))
+            return;
+
+        var color = attacker.Kind == EntityKind.Npc ? NpcLaserColor
+            : attacker.IsPlayer ? PlayerLaserColor : OtherLaserColor;
+        var text = shot.Hit ? $"-{shot.Damage}" : "Iska";
+        var textColor = !shot.Hit ? MissColor : target.IsPlayer ? DamageTakenColor : DamageDealtColor;
+
+        var bolt = LaserScene.Instantiate<LaserBolt>();
+        AddChild(bolt);
+        bolt.Launch(attacker.GlobalPosition, target, color, () =>
+        {
+            if (!IsInstanceValid(target)) return;
+            var number = DamageNumberScene.Instantiate<DamageNumber>();
+            AddChild(number);
+            number.Pop(target.GlobalPosition, text, textColor);
+        });
+    }
+
+    private void OnHealthChanged(HealthPacket health) => Find(health.EntityId)?.SetHealth(health.Hull, health.Shield);
+
+    private void OnEntityDied(DeathPacket death)
+    {
+        if (!_ships.TryGetValue(death.EntityId, out var ship)) return;
+
+        var explosion = ExplosionScene.Instantiate<Explosion>();
+        AddChild(explosion);
+        explosion.Play(ship.GlobalPosition, ship.Type == ShipType.Marauder ? 8f : ship.Type == ShipType.Drifter ? 5f : 6f);
+
+        var killer = Find(death.KillerId);
+        GD.Print($"[Entities] {ship.ShipName} ({death.EntityId}) destroyed" +
+                 (killer is null ? "." : $" by {killer.ShipName} ({killer.EntityId})."));
+        Remove(death.EntityId);
+    }
+
+    private bool Remove(int entityId)
+    {
+        if (!_ships.Remove(entityId, out var ship)) return false;
         if (ship == PlayerShip)
         {
             PlayerShip = null;
             Camera.Follow(null);
         }
         ship.QueueFree();
-        GD.Print($"[Entities] Despawn {entityId}. Visible: {_ships.Count}.");
+        return true;
     }
 
     private void Clear()
@@ -90,6 +190,7 @@ public partial class EntityManager : Node3D
         foreach (var ship in _ships.Values) ship.QueueFree();
         _ships.Clear();
         PlayerShip = null;
+        _selectedId = PlayerCombat.NoTarget;
         Camera.Follow(null);
     }
 }

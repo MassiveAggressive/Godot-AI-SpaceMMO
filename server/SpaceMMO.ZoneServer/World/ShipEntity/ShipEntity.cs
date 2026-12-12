@@ -1,16 +1,58 @@
+using System.Numerics;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.ZoneServer;
 
-/// <summary>A ship on a map. Its position is not stored: it follows from <see cref="Move"/> and the time.</summary>
-public sealed class ShipEntity(int id, EntityKind kind, string name, float speed, MoveState move)
+/// <summary>
+/// A ship on a map, player or NPC. Its position is not stored: it follows from <see cref="Move"/> and the time.
+/// Changed only by <see cref="Map"/>, which reports every change through <see cref="IMapEvents"/>.
+/// </summary>
+public sealed class ShipEntity
 {
-    public int Id { get; } = id;
-    public EntityKind Kind { get; } = kind;
-    public string Name { get; } = name;
-    public float Speed { get; set; } = speed;
-    public MoveState Move { get; set; } = move;
+    public ShipEntity(int id, EntityKind kind, ShipType type, string name, MoveState move)
+    {
+        Id = id;
+        Kind = kind;
+        Type = type;
+        Name = name;
+        Stats = ShipCatalog.Get(type);
+        Move = move;
+        Hull = Stats.MaxHull;
+        Shield = Stats.MaxShield;
+    }
 
-    public EntitySpawnPacket ToSpawnPacket() => new(Id, Kind, Name, Move);
+    public int Id { get; }
+    public EntityKind Kind { get; }
+    public ShipType Type { get; }
+    public string Name { get; }
+    public ShipStats Stats { get; }
+    public bool IsPlayer => Kind == EntityKind.PlayerShip;
+
+    public MoveState Move { get; internal set; }
+    public int Hull { get; internal set; }
+    public int Shield { get; internal set; }
+
+    /// <summary>Destroyed: an NPC is then removed, a player ship waits for <see cref="RespawnAtMs"/>.</summary>
+    public bool IsDead { get; internal set; }
+    public long RespawnAtMs { get; internal set; }
+
+    /// <summary>Locked target (0 = none) and whether the ship fires at it.</summary>
+    public int TargetId { get; internal set; }
+    public bool Attacking { get; internal set; }
+    internal long NextFireMs { get; set; }
+
+    internal long LastDamagedMs { get; set; } = long.MinValue / 2;
+    internal long NextRegenMs { get; set; }
+
+    /// <summary>Hull or shield changed this tick; the map reports it once at the end of the tick.</summary>
+    internal bool HealthDirty { get; set; }
+
+    /// <summary>AI of an NPC; null for players.</summary>
+    internal NpcBrain? Brain { get; init; }
+
+    public Vector2 PositionAt(long timeMs) => Move.PositionAt(timeMs);
+
+    public EntitySpawnPacket ToSpawnPacket() => new(Id, Kind, Type, Name, Move, Hull, Shield);
 }

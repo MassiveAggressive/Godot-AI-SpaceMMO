@@ -9,7 +9,7 @@
 - Uçtan uca doğrulandı: ekransız istemci bağlanıp `Welcome` aldı; geçersiz isimle bağlanan istemci nedeniyle birlikte atıldı.
 - Ertelendi: PostgreSQL kurulumu (Faz 4'te gerekecek), Account API ve Data projeleri (Faz 4), bot istemcisi (Faz 3).
 
-## Faz 1: Tek harita, ağ üzerinden hareket 🔶 (dal `faz-1-hareket`, kullanıcı denemesi bekleniyor)
+## Faz 1: Tek harita, ağ üzerinden hareket ✅ (`main`'e birleştirildi)
 - Protokol v2: `MoveTo`, `TimeSyncRequest`/`Response`, `EntitySpawn`/`Despawn`/`Move`; Welcome sunucu saatini de taşıyor.
 - `Shared`: `MoveState` (düz çizgide hareket; konum zamandan hesaplanır), `ClockSync` (en düşük RTT'li örneği kullanır), `WorldConfig` (harita 2000×1200 m, gemi hızı 30 m/s).
 - Sunucu: ağdan bağımsız `Map` (doğma, hareket, haritaya sınırlama); komut doğrulama (sonlu sayı, 50 ms hız sınırı); giren oyuncuya mevcut gemiler, diğerlerine yeni gemi; çıkan gemi herkesten silinir.
@@ -30,3 +30,18 @@
 - Çözüm: Sunucu paketleri geldiği anda işliyor, gönderileri hemen yolluyor; istemci de gönderilerini hemen yolluyor. Sonuç: gidiş-dönüş sabit 16,7 ms (istemcinin 60 FPS'teki bir karesi). Sunucunun boştaki işlemci kullanımı ölçülemeyecek kadar az.
 - HUD: "Ping" saf ağ süresi; "Tepki" paketin iki programda da işlenmesiyle birlikte gidiş-dönüş.
 - Paneldeki "+ Bot" düğmesinin adı "+ Test Oyuncusu" oldu. Bunlar penceresiz çalışan gerçek oyun istemcileri; düşman NPC'ler (Faz 2) sunucunun içinde çalışacak, yük testi botları (Faz 3) Godot'suz hafif bir konsol uygulaması olacak.
+
+## Faz 2: Savaş ve NPC'ler 🔶 (dal `faz-2-savas`, kullanıcı denemesi bekleniyor)
+- Protokol v3: `SelectTarget`, `Attack` (istemciden); `Shot`, `Health`, `Death`, `Reward`, `CombatState` (sunucudan). `EntitySpawn` artık tür, gemi tipi, gövde ve kalkanı da taşıyor.
+- `Shared`: `ShipCatalog` (Starter, Drifter, Marauder değerleri), `CombatMath` (isabet, hasar aralığı, kalkanın hasarın %80'ini emmesi, son hasardan 5 sn sonra kalkan, 10 sn sonra gövde onarımı).
+- Sunucu: hedef kilitleme ve ateş (menzil, atış aralığı, isabet hep sunucuda); ölüm, ödül (XP ve kredi), oyuncunun 5 sn sonra yeniden doğması; NPC doğurucuları ve beyni (pasif Drifter vurulunca karşılık verir, saldırgan Marauder yakındaki oyuncuya saldırır, çok uzaklaşınca evine döner). Harita düzeni `MapLayout`'ta.
+- İstemci:
+  - Gemiye tıklamak onu hedefler, aynı gemiye tekrar tıklamak ateş açar; Space ateşi açar/keser, Esc hedefi bırakır (ikisinin de HUD'da düğmesi var).
+  - Gemi üstünde gövde ve kalkan çubukları, hedefin altında halka (ateş ederken kırmızı); gemi tipine göre renk ve boyut.
+  - Lazer mermisi, hasar sayıları ("Iska" dahil), patlama.
+  - HUD: oyuncunun gövde, kalkan, XP ve kredisi; hedef paneli (mesafe ve "Menzil dışı" uyarısı, Saldır ve Bırak düğmeleri); ölüm bildirimi ve geri sayım; ödül yazısı.
+  - `--autopilot` artık NPC avlıyor (önce Drifter'lar).
+  - Düzeltme: gemi modeli Faz 1'den beri geriye bakıyordu, artık burnu gidiş yönünde.
+- Testler: 51 (savaş hesapları, atış aralığı, menzil, karşılık verme, öldürme, ödül, yeniden doğma, kalkan onarımı, saldırganlık, paket gidiş-dönüşleri).
+- Doğrulandı: ekransız avcı istemci art arda Drifter öldürüp ödül aldı, ikinci istemci aynı ölümleri gördü; video kaydında HUD, çubuklar, halka, lazer ve hasar sayıları görünüyor.
+- Açık: elle oynayınca savaş hissi (atış hızı, hasar, NPC zorluğu) kullanıcı tarafından denenmeli.
