@@ -136,6 +136,10 @@ namespace SpaceMMO.Data.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("faction");
 
+                    b.Property<string>("Hangar")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("hangar");
+
                     b.Property<int>("MapId")
                         .HasColumnType("integer")
                         .HasColumnName("map_id");

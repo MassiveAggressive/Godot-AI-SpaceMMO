@@ -12,6 +12,7 @@ public enum PacketType : byte
     TimeSyncRequest = 3,
     SelectTarget = 4,
     Attack = 5,
+    HangarAction = 6,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -27,4 +28,7 @@ public enum PacketType : byte
     CombatState = 110,
     /// <summary>Container of several server packets; see <see cref="PacketBatch"/>.</summary>
     Batch = 111,
+    Hangar = 112,
+    Ammo = 113,
+    ShipChanged = 114,
 }

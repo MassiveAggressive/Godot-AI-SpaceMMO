@@ -27,4 +27,10 @@ public interface IMapEvents
     void CombatStateChanged(ShipEntity ship);
 
     void Rewarded(ShipEntity player, int xp, int credits);
+
+    /// <summary>A player's ship type or maximums changed (other ship, other equipment).</summary>
+    void ShipChanged(ShipEntity ship);
+
+    /// <summary>Shots used some of a player's ammunition, or it ran out and the selection fell back to standard.</summary>
+    void AmmoChanged(ShipEntity ship);
 }

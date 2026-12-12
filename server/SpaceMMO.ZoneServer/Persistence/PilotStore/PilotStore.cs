@@ -101,7 +101,8 @@ public sealed class PilotStore : IDisposable
             var pilot = db.Pilots.AsNoTracking().FirstOrDefault(p => p.Id == pilotId);
             if (pilot is null) return PilotLoadResult.NotFound;
             var position = pilot is { PositionX: { } x, PositionY: { } y } ? new System.Numerics.Vector2(x, y) : (System.Numerics.Vector2?)null;
-            return new PilotLoadResult(new PilotRecord(pilot.Id, pilot.Name, pilot.Faction, pilot.Xp, pilot.Credits, position), false);
+            var hangar = HangarJson.Read(pilot.Hangar, pilot.Credits);
+            return new PilotLoadResult(new PilotRecord(pilot.Id, pilot.Name, pilot.Faction, pilot.Xp, position, hangar), false);
         }
         catch (Exception e)
         {
@@ -124,14 +125,15 @@ public sealed class PilotStore : IDisposable
                     .SetProperty(p => p.Credits, s.Credits)
                     .SetProperty(p => p.PositionX, s.Position.X)
                     .SetProperty(p => p.PositionY, s.Position.Y)
+                    .SetProperty(p => p.Hangar, s.Hangar)
                     .SetProperty(p => p.UpdatedAt, now));
-                if (s.CreditsEarned != 0)
+                foreach (var entry in s.Ledger)
                     db.CreditTransactions.Add(new CreditTransaction
                     {
                         PilotId = s.PilotId,
-                        Kind = CreditTransactionKinds.NpcRewards,
-                        Credits = s.CreditsEarned,
-                        Reference = $"{s.Kills} kills",
+                        Kind = entry.Kind,
+                        Credits = entry.Credits,
+                        Reference = entry.Reference,
                         CreatedAt = now,
                     });
             }

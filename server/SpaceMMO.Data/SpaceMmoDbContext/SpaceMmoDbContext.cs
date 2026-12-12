@@ -35,6 +35,7 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
             pilot.HasIndex(p => p.NameNormalized).IsUnique();
             pilot.HasIndex(p => p.AccountId).IsUnique();
             pilot.Property(p => p.Faction).HasConversion<short>();
+            pilot.Property(p => p.Hangar).HasColumnType("jsonb");
         });
 
         model.Entity<CreditTransaction>(transaction =>

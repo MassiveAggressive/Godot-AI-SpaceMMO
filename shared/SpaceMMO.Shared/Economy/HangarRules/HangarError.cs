@@ -1,0 +1,25 @@
+namespace SpaceMMO.Shared.Economy;
+
+/// <summary>Why a hangar action was refused. Values are part of the protocol.</summary>
+public enum HangarError : byte
+{
+    None = 0,
+    NotEnoughCredits = 1,
+    UnknownShip = 2,
+    UnknownItem = 3,
+    UnknownAmmo = 4,
+    AlreadyOwned = 5,
+    NotOwned = 6,
+    NoFreeSlot = 7,
+    AlreadyEquipped = 8,
+    NotEquipped = 9,
+    MaxLevel = 10,
+    InventoryFull = 11,
+    InvalidCount = 12,
+    /// <summary>Shop and hangar work only at the station.</summary>
+    NotDocked = 13,
+    /// <summary>A development command on a server not started for development.</summary>
+    NotAllowed = 14,
+    /// <summary>Not while the ship is destroyed.</summary>
+    ShipDestroyed = 15,
+}

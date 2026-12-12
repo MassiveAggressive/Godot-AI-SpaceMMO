@@ -3,6 +3,8 @@ using System.Numerics;
 using LiteNetLib;
 using LiteNetLib.Utils;
 using SpaceMMO.Data;
+using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
@@ -27,6 +29,10 @@ namespace SpaceMMO.ZoneServer;
 /// saved by the <see cref="PilotStore"/> on its own thread; progress is saved every half minute, on logout and on
 /// shutdown. While a pilot is online this server is the only one writing its progress.
 /// </para>
+/// <para>
+/// The shop and hangar are commands to this server too (<see cref="HangarActionPacket"/>), checked by the shared
+/// <see cref="HangarRules"/> and allowed only at the station. A purchase is saved right away, with a ledger line.
+/// </para>
 /// </summary>
 public sealed class ZoneServer : IMapEvents, IInterestEvents
 {
@@ -39,8 +45,15 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     /// <summary>Progress is saved this often (each player on its own schedule) besides logout.</summary>
     private const long SaveIntervalMs = 30_000;
 
+    /// <summary>Hangar actions closer together than this are ignored (each one is saved).</summary>
+    private const long MinHangarActionIntervalMs = 100;
+
+    /// <summary>Most credits one development grant gives.</summary>
+    private const int MaxDevGrant = 1_000_000;
+
     private readonly int _port;
     private readonly int _maxPlayers;
+    private readonly bool _devMode;
     private readonly NetManager _net;
     private readonly NetDataWriter _writer = new();
     private readonly Dictionary<int, Session> _sessions = new();          // by peer id
@@ -61,11 +74,13 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     /// <summary>Server time in milliseconds since start. This is the clock clients synchronize to.</summary>
     private long NowMs => _clock.ElapsedMilliseconds;
 
-    public ZoneServer(int port, int maxPlayers)
+    /// <param name="devMode">Development server: accepts <see cref="HangarActionType.DevGrantCredits"/>.</param>
+    public ZoneServer(int port, int maxPlayers, bool devMode = false)
     {
         _port = port;
         _maxPlayers = maxPlayers;
-        _map = new Map(this, spawners: MapLayout.DefaultSpawners);
+        _devMode = devMode;
+        _map = new Map(this, spawners: MapLayout.DefaultSpawners) { StationSafeZone = true };
         _interest = new InterestManager(this, _map.Find);
         _tokens = new GameTokens(ServerConfig.SigningKey());
         _store = new PilotStore(ServerConfig.ConnectionString());
@@ -84,7 +99,8 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     {
         if (!_net.Start(_port))
             throw new InvalidOperationException($"Could not open UDP port {_port}.");
-        Log.Info($"Zone server listening on UDP {_port}, {NetConfig.TickRate} Hz, max {_maxPlayers} players.");
+        Log.Info($"Zone server listening on UDP {_port}, {NetConfig.TickRate} Hz, max {_maxPlayers} players" +
+                 (_devMode ? ", development mode." : "."));
 
         using var timerResolution = new TimerResolution();
         var tickLength = TimeSpan.FromSeconds(1.0 / NetConfig.TickRate);
@@ -222,6 +238,9 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
                 case PacketType.Attack:
                     _map.SetAttacking(session.Ship!, AttackPacket.Read(reader).Enabled, NowMs);
                     break;
+                case PacketType.HangarAction:
+                    HandleHangarAction(session, HangarActionPacket.Read(reader));
+                    break;
                 default:
                     Kick(session, ErrorCode.BadPacket, $"Beklenmeyen paket: {type}.");
                     break;
@@ -296,18 +315,20 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
 
         // Spawning announces the ship to the players around it; this session gets its own view after Welcome,
         // which must come first (all reliable-ordered).
-        var ship = _map.SpawnPlayerShip(pilot.Name, now, position);
+        var ship = _map.SpawnPlayerShip(pilot.Name, now, position, pilot.Hangar);
         session.PlayerName = pilot.Name;
         session.Faction = pilot.Faction;
         session.Ship = ship;
         session.Xp = session.SavedXp = pilot.Xp;
-        session.Credits = session.SavedCredits = pilot.Credits;
+        session.Hangar = pilot.Hangar;
+        session.SavedCredits = pilot.Hangar.Credits;
         session.SavedPosition = ship.PositionAt(now);
         session.NextSaveMs = now + SaveIntervalMs;
         _sessionsByShip[ship.Id] = session;
 
         Send(session, new WelcomePacket(ship.Id, NetConfig.TickRate, now, pilot.Name, pilot.Faction, session.Xp,
             session.Credits));
+        Send(session, new HangarPacket(HangarError.None, session.Hangar));
         _interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
         Flush(session);
 
@@ -341,16 +362,81 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         if (session.Ship is not { } ship || session.PilotId == 0) return;
         var position = ship.PositionAt(now);
         if (onlyIfChanged && session.Xp == session.SavedXp && session.Credits == session.SavedCredits
+            && !session.HangarDirty && session.UnsavedLedger.Count == 0
             && Vector2.Distance(position, session.SavedPosition) < 1f)
             return;
 
+        var ledger = new List<CreditEntry>(session.UnsavedLedger);
+        if (session.UnsavedCredits != 0)
+            ledger.Add(new CreditEntry(CreditTransactionKinds.NpcRewards, session.UnsavedCredits,
+                $"{session.UnsavedKills} kills"));
         _store.Save(new PilotSnapshot(session.PilotId, session.Xp, session.Credits, position,
-            session.UnsavedCredits, session.UnsavedKills));
+            HangarJson.Write(session.Hangar), ledger));
         session.SavedXp = session.Xp;
         session.SavedCredits = session.Credits;
         session.SavedPosition = position;
         session.UnsavedCredits = 0;
         session.UnsavedKills = 0;
+        session.UnsavedLedger.Clear();
+        session.HangarDirty = false;
+    }
+
+    // ---- Hangar ----
+
+    /// <summary>
+    /// A shop, hangar or ammunition command. Everything but choosing ammunition needs the ship at the station.
+    /// The client always gets the resulting hangar back, with the error if the action was refused.
+    /// </summary>
+    private void HandleHangarAction(Session session, HangarActionPacket action)
+    {
+        var now = NowMs;
+        if (now - session.LastHangarActionMs < MinHangarActionIntervalMs) return; // too frequent: drop
+        session.LastHangarActionMs = now;
+
+        var ship = session.Ship!;
+        var hangar = session.Hangar;
+        HangarResult result;
+        if (action.Action == HangarActionType.SelectAmmo)
+            result = HangarRules.SelectAmmo(hangar, (AmmoType)action.Arg);
+        else if (action.Action == HangarActionType.DevGrantCredits)
+            result = DevGrant(session, action.Arg);
+        else if (ship.IsDead)
+            result = HangarError.ShipDestroyed;
+        else if (!WorldConfig.IsAtStation(ship.PositionAt(now)))
+            result = HangarError.NotDocked;
+        else
+            result = action.Action switch
+            {
+                HangarActionType.BuyShip => HangarRules.BuyShip(hangar, (ShipType)action.Arg),
+                HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
+                HangarActionType.BuyItem => HangarRules.BuyItem(hangar, (ItemType)action.Arg),
+                HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg),
+                HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg),
+                HangarActionType.Upgrade => HangarRules.Upgrade(hangar, action.Arg),
+                HangarActionType.BuyAmmo => HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count),
+                _ => HangarError.UnknownItem,
+            };
+
+        if (result.Ok)
+        {
+            session.HangarDirty = true;
+            if (result.CreditsSpent != 0)
+                session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.Purchase, -result.CreditsSpent,
+                    result.Reference));
+            if (result.LoadoutChanged) _map.ApplyLoadout(ship, now);
+            if (action.Action != HangarActionType.SelectAmmo) Save(session, now); // purchases are kept at once
+        }
+        Send(session, new HangarPacket(result.Error, hangar));
+    }
+
+    private HangarResult DevGrant(Session session, int credits)
+    {
+        if (!_devMode) return HangarError.NotAllowed;
+        if (credits < 1 || credits > MaxDevGrant) return HangarError.InvalidCount;
+        session.Hangar.Credits += credits;
+        session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.DevGrant, credits, "dev"));
+        Log.Info($"Development grant: '{session.PlayerName}' +{credits} credits.");
+        return HangarError.None;
     }
 
     private void HandleMoveTo(Session session, MoveToPacket move)
@@ -412,10 +498,23 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     {
         if (!_sessionsByShip.TryGetValue(player.Id, out var owner)) return;
         owner.Xp += xp;
-        owner.Credits += credits;
+        owner.Hangar.Credits += credits;
         owner.UnsavedCredits += credits;
         owner.UnsavedKills++;
         Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits));
+    }
+
+    void IMapEvents.ShipChanged(ShipEntity ship) =>
+        SendToObservers(ship, new ShipChangedPacket(ship.Id, ship.Type, ship.Stats.MaxHull, ship.Stats.MaxShield,
+            ship.Hull, ship.Shield));
+
+    void IMapEvents.AmmoChanged(ShipEntity ship)
+    {
+        if (!_sessionsByShip.TryGetValue(ship.Id, out var owner)) return;
+        owner.HangarDirty = true;
+        var hangar = owner.Hangar;
+        Enqueue(owner, PacketIO.Write(_writer,
+            new AmmoPacket(hangar.SelectedAmmo, hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo))));
     }
 
     // ---- Visibility -> packets ----

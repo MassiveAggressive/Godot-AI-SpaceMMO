@@ -1,8 +1,12 @@
 namespace SpaceMMO.Shared.Gameplay;
 
 /// <summary>
-/// Base values of a ship type. Distances in meters, speed in m/s, times in milliseconds.
-/// NPC-only values (aggression, rewards) are zero for player ships. Upgrades (Phase 5) will build on these.
+/// Values of a ship. Distances in meters, speed in m/s, times in milliseconds.
+/// <para>
+/// For player ships the catalog holds the bare hull (no laser damage, no shield) with its slots and price;
+/// <see cref="Economy.LoadoutMath"/> adds what is equipped. NPC-only values (aggression, rewards) are zero for
+/// player ships.
+/// </para>
 /// </summary>
 public sealed record ShipStats(
     string Name,
@@ -17,4 +21,7 @@ public sealed record ShipStats(
     bool Aggressive = false,
     float AggroRadius = 0f,
     int XpReward = 0,
-    int CreditReward = 0);
+    int CreditReward = 0,
+    int LaserSlots = 0,
+    int GeneratorSlots = 0,
+    long Price = 0);

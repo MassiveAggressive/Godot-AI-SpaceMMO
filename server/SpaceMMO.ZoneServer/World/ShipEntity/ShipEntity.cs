@@ -1,4 +1,5 @@
 using System.Numerics;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
@@ -11,13 +12,13 @@ namespace SpaceMMO.ZoneServer;
 /// </summary>
 public sealed class ShipEntity
 {
-    public ShipEntity(int id, EntityKind kind, ShipType type, string name, MoveState move)
+    public ShipEntity(int id, EntityKind kind, ShipType type, string name, MoveState move, ShipStats? stats = null)
     {
         Id = id;
         Kind = kind;
         Type = type;
         Name = name;
-        Stats = ShipCatalog.Get(type);
+        Stats = stats ?? ShipCatalog.Get(type);
         Move = move;
         Hull = Stats.MaxHull;
         Shield = Stats.MaxShield;
@@ -25,9 +26,13 @@ public sealed class ShipEntity
 
     public int Id { get; }
     public EntityKind Kind { get; }
-    public ShipType Type { get; }
+    public ShipType Type { get; internal set; }
     public string Name { get; }
-    public ShipStats Stats { get; }
+    /// <summary>For players, the catalog values plus equipment (<see cref="LoadoutMath"/>).</summary>
+    public ShipStats Stats { get; internal set; }
+
+    /// <summary>The pilot's hangar (equipment and ammunition); null for NPCs.</summary>
+    public HangarState? Hangar { get; init; }
     public bool IsPlayer => Kind == EntityKind.PlayerShip;
 
     public MoveState Move { get; internal set; }
@@ -60,5 +65,6 @@ public sealed class ShipEntity
 
     public Vector2 PositionAt(long timeMs) => Move.PositionAt(timeMs);
 
-    public EntitySpawnPacket ToSpawnPacket() => new(Id, Kind, Type, Name, Move, Hull, Shield);
+    public EntitySpawnPacket ToSpawnPacket() =>
+        new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield);
 }
