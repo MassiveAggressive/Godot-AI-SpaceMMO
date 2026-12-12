@@ -1,5 +1,6 @@
 using System.Numerics;
 using LiteNetLib.Utils;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
 
@@ -59,7 +60,7 @@ public class ProtocolTests
     {
         var move = new MoveState(new Vector2(1, 2), new Vector2(300, 400), 30f, 4_000_000_000L);
 
-        var spawn = new EntitySpawnPacket(7, EntityKind.PlayerShip, "Pilot_7", move);
+        var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Marauder, "Marauder", move, 1500, 300);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
         var moved = new EntityMovePacket(7, move);
@@ -67,6 +68,31 @@ public class ProtocolTests
 
         var despawn = new EntityDespawnPacket(7);
         Assert.Equal(despawn, EntityDespawnPacket.Read(RoundTrip(despawn, PacketType.EntityDespawn)));
+    }
+
+    [Fact]
+    public void Combat_packets_round_trip()
+    {
+        var select = new SelectTargetPacket(12);
+        Assert.Equal(select, SelectTargetPacket.Read(RoundTrip(select, PacketType.SelectTarget)));
+
+        var attack = new AttackPacket(true);
+        Assert.Equal(attack, AttackPacket.Read(RoundTrip(attack, PacketType.Attack)));
+
+        var shot = new ShotPacket(3, 12, 117, true);
+        Assert.Equal(shot, ShotPacket.Read(RoundTrip(shot, PacketType.Shot)));
+
+        var health = new HealthPacket(12, 450, 0);
+        Assert.Equal(health, HealthPacket.Read(RoundTrip(health, PacketType.Health)));
+
+        var death = new DeathPacket(12, 3);
+        Assert.Equal(death, DeathPacket.Read(RoundTrip(death, PacketType.Death)));
+
+        var reward = new RewardPacket(50, 220, 10_000_000_000L, 20_000_000_000L);
+        Assert.Equal(reward, RewardPacket.Read(RoundTrip(reward, PacketType.Reward)));
+
+        var state = new CombatStatePacket(12, false);
+        Assert.Equal(state, CombatStatePacket.Read(RoundTrip(state, PacketType.CombatState)));
     }
 
     [Fact]

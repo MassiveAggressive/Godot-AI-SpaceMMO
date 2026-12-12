@@ -15,4 +15,8 @@ public sealed class Session(NetPeer peer)
 
     /// <summary>Server time of the last accepted move command, for rate limiting.</summary>
     public long LastMoveCommandMs { get; set; } = long.MinValue / 2; // "long ago", without overflow in now - last
+
+    /// <summary>Progress of this session only; saved to the database from Phase 4 on.</summary>
+    public long Xp { get; set; }
+    public long Credits { get; set; }
 }

@@ -4,4 +4,5 @@ namespace SpaceMMO.Shared.Protocol;
 public enum EntityKind : byte
 {
     PlayerShip = 1,
+    Npc = 2,
 }

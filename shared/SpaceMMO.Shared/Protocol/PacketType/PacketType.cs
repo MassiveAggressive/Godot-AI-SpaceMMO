@@ -10,6 +10,8 @@ public enum PacketType : byte
     Hello = 1,
     MoveTo = 2,
     TimeSyncRequest = 3,
+    SelectTarget = 4,
+    Attack = 5,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -18,4 +20,9 @@ public enum PacketType : byte
     EntitySpawn = 103,
     EntityDespawn = 104,
     EntityMove = 105,
+    Shot = 106,
+    Health = 107,
+    Death = 108,
+    Reward = 109,
+    CombatState = 110,
 }

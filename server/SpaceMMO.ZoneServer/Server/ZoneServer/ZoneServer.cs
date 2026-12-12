@@ -12,8 +12,12 @@ namespace SpaceMMO.ZoneServer;
 /// Real-time server for the map it hosts. Everything (network events and simulation) runs on the thread
 /// that calls <see cref="Run"/>, so game code needs no locks. Packets are handled as soon as they arrive
 /// (the loop wakes about every millisecond); the simulation steps at the fixed tick rate.
+/// <para>
+/// Commands go to the <see cref="Map"/>; what changes comes back through <see cref="IMapEvents"/> and is sent to
+/// the clients that can see it.
+/// </para>
 /// </summary>
-public sealed class ZoneServer
+public sealed class ZoneServer : IMapEvents
 {
     /// <summary>Move commands closer together than this are ignored (a held mouse button sends ~10 per second).</summary>
     private const long MinMoveCommandIntervalMs = 50;
@@ -22,8 +26,9 @@ public sealed class ZoneServer
     private readonly int _maxPlayers;
     private readonly NetManager _net;
     private readonly NetDataWriter _writer = new();
-    private readonly Dictionary<int, Session> _sessions = new();
-    private readonly Map _map = new();
+    private readonly Dictionary<int, Session> _sessions = new();          // by peer id
+    private readonly Dictionary<int, Session> _sessionsByShip = new();    // by entity id of the player's ship
+    private readonly Map _map;
     private readonly Stopwatch _clock = new();
     private bool _pendingSend;
 
@@ -36,6 +41,7 @@ public sealed class ZoneServer
     {
         _port = port;
         _maxPlayers = maxPlayers;
+        _map = new Map(this, spawners: MapLayout.DefaultSpawners);
 
         var listener = new EventBasedNetListener();
         listener.ConnectionRequestEvent += OnConnectionRequest;
@@ -66,7 +72,7 @@ public sealed class ZoneServer
 
             if (_clock.Elapsed >= nextTick)
             {
-                Simulate();
+                _map.Update(NowMs);
                 Tick++;
                 nextTick += tickLength;
                 if (_clock.Elapsed - nextTick > tickLength * 5)
@@ -88,12 +94,6 @@ public sealed class ZoneServer
 
         _net.Stop();
         Log.Info("Zone server stopped.");
-    }
-
-    private void Simulate()
-    {
-        // Movement needs no per-tick work: positions follow from each ship's MoveState.
-        // Phase 2: combat and NPCs.
     }
 
     // ---- Connection events ----
@@ -121,11 +121,11 @@ public sealed class ZoneServer
 
         if (session.Ship is { } ship)
         {
-            _map.Remove(ship.Id);
-            SendToObservers(ship, new EntityDespawnPacket(ship.Id));
+            _sessionsByShip.Remove(ship.Id);
+            _map.RemovePlayerShip(ship);
         }
         Log.Info($"Peer {peer.Id} ({session.PlayerName ?? "not accepted"}) disconnected: {info.Reason}. " +
-                 $"Online: {AcceptedCount()}.");
+                 $"Online: {_sessionsByShip.Count}.");
     }
 
     private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -159,6 +159,12 @@ public sealed class ZoneServer
                     break;
                 case PacketType.MoveTo:
                     HandleMoveTo(session, MoveToPacket.Read(reader));
+                    break;
+                case PacketType.SelectTarget:
+                    _map.SelectTarget(session.Ship!, SelectTargetPacket.Read(reader).TargetId, NowMs);
+                    break;
+                case PacketType.Attack:
+                    _map.SetAttacking(session.Ship!, AttackPacket.Read(reader).Enabled, NowMs);
                     break;
                 default:
                     Kick(session, ErrorCode.BadPacket, $"Unexpected packet {type}.");
@@ -195,17 +201,18 @@ public sealed class ZoneServer
             return;
         }
 
+        // Spawning announces the ship to the players already here; this session is not accepted yet, so it gets
+        // nothing until its Welcome, which must come first (all reliable-ordered).
         var ship = _map.SpawnPlayerShip(name, NowMs);
         session.PlayerName = name;
         session.Ship = ship;
+        _sessionsByShip[ship.Id] = session;
 
-        // Order matters: the client must know its own entity id before the spawns arrive (all reliable-ordered).
         Send(session, new WelcomePacket(ship.Id, NetConfig.TickRate, NowMs, $"Welcome, {name}!"));
-        foreach (var other in _map.Ships)
+        foreach (var other in _map.AliveShips)
             Send(session, other.ToSpawnPacket());
-        SendToObservers(ship, ship.ToSpawnPacket(), except: session);
 
-        Log.Info($"Peer {session.Peer.Id} accepted as '{name}' (entity {ship.Id}). Online: {AcceptedCount()}.");
+        Log.Info($"Peer {session.Peer.Id} accepted as '{name}' (entity {ship.Id}). Online: {_sessionsByShip.Count}.");
     }
 
     private void HandleMoveTo(Session session, MoveToPacket move)
@@ -221,9 +228,42 @@ public sealed class ZoneServer
             return; // too frequent: drop silently, the next one will get through
         session.LastMoveCommandMs = now;
 
-        var ship = session.Ship!;
-        var state = _map.MoveTo(ship, new Vector2(move.X, move.Y), now);
-        SendToObservers(ship, new EntityMovePacket(ship.Id, state));
+        _map.MoveTo(session.Ship!, new Vector2(move.X, move.Y), now);
+    }
+
+    // ---- Map events -> packets ----
+
+    void IMapEvents.ShipSpawned(ShipEntity ship) => SendToObservers(ship, ship.ToSpawnPacket());
+
+    void IMapEvents.ShipMoved(ShipEntity ship) => SendToObservers(ship, new EntityMovePacket(ship.Id, ship.Move));
+
+    void IMapEvents.ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit) =>
+        SendToObservers(attacker, new ShotPacket(attacker.Id, target.Id, damage, hit), DeliveryMethod.Unreliable);
+
+    void IMapEvents.HealthChanged(ShipEntity ship) =>
+        SendToObservers(ship, new HealthPacket(ship.Id, ship.Hull, ship.Shield));
+
+    void IMapEvents.ShipDied(ShipEntity ship, ShipEntity? killer)
+    {
+        SendToObservers(ship, new DeathPacket(ship.Id, killer?.Id ?? 0));
+        if (ship.IsPlayer)
+            Log.Info($"'{ship.Name}' was destroyed by '{killer?.Name ?? "?"}'.");
+    }
+
+    void IMapEvents.ShipRemoved(ShipEntity ship) => SendToObservers(ship, new EntityDespawnPacket(ship.Id));
+
+    void IMapEvents.CombatStateChanged(ShipEntity ship)
+    {
+        if (_sessionsByShip.TryGetValue(ship.Id, out var owner))
+            Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking));
+    }
+
+    void IMapEvents.Rewarded(ShipEntity player, int xp, int credits)
+    {
+        if (!_sessionsByShip.TryGetValue(player.Id, out var owner)) return;
+        owner.Xp += xp;
+        owner.Credits += credits;
+        Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits));
     }
 
     // ---- Sending ----
@@ -237,18 +277,16 @@ public sealed class ZoneServer
 
     /// <summary>
     /// Sends a packet about <paramref name="subject"/> to every client that can see it. For now that is everyone
-    /// on the map; Phase 3 narrows it to the area of interest.
+    /// on the map; Phase 3 narrows it to the area of interest. Every packet about a ship goes through here.
     /// </summary>
-    private void SendToObservers<T>(ShipEntity subject, in T packet, Session? except = null) where T : IPacket
+    private void SendToObservers<T>(ShipEntity subject, in T packet,
+        DeliveryMethod method = DeliveryMethod.ReliableOrdered) where T : IPacket
     {
         PacketIO.Write(_writer, packet);
-        foreach (var session in _sessions.Values)
-            if (session.IsAccepted && session != except)
-                session.Peer.Send(_writer, DeliveryMethod.ReliableOrdered);
+        foreach (var session in _sessionsByShip.Values)
+            session.Peer.Send(_writer, method);
         _pendingSend = true;
     }
-
-    private int AcceptedCount() => _sessions.Values.Count(s => s.IsAccepted);
 
     /// <summary>
     /// Disconnects the client. The <see cref="ErrorPacket"/> rides inside the disconnect packet itself

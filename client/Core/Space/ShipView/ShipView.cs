@@ -1,5 +1,6 @@
 using Godot;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.World;
 using GameVector = System.Numerics.Vector2;
@@ -85,7 +86,7 @@ public partial class ShipView : Node3D
     {
         var now = ServerNow;
         var clamped = WorldConfig.ClampToMap(target);
-        _move = new MoveState(ShownPosition(now), clamped, WorldConfig.DefaultShipSpeed, (long)now);
+        _move = new MoveState(ShownPosition(now), clamped, ShipCatalog.Get(ShipType.Starter).Speed, (long)now);
         _errorOffset = GameVector.Zero;
         _predictedTarget = clamped;
         _predictionExpiresLocalMs = NetworkClient.LocalNowMs + confirmWithinMs;
