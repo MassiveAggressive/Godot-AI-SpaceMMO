@@ -88,6 +88,8 @@ public partial class ShipView : Node3D
     /// </summary>
     public bool Steering { get; set; }
     public int HullPoints { get; private set; }
+    /// <summary>Rough radius of the ship's body in metres, for picking it with the pointer.</summary>
+    public float Radius => 4.5f * ScaleFor(Type);
     public int ShieldPoints { get; private set; }
 
     private MoveState _move;          // course being shown

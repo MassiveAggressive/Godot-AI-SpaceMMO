@@ -31,6 +31,8 @@ public partial class PlayerCombat : Node
     /// <summary>Target, attack, death or totals changed.</summary>
     public event Action? Changed;
     public event Action<RewardPacket>? Rewarded;
+    /// <summary>The player opened fire on <see cref="Target"/> (click, key or button).</summary>
+    public event Action<ShipView>? AttackStarted;
 
     public override void _Ready()
     {
@@ -70,6 +72,7 @@ public partial class PlayerCombat : Node
         if (attacking && Target is null) return;
         NetworkClient.Instance.Send(new AttackPacket(attacking));
         Apply(TargetId, attacking);
+        if (attacking && Target is { } target) AttackStarted?.Invoke(target);
     }
 
     public void ToggleAttack() => SetAttack(!Attacking);

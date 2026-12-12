@@ -9,7 +9,7 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// Turns pointer input in the space view into commands: press (or hold) on empty space to fly, click a ship to
-/// lock onto it and click it again to open fire, wheel to zoom. Keys: Space toggles firing, Escape drops the
+/// lock onto it and click it again to open fire (flying into laser range if it is out of it), wheel to zoom. Keys: Space toggles firing, Escape drops the
 /// target (both also have HUD buttons).
 /// <para>
 /// While the button is held, the player's ship is steered toward the pointer every frame (a smooth curve), but the
@@ -36,6 +36,10 @@ public partial class SpaceInput : Node
     /// <summary>A held pointer this close to the ship gives no direction: the ship keeps its course.</summary>
     private const float HoldDeadZone = 1.5f;
     private const float ZoomStep = 1.15f;
+    /// <summary>Opening fire on a ship out of laser range flies the ship to this share of the range from it.</summary>
+    private const float ApproachToRangeShare = 0.7f;
+    /// <summary>...unless it is already within this share of the range.</summary>
+    private const float ApproachAboveRangeShare = 0.95f;
 
     [Export] public SpaceCamera Camera { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
@@ -46,6 +50,23 @@ public partial class SpaceInput : Node
     private double _lastSendLocalMs;
     private GameVector _lastSentTarget;
     private GameVector? _steerTarget; // latest target the ship was steered to while held
+
+    public override void _Ready() => Combat.AttackStarted += ApproachIfOutOfRange;
+
+    public override void _ExitTree() => Combat.AttackStarted -= ApproachIfOutOfRange;
+
+    /// <summary>Opening fire on a ship that is out of laser range: fly into range of it.</summary>
+    private void ApproachIfOutOfRange(ShipView target)
+    {
+        if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is not { } me)
+            return;
+        var range = me.Stats.LaserRange;
+        var offset = target.GamePosition - me.GamePosition;
+        var distance = offset.Length();
+        if (distance <= range * ApproachAboveRangeShare) return;
+        EndHold();
+        Send(WorldConfig.ClampToMap(target.GamePosition - offset / distance * range * ApproachToRangeShare));
+    }
 
     public override void _UnhandledInput(InputEvent @event)
     {

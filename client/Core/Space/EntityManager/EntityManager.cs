@@ -95,16 +95,21 @@ public partial class EntityManager : Node3D
     /// <summary>The ship (other than the player's own) under a screen point, or null.</summary>
     public ShipView? PickAt(Vector2 screenPoint)
     {
-        var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        var minRadius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        var right = Camera.GlobalBasis.X;
         ShipView? best = null;
-        var bestDistance = radius;
+        var bestScore = float.MaxValue;
         foreach (var ship in _ships.Values)
         {
             if (ship == PlayerShip || Camera.IsPositionBehind(ship.GlobalPosition)) continue;
-            var distance = Camera.UnprojectPosition(ship.GlobalPosition).DistanceTo(screenPoint);
-            if (distance > bestDistance) continue;
+            var center = Camera.UnprojectPosition(ship.GlobalPosition);
+            // The ship's size on screen, so a click anywhere on a close-up ship hits it.
+            var radius = Mathf.Max(minRadius,
+                Camera.UnprojectPosition(ship.GlobalPosition + right * ship.Radius).DistanceTo(center));
+            var score = center.DistanceTo(screenPoint) / radius; // nearest relative to size wins
+            if (score > 1f || score >= bestScore) continue;
             best = ship;
-            bestDistance = distance;
+            bestScore = score;
         }
         return best;
     }
