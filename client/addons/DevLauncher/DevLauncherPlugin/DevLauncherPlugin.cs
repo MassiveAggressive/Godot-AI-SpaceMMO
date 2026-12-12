@@ -9,9 +9,11 @@ namespace SpaceMMO.Client.DevLauncher;
 /// Editor panel for testing without a terminal: starts the local zone server (also automatically when the game is
 /// run with F5), adds bot ships and extra game windows, and shows the server log.
 /// <para>
-/// Buttons are connected by method name (not lambdas) so the connections survive the editor's C# reload after
-/// each build. Started processes are not stopped when the plugin reloads, only by the buttons or when the editor
-/// closes.
+/// Survives the editor's C# reload after each build: that reload keeps this node and its plain fields, but plain
+/// C# objects in fields are lost. So the process manager is recreated on demand (its state is in a file), the
+/// log offset is a plain number, UI controls are found again by name if their fields come back empty, and buttons
+/// are connected by method name rather than lambdas. Started processes keep running through a reload; they are
+/// stopped by the buttons or when the editor closes.
 /// </para>
 /// </summary>
 [Tool]
@@ -20,23 +22,23 @@ public partial class DevLauncherPlugin : EditorPlugin
     private const double RefreshSeconds = 0.25;
     private const int ServerStartTimeoutMs = 10_000;
     private const int MaxLogCharacters = 60_000;
+    private const string PanelName = "SpaceMmoDevLauncherPanel";
 
     private EditorDock? _dock;
-    private Label _status = null!;
-    private CheckBox _autoStart = null!;
-    private CheckBox _windowed = null!;
-    private TextEdit _log = null!;
-    private DevProcesses _processes = null!;
-    private LogTail _serverLog = null!;
+    private Label? _status;
+    private CheckBox? _autoStart;
+    private CheckBox? _windowed;
+    private TextEdit? _log;
+    private DevProcesses? _processes;
+    private long _logOffset;
     private double _untilRefresh;
     private int _botNumber;
     private int _windowNumber;
 
+    private DevProcesses Processes => _processes ??= new DevProcesses();
+
     public override void _EnterTree()
     {
-        _processes = new DevProcesses();
-        _serverLog = new LogTail(_processes.ServerLogPath);
-
         _dock = new EditorDock
         {
             Title = "Sunucu",
@@ -51,25 +53,30 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     public override void _ExitTree()
     {
-        if (_dock is null) return;
-        RemoveDock(_dock);
-        _dock.QueueFree();
+        if (!EnsureUi()) return;
+        RemoveDock(_dock!);
+        _dock!.QueueFree();
         _dock = null;
+        _status = null;
+        _autoStart = null;
+        _windowed = null;
+        _log = null;
     }
 
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest)
-            _processes?.StopAll();
+            Processes.StopAll();
     }
 
     /// <summary>Called before the game runs (F5 and friends): makes sure a server is there to connect to.</summary>
     public override bool _Build()
     {
-        if (!_autoStart.ButtonPressed || DevProcesses.IsServerPortOpen()) return true;
+        var autoStart = !EnsureUi() || _autoStart!.ButtonPressed;
+        if (!autoStart || DevProcesses.IsServerPortOpen()) return true;
 
         Append("F5: sunucu başlatılıyor...");
-        Append(_processes.StartServer());
+        Append(Processes.StartServer());
 
         var clock = Stopwatch.StartNew();
         while (!DevProcesses.IsServerPortOpen() && clock.ElapsedMilliseconds < ServerStartTimeoutMs)
@@ -90,39 +97,45 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     // ---- Buttons ----
 
-    public void OnStartServer() => Append(_processes.StartServer());
+    public void OnStartServer() => Append(Processes.StartServer());
 
-    public void OnStopServer() => Append(_processes.StopServer());
+    public void OnStopServer() => Append(Processes.StopServer());
 
     public void OnRestartServer()
     {
-        Append(_processes.StopServer());
-        Append(_processes.StartServer());
+        Append(Processes.StopServer());
+        Append(Processes.StartServer());
     }
 
-    public void OnAddBot() =>
-        Append(_processes.StartClient($"Bot{++_botNumber}", headless: !_windowed.ButtonPressed, autopilot: true));
+    public void OnAddBot()
+    {
+        var headless = !EnsureUi() || !_windowed!.ButtonPressed;
+        Append(Processes.StartClient($"Bot{++_botNumber}", headless, autopilot: true));
+    }
 
     public void OnAddWindow() =>
-        Append(_processes.StartClient($"Pilot{++_windowNumber + 1}", headless: false, autopilot: false));
+        Append(Processes.StartClient($"Pilot{++_windowNumber + 1}", headless: false, autopilot: false));
 
-    public void OnStopClients() => Append(_processes.StopClients());
+    public void OnStopClients() => Append(Processes.StopClients());
 
     public void OnStopAll()
     {
-        _processes.StopAll();
+        Processes.StopAll();
         Append("Sunucu ve tüm istemciler kapatıldı.");
     }
 
-    public void OnClearLog() => _log.Text = "";
+    public void OnClearLog()
+    {
+        if (EnsureUi()) _log!.Text = "";
+    }
 
     // ---- UI ----
 
     private Control BuildPanel()
     {
-        var root = new VBoxContainer { Name = "DevLauncher", CustomMinimumSize = new Vector2(0, 220) };
+        var root = new VBoxContainer { Name = PanelName, CustomMinimumSize = new Vector2(0, 220) };
 
-        _status = new Label();
+        _status = new Label { Name = "Status" };
         root.AddChild(_status);
 
         var serverRow = new HBoxContainer();
@@ -131,6 +144,7 @@ public partial class DevLauncherPlugin : EditorPlugin
         serverRow.AddChild(MakeButton("Durdur", MethodName.OnStopServer));
         _autoStart = new CheckBox
         {
+            Name = "AutoStart",
             Text = "F5'te sunucuyu başlat",
             ButtonPressed = true,
             TooltipText = "Oyunu çalıştırırken sunucu kapalıysa önce onu derleyip başlatır.",
@@ -140,7 +154,7 @@ public partial class DevLauncherPlugin : EditorPlugin
 
         var clientRow = new HBoxContainer();
         clientRow.AddChild(MakeButton("+ Bot", MethodName.OnAddBot, "Kendi kendine dolaşan bir gemi ekler."));
-        _windowed = new CheckBox { Text = "Pencereli", TooltipText = "Bot kendi oyun penceresiyle açılsın." };
+        _windowed = new CheckBox { Name = "Windowed", Text = "Pencereli", TooltipText = "Bot kendi oyun penceresiyle açılsın." };
         clientRow.AddChild(_windowed);
         clientRow.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi."));
         clientRow.AddChild(MakeButton("İstemcileri Kapat", MethodName.OnStopClients));
@@ -150,6 +164,7 @@ public partial class DevLauncherPlugin : EditorPlugin
 
         _log = new TextEdit
         {
+            Name = "Log",
             Editable = false,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             WrapMode = TextEdit.LineWrappingMode.Boundary,
@@ -165,21 +180,50 @@ public partial class DevLauncherPlugin : EditorPlugin
         return button;
     }
 
+    /// <summary>
+    /// Makes sure the control fields point at the panel. After a C# reload they may come back empty while the panel
+    /// is still in the editor, so it is looked up by name. Returns false if there is no panel.
+    /// </summary>
+    private bool EnsureUi()
+    {
+        if (IsValid(_status) && IsValid(_autoStart) && IsValid(_windowed) && IsValid(_log) && IsValid(_dock))
+            return true;
+
+        if (EditorInterface.Singleton.GetBaseControl().FindChild(PanelName, true, false) is not Control panel)
+            return false;
+
+        _dock = panel.GetParent() as EditorDock;
+        _status = panel.GetNodeOrNull<Label>("Status");
+        _autoStart = panel.FindChild("AutoStart", true, false) as CheckBox;
+        _windowed = panel.FindChild("Windowed", true, false) as CheckBox;
+        _log = panel.GetNodeOrNull<TextEdit>("Log");
+        return IsValid(_status) && IsValid(_autoStart) && IsValid(_windowed) && IsValid(_log) && IsValid(_dock);
+    }
+
+    private static bool IsValid(GodotObject? node) => node is not null && IsInstanceValid(node);
+
     private void Refresh()
     {
-        if (_serverLog.ReadNew() is { } text) AppendRaw(text);
+        if (!EnsureUi()) return;
+
+        if (LogTail.ReadNew(Processes.ServerLogPath, ref _logOffset) is { } text) AppendRaw(text);
 
         var server = DevProcesses.IsServerPortOpen()
-            ? _processes.OwnServerPid is { } pid ? $"çalışıyor (PID {pid})" : "çalışıyor (dışarıdan başlatılmış)"
+            ? Processes.OwnServerPid is { } pid ? $"çalışıyor (PID {pid})" : "çalışıyor (dışarıdan başlatılmış)"
             : "kapalı";
-        _status.Text = $"Sunucu: {server}   |   Ek istemciler: {_processes.ClientCount}";
+        _status!.Text = $"Sunucu: {server}   |   Ek istemciler: {Processes.ClientCount}";
     }
 
     private void Append(string line) => AppendRaw($"[Panel] {line}\n");
 
     private void AppendRaw(string text)
     {
-        var all = _log.Text + text;
+        if (!EnsureUi())
+        {
+            GD.Print(text.TrimEnd());
+            return;
+        }
+        var all = _log!.Text + text;
         if (all.Length > MaxLogCharacters) all = all[^MaxLogCharacters..];
         _log.Text = all;
         _log.ScrollVertical = _log.GetLineCount();

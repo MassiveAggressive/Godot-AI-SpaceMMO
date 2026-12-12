@@ -3,24 +3,26 @@ using System.IO;
 
 namespace SpaceMMO.Client.DevLauncher;
 
-/// <summary>Reads what was appended to a text file since the last call; starts over when the file is recreated.</summary>
-public sealed class LogTail(string path)
+/// <summary>
+/// Reads what was appended to a text file since <c>offset</c>; starts over when the file is recreated.
+/// Stateless: the caller keeps the offset in a plain field, which the editor preserves across C# reloads
+/// (an object holding it would be lost).
+/// </summary>
+public static class LogTail
 {
-    private long _offset;
-
-    public string? ReadNew()
+    public static string? ReadNew(string path, ref long offset)
     {
         if (!File.Exists(path)) return null;
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (stream.Length < _offset) _offset = 0; // file was recreated by a new server
-            if (stream.Length == _offset) return null;
+            if (stream.Length < offset) offset = 0; // file was recreated by a new server
+            if (stream.Length == offset) return null;
 
-            stream.Seek(_offset, SeekOrigin.Begin);
+            stream.Seek(offset, SeekOrigin.Begin);
             using var reader = new StreamReader(stream);
             var text = reader.ReadToEnd();
-            _offset = stream.Length;
+            offset = stream.Length;
             return text;
         }
         catch (IOException)

@@ -8,9 +8,9 @@
 script = ExtResource("1_main")
 metadata/_custom_type_script = "uid://j61ahca43ni5"
 
-[node name="SpaceScene" parent="." instance=ExtResource("2_space")]
+[node name="SpaceScene" parent="." unique_id=1452980091 instance=ExtResource("2_space")]
 
-[node name="Hud" type="CanvasLayer" parent="."]
+[node name="Hud" type="CanvasLayer" parent="." unique_id=853096936]
 
 [node name="Status" type="Label" parent="Hud" unique_id=563356138]
 offset_left = 16.0
