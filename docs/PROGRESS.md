@@ -23,3 +23,10 @@
 - Editörde "Sunucu" alt paneli (`addons/DevLauncher`): F5'te sunucuyu kendiliğinden derleyip başlatma; sunucuyu başlat, yeniden başlat ve durdur; bot ekle (penceresiz veya pencereli); oyuncu penceresi aç; istemcileri ya da hepsini kapat; canlı sunucu kaydı.
 - Sunucu `--log-file` ile kaydını dosyaya da yazıyor.
 - İstemci bağlantı koparsa kendiliğinden yeniden bağlanıyor (sunucunun geç açılması ve yeniden başlatılması denendi).
+- Kullanıcı denedi: hata yok, hareket iyi.
+
+### Gecikme düzeltmesi (2026-12-12)
+- Sorun: Yerel bağlantıda ping 17–100 ms görünüyordu (saf ağ süresi 0 ms). Nedeni, sunucunun paketlere yalnızca tick başında bakması (50 ms'ye kadar bekleme) ve LiteNetLib'in gönderileri ~15 ms'de bir toplu yollamasıydı.
+- Çözüm: Sunucu paketleri geldiği anda işliyor, gönderileri hemen yolluyor; istemci de gönderilerini hemen yolluyor. Sonuç: gidiş-dönüş sabit 16,7 ms (istemcinin 60 FPS'teki bir karesi). Sunucunun boştaki işlemci kullanımı ölçülemeyecek kadar az.
+- HUD: "Ping" saf ağ süresi; "Tepki" paketin iki programda da işlenmesiyle birlikte gidiş-dönüş.
+- Paneldeki "+ Bot" düğmesinin adı "+ Test Oyuncusu" oldu. Bunlar penceresiz çalışan gerçek oyun istemcileri; düşman NPC'ler (Faz 2) sunucunun içinde çalışacak, yük testi botları (Faz 3) Godot'suz hafif bir konsol uygulaması olacak.

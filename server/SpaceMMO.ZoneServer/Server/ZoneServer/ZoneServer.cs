@@ -10,7 +10,8 @@ namespace SpaceMMO.ZoneServer;
 
 /// <summary>
 /// Real-time server for the map it hosts. Everything (network events and simulation) runs on the thread
-/// that calls <see cref="Run"/>, once per tick, so game code needs no locks.
+/// that calls <see cref="Run"/>, so game code needs no locks. Packets are handled as soon as they arrive
+/// (the loop wakes about every millisecond); the simulation steps at the fixed tick rate.
 /// </summary>
 public sealed class ZoneServer
 {
@@ -24,6 +25,7 @@ public sealed class ZoneServer
     private readonly Dictionary<int, Session> _sessions = new();
     private readonly Map _map = new();
     private readonly Stopwatch _clock = new();
+    private bool _pendingSend;
 
     public long Tick { get; private set; }
 
@@ -44,32 +46,44 @@ public sealed class ZoneServer
         _net = new NetManager(listener) { AutoRecycle = true };
     }
 
-    /// <summary>Runs the fixed-rate tick loop until <paramref name="stop"/> is cancelled.</summary>
+    /// <summary>Runs the server loop until <paramref name="stop"/> is cancelled.</summary>
     public void Run(CancellationToken stop)
     {
         if (!_net.Start(_port))
             throw new InvalidOperationException($"Could not open UDP port {_port}.");
         Log.Info($"Zone server listening on UDP {_port}, {NetConfig.TickRate} Hz, max {_maxPlayers} players.");
 
+        using var timerResolution = new TimerResolution();
         var tickLength = TimeSpan.FromSeconds(1.0 / NetConfig.TickRate);
         _clock.Start();
         var nextTick = _clock.Elapsed;
 
         while (!stop.IsCancellationRequested)
         {
+            // Handle packets right away instead of once per tick: a command or time sync would otherwise wait
+            // up to a whole tick (50 ms) before the server even reads it.
             _net.PollEvents();
-            Simulate();
-            Tick++;
 
-            nextTick += tickLength;
-            var wait = nextTick - _clock.Elapsed;
-            if (wait > TimeSpan.Zero)
-                Thread.Sleep(wait);
-            else if (wait < -tickLength * 5)
+            if (_clock.Elapsed >= nextTick)
             {
-                Log.Warn($"Tick {Tick} is {-wait.TotalMilliseconds:F0} ms behind; skipping ahead.");
-                nextTick = _clock.Elapsed;
+                Simulate();
+                Tick++;
+                nextTick += tickLength;
+                if (_clock.Elapsed - nextTick > tickLength * 5)
+                {
+                    Log.Warn($"Tick {Tick} is {(_clock.Elapsed - nextTick).TotalMilliseconds:F0} ms behind; skipping ahead.");
+                    nextTick = _clock.Elapsed;
+                }
             }
+
+            // Send what this pass produced now rather than at LiteNetLib's next periodic flush (~15 ms).
+            if (_pendingSend)
+            {
+                _pendingSend = false;
+                _net.TriggerUpdate();
+            }
+
+            Thread.Sleep(1);
         }
 
         _net.Stop();
@@ -215,8 +229,11 @@ public sealed class ZoneServer
     // ---- Sending ----
 
     private void Send<T>(Session session, in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered)
-        where T : IPacket =>
+        where T : IPacket
+    {
         session.Peer.Send(PacketIO.Write(_writer, packet), method);
+        _pendingSend = true;
+    }
 
     /// <summary>
     /// Sends a packet about <paramref name="subject"/> to every client that can see it. For now that is everyone
@@ -228,6 +245,7 @@ public sealed class ZoneServer
         foreach (var session in _sessions.Values)
             if (session.IsAccepted && session != except)
                 session.Peer.Send(_writer, DeliveryMethod.ReliableOrdered);
+        _pendingSend = true;
     }
 
     private int AcceptedCount() => _sessions.Values.Count(s => s.IsAccepted);

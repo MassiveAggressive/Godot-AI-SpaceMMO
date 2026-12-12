@@ -110,7 +110,7 @@ public partial class DevLauncherPlugin : EditorPlugin
     public void OnAddBot()
     {
         var headless = !EnsureUi() || !_windowed!.ButtonPressed;
-        Append(Processes.StartClient($"Bot{++_botNumber}", headless, autopilot: true));
+        Append(Processes.StartClient($"Test{++_botNumber}", headless, autopilot: true));
     }
 
     public void OnAddWindow() =>
@@ -153,8 +153,8 @@ public partial class DevLauncherPlugin : EditorPlugin
         root.AddChild(serverRow);
 
         var clientRow = new HBoxContainer();
-        clientRow.AddChild(MakeButton("+ Bot", MethodName.OnAddBot, "Kendi kendine dolaşan bir gemi ekler."));
-        _windowed = new CheckBox { Name = "Windowed", Text = "Pencereli", TooltipText = "Bot kendi oyun penceresiyle açılsın." };
+        clientRow.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Oyunun kendisini penceresiz açıp otomatik pilotla dolaştırır: ağ üzerinden bağlanan gerçek bir oyuncu gibi. Düşman NPC'ler bunlardan farklıdır, sunucunun içinde çalışır."));
+        _windowed = new CheckBox { Name = "Windowed", Text = "Pencereli", TooltipText = "Test oyuncusu kendi oyun penceresiyle açılsın." };
         clientRow.AddChild(_windowed);
         clientRow.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi."));
         clientRow.AddChild(MakeButton("İstemcileri Kapat", MethodName.OnStopClients));

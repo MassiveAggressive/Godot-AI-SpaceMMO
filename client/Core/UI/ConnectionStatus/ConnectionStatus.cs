@@ -19,7 +19,7 @@ public partial class ConnectionStatus : Label
 
         var net = NetworkClient.Instance;
         Text = net.CurrentState == NetworkClient.State.InGame
-            ? $"{net.Status}\nPing: {net.RttMs:F0} ms"
+            ? $"{net.Status}\nPing: {net.PingMs} ms   Tepki: {net.RttMs:F0} ms"
             : net.Status;
     }
 }

@@ -51,8 +51,14 @@ public partial class NetworkClient : Node
     /// <summary>Estimated current server time in milliseconds (the clock all <c>MoveState</c>s use).</summary>
     public double ServerNowMs => _clock.ServerTimeMs(LocalNowMs);
 
-    /// <summary>Round trip time of the clock sample in use, in milliseconds.</summary>
+    /// <summary>
+    /// Round trip of a time sync, in milliseconds: network plus the time both programs take to get to the packet
+    /// (the client reads packets once per frame). This is the delay that matters for prediction.
+    /// </summary>
     public double RttMs => _clock.RttMs;
+
+    /// <summary>Network round trip only, as measured by LiteNetLib (what games usually show as ping).</summary>
+    public int PingMs => _server?.RoundTripTime ?? 0;
 
     private NetManager _net = null!;
     private NetPeer? _server;
@@ -113,7 +119,9 @@ public partial class NetworkClient : Node
 
     public void Send<T>(in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered) where T : IPacket
     {
-        _server?.Send(PacketIO.Write(_writer, packet), method);
+        if (_server is null) return;
+        _server.Send(PacketIO.Write(_writer, packet), method);
+        _net.TriggerUpdate(); // leave now, not at LiteNetLib's next periodic flush (~15 ms)
     }
 
     private void OnConnected(NetPeer peer)
@@ -165,6 +173,9 @@ public partial class NetworkClient : Node
             case PacketType.TimeSyncResponse:
                 var sync = TimeSyncResponsePacket.Read(reader);
                 _clock.AddSample(sync.ClientTimeMs, sync.ServerTimeMs, LocalNowMs);
+                if (Verbose)
+                    GD.Print($"[Net] Time sync: round trip {LocalNowMs - sync.ClientTimeMs:F1} ms " +
+                             $"(network only: {peer.RoundTripTime} ms), using {_clock.RttMs:F1} ms");
                 break;
             case PacketType.EntitySpawn:
                 EntitySpawned?.Invoke(EntitySpawnPacket.Read(reader));
