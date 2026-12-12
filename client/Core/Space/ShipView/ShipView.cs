@@ -80,6 +80,11 @@ public partial class ShipView : Node3D
     /// <summary>A member of the player's group (shown in the group color).</summary>
     public bool IsGroupMember { get; private set; }
     public bool IsPlayer { get; private set; }
+    /// <summary>
+    /// The player holds the button and steers the ship every frame: server courses (sent only now and then) are
+    /// not adopted until the button is released.
+    /// </summary>
+    public bool Steering { get; set; }
     public int HullPoints { get; private set; }
     public int ShieldPoints { get; private set; }
 
@@ -202,8 +207,8 @@ public partial class ShipView : Node3D
         _serverMove = move;
 
         if (_predictedTarget is { } predicted && NetworkClient.LocalNowMs < _predictionExpiresLocalMs
-            && GameVector.Distance(move.To, predicted) > SameTargetTolerance)
-            return; // answer to an older click; the answer to the latest one is on its way
+            && (Steering || GameVector.Distance(move.To, predicted) > SameTargetTolerance))
+            return; // answer to an older click (or the player is steering); the answer to the latest one is on its way
 
         _predictedTarget = null;
         Adopt(move);
@@ -214,7 +219,14 @@ public partial class ShipView : Node3D
     {
         var now = ServerNow;
         var clamped = WorldConfig.ClampToMap(target);
-        _move = new MoveState(ShownPosition(now), clamped, Stats.Speed, (long)now);
+        // Courses start on whole milliseconds: start the line slightly behind the ship so that it is exactly where
+        // it is shown now (otherwise steering every frame while the button is held would nudge it up to 1 ms ahead
+        // each time).
+        var shown = ShownPosition(now);
+        var start = (long)System.Math.Floor(now);
+        var direction = clamped == shown ? GameVector.Zero : GameVector.Normalize(clamped - shown);
+        var from = shown - direction * Stats.Speed * (float)((now - start) / 1000.0);
+        _move = new MoveState(from, clamped, Stats.Speed, start);
         _errorOffset = GameVector.Zero;
         _predictedTarget = clamped;
         _predictionExpiresLocalMs = NetworkClient.LocalNowMs + confirmWithinMs;
