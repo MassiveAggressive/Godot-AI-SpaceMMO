@@ -24,3 +24,6 @@ Thumbs.db
 
 # Dev panel state (server log, process ids)
 .dev/
+
+# Local-only reference models (third-party, never commit or ship)
+/client/Assets/_Reference/
