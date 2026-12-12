@@ -37,12 +37,28 @@ public static class GameWindow
 
     public static Vector2I Size => DisplayServer.WindowGetSize();
 
-    /// <summary>Puts the window the way the player left it last time.</summary>
+    /// <summary>
+    /// Puts the window the way the player left it last time. Before the player chose anything, the window takes the
+    /// largest standard size that fits the screen (1280x720 would look small on most screens).
+    /// </summary>
     public static void ApplySaved()
     {
-        if (!UsesSavedSettings) return;
+        if (!UsesSavedSettings)
+        {
+            GD.Print($"[GameWindow] Window set by {(IsEmbeddedInEditor ? "the editor (embedded)" : "the command line")}: {Size.X}x{Size.Y}.");
+            return;
+        }
         if (ClientSettings.Fullscreen) DisplayServer.WindowSetMode(DisplayServer.WindowMode.Fullscreen);
-        else if (ClientSettings.WindowSize is { } size) ResizeAndCenter(size);
+        else ResizeAndCenter(ClientSettings.WindowSize ?? LargestFittingSize());
+        GD.Print($"[GameWindow] {(IsFullscreen ? "Full screen" : "Window")} {Size.X}x{Size.Y} "
+            + $"(screen {DisplayServer.ScreenGetSize(DisplayServer.WindowGetCurrentScreen()).X}x{DisplayServer.ScreenGetSize(DisplayServer.WindowGetCurrentScreen()).Y}).");
+    }
+
+    private static Vector2I LargestFittingSize()
+    {
+        var usable = UsableScreenSize();
+        var fitting = StandardSizes.Where(s => s.X <= usable.X && s.Y <= usable.Y).ToList();
+        return fitting.Count > 0 ? fitting[^1] : DefaultSize;
     }
 
     public static void ToggleFullscreen() => SetFullscreen(!IsFullscreen);
@@ -55,7 +71,7 @@ public static class GameWindow
         else
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.Windowed);
-            ResizeAndCenter(ClientSettings.WindowSize ?? DefaultSize);
+            ResizeAndCenter(ClientSettings.WindowSize ?? LargestFittingSize());
         }
         if (UsesSavedSettings) ClientSettings.Fullscreen = fullscreen;
     }

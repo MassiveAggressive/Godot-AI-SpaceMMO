@@ -225,4 +225,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Mini harita ve sohbet kapatılıp açılabiliyor: sağ üstteki "Harita (M)" ve "Sohbet (C)" düğmeleri ya da panellerin köşesindeki X. Enter kapalı sohbeti açar. Hangar ve Sosyal pencereleri zaten açılıp kapanıyordu.
 - Ayarlar penceresi ("Ayarlar (F10)"): pencere veya tam ekran, pencere boyutu (1280x720'den ekrana sığan en büyük standart boyuta kadar). F11 her ekranda tam ekranı açar/kapatır. Tam ekran kenarlıksızdır ve ekranın kendi çözünürlüğünü kullanır. 3D görüntü pencerenin gerçek çözünürlüğünde çizilir; arayüz pencereyle birlikte ölçeklenir.
 - Seçimler `user://settings.cfg`'de saklanır, oyun bir dahaki açılışta da öyle başlar. Editöre gömülü çalışırken, komut satırı pencereyi ayarlarken veya panelin ek oyuncu pencerelerinde (`--default-window`) kayıtlı pencere uygulanmaz ve kaydedilmez.
+- Kullanıcı denedi: F5'te oyun editörün Oyun sekmesine gömülü açıldığı için boyut ve tam ekran işlemedi (Godot gömülü pencerede yalnızca pencere modunu destekliyor). Düzeltme:
+  - Panel eklentisi projede bir kez "embed on play"i kapatır; editör yeniden başlayınca F5 oyunu kendi penceresinde açar. Oyun sekmesinin menüsünden geri açılabilir, o seçim korunur.
+  - Hiç seçim yoksa pencere ekrana sığan en büyük standart boyutta açılır (2560x1440 ekranda 1920x1080).
+  - Oyun yine gömülüyse Ayarlar penceresi seçenekleri kapatır ve ne yapılacağını yazar.
+  - Editör dışında denendi: kayıt yokken 1920x1080 pencere, tam ekran kayıtlıyken 2560x1440 tam ekran açıldı.
 - Ekran görüntüsüyle denendi: Ayarlar penceresi, düğme çubuğu, X'ler ve en yakın zoom düzgün. Testler: 122.

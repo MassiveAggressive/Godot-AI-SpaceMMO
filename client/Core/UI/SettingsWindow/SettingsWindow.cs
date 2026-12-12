@@ -66,11 +66,16 @@ public partial class SettingsWindow : PanelContainer
         SizePicker.Clear();
         foreach (var size in _sizes) SizePicker.AddItem($"{size.X} x {size.Y}");
         SizePicker.Selected = _shownFullscreen ? -1 : IndexOf(_sizes, _shownSize);
-        SizePicker.Disabled = _shownFullscreen;
+        var embedded = GameWindow.IsEmbeddedInEditor;
+        SizePicker.Disabled = _shownFullscreen || embedded;
+        ModePicker.Disabled = embedded;
         if (_shownFullscreen) SizePicker.Text = $"{_shownSize.X} x {_shownSize.Y} (ekranın kendisi)";
 
-        NoteLabel.Text = GameWindow.IsEmbeddedInEditor
-            ? "Oyun editörün içinde çalışıyor: pencere boyutu ve tam ekran burada değişmeyebilir, seçimler kaydedilmez."
+        NoteLabel.Modulate = embedded ? new Color(1f, 0.75f, 0.45f) : Colors.White;
+        NoteLabel.Text = embedded
+            ? "Oyun editörün Oyun sekmesinin içinde çalışıyor; orada pencere boyutu ve tam ekran değişmez. "
+              + "Oyun sekmesinin üstündeki menüden \"Embed Game on Next Play\" seçeneğini kapatıp F5'e yeniden bas: "
+              + "oyun kendi penceresinde açılır."
             : GameWindow.UsesSavedSettings
                 ? "Seçimin kaydedilir ve oyun bir dahaki açılışta da böyle başlar."
                 : "Bu pencere komut satırından ayarlandı: seçimler yalnızca şimdilik geçerli, kaydedilmez.";
