@@ -56,7 +56,7 @@ public partial class ShipView : Node3D
     public static readonly Color GroupColor = new(1f, 0.5f, 0.9f);
     private static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
 
-    /// <summary>Turns toward the direction of travel; the ship's 3D model goes under it.</summary>
+    /// <summary>Turns toward the direction of travel (or the ship it fires on); the ship's 3D model goes under it.</summary>
     [Export] public Node3D Model { get; set; } = null!;
     [Export] public MeshInstance3D Hull { get; set; } = null!;
     [Export] public Label3D NameLabel { get; set; } = null!;
@@ -88,6 +88,10 @@ public partial class ShipView : Node3D
     /// </summary>
     public bool Steering { get; set; }
     public int HullPoints { get; private set; }
+    /// <summary>
+    /// A ship this one keeps its nose on, whichever way it flies (the player's target while firing on it).
+    /// </summary>
+    public ShipView? FaceTarget { get; set; }
     /// <summary>Rough radius of the ship's body in metres, for picking it with the pointer.</summary>
     public float Radius => 4.5f * ScaleFor(Type);
     public int ShieldPoints { get; private set; }
@@ -103,6 +107,10 @@ public partial class ShipView : Node3D
     private double _predictionExpiresLocalMs;
     private StandardMaterial3D? _ringMaterial;
     private Node3D? _model;
+    private ShipView? _shotTarget;            // the ship this one last fired on...
+    private double _faceShotTargetUntilLocalMs; // ...and until when it keeps facing it
+    /// <summary>How long a ship keeps facing the ship it fired on (they fire about once a second).</summary>
+    private const double FaceShotTargetMs = 1500;
 
     private static double ServerNow => NetworkClient.Instance.ServerNowMs;
 
@@ -267,10 +275,31 @@ public partial class ShipView : Node3D
 
         var moving = _move.IsMovingAt(now);
         var heading = moving ? YawOf(_move.Direction) : _yaw;
+        if (FacedShip() is { } faced)
+        {
+            var toFaced = faced.GamePosition - GamePosition;
+            if (toFaced.LengthSquared() > 0.25f) heading = YawOf(GameVector.Normalize(toFaced));
+        }
         for (var left = (float)delta; left > 0f; left -= MaxStep)
             StepTurn(Mathf.Min(left, MaxStep), heading);
         // Euler order YXZ: yaw first, then roll about the ship's own forward axis.
         Model.Rotation = new Vector3(0f, _yaw, _bank);
+    }
+
+    /// <summary>This ship fired on <paramref name="target"/>: it turns to face it for a while.</summary>
+    public void FaceAfterShot(ShipView target)
+    {
+        _shotTarget = target;
+        _faceShotTargetUntilLocalMs = NetworkClient.LocalNowMs + FaceShotTargetMs;
+    }
+
+    private ShipView? FacedShip()
+    {
+        if (FaceTarget is { } target && IsInstanceValid(target) && !target.IsQueuedForDeletion()) return target;
+        if (_shotTarget is { } shot && NetworkClient.LocalNowMs < _faceShotTargetUntilLocalMs
+            && IsInstanceValid(shot) && !shot.IsQueuedForDeletion())
+            return shot;
+        return null;
     }
 
     private void StepTurn(float dt, float heading)
