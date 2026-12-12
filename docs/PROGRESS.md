@@ -18,3 +18,8 @@
 - Testler: 36 (hareket, saat senkronizasyonu, harita mantığı, yeni paketler).
 - Doğrulandı: iki ekransız istemci birbirini görüyor ve hareket paketlerini alıyor; video kaydında iki gemi doğru yerde ve doğru yöne bakıyor.
 - Açık: elle oynayınca hareketin akıcılığı ve tıklama hissi kullanıcı tarafından denenmeli.
+
+### Test kolaylığı (2026-12-12)
+- Editörde "Sunucu" alt paneli (`addons/DevLauncher`): F5'te sunucuyu kendiliğinden derleyip başlatma; sunucuyu başlat, yeniden başlat ve durdur; bot ekle (penceresiz veya pencereli); oyuncu penceresi aç; istemcileri ya da hepsini kapat; canlı sunucu kaydı.
+- Sunucu `--log-file` ile kaydını dosyaya da yazıyor.
+- İstemci bağlantı koparsa kendiliğinden yeniden bağlanıyor (sunucunun geç açılması ve yeniden başlatılması denendi).

@@ -4,6 +4,8 @@
 
 ## Her oturumda
 - Mimari, kararlar ve yol haritası: `docs/PLAN.md`. Nerede kaldık: `docs/PROGRESS.md` (faz bitince veya önemli bir şey eklenince güncelle).
+- Her kod veya planlama adımından sonra (derleme ve testler geçince) sormadan commit'le. Push ancak istenince yapılır. Her faz kendi dalında ilerler (`faz-N-...`); kullanıcı fazı onaylayınca `main`'e birleştirilir.
+- Kullanıcı testleri terminal açmadan, editördeki "Sunucu" panelinden yapar (`client/addons/DevLauncher`). Test etmesi gereken yeni bir şey çıkınca panelden yapılabilir hâle getir; terminal komutu yazmasını isteme.
 
 ## Yapı
 - `client/`: Godot 4.7.2 .NET istemcisi (`SpaceMMO.Client`, net9.0). Kod ve sahneler `Core/`, namespace `SpaceMMO.Client.<SistemÜstBaşlığı>`. Ana sahne `Core/Game/Main/Main.tscn`. Ağ bağlantısı: autoload `Core/Net/NetworkClient/NetworkClient.tscn`.
@@ -11,6 +13,7 @@
 - `server/SpaceMMO.ZoneServer/`: Gerçek zamanlı harita sunucusu (net10.0), tek namespace `SpaceMMO.ZoneServer`. Tek iş parçacığı, 20 Hz tick, kilitsiz oyun mantığı. Oyun durumu (`World/Map`) ağdan bağımsızdır ve doğrudan test edilir.
 - Hareket: `Shared/Movement/MoveState` (başlangıç, hedef, hız, sunucu zamanı). Konum her zaman bundan hesaplanır; sunucu yalnızca rota değişince paket yollar. İstemci sunucu saatini `ClockSync` ile tahmin eder ve kendi gemisini önceden hareket ettirir (`ShipView`).
 - `server/SpaceMMO.Tests/`: xUnit testleri.
+- `client/addons/DevLauncher/`: Editör eklentisi, alt paneldeki "Sunucu" sekmesi. F5'te sunucu kapalıysa derleyip başlatır; bot ve oyuncu penceresi ekler; sunucu kaydını (`.dev/zone.log`) gösterir. Süreç kimlikleri `.dev/processes.txt`'te tutulur, çünkü editör her derlemede C# kodunu yeniden yükler. Bu yüzden eklentide arka plan iş parçacığı, pipe okuma ve lambda ile sinyal bağlama yok; tüm kod `#if TOOLS` içindedir. İstemci bağlantı koparsa 1,5 sn'de bir yeniden dener (sunucudan atılmadıysa).
 - Kök `SpaceMMO.sln` her şeyi içerir. `client/SpaceMMO.Client.sln` Godot editörü içindir.
 
 ## Kurallar
@@ -42,7 +45,7 @@ metadata/_custom_type_script = "uid://dk74pd4dtpi23"
 
 ## Komutlar
 - Derle ve test et: `dotnet test SpaceMMO.sln`
-- Sunucu: `dotnet run --project server/SpaceMMO.ZoneServer [-- --port 7777 --max-players 500]`
+- Sunucu: `dotnet run --project server/SpaceMMO.ZoneServer [-- --port 7777 --max-players 500 --log-file .dev/zone.log]`
 - İstemci (editör): `client/project.godot`. Komut satırı: `Godot_..._console.exe --path client -- --name=Pilot1 --server=127.0.0.1:7777`
 - İstemci argümanları (`--` sonrasında): `--name=Ad`, `--server=host:port`, `--autopilot` (birkaç saniyede bir rastgele bir noktaya uçar; ikinci istemciye izleyecek bir şey sağlar), `--verbose-net` (başka gemilerin hareket paketlerini yazdırır).
 - Ekransız uçtan uca deneme: `... --headless --path client --max-fps 60 --quit-after 600 -- --name=Alpha --autopilot`. İkinci istemci aynı anda `--verbose-net` ile çalıştırılır.

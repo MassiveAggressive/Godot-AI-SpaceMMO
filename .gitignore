@@ -21,3 +21,6 @@ mono_crash.*
 # OS
 Thumbs.db
 .DS_Store
+
+# Dev panel state (server log, process ids)
+.dev/

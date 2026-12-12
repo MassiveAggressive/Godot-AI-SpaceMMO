@@ -1,12 +1,29 @@
 namespace SpaceMMO.ZoneServer;
 
-/// <summary>Minimal console logger; to be replaced by Serilog in Phase 8.</summary>
+/// <summary>
+/// Minimal logger to the console and, optionally, a file (the editor's dev panel shows that file).
+/// To be replaced by Serilog in Phase 8.
+/// </summary>
 public static class Log
 {
+    private static StreamWriter? _file;
+
+    /// <summary>Also writes every line to <paramref name="path"/>, replacing an older file. Others may read it meanwhile.</summary>
+    public static void OpenFile(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        _file = new StreamWriter(stream) { AutoFlush = true };
+    }
+
     public static void Info(string message) => Write("INF", message);
     public static void Warn(string message) => Write("WRN", message);
     public static void Error(string message) => Write("ERR", message);
 
-    private static void Write(string level, string message) =>
-        Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} [{level}] {message}");
+    private static void Write(string level, string message)
+    {
+        var line = $"{DateTime.Now:HH:mm:ss.fff} [{level}] {message}";
+        Console.WriteLine(line);
+        _file?.WriteLine(line);
+    }
 }

@@ -23,6 +23,12 @@ public partial class NetworkClient : Node
     private const double FastTimeSyncIntervalMs = 200;
     private const double TimeSyncIntervalMs = 2000;
 
+    /// <summary>
+    /// After a lost or failed connection the client tries again this often, so a server that is still starting
+    /// or was restarted is picked up without restarting the game. A kick is final.
+    /// </summary>
+    private const double ReconnectDelayMs = 1500;
+
     [Signal] public delegate void StatusChangedEventHandler(string status);
     [Signal] public delegate void WelcomedEventHandler(int playerEntityId, string message);
 
@@ -55,6 +61,9 @@ public partial class NetworkClient : Node
     private string _playerName = "";
     private int _timeSyncsSent;
     private double _nextTimeSyncMs;
+    private string _host = "";
+    private int _port;
+    private double _reconnectAtMs = -1;
 
     public override void _EnterTree() => Instance = this;
 
@@ -76,6 +85,12 @@ public partial class NetworkClient : Node
     {
         _net.PollEvents();
 
+        if (CurrentState == State.Disconnected && _reconnectAtMs >= 0 && LocalNowMs >= _reconnectAtMs)
+        {
+            _reconnectAtMs = -1;
+            Connect(_host, _port);
+        }
+
         if (CurrentState == State.InGame && LocalNowMs >= _nextTimeSyncMs)
         {
             Send(new TimeSyncRequestPacket(LocalNowMs), DeliveryMethod.Unreliable);
@@ -89,6 +104,9 @@ public partial class NetworkClient : Node
 
     public void Connect(string host, int port)
     {
+        _host = host;
+        _port = port;
+        _reconnectAtMs = -1;
         SetStatus(State.Connecting, $"Connecting to {host}:{port}...");
         _server = _net.Connect(host, port, NetConfig.ConnectionKey);
     }
@@ -112,13 +130,22 @@ public partial class NetworkClient : Node
 
         // A server kick carries an ErrorPacket as the disconnect data.
         var reason = info.Reason.ToString();
+        var kicked = false;
         if (info.AdditionalData.AvailableBytes > 0
             && PacketIO.TryReadType(info.AdditionalData, out var type) && type == PacketType.Error)
         {
             var error = ErrorPacket.Read(info.AdditionalData);
             reason = $"{error.Code}: {error.Message}";
+            kicked = true;
         }
-        SetStatus(State.Disconnected, $"Disconnected ({reason})");
+
+        if (kicked)
+            SetStatus(State.Disconnected, $"Disconnected ({reason})");
+        else
+        {
+            _reconnectAtMs = LocalNowMs + ReconnectDelayMs;
+            SetStatus(State.Disconnected, $"Disconnected ({reason}), retrying...");
+        }
         if (wasInGame) ConnectionLost?.Invoke();
     }
 
