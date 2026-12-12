@@ -6,8 +6,9 @@ using Godot;
 namespace SpaceMMO.Client.DevLauncher;
 
 /// <summary>
-/// Editor panel for testing without a terminal: starts the local zone server (also automatically when the game is
-/// run with F5), adds test players, extra game windows and load-test bots, and shows the server and bot logs.
+/// Editor panel for testing without a terminal: starts the local servers, the zone server and the account API (also
+/// automatically when the game is run with F5), adds test players, extra game windows and load-test bots, and shows
+/// the server, API and bot logs. Test players log in by themselves with accounts named after them.
 /// <para>
 /// Survives the editor's C# reload after each build: that reload keeps this node and its plain fields, but plain
 /// C# objects in fields are lost. So the process manager is recreated on demand (its state is in a file), the
@@ -33,6 +34,7 @@ public partial class DevLauncherPlugin : EditorPlugin
     private DevProcesses? _processes;
     private long _logOffset;
     private long _botLogOffset;
+    private long _apiLogOffset;
     private double _untilRefresh;
     private int _botNumber;
     private int _windowNumber;
@@ -75,18 +77,18 @@ public partial class DevLauncherPlugin : EditorPlugin
     public override bool _Build()
     {
         var autoStart = !EnsureUi() || _autoStart!.ButtonPressed;
-        if (!autoStart || DevProcesses.IsServerPortOpen() || Processes.IsBuilding) return true;
+        if (!autoStart || DevProcesses.AreServersUp() || Processes.IsBuilding) return true;
 
         // Waits for the build: the game's own build runs right after, and two builds of the shared project at
         // once would collide. Running the game shows a busy editor anyway.
-        Append("F5: sunucu başlatılıyor...");
+        Append("F5: sunucular başlatılıyor...");
         Append(Processes.StartServer(wait: true));
 
         var clock = Stopwatch.StartNew();
-        while (!DevProcesses.IsServerPortOpen() && clock.ElapsedMilliseconds < ServerStartTimeoutMs)
+        while (!DevProcesses.AreServersUp() && clock.ElapsedMilliseconds < ServerStartTimeoutMs)
             Thread.Sleep(100);
-        if (!DevProcesses.IsServerPortOpen())
-            Append("Sunucu henüz dinlemiyor; oyun bağlanana kadar tekrar deneyecek.");
+        if (!DevProcesses.AreServersUp())
+            Append("Sunucular henüz dinlemiyor; oyun bağlanana kadar tekrar deneyecek.");
 
         return true; // never block running the game; the client retries the connection
     }
@@ -125,7 +127,7 @@ public partial class DevLauncherPlugin : EditorPlugin
     public void OnStopAll()
     {
         Processes.StopAll();
-        Append("Sunucu ve tüm istemciler kapatıldı.");
+        Append("Sunucular ve tüm istemciler kapatıldı.");
     }
 
     public void OnAddLoadBots() => Append(Processes.StartBots(BotsPerClick));
@@ -147,13 +149,13 @@ public partial class DevLauncherPlugin : EditorPlugin
         root.AddChild(_status);
 
         var serverRow = new HBoxContainer();
-        serverRow.AddChild(MakeButton("Sunucuyu Başlat", MethodName.OnStartServer));
-        serverRow.AddChild(MakeButton("Yeniden Başlat", MethodName.OnRestartServer, "Kodu derler ve sunucuyu yeniden açar."));
+        serverRow.AddChild(MakeButton("Sunucuyu Başlat", MethodName.OnStartServer, "Oyun sunucusunu ve hesap API'sini derleyip başlatır."));
+        serverRow.AddChild(MakeButton("Yeniden Başlat", MethodName.OnRestartServer, "Kodu derler ve sunucuları yeniden açar. Çevrimiçi pilotlar önce kaydedilir."));
         serverRow.AddChild(MakeButton("Durdur", MethodName.OnStopServer));
         _autoStart = new CheckBox
         {
             Name = "AutoStart",
-            Text = "F5'te sunucuyu başlat",
+            Text = "F5'te sunucuları başlat",
             ButtonPressed = true,
             TooltipText = "Oyunu çalıştırırken sunucu kapalıysa önce onu derleyip başlatır.",
         };
@@ -161,10 +163,10 @@ public partial class DevLauncherPlugin : EditorPlugin
         root.AddChild(serverRow);
 
         var clientRow = new HBoxContainer();
-        clientRow.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Oyunun kendisini penceresiz açıp otomatik pilotla dolaştırır: ağ üzerinden bağlanan gerçek bir oyuncu gibi. Düşman NPC'ler bunlardan farklıdır, sunucunun içinde çalışır."));
+        clientRow.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Oyunun kendisini penceresiz açıp otomatik pilotla dolaştırır: ağ üzerinden bağlanan gerçek bir oyuncu gibi. Kendi adıyla hesabına kendisi girer (yoksa açar). Düşman NPC'ler bunlardan farklıdır, sunucunun içinde çalışır."));
         _windowed = new CheckBox { Name = "Windowed", Text = "Pencereli", TooltipText = "Test oyuncusu kendi oyun penceresiyle açılsın." };
         clientRow.AddChild(_windowed);
-        clientRow.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi."));
+        clientRow.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi. Kendi adıyla hesabına kendisi girer."));
         clientRow.AddChild(MakeButton("İstemcileri Kapat", MethodName.OnStopClients));
         clientRow.AddChild(MakeButton("Hepsini Kapat", MethodName.OnStopAll));
         clientRow.AddChild(MakeButton("Kaydı Temizle", MethodName.OnClearLog));
@@ -224,12 +226,16 @@ public partial class DevLauncherPlugin : EditorPlugin
         if (Processes.PollBuild() is { } buildResult) Append(buildResult);
         if (LogTail.ReadNew(Processes.ServerLogPath, ref _logOffset) is { } text) AppendRaw(text);
         if (LogTail.ReadNew(Processes.BotsLogPath, ref _botLogOffset) is { } botText) AppendRaw(botText);
+        if (LogTail.ReadNew(Processes.ApiLogPath, ref _apiLogOffset) is { } apiText) AppendRaw(apiText);
 
+        var building = Processes.IsBuilding;
         var server = DevProcesses.IsServerPortOpen()
             ? Processes.OwnServerPid is { } pid ? $"çalışıyor (PID {pid})" : "çalışıyor (dışarıdan başlatılmış)"
-            : Processes.IsBuilding ? "derleniyor..." : "kapalı";
-        _status!.Text = $"Sunucu: {server}   |   Ek istemciler: {Processes.ClientCount}   |   " +
-                        $"Yük botu süreçleri: {Processes.BotProcessCount}";
+            : building ? "derleniyor..." : "kapalı";
+        var api = DevProcesses.IsApiPortOpen() ? "çalışıyor" : building ? "derleniyor..." : "kapalı";
+        var database = DevProcesses.IsDatabasePortOpen() ? "çalışıyor" : "KAPALI";
+        _status!.Text = $"Oyun sunucusu: {server}   |   Hesap API: {api}   |   Veritabanı: {database}   |   " +
+                        $"Ek istemciler: {Processes.ClientCount}   |   Yük botu süreçleri: {Processes.BotProcessCount}";
     }
 
     private void Append(string line) => AppendRaw($"[Panel] {line}\n");

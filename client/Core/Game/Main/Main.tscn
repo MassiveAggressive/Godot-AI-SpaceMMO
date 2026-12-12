@@ -3,9 +3,12 @@
 [ext_resource type="Script" uid="uid://j61ahca43ni5" path="res://Core/Game/Main/Main.cs" id="1_main"]
 [ext_resource type="PackedScene" path="res://Core/Space/SpaceScene/SpaceScene.tscn" id="2_space"]
 [ext_resource type="PackedScene" path="res://Core/UI/Hud/Hud.tscn" id="3_hud"]
+[ext_resource type="PackedScene" path="res://Core/UI/LoginScreen/LoginScreen.tscn" id="4_login"]
 
-[node name="Main" type="Node" unique_id=796711999]
+[node name="Main" type="Node" unique_id=796711999 node_paths=PackedStringArray("Login", "Hud")]
 script = ExtResource("1_main")
+Login = NodePath("LoginLayer/LoginScreen")
+Hud = NodePath("HudLayer/Hud")
 metadata/_custom_type_script = "uid://j61ahca43ni5"
 
 [node name="SpaceScene" parent="." unique_id=1452980091 instance=ExtResource("2_space")]
@@ -15,3 +18,8 @@ metadata/_custom_type_script = "uid://j61ahca43ni5"
 [node name="Hud" parent="HudLayer" unique_id=1998552091 node_paths=PackedStringArray("Combat", "Entities") instance=ExtResource("3_hud")]
 Combat = NodePath("../../SpaceScene/PlayerCombat")
 Entities = NodePath("../../SpaceScene/Entities")
+
+[node name="LoginLayer" type="CanvasLayer" parent="."]
+layer = 2
+
+[node name="LoginScreen" parent="LoginLayer" instance=ExtResource("4_login")]

@@ -11,8 +11,8 @@ namespace SpaceMMO.Client.Dev;
 
 /// <summary>
 /// Test helper: with <c>--autopilot</c> on the command line, hunts NPCs (the weak ones first): locks onto the
-/// nearest, flies into laser range and fires until it dies. With nothing to hunt it flies to random points near
-/// the spawn. Gives a second client something to watch and exercises combat end to end. Does nothing otherwise.
+/// nearest, flies into laser range and fires until it dies. With nothing to hunt it flies to random points
+/// around itself. Gives a second client something to watch and exercises combat end to end. Does nothing otherwise.
 /// </summary>
 [GlobalClass]
 public partial class Autopilot : Node
@@ -48,7 +48,7 @@ public partial class Autopilot : Node
         var target = Combat.Target ?? PickPrey(me);
         if (target is null)
         {
-            Roam();
+            Roam(me);
             return;
         }
         if (Combat.TargetId != target.EntityId)
@@ -85,11 +85,11 @@ public partial class Autopilot : Node
         return best;
     }
 
-    private void Roam()
+    private void Roam(ShipView me)
     {
         if (NetworkClient.LocalNowMs < _nextRoamLocalMs) return;
         _nextRoamLocalMs = NetworkClient.LocalNowMs + RoamIntervalMs;
-        FlyTo(WorldConfig.SpawnCenter + new GameVector((float)GD.RandRange(-RoamRange, RoamRange),
+        FlyTo(me.GamePosition + new GameVector((float)GD.RandRange(-RoamRange, RoamRange),
                                                        (float)GD.RandRange(-RoamRange, RoamRange)));
     }
 

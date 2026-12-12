@@ -193,14 +193,14 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         {
             if (!PacketIO.TryReadType(reader, out var type))
             {
-                Kick(session, ErrorCode.BadPacket, "Unknown packet.");
+                Kick(session, ErrorCode.BadPacket, "Bilinmeyen paket.");
                 return;
             }
 
             // Until its pilot is on the map, Hello is the only packet a client may send.
             if (!session.IsAccepted && type != PacketType.Hello)
             {
-                if (!session.IsLoading) Kick(session, ErrorCode.BadPacket, "Expected Hello.");
+                if (!session.IsLoading) Kick(session, ErrorCode.BadPacket, "Önce giriş paketi bekleniyordu.");
                 return; // loading: ignore, the client will resend once it is in
             }
 
@@ -223,14 +223,14 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
                     _map.SetAttacking(session.Ship!, AttackPacket.Read(reader).Enabled, NowMs);
                     break;
                 default:
-                    Kick(session, ErrorCode.BadPacket, $"Unexpected packet {type}.");
+                    Kick(session, ErrorCode.BadPacket, $"Beklenmeyen paket: {type}.");
                     break;
             }
         }
         catch (Exception e) when (e is IndexOutOfRangeException or ArgumentException)
         {
             // Truncated or malformed packet.
-            Kick(session, ErrorCode.BadPacket, "Malformed packet.");
+            Kick(session, ErrorCode.BadPacket, "Bozuk paket.");
         }
     }
 
@@ -240,13 +240,13 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     {
         if (session.IsAccepted || session.IsLoading)
         {
-            Kick(session, ErrorCode.BadPacket, "Hello sent twice.");
+            Kick(session, ErrorCode.BadPacket, "Giriş paketi iki kez gönderildi.");
             return;
         }
         if (hello.ProtocolVersion != NetConfig.ProtocolVersion)
         {
             Kick(session, ErrorCode.ProtocolMismatch,
-                $"Client protocol {hello.ProtocolVersion}, server protocol {NetConfig.ProtocolVersion}. Please update the game.");
+                $"Oyun sürümü uyuşmuyor (istemci {hello.ProtocolVersion}, sunucu {NetConfig.ProtocolVersion}). Oyunu güncelle.");
             return;
         }
 
@@ -254,19 +254,19 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         var ticket = _tokens.ValidateTicket(hello.Ticket);
         if (ticket is null)
         {
-            Kick(session, ErrorCode.InvalidTicket, "Invalid or expired game ticket. Please log in again.");
+            Kick(session, ErrorCode.InvalidTicket, "Giriş biletin geçersiz veya süresi dolmuş. Yeniden giriş yap.");
             return;
         }
         PruneUsedTickets(now);
         if (!_usedTickets.TryAdd(ticket.TicketId, now + (long)GameTokens.TicketLifetime.TotalMilliseconds + 10_000))
         {
-            Kick(session, ErrorCode.InvalidTicket, "This game ticket was already used.");
+            Kick(session, ErrorCode.InvalidTicket, "Bu giriş bileti zaten kullanılmış.");
             return;
         }
 
         // One pilot, one connection: a new login replaces the old one (e.g. after a crash).
         if (_sessionsByPilot.TryGetValue(ticket.PilotId, out var previous))
-            Kick(previous, ErrorCode.LoggedInElsewhere, "This pilot logged in from somewhere else.");
+            Kick(previous, ErrorCode.LoggedInElsewhere, "Bu pilotla başka bir yerden giriş yapıldı.");
 
         session.PilotId = ticket.PilotId;
         session.PlayerName = ticket.PilotName;
@@ -284,8 +284,8 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
 
         if (result.Pilot is not { } pilot)
         {
-            if (result.Failed) Kick(session, ErrorCode.ServerError, "Could not load your pilot. Please try again later.");
-            else Kick(session, ErrorCode.InvalidTicket, "Pilot not found.");
+            if (result.Failed) Kick(session, ErrorCode.ServerError, "Pilotun yüklenemedi. Biraz sonra yeniden dene.");
+            else Kick(session, ErrorCode.InvalidTicket, "Pilot bulunamadı.");
             return;
         }
 
@@ -357,7 +357,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     {
         if (!float.IsFinite(move.X) || !float.IsFinite(move.Y))
         {
-            Kick(session, ErrorCode.BadPacket, "Invalid move target.");
+            Kick(session, ErrorCode.BadPacket, "Geçersiz hareket hedefi.");
             return;
         }
 

@@ -11,7 +11,12 @@ namespace SpaceMMO.Client.Net;
 /// <summary>
 /// Autoload that owns the connection to the zone server and the estimate of the server clock. Network events are
 /// raised from <see cref="_Process"/> (inside <c>PollEvents</c>), so handlers run on the main thread.
-/// <para>Command line (after <c>--</c>): <c>--server=host:port</c>, <c>--name=PlayerName</c>, <c>--verbose-net</c>.</para>
+/// <para>
+/// <see cref="Join"/> gets a game ticket from <see cref="AccountClient"/> and connects to the zone server the API
+/// names. A lost connection is retried with a fresh ticket; a kick or a refused ticket ends the game
+/// (<see cref="Left"/>).
+/// </para>
+/// <para>Command line (after <c>--</c>): <c>--server=host:port</c> overrides the zone server, <c>--verbose-net</c>.</para>
 /// </summary>
 [GlobalClass]
 public partial class NetworkClient : Node
@@ -30,9 +35,9 @@ public partial class NetworkClient : Node
     private const double ReconnectDelayMs = 1500;
 
     [Signal] public delegate void StatusChangedEventHandler(string status);
-    [Signal] public delegate void WelcomedEventHandler(int playerEntityId, string message);
 
     // Packet events carry structs, which Godot signals cannot.
+    public event Action<WelcomePacket>? Joined;
     public event Action<EntitySpawnPacket>? EntitySpawned;
     public event Action<EntityMovePacket>? EntityMoved;
     public event Action<int>? EntityDespawned;
@@ -41,7 +46,10 @@ public partial class NetworkClient : Node
     public event Action<DeathPacket>? EntityDied;
     public event Action<RewardPacket>? Rewarded;
     public event Action<CombatStatePacket>? CombatStateChanged;
+    /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
     public event Action? ConnectionLost;
+    /// <summary>The game ended for good (kicked, ticket refused, session over); carries the reason to show.</summary>
+    public event Action<string>? Left;
 
     public static NetworkClient Instance { get; private set; } = null!;
 
@@ -51,6 +59,8 @@ public partial class NetworkClient : Node
     public State CurrentState { get; private set; } = State.Disconnected;
     public string Status { get; private set; } = "";
     public int PlayerEntityId { get; private set; } = -1;
+    /// <summary>The pilot as the zone server described it on joining; null outside the game.</summary>
+    public WelcomePacket? Welcome { get; private set; }
     public bool Verbose { get; } = CommandLine.Has("verbose-net");
 
     /// <summary>Estimated current server time in milliseconds (the clock all <c>MoveState</c>s use).</summary>
@@ -69,12 +79,15 @@ public partial class NetworkClient : Node
     private NetPeer? _server;
     private readonly NetDataWriter _writer = new();
     private ClockSync _clock = new();
-    private string _playerName = "";
     private int _timeSyncsSent;
     private double _nextTimeSyncMs;
-    private string _host = "";
-    private int _port;
+    private (string Host, int Port)? _serverOverride;
+    private string _ticket = "";
     private double _reconnectAtMs = -1;
+    /// <summary>Whether the player wants to be in the game; false after <see cref="Leave"/> or a kick.</summary>
+    private bool _playing;
+    /// <summary>Bumped by every Join/Leave, so a ticket request that finishes late can tell it is stale.</summary>
+    private int _generation;
 
     public override void _EnterTree() => Instance = this;
 
@@ -87,19 +100,18 @@ public partial class NetworkClient : Node
         _net = new NetManager(listener) { AutoRecycle = true };
         _net.Start();
 
-        _playerName = CommandLine.Value("name") ?? $"Pilot{Random.Shared.Next(1000, 10000)}";
-        var (host, port) = ParseServer(CommandLine.Value("server"));
-        Connect(host, port);
+        if (CommandLine.Value("server") is { } server) _serverOverride = ParseServer(server);
+        SetStatus(State.Disconnected, "Giriş bekleniyor.");
     }
 
     public override void _Process(double delta)
     {
         _net.PollEvents();
 
-        if (CurrentState == State.Disconnected && _reconnectAtMs >= 0 && LocalNowMs >= _reconnectAtMs)
+        if (_playing && CurrentState == State.Disconnected && _reconnectAtMs >= 0 && LocalNowMs >= _reconnectAtMs)
         {
             _reconnectAtMs = -1;
-            Connect(_host, _port);
+            Connect();
         }
 
         if (CurrentState == State.InGame && LocalNowMs >= _nextTimeSyncMs)
@@ -113,13 +125,26 @@ public partial class NetworkClient : Node
 
     public override void _ExitTree() => _net.Stop();
 
-    public void Connect(string host, int port)
+    /// <summary>Enters the game with the logged-in account's pilot.</summary>
+    public void Join()
     {
-        _host = host;
-        _port = port;
+        _playing = true;
+        _generation++;
+        Connect();
+    }
+
+    /// <summary>Leaves the game (logging out). Raises no <see cref="Left"/>: the caller already knows.</summary>
+    public void Leave()
+    {
+        _playing = false;
+        _generation++;
         _reconnectAtMs = -1;
-        SetStatus(State.Connecting, $"Connecting to {host}:{port}...");
-        _server = _net.Connect(host, port, NetConfig.ConnectionKey);
+        var wasInGame = CurrentState == State.InGame;
+        _server?.Disconnect();
+        _server = null;
+        ResetGame();
+        SetStatus(State.Disconnected, "Oyundan çıkıldı.");
+        if (wasInGame) ConnectionLost?.Invoke();
     }
 
     public void Send<T>(in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered) where T : IPacket
@@ -129,37 +154,75 @@ public partial class NetworkClient : Node
         _net.TriggerUpdate(); // leave now, not at LiteNetLib's next periodic flush (~15 ms)
     }
 
+    /// <summary>Gets a fresh ticket (they are single use and short-lived), then connects with it.</summary>
+    private async void Connect()
+    {
+        var generation = _generation;
+        SetStatus(State.Connecting, "Giriş bileti alınıyor...");
+        var result = await AccountClient.Instance.GetTicket();
+        if (generation != _generation || !_playing) return; // left (or joined again) meanwhile
+
+        if (result.Value is not { } ticket)
+        {
+            if (result.Error!.Code == AccountClient.Unreachable)
+            {
+                _reconnectAtMs = LocalNowMs + ReconnectDelayMs;
+                SetStatus(State.Disconnected, $"{result.Error.Message} Yeniden deneniyor...");
+            }
+            else
+                End(result.Error.Message);
+            return;
+        }
+
+        _ticket = ticket.Ticket;
+        var (host, port) = _serverOverride ?? (ticket.ZoneHost, ticket.ZonePort);
+        SetStatus(State.Connecting, $"{host}:{port} adresine bağlanılıyor...");
+        _server = _net.Connect(host, port, NetConfig.ConnectionKey);
+    }
+
+    /// <summary>The game is over for good: no more reconnects.</summary>
+    private void End(string reason)
+    {
+        _playing = false;
+        _generation++;
+        _reconnectAtMs = -1;
+        SetStatus(State.Disconnected, reason);
+        Left?.Invoke(reason);
+    }
+
     private void OnConnected(NetPeer peer)
     {
-        SetStatus(State.Connected, "Connected, logging in...");
-        Send(new HelloPacket(NetConfig.ProtocolVersion, _playerName));
+        SetStatus(State.Connected, "Bağlandı, pilot yükleniyor...");
+        Send(new HelloPacket(NetConfig.ProtocolVersion, _ticket));
     }
 
     private void OnDisconnected(NetPeer peer, DisconnectInfo info)
     {
+        if (peer != _server) return; // an old connection, already given up by Leave
         var wasInGame = CurrentState == State.InGame;
         _server = null;
-        PlayerEntityId = -1;
+        ResetGame();
 
         // A server kick carries an ErrorPacket as the disconnect data.
-        var reason = info.Reason.ToString();
-        var kicked = false;
         if (info.AdditionalData.AvailableBytes > 0
             && PacketIO.TryReadType(info.AdditionalData, out var type) && type == PacketType.Error)
         {
             var error = ErrorPacket.Read(info.AdditionalData);
-            reason = $"{error.Code}: {error.Message}";
-            kicked = true;
+            GD.Print($"[Net] Kicked: {error.Code}: {error.Message}");
+            if (wasInGame) ConnectionLost?.Invoke();
+            End(error.Message);
+            return;
         }
 
-        if (kicked)
-            SetStatus(State.Disconnected, $"Disconnected ({reason})");
-        else
-        {
-            _reconnectAtMs = LocalNowMs + ReconnectDelayMs;
-            SetStatus(State.Disconnected, $"Disconnected ({reason}), retrying...");
-        }
+        _reconnectAtMs = LocalNowMs + ReconnectDelayMs;
+        SetStatus(State.Disconnected, $"Bağlantı koptu ({info.Reason}), yeniden deneniyor...");
         if (wasInGame) ConnectionLost?.Invoke();
+    }
+
+    private void ResetGame()
+    {
+        PlayerEntityId = -1;
+        Welcome = null;
     }
 
     private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -236,13 +299,14 @@ public partial class NetworkClient : Node
     private void HandleWelcome(NetPeer peer, WelcomePacket welcome)
     {
         PlayerEntityId = welcome.PlayerEntityId;
+        Welcome = welcome;
         _clock = new ClockSync();
         _clock.SetInitial(welcome.ServerTimeMs, LocalNowMs, peer.RoundTripTime / 2.0);
         _timeSyncsSent = 0;
         _nextTimeSyncMs = LocalNowMs;
 
-        SetStatus(State.InGame, $"{welcome.Message} (entity {welcome.PlayerEntityId}, {welcome.TickRate} Hz)");
-        EmitSignal(SignalName.Welcomed, welcome.PlayerEntityId, welcome.Message);
+        SetStatus(State.InGame, $"Oyunda: {welcome.PilotName} ({welcome.TickRate} Hz)");
+        Joined?.Invoke(welcome);
     }
 
     private void SetStatus(State state, string status)
@@ -253,9 +317,8 @@ public partial class NetworkClient : Node
         EmitSignal(SignalName.StatusChanged, status);
     }
 
-    private static (string host, int port) ParseServer(string? value)
+    private static (string host, int port) ParseServer(string value)
     {
-        if (string.IsNullOrEmpty(value)) return ("127.0.0.1", NetConfig.DefaultZonePort);
         var colon = value.LastIndexOf(':');
         return colon > 0 && int.TryParse(value[(colon + 1)..], out var port)
             ? (value[..colon], port)
