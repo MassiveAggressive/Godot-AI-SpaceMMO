@@ -176,6 +176,38 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 - Üs istasyonu, hangar arayüzü, mağaza. Tüm işlemler sunucuda transaction içinde yapılır.
 - ✅ Oyuncu kredi kazanır, eşya alır, takar, yükseltir ve farkı oyunda hisseder.
 
+#### Faz 5 tasarımı
+- **Kim yazar?** Çevrimiçi pilotun kredisini ve envanterini yalnızca oyun sunucusu değiştirir. Hesap API'si oyundayken bunlara dokunmaz. Alışveriş de oyun sunucusuna giden paketlerle yapılır. Böylece iki ayrı yazıcının birbirinin kaydını ezmesi mümkün olmaz.
+- **Üs istasyonu:** Haritanın ortasında (doğma noktası). Yarıçapı içinde:
+  - Hangar ve mağaza açılır.
+  - Güvenli bölgedir: kimse ateş edemez, saldırgan NPC'ler saldırmaz.
+  - Ölen oyuncu burada yeniden doğar.
+- **Gemiler** (`ShipCatalog`): Gövde, hız, lazer slotu, jeneratör slotu ve fiyat.
+
+  | Gemi | Gövde | Hız | Lazer slotu | Jeneratör slotu | Fiyat |
+  |---|---|---|---|---|---|
+  | Çaylak | 4000 | 30 | 2 | 2 | Bedava |
+  | Mızrak | 8000 | 32 | 4 | 3 | 10.000 kredi |
+  | Kale | 16000 | 28 | 6 | 5 | 50.000 kredi |
+
+  Satın alınan gemi hangarda kalır; üste istenen gemiye geçilir.
+- **Eşyalar** (`ItemCatalog`):
+  - Lazerler (LZ-1…3) lazer slotuna, kalkan jeneratörleri (KJ-1…3) ve motorlar (MT-1…2) jeneratör slotuna takılır.
+  - Gemi hasarı takılı lazerlerin toplamı, kalkanı jeneratörlerin toplamıdır.
+  - Her eşya 5 seviyeye kadar yükseltilir; her seviye eşyanın değerine %6 ekler.
+  - Yeni pilot Çaylak gemisi, 2 LZ-1 ve 1 KJ-1 ile başlar (Faz 4'teki güçle aynı).
+- **Cephane:**
+  - Standart (x1) bedava ve sınırsız. Yoğun (x2) ve Plazma (x3) kredi ile alınır.
+  - Her atışta takılı lazer başına bir mermi harcanır. Mermi bitince standarda dönülür.
+  - Cephane HUD'dan (1/2/3) her yerde seçilir.
+- **Hesaplama:** Fiyatlar, kurallar (`HangarRules`) ve geminin son değerleri (`LoadoutMath`) `Shared`'dadır. İstemci düğmeleri bu kodla açıp kapatır; sunucu her işlemi aynı kodla yeniden doğrular.
+- **Kayıt:**
+  - Envanter (gemiler, eşyalar, cephane) pilot satırında tek bir `jsonb` sütununda durur. Kredi ayrı sütunda kalır.
+  - Satın alma ve yükseltme hemen kaydedilir ve her biri `credit_transactions`'a bir satır yazar. Cephane harcaması 30 sn'lik düzenli kayıtla gider.
+  - Ayrı tablolar ancak eşyalar oyuncular arasında el değiştirmeye başlayınca (ticaret) gerekir.
+- **Test kolaylığı:** Debug istemcide hangarda "+50.000 test kredisi" düğmesi var. Sunucu bunu yalnızca `--dev` ile başlatıldıysa kabul eder; panel sunucuyu böyle başlatır.
+- **Kapsam dışı (sonraya):** Eşya satma, premium para, düşen ganimet, ölüm cezası, gemi görünüm farkları (yalnızca boyut ve renk).
+
 ### Faz 6: Çoklu harita
 - Harita tanımları, atlama kapıları, haritalar arası geçiş, güvenli bölgeler, fraksiyon ana haritaları.
 - Haritalar birden fazla Zone Server sürecine dağıtılabilir. "Hangi harita hangi sunucuda?" bilgisini bir dizin servisi tutar.
