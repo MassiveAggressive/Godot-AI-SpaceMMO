@@ -128,3 +128,40 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Hangar penceresinin üç sekmesi ekran görüntüsünde düzgün.
   - Otomatik pilot yoğun cephaneyle avladı: mermiler lazer başına harcandı ve kaydedildi.
 - Kullanıcı denedi: başarılı.
+
+## Faz 6: Çoklu harita (kullanıcı denemesi bekleniyor, dal `faz-6-coklu-harita`)
+- Tasarım `docs/PLAN.md` içinde ("Faz 6 tasarımı").
+- `Shared/World`:
+  - `MapCatalog` dört harita tanımlar: Aurelia (Helion), Noktis (Vanta), Ferrum (Kestrel) ve ortak sınır bölgesi Kesişim Kuşağı.
+  - Ana haritalarda istasyon var ve oyuncuya saldırı kapalı. Kesişim'de istasyon yok ve farklı fraksiyonlar savaşabilir.
+  - Her ana haritadan Kesişim'e, Kesişim'den her ana haritaya birer atlama kapısı var.
+- Protokol v7: `Jump` (istemciden), `Transfer` ve `Notice` (sunucudan). `Welcome` harita numarasını, `EntitySpawn` fraksiyonu taşır. Yeni hata kodu `WrongServer`.
+- Oyun sunucusu:
+  - Bir süreç birden fazla haritayı tek iş parçacığında çalıştırır (`--maps`, `--public-host`, `--name`).
+  - Atlama:
+    - Aynı süreçteki haritaya geçişte gemi taşınır, istemciye yeni `Welcome` gider.
+    - Başka süreçteki haritaya geçişte pilot önce yeni haritasıyla kaydedilir, sonra istemciye o sunucu için imzalı bir bilet gider.
+    - Gövde ve kalkan iki durumda da korunur.
+  - Kesişim'de ölen oyuncu kendi ana haritasının istasyonunda doğar (gerekirse başka süreçte).
+  - Pilotun haritası artık kaydediliyor.
+- Dizin servisi: `map_servers` tablosu. Her sunucu açılışta haritalarını yazar, 5 sn'de bir sinyal verir, kapanırken satırlarını siler. API bilet verirken pilotu haritasının sunucusuna yollar.
+- Veritabanı: migration `AddMapDirectory`. Eski pilotlar kendi fraksiyonlarının ana haritasına taşındı.
+- İstemci:
+  - Kapılar (dönen halka, menzil çemberi, hedef haritanın adı).
+  - İstasyon yalnızca istasyonlu haritada görünür.
+  - HUD'da harita adı. Kapının yanındayken "Atla: … (J)" düğmesi çıkar. Sunucudan gelen bildirimler gösterilir.
+  - Başka fraksiyondan pilotların adı turuncu.
+  - Süreç değiştirirken bağlantı kendiliğinden yenilenir.
+  - `--autopilot=jump`: kapıdan kapıya gezen otomatik pilot.
+- Panel:
+  - İki oyun sunucusu açar: A (UDP 7777: Aurelia, Noktis, Kesişim) ve B (UDP 7778: Ferrum). Kayıtları `.dev/zone.log` ve `.dev/zone-b.log`.
+  - "+ Gezgin" düğmesi kapıları gezen bir test oyuncusu ekler.
+- Yük botları her biletle birlikte o botun haritasının sunucusunu alır.
+- Testler: 105 (harita ve kapı tanımları, varışlar, oyuncuya saldırı kuralları, istasyonsuz haritada ölüm, ortak varlık numaraları, geçiş biletindeki gövde ve kalkan, yeni paketler).
+- Doğrulandı (ayrı portlarda test sunucularıyla):
+  - Gezgin Noktis → Kesişim → Noktis → Kesişim → Aurelia → Kesişim → Ferrum → Kesişim yolunu gitti.
+  - Ferrum'a giriş ve dönüşte süreç değişti; her geçiş yaklaşık 100 ms sürdü.
+  - Kesişim'de ölen Kestrel pilotu 5 sn sonra diğer süreçteki Ferrum istasyonunda doğdu.
+  - 30 yük botu fraksiyonlarına göre iki sürece dağıldı (20 + 10).
+  - Kapalı sunucular dizinden kendi satırlarını sildi.
+  - Ekran görüntüsünde kapı, "Atla" düğmesi ve harita adı düzgün.

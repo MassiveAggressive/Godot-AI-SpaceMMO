@@ -67,6 +67,9 @@ public partial class ShipView : Node3D
     /// <summary>Where the ship is shown right now, on the game plane.</summary>
     public GameVector GamePosition => ShownPosition(ServerNow);
 
+    /// <summary>Where the ship is heading (its own position when it stands still).</summary>
+    public GameVector Destination => _move.To;
+
     public void Setup(EntitySpawnPacket spawn, bool isPlayer)
     {
         EntityId = spawn.EntityId;
@@ -77,7 +80,7 @@ public partial class ShipView : Node3D
         SetLook(spawn.ShipType, spawn.MaxHull, spawn.MaxShield);
 
         NameLabel.Text = spawn.Name;
-        NameLabel.Modulate = spawn.Kind == EntityKind.Npc ? new Color(1f, 0.65f, 0.55f) : new Color(0.85f, 0.92f, 1f);
+        NameLabel.Modulate = NameColor(spawn, isPlayer);
 
         _ringMaterial = new StandardMaterial3D
         {
@@ -213,6 +216,16 @@ public partial class ShipView : Node3D
         fill.Visible = fraction > 0f;
         fill.Scale = new Vector3(Mathf.Max(fraction, 0.001f), 1f, 1f);
         fill.Position = fill.Position with { X = -(1f - fraction) * BarWidth / 2f };
+    }
+
+    /// <summary>NPCs reddish; pilots of other factions orange (they may attack on the frontier); the rest pale blue.</summary>
+    private static Color NameColor(EntitySpawnPacket spawn, bool isPlayer)
+    {
+        if (spawn.Kind == EntityKind.Npc) return new Color(1f, 0.65f, 0.55f);
+        var ownFaction = NetworkClient.Instance.Welcome?.Faction;
+        return !isPlayer && ownFaction is { } own && spawn.Faction != own
+            ? new Color(1f, 0.55f, 0.2f)
+            : new Color(0.85f, 0.92f, 1f);
     }
 
     private static Color ColorFor(ShipType type, bool isPlayer) => type switch

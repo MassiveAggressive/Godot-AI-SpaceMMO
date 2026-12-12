@@ -1,5 +1,6 @@
 #if TOOLS
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using Godot;
 
@@ -33,11 +34,13 @@ public partial class DevLauncherPlugin : EditorPlugin
     private TextEdit? _log;
     private DevProcesses? _processes;
     private long _logOffset;
+    private long _zoneBLogOffset;
     private long _botLogOffset;
     private long _apiLogOffset;
     private double _untilRefresh;
     private int _botNumber;
     private int _windowNumber;
+    private int _travellerNumber;
 
     private DevProcesses Processes => _processes ??= new DevProcesses();
 
@@ -119,6 +122,13 @@ public partial class DevLauncherPlugin : EditorPlugin
         Append(Processes.StartClient($"Test{++_botNumber}", headless, autopilot: true));
     }
 
+    /// <summary>A test player that travels from gate to gate instead of hunting (watch it change maps and servers).</summary>
+    public void OnAddTraveller()
+    {
+        var headless = !EnsureUi() || !_windowed!.ButtonPressed;
+        Append(Processes.StartClient($"Gezgin{++_travellerNumber}", headless, autopilot: true, travel: true));
+    }
+
     public void OnAddWindow() =>
         Append(Processes.StartClient($"Pilot{++_windowNumber + 1}", headless: false, autopilot: false));
 
@@ -149,7 +159,7 @@ public partial class DevLauncherPlugin : EditorPlugin
         root.AddChild(_status);
 
         var serverRow = new HBoxContainer();
-        serverRow.AddChild(MakeButton("Sunucuyu Başlat", MethodName.OnStartServer, "Oyun sunucusunu ve hesap API'sini derleyip başlatır."));
+        serverRow.AddChild(MakeButton("Sunucuyu Başlat", MethodName.OnStartServer, "Oyun sunucularını (A: Aurelia, Noktis, Kesişim; B: Ferrum) ve hesap API'sini derleyip başlatır."));
         serverRow.AddChild(MakeButton("Yeniden Başlat", MethodName.OnRestartServer, "Kodu derler ve sunucuları yeniden açar. Çevrimiçi pilotlar önce kaydedilir."));
         serverRow.AddChild(MakeButton("Durdur", MethodName.OnStopServer));
         _autoStart = new CheckBox
@@ -164,6 +174,7 @@ public partial class DevLauncherPlugin : EditorPlugin
 
         var clientRow = new HBoxContainer();
         clientRow.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Oyunun kendisini penceresiz açıp otomatik pilotla dolaştırır: ağ üzerinden bağlanan gerçek bir oyuncu gibi. Kendi adıyla hesabına kendisi girer (yoksa açar). Düşman NPC'ler bunlardan farklıdır, sunucunun içinde çalışır."));
+        clientRow.AddChild(MakeButton("+ Gezgin", MethodName.OnAddTraveller, "Kapıdan kapıya uçup atlayan bir test oyuncusu: Kesişim Kuşağı üzerinden bütün haritaları sırayla gezer, Ferrum'a giderken sunucu değiştirir. Pencereli kutusu işaretliyse onu izleyebilirsin."));
         _windowed = new CheckBox { Name = "Windowed", Text = "Pencereli", TooltipText = "Test oyuncusu kendi oyun penceresiyle açılsın." };
         clientRow.AddChild(_windowed);
         clientRow.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi. Kendi adıyla hesabına kendisi girer."));
@@ -224,17 +235,18 @@ public partial class DevLauncherPlugin : EditorPlugin
         if (!EnsureUi()) return;
 
         if (Processes.PollBuild() is { } buildResult) Append(buildResult);
-        if (LogTail.ReadNew(Processes.ServerLogPath, ref _logOffset) is { } text) AppendRaw(text);
+        if (LogTail.ReadNew(Processes.ZoneLogPath(DevZone.All[0]), ref _logOffset) is { } text) AppendRaw(text);
+        if (LogTail.ReadNew(Processes.ZoneLogPath(DevZone.All[1]), ref _zoneBLogOffset) is { } zoneBText) AppendRaw(zoneBText);
         if (LogTail.ReadNew(Processes.BotsLogPath, ref _botLogOffset) is { } botText) AppendRaw(botText);
         if (LogTail.ReadNew(Processes.ApiLogPath, ref _apiLogOffset) is { } apiText) AppendRaw(apiText);
 
         var building = Processes.IsBuilding;
-        var server = DevProcesses.IsServerPortOpen()
-            ? Processes.OwnServerPid is { } pid ? $"çalışıyor (PID {pid})" : "çalışıyor (dışarıdan başlatılmış)"
-            : building ? "derleniyor..." : "kapalı";
+        var zones = string.Join(", ", DevZone.All.Select(zone => DevProcesses.IsZonePortOpen(zone)
+            ? Processes.OwnZonePid(zone) is { } pid ? $"{zone.Name} çalışıyor (PID {pid})" : $"{zone.Name} çalışıyor (dışarıdan)"
+            : building ? $"{zone.Name} derleniyor..." : $"{zone.Name} kapalı"));
         var api = DevProcesses.IsApiPortOpen() ? "çalışıyor" : building ? "derleniyor..." : "kapalı";
         var database = DevProcesses.IsDatabasePortOpen() ? "çalışıyor" : "KAPALI";
-        _status!.Text = $"Oyun sunucusu: {server}   |   Hesap API: {api}   |   Veritabanı: {database}   |   " +
+        _status!.Text = $"Oyun sunucuları: {zones}   |   Hesap API: {api}   |   Veritabanı: {database}   |   " +
                         $"Ek istemciler: {Processes.ClientCount}   |   Yük botu süreçleri: {Processes.BotProcessCount}";
     }
 

@@ -107,7 +107,7 @@ public sealed class ZoneServer
     {
         if (!_net.Start(_options.Port))
             throw new InvalidOperationException($"Could not open UDP port {_options.Port}.");
-        if (_directory.Claim() is { } problem)
+        if (ClaimMaps(stop) is { } problem)
         {
             Log.Error($"{problem} Shutting down.");
             _net.Stop();
@@ -171,6 +171,31 @@ public sealed class ZoneServer
         _net.Stop();
         Log.Info("Zone server stopped.");
         return true;
+    }
+
+    /// <summary>
+    /// Registers this server's maps in the directory. The database may still be getting ready (the account API,
+    /// started at the same time, applies the migrations), so that is retried for a while; a map that another live
+    /// server hosts is not.
+    /// </summary>
+    private string? ClaimMaps(CancellationToken stop)
+    {
+        var giveUpAt = DateTime.UtcNow + TimeSpan.FromSeconds(60);
+        while (true)
+        {
+            try
+            {
+                return _directory.Claim();
+            }
+            catch (Exception e)
+            {
+                var reason = e.GetBaseException().Message;
+                if (DateTime.UtcNow >= giveUpAt || stop.IsCancellationRequested)
+                    return $"The map directory is unreachable: {reason}";
+                Log.Warn($"The map directory is not ready ({reason}); retrying...");
+                stop.WaitHandle.WaitOne(TimeSpan.FromSeconds(2));
+            }
+        }
     }
 
     // ---- Connection events ----

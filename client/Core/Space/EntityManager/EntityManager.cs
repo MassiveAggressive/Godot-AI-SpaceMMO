@@ -12,7 +12,7 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// Creates, updates and removes ship views as the server reports entities, and shows combat as it happens:
-/// laser bolts, damage numbers, explosions.
+/// laser bolts, damage numbers, explosions. Everything is dropped when the player is put on a map (a jump).
 /// </summary>
 [GlobalClass]
 public partial class EntityManager : Node3D
@@ -56,6 +56,7 @@ public partial class EntityManager : Node3D
         net.EntityDied += OnEntityDied;
         net.ShipChanged += OnShipChanged;
         net.ConnectionLost += Clear;
+        net.Joined += OnJoined;
         Hangar.Changed += UpdatePlayerStats;
     }
 
@@ -70,6 +71,7 @@ public partial class EntityManager : Node3D
         net.EntityDied -= OnEntityDied;
         net.ShipChanged -= OnShipChanged;
         net.ConnectionLost -= Clear;
+        net.Joined -= OnJoined;
         Hangar.Changed -= UpdatePlayerStats;
     }
 
@@ -205,6 +207,9 @@ public partial class EntityManager : Node3D
         ship.QueueFree();
         return true;
     }
+
+    /// <summary>A new map (or a first join): what was seen before is gone; the server sends the new view next.</summary>
+    private void OnJoined(WelcomePacket welcome) => Clear();
 
     private void Clear()
     {

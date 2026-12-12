@@ -12,7 +12,12 @@ namespace SpaceMMO.Client.Dev;
 /// <summary>
 /// Test helper: with <c>--autopilot</c> on the command line, hunts NPCs (the weak ones first): locks onto the
 /// nearest, flies into laser range and fires until it dies. With nothing to hunt it flies to random points
-/// around itself. Gives a second client something to watch and exercises combat end to end. Does nothing otherwise.
+/// around itself. Gives a second client something to watch and exercises combat end to end.
+/// <para>
+/// With <c>--autopilot=jump</c> it travels instead: flies to a gate of the current map and jumps, taking the
+/// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
+/// </para>
+/// Does nothing otherwise.
 /// </summary>
 [GlobalClass]
 public partial class Autopilot : Node
@@ -28,14 +33,27 @@ public partial class Autopilot : Node
     [Export] public EntityManager Entities { get; set; } = null!;
     [Export] public PlayerCombat Combat { get; set; } = null!;
 
+    /// <summary>After arriving on a map the traveller waits this long before heading for the next gate.</summary>
+    private const double ArrivalPauseMs = 2000;
+
     private double _nextThinkLocalMs;
     private double _nextRoamLocalMs;
+    private bool _travel;
+    private int _jumps;
+    private double _travelFromLocalMs;
 
     public override void _Ready()
     {
-        var enabled = CommandLine.Has("autopilot");
+        _travel = CommandLine.Value("autopilot") == "jump";
+        var enabled = CommandLine.Has("autopilot") || _travel;
         SetProcess(enabled);
-        if (enabled) Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
+        if (!enabled) return;
+        Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
+        NetworkClient.Instance.Joined += welcome =>
+        {
+            _travelFromLocalMs = NetworkClient.LocalNowMs + ArrivalPauseMs;
+            GD.Print($"[Autopilot] Arrived on {NetworkClient.Instance.CurrentMap?.Name} (map {welcome.MapId}).");
+        };
     }
 
     public override void _Process(double delta)
@@ -44,6 +62,12 @@ public partial class Autopilot : Node
         if (net.CurrentState != NetworkClient.State.InGame || Combat.IsDead || Entities.PlayerShip is not { } me) return;
         if (NetworkClient.LocalNowMs < _nextThinkLocalMs) return;
         _nextThinkLocalMs = NetworkClient.LocalNowMs + ThinkIntervalMs;
+
+        if (_travel)
+        {
+            Travel(me);
+            return;
+        }
 
         var target = Combat.Target ?? PickPrey(me);
         if (target is null)
@@ -83,6 +107,24 @@ public partial class Autopilot : Node
             bestScore = score;
         }
         return best;
+    }
+
+    /// <summary>Flies to the next gate of the current map and jumps once there.</summary>
+    private void Travel(ShipView me)
+    {
+        if (NetworkClient.LocalNowMs < _travelFromLocalMs || NetworkClient.Instance.CurrentMap is not { } map
+            || map.Gates.Count == 0)
+            return;
+        var gate = map.Gates[_jumps % map.Gates.Count];
+        if (map.IsInGateRange(gate, me.GamePosition))
+        {
+            _jumps++;
+            _travelFromLocalMs = NetworkClient.LocalNowMs + ArrivalPauseMs; // in case the jump is refused
+            GD.Print($"[Autopilot] Jumping through gate {gate.Id} to {MapCatalog.Get(gate.TargetMapId).Name}.");
+            NetworkClient.Instance.Send(new JumpPacket(gate.Id));
+            return;
+        }
+        if (GameVector.Distance(me.Destination, gate.Position) > 1f) FlyTo(gate.Position);
     }
 
     private void Roam(ShipView me)

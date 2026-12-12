@@ -32,7 +32,7 @@ public sealed class MapDirectory : IDisposable
 
     /// <summary>
     /// Registers this server's maps and starts the heartbeat. Returns why it could not (a map is hosted by another
-    /// live server, or the database cannot be reached), or null on success.
+    /// live server), or null on success. Throws if the database cannot be reached (or is not migrated yet).
     /// <para>
     /// A row of another server is taken over if its heartbeat is stale, or if it names this server's own address:
     /// this process could open the port, so whatever registered it there is gone (a crash, then a restart).
@@ -40,15 +40,8 @@ public sealed class MapDirectory : IDisposable
     /// </summary>
     public string? Claim()
     {
-        try
-        {
-            if (Write(claiming: true) is { } conflict) return conflict;
-            Refresh();
-        }
-        catch (Exception e)
-        {
-            return $"The map directory is unreachable: {e.GetBaseException().Message}";
-        }
+        if (Write(claiming: true) is { } conflict) return conflict;
+        Refresh();
         _thread = new Thread(Beat) { Name = "MapDirectory", IsBackground = true };
         _thread.Start();
         return null;

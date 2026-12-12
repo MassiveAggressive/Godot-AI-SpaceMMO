@@ -29,7 +29,7 @@ bg_color = Color(0.3, 0.8, 0.3, 1)
 [sub_resource type="StyleBoxFlat" id="Style_shield_fill"]
 bg_color = Color(0.25, 0.55, 1, 1)
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "PilotPanel", "PilotLabel", "LogoutButton", "PlayerPanel", "PlayerHullBar", "PlayerHullText", "PlayerShieldBar", "PlayerShieldText", "PlayerStatsLabel", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "AmmoBar", "HangarButton", "HangarWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "PilotPanel", "PilotLabel", "LogoutButton", "PlayerPanel", "PlayerHullBar", "PlayerHullText", "PlayerShieldBar", "PlayerShieldText", "PlayerStatsLabel", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "AmmoBar", "HangarButton", "HangarWindow", "JumpButton")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -59,6 +59,7 @@ RewardLabel = NodePath("RewardLabel")
 NoticeLabel = NodePath("NoticeLabel")
 AmmoBar = NodePath("ActionPanel/Box/Ammo")
 HangarButton = NodePath("ActionPanel/Box/Hangar")
+JumpButton = NodePath("JumpButton")
 HangarWindow = NodePath("HangarWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
@@ -322,6 +323,25 @@ theme_override_font_sizes/font_size = 18
 text = "Bildirim"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="JumpButton" type="Button" parent="."]
+visible = false
+custom_minimum_size = Vector2(300, 48)
+layout_mode = 1
+anchors_preset = 7
+anchor_left = 0.5
+anchor_top = 1.0
+anchor_right = 0.5
+anchor_bottom = 1.0
+offset_left = -150.0
+offset_top = -196.0
+offset_right = 150.0
+offset_bottom = -148.0
+grow_horizontal = 2
+grow_vertical = 0
+focus_mode = 0
+theme_override_font_sizes/font_size = 18
+text = "Atla (J)"
 
 [node name="HangarWindow" parent="." instance=ExtResource("3_hangar")]
 layout_mode = 1
