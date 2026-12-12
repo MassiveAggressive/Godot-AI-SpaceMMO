@@ -277,7 +277,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 ### Faz 7: Sosyal
 - Sohbet (genel, harita, klan, özel mesaj), gruplar, klanlar, arkadaş listesi.
 - Sunucular arası iletişim burada devreye girer.
-- Başarı ölçütü: Farklı süreçlerdeki oyuncular yazışır, aynı grupta ve klanda olur, arkadaşlarının nerede olduğunu görür. Aynı pilot iki süreçte birden açılamaz.
+- ✅ Başarı ölçütü: Farklı süreçlerdeki oyuncular yazışır, aynı grupta ve klanda olur, arkadaşlarının nerede olduğunu görür. Aynı pilot iki süreçte birden açılamaz.
 
 #### Faz 7 tasarımı
 - **Karar: Redis yerine PostgreSQL LISTEN/NOTIFY.**

@@ -173,7 +173,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Ekran görüntüsünde kapı, "Atla" düğmesi, harita adı ve mini harita düzgün.
 - Kullanıcı denedi: sorun yok.
 
-## Faz 7: Sosyal (dal `faz-7-sosyal`, kullanıcı testi bekliyor)
+## Faz 7: Sosyal ✅ (`main`'e birleştirildi)
 - Tasarım `docs/PLAN.md` içinde ("Faz 7 tasarımı").
 - Protokol v8: `ChatSend` ve `SocialAction` (istemciden); `ChatMessage`, `SocialState`, `Invite`, `PilotTag` (sunucudan). `EntitySpawn` klan etiketini taşır.
 - Veritabanı: migration `AddSocial`. Tablolar `online_pilots`, `clans`, `clan_members`, `friends`, `groups`, `group_members`.
@@ -208,3 +208,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Çıkan pilot gruptan ayrıldı (iki kişilik grup dağıldı) ve arkadaş listesinde çevrimdışı göründü.
   - Ekran görüntüsünde sohbet paneli, davet kutusu, Klan ve Arkadaşlar sekmeleri düzgün.
   - 40 yük botu iki sürece dağılıp sorunsuz oynadı.
+- Kullanıcı denedi: sorun yok.
