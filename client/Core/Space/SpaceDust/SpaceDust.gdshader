@@ -6,7 +6,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 // (brightness, unused, size, twinkle seed).
 uniform vec3 center;
 uniform vec2 box_size = vec2(600.0, 600.0);
-uniform float dot_size = 0.7;
+uniform float dot_size = 0.5;
 uniform vec3 dust_color : source_color = vec3(0.75, 0.85, 1.0);
 
 varying float brightness;

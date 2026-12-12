@@ -23,12 +23,13 @@ public partial class ShipView : Node3D
     /// <summary>A course change farther than this from the shown position snaps instead of smoothing.</summary>
     private const float SnapDistance = 30f;
     private const float ErrorDecayPerSecond = 8f;
-    // Turning: the heading chases the course with a capped turn rate that eases in and out quickly
-    // (a full reversal takes about 0.25 s).
+    // Turning: the heading chases the course quickly, like the reference footage: a sharp turn swings most of the
+    // way within about a quarter of a second, and while the course keeps changing (button held and circled) the
+    // nose trails it by about a tenth of a second.
     /// <summary>Turn rate per radian of heading still to turn (1/s), until <see cref="MaxTurnRate"/>.</summary>
-    private const float TurnGain = 25f;
-    /// <summary>Fastest turn, rad/s (about 800°/s).</summary>
-    private const float MaxTurnRate = 14f;
+    private const float TurnGain = 12f;
+    /// <summary>Fastest turn, rad/s (about 1000°/s).</summary>
+    private const float MaxTurnRate = 17f;
     /// <summary>How quickly the turn rate follows its target (1/s).</summary>
     private const float TurnRateSharpness = 40f;
 

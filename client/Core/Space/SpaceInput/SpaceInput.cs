@@ -21,6 +21,13 @@ public partial class SpaceInput : Node
     private const double HoldResendIntervalMs = 100;
     /// <summary>...and only if it moved at least this far.</summary>
     private const float HoldResendMinDistance = 2f;
+    /// <summary>
+    /// While held, the target is kept at least this many seconds of flight ahead of the ship, so the ship never
+    /// reaches it and stops between two resends when the pointer is close to it.
+    /// </summary>
+    private const float HoldLeadSeconds = 0.4f;
+    /// <summary>A held pointer this close to the ship gives no direction: the ship keeps its course.</summary>
+    private const float HoldDeadZone = 1.5f;
     private const float ZoomStep = 1.15f;
 
     [Export] public SpaceCamera Camera { get; set; } = null!;
@@ -46,7 +53,7 @@ public partial class SpaceInput : Node
                 else
                 {
                     _held = button.Pressed;
-                    if (button.Pressed) SendMove(force: true);
+                    if (button.Pressed) SendMove(force: true, holding: false);
                 }
                 GetViewport().SetInputAsHandled();
                 break;
@@ -81,16 +88,26 @@ public partial class SpaceInput : Node
             return;
         }
         if (NetworkClient.LocalNowMs - _lastSendLocalMs >= HoldResendIntervalMs)
-            SendMove(force: false);
+            SendMove(force: false, holding: true);
     }
 
-    private void SendMove(bool force)
+    private void SendMove(bool force, bool holding)
     {
         var net = NetworkClient.Instance;
-        if (net.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is null) return;
+        if (net.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is not { } ship) return;
         if (Camera.ScreenToGround(_pointer) is not { } ground) return;
 
-        var target = WorldConfig.ClampToMap(WorldCoords.ToGame(ground));
+        var target = WorldCoords.ToGame(ground);
+        if (holding)
+        {
+            var from = ship.GamePosition;
+            var offset = target - from;
+            var distance = offset.Length();
+            if (distance < HoldDeadZone) return;
+            var lead = ship.Stats.Speed * HoldLeadSeconds;
+            if (distance < lead) target = from + offset / distance * lead;
+        }
+        target = WorldConfig.ClampToMap(target);
         if (!force && GameVector.Distance(target, _lastSentTarget) < HoldResendMinDistance) return;
 
         net.Send(new MoveToPacket(target.X, target.Y));
