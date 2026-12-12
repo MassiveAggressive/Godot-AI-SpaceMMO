@@ -38,6 +38,8 @@ public partial class ShipView : Node3D
     private const float MaxBank = 0.35f;         // ~20°
     /// <summary>Turn rate (rad/s) from which the ship leans by the full <see cref="MaxBank"/>.</summary>
     private const float FullBankTurnRate = 2.5f;
+    /// <summary>Lean per share of the speed that goes sideways; from about two thirds sideways the lean is full.</summary>
+    private const float SlideBankGain = 1.5f;
     private const float BankStiffness = 22f;     // natural frequency, rad/s
     private const float BankDamping = 0.85f;     // just under critical: settles without visible sway
     private const float MaxStep = 1f / 60f;      // integrate in small steps so a slow frame stays stable
@@ -275,13 +277,21 @@ public partial class ShipView : Node3D
 
         var moving = _move.IsMovingAt(now);
         var heading = moving ? YawOf(_move.Direction) : _yaw;
+        var facing = false;
         if (FacedShip() is { } faced)
         {
             var toFaced = faced.GamePosition - GamePosition;
-            if (toFaced.LengthSquared() > 0.25f) heading = YawOf(GameVector.Normalize(toFaced));
+            if (toFaced.LengthSquared() > 0.25f)
+            {
+                heading = YawOf(GameVector.Normalize(toFaced));
+                facing = true;
+            }
         }
+        // Facing a ship, it may fly sideways (e.g. circling it): then it leans the way it slides, not the way its
+        // nose turns (circling clockwise turns the nose right but slides the ship to its left).
+        GameVector? travel = facing ? (moving ? _move.Direction : GameVector.Zero) : null;
         for (var left = (float)delta; left > 0f; left -= MaxStep)
-            StepTurn(Mathf.Min(left, MaxStep), heading);
+            StepTurn(Mathf.Min(left, MaxStep), heading, travel);
         // Euler order YXZ: yaw first, then roll about the ship's own forward axis.
         Model.Rotation = new Vector3(0f, _yaw, _bank);
     }
@@ -302,7 +312,11 @@ public partial class ShipView : Node3D
         return null;
     }
 
-    private void StepTurn(float dt, float heading)
+    /// <param name="travel">
+    /// Direction of travel while facing another ship (zero when standing), or null when the ship simply turns toward
+    /// where it flies.
+    /// </param>
+    private void StepTurn(float dt, float heading, GameVector? travel)
     {
         var remaining = Mathf.AngleDifference(_yaw, heading);
         var targetRate = Mathf.Clamp(remaining * TurnGain, -MaxTurnRate, MaxTurnRate);
@@ -312,8 +326,16 @@ public partial class ShipView : Node3D
         if (Mathf.Abs(turn) > Mathf.Abs(remaining)) turn = remaining;
         _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
 
-        // Turning left (positive rate) lifts the right wing: lean into the turn.
-        var targetBank = Mathf.Clamp(_yawRate / FullBankTurnRate, -1f, 1f) * MaxBank;
+        // Positive bank lifts the right wing (leans left). Turning left (positive rate): lean into the turn.
+        float lean;
+        if (travel is { } direction)
+        {
+            // Sliding sideways: lean toward the slide. The ship's right on the game plane is (cos yaw, -sin yaw).
+            var slideLeft = -(direction.X * Mathf.Cos(_yaw) - direction.Y * Mathf.Sin(_yaw));
+            lean = slideLeft * SlideBankGain;
+        }
+        else lean = _yawRate / FullBankTurnRate;
+        var targetBank = Mathf.Clamp(lean, -1f, 1f) * MaxBank;
         var acceleration = BankStiffness * BankStiffness * (targetBank - _bank)
                            - 2f * BankDamping * BankStiffness * _bankVelocity;
         _bankVelocity += acceleration * dt;
