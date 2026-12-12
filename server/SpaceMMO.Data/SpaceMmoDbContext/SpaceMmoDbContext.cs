@@ -12,6 +12,12 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
     public DbSet<Pilot> Pilots => Set<Pilot>();
     public DbSet<CreditTransaction> CreditTransactions => Set<CreditTransaction>();
     public DbSet<MapServer> MapServers => Set<MapServer>();
+    public DbSet<OnlinePilot> OnlinePilots => Set<OnlinePilot>();
+    public DbSet<Clan> Clans => Set<Clan>();
+    public DbSet<ClanMember> ClanMembers => Set<ClanMember>();
+    public DbSet<Friend> Friends => Set<Friend>();
+    public DbSet<PilotGroup> Groups => Set<PilotGroup>();
+    public DbSet<GroupMember> GroupMembers => Set<GroupMember>();
 
     public static DbContextOptions<SpaceMmoDbContext> CreateOptions(string connectionString) =>
         new DbContextOptionsBuilder<SpaceMmoDbContext>()
@@ -53,6 +59,58 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
             server.Property(s => s.MapId).ValueGeneratedNever();
             server.Property(s => s.Host).HasMaxLength(255);
             server.Property(s => s.ServerId).HasMaxLength(64);
+        });
+
+        model.Entity<OnlinePilot>(online =>
+        {
+            online.HasKey(o => o.PilotId);
+            online.Property(o => o.PilotId).ValueGeneratedNever();
+            online.Property(o => o.ServerId).HasMaxLength(64);
+            online.HasIndex(o => o.ServerId);
+            online.HasOne<Pilot>().WithOne().HasForeignKey<OnlinePilot>(o => o.PilotId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<Clan>(clan =>
+        {
+            clan.Property(c => c.Name).HasMaxLength(32);
+            clan.Property(c => c.NameNormalized).HasMaxLength(32);
+            clan.Property(c => c.Tag).HasMaxLength(8);
+            clan.HasIndex(c => c.NameNormalized).IsUnique();
+            clan.HasIndex(c => c.Tag).IsUnique();
+            clan.Property(c => c.Faction).HasConversion<short>();
+        });
+
+        model.Entity<ClanMember>(member =>
+        {
+            member.HasKey(m => m.PilotId);
+            member.Property(m => m.PilotId).ValueGeneratedNever();
+            member.Property(m => m.Role).HasConversion<short>();
+            member.HasIndex(m => m.ClanId);
+            member.HasOne<Pilot>().WithOne().HasForeignKey<ClanMember>(m => m.PilotId).OnDelete(DeleteBehavior.Cascade);
+            member.HasOne<Clan>().WithMany().HasForeignKey(m => m.ClanId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<Friend>(friend =>
+        {
+            friend.HasKey(f => new { f.PilotId, f.FriendId });
+            friend.HasIndex(f => f.FriendId);
+            friend.HasOne<Pilot>().WithMany().HasForeignKey(f => f.PilotId).OnDelete(DeleteBehavior.Cascade);
+            friend.HasOne<Pilot>().WithMany().HasForeignKey(f => f.FriendId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<PilotGroup>(group =>
+        {
+            group.ToTable("groups");
+            group.HasOne<Pilot>().WithMany().HasForeignKey(g => g.LeaderPilotId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        model.Entity<GroupMember>(member =>
+        {
+            member.HasKey(m => m.PilotId);
+            member.Property(m => m.PilotId).ValueGeneratedNever();
+            member.HasIndex(m => m.GroupId);
+            member.HasOne<Pilot>().WithOne().HasForeignKey<GroupMember>(m => m.PilotId).OnDelete(DeleteBehavior.Cascade);
+            member.HasOne<PilotGroup>().WithMany().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

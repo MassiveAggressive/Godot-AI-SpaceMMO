@@ -35,6 +35,8 @@ public partial class ShipView : Node3D
     private static readonly Color LancerColor = new(0.45f, 0.65f, 1f);
     private static readonly Color BastionColor = new(0.7f, 0.55f, 1f);
     private static readonly Color SelectedColor = new(1f, 1f, 1f, 0.85f);
+    /// <summary>Names of the player's group members (also on the minimap).</summary>
+    public static readonly Color GroupColor = new(1f, 0.5f, 0.9f);
     private static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
 
     /// <summary>Turns toward the direction of travel; the ship's 3D model goes under it.</summary>
@@ -52,6 +54,10 @@ public partial class ShipView : Node3D
     public ShipType Type { get; private set; }
     public ShipStats Stats { get; private set; } = ShipCatalog.Get(ShipType.Starter);
     public string ShipName { get; private set; } = "";
+    /// <summary>The pilot's clan tag, shown before its name; empty when none.</summary>
+    public string ClanTag { get; private set; } = "";
+    /// <summary>A member of the player's group (shown in the group color).</summary>
+    public bool IsGroupMember { get; private set; }
     public bool IsPlayer { get; private set; }
     public int HullPoints { get; private set; }
     public int ShieldPoints { get; private set; }
@@ -82,8 +88,8 @@ public partial class ShipView : Node3D
         Name = $"Ship{spawn.EntityId}";
         SetLook(spawn.ShipType, spawn.MaxHull, spawn.MaxShield);
 
-        NameLabel.Text = spawn.Name;
-        NameLabel.Modulate = NameColor(spawn, isPlayer);
+        ClanTag = spawn.ClanTag;
+        UpdateNameLabel();
 
         _ringMaterial = new StandardMaterial3D
         {
@@ -221,12 +227,35 @@ public partial class ShipView : Node3D
         fill.Position = fill.Position with { X = -(1f - fraction) * BarWidth / 2f };
     }
 
-    /// <summary>NPCs reddish; pilots of other factions orange (they may attack on the frontier); the rest pale blue.</summary>
-    private static Color NameColor(EntitySpawnPacket spawn, bool isPlayer)
+    public void SetClanTag(string tag)
     {
-        if (spawn.Kind == EntityKind.Npc) return new Color(1f, 0.65f, 0.55f);
+        ClanTag = tag;
+        UpdateNameLabel();
+    }
+
+    public void SetGroupMember(bool member)
+    {
+        if (IsGroupMember == member) return;
+        IsGroupMember = member;
+        UpdateNameLabel();
+    }
+
+    private void UpdateNameLabel()
+    {
+        NameLabel.Text = ClanTag.Length > 0 ? $"[{ClanTag}] {ShipName}" : ShipName;
+        NameLabel.Modulate = NameColor();
+    }
+
+    /// <summary>
+    /// NPCs reddish; the player's group in the group color; pilots of other factions orange (they may attack on the
+    /// frontier); the rest pale blue.
+    /// </summary>
+    private Color NameColor()
+    {
+        if (Kind == EntityKind.Npc) return new Color(1f, 0.65f, 0.55f);
+        if (IsGroupMember && !IsPlayer) return GroupColor;
         var ownFaction = NetworkClient.Instance.Welcome?.Faction;
-        return !isPlayer && ownFaction is { } own && spawn.Faction != own
+        return !IsPlayer && ownFaction is { } own && Faction != own
             ? new Color(1f, 0.55f, 0.2f)
             : new Color(0.85f, 0.92f, 1f);
     }

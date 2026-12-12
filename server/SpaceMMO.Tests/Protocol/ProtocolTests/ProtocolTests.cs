@@ -5,6 +5,7 @@ using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.Social;
 
 namespace SpaceMMO.Tests;
 
@@ -47,6 +48,52 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void Chat_and_social_packets_round_trip()
+    {
+        var send = new ChatSendPacket(ChatChannel.Private, "Kaptan_Şule", "selam, gruba gel");
+        Assert.Equal(send, ChatSendPacket.Read(RoundTrip(send, PacketType.ChatSend)));
+
+        var message = new ChatMessagePacket(ChatChannel.Global, "Ayşe", Faction.Helion, "", "merhaba herkes");
+        Assert.Equal(message, ChatMessagePacket.Read(RoundTrip(message, PacketType.ChatMessage)));
+
+        var action = new SocialActionPacket(SocialActionType.ClanCreate, "Demir Kartallar", "DK");
+        Assert.Equal(action, SocialActionPacket.Read(RoundTrip(action, PacketType.SocialAction)));
+
+        var invite = new InvitePacket(InviteKind.Clan, "Ayşe", "Demir Kartallar");
+        Assert.Equal(invite, InvitePacket.Read(RoundTrip(invite, PacketType.Invite)));
+
+        var tag = new PilotTagPacket(17, "DK");
+        Assert.Equal(tag, PilotTagPacket.Read(RoundTrip(tag, PacketType.PilotTag)));
+    }
+
+    [Fact]
+    public void SocialState_round_trips()
+    {
+        var sent = new SocialState
+        {
+            GroupLeader = "Ayşe",
+            Group = { new SocialMember("Ayşe", true, 4), new SocialMember("Ali", false, 0) },
+            ClanName = "Demir Kartallar",
+            ClanTag = "DK",
+            ClanRole = ClanRole.Leader,
+            Clan = { new SocialMember("Ayşe", true, 4, ClanRole.Leader), new SocialMember("Veli", true, 1) },
+            Friends = { new SocialMember("Zeynep", false, 0) },
+        };
+        var read = SocialStatePacket.Read(RoundTrip(new SocialStatePacket(sent), PacketType.SocialState)).State;
+        Assert.Equal(sent.GroupLeader, read.GroupLeader);
+        Assert.Equal(sent.Group, read.Group);
+        Assert.Equal(sent.ClanName, read.ClanName);
+        Assert.Equal(sent.ClanTag, read.ClanTag);
+        Assert.Equal(sent.ClanRole, read.ClanRole);
+        Assert.Equal(sent.Clan, read.Clan);
+        Assert.Equal(sent.Friends, read.Friends);
+
+        var empty = SocialStatePacket.Read(RoundTrip(new SocialStatePacket(new SocialState()), PacketType.SocialState)).State;
+        Assert.False(empty.InGroup);
+        Assert.False(empty.InClan);
+    }
+
+    [Fact]
     public void Error_round_trips()
     {
         var sent = new ErrorPacket(ErrorCode.InvalidName, "bad name");
@@ -79,7 +126,7 @@ public class ProtocolTests
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
         spawn = new EntitySpawnPacket(8, EntityKind.PlayerShip, ShipType.Lancer, "Kaptan", move, 8000, 2000, 8000, 2000,
-            Faction.Vanta);
+            Faction.Vanta, "NOX");
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
         var moved = new EntityMovePacket(7, move);

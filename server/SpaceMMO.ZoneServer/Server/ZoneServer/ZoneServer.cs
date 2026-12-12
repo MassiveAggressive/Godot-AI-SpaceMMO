@@ -36,6 +36,11 @@ namespace SpaceMMO.ZoneServer;
 /// new Welcome. A map of another server (found in the <see cref="MapDirectory"/>): the pilot is saved with its new
 /// map first, then the client gets a <see cref="TransferPacket"/> with a ticket for that server.
 /// </para>
+/// <para>
+/// A pilot plays on one server at a time: loading it takes its <c>online_pilots</c> row. If another live server
+/// holds that row, it is asked over the <see cref="ClusterBus"/> to log the pilot out, and the load is retried until
+/// the row is free (at most <see cref="MaxLoadWaitMs"/>). Chat and social commands go to the <see cref="SocialHub"/>.
+/// </para>
 /// </summary>
 public sealed class ZoneServer
 {
@@ -54,6 +59,10 @@ public sealed class ZoneServer
     /// <summary>Jump commands closer together than this are ignored.</summary>
     private const long MinJumpIntervalMs = 1000;
 
+    /// <summary>How long a login waits for another server to let its pilot go, and how often it looks.</summary>
+    private const long MaxLoadWaitMs = 10_000;
+    private const long LoadRetryIntervalMs = 300;
+
     /// <summary>Most credits one development grant gives.</summary>
     private const int MaxDevGrant = 1_000_000;
 
@@ -69,6 +78,10 @@ public sealed class ZoneServer
     private readonly GameTokens _tokens;
     private readonly PilotStore _store;
     private readonly MapDirectory _directory;
+    private readonly SocialStore _socialStore;
+    private readonly ClusterBus _bus;
+    private readonly SocialHub _social;
+    private readonly List<Session> _loadRetries = new();
     private long _nextTicketPruneMs;
     private readonly ServerStats _stats = new();
     private readonly Stopwatch _clock = new();
@@ -87,8 +100,11 @@ public sealed class ZoneServer
             _maps[mapId] = new MapHost(this, MapCatalog.Get(mapId), _ids);
         _tokens = new GameTokens(ServerConfig.SigningKey());
         var connectionString = ServerConfig.ConnectionString();
-        _store = new PilotStore(connectionString);
         _directory = new MapDirectory(connectionString, options.PublicHost, options.Port, options.MapIds);
+        _store = new PilotStore(connectionString, _directory.ServerId);
+        _socialStore = new SocialStore(connectionString);
+        _bus = new ClusterBus(connectionString);
+        _social = new SocialHub(this, _socialStore, _bus);
 
         var listener = new EventBasedNetListener();
         listener.ConnectionRequestEvent += OnConnectionRequest;
@@ -129,6 +145,8 @@ public sealed class ZoneServer
             // up to a whole tick (50 ms) before the server even reads it.
             _net.PollEvents();
             _store.RunCompletions(); // pilots loaded (or handed over) meanwhile go on now
+            _socialStore.RunCompletions();
+            _social.Pump();
 
             if (_clock.Elapsed >= nextTick)
             {
@@ -142,6 +160,7 @@ public sealed class ZoneServer
                 var t3 = _clock.Elapsed;
                 _stats.AddTick((t1 - t0).TotalMilliseconds, (t2 - t1).TotalMilliseconds, (t3 - t2).TotalMilliseconds);
                 SaveDue(now);
+                RetryLoads(now);
                 ReportStats(now);
                 Tick++;
                 nextTick += tickLength;
@@ -165,9 +184,11 @@ public sealed class ZoneServer
         // Leave the directory first, so no new player is sent here; then save everyone: the database is the only
         // thing that outlives this process.
         _directory.Release();
-        foreach (var session in _sessionsByShip.Values) Save(session, NowMs);
+        foreach (var session in _sessionsByShip.Values) Save(session, NowMs, release: true);
         Log.Info($"Saving {_store.Pending} pilot(s)...");
         if (!_store.Drain(TimeSpan.FromSeconds(15))) Log.Error("Saving did not finish in time; recent progress may be lost.");
+        _socialStore.Drain(TimeSpan.FromSeconds(5));
+        _bus.Dispose();
         _net.Stop();
         Log.Info("Zone server stopped.");
         return true;
@@ -239,7 +260,8 @@ public sealed class ZoneServer
         session.IsLoading = false;
 
         if (session.Ship is null) return; // never joined, or already handed over (and saved) to another server
-        Save(session, NowMs);
+        var pilotId = session.PilotId;
+        Save(session, NowMs, release: true, done: _ => _social.OnLoggedOut(pilotId));
         LeaveMap(session);
     }
 
@@ -287,6 +309,12 @@ public sealed class ZoneServer
                     break;
                 case PacketType.Jump:
                     HandleJump(session, JumpPacket.Read(reader));
+                    break;
+                case PacketType.ChatSend:
+                    _social.HandleChat(session, ChatSendPacket.Read(reader));
+                    break;
+                case PacketType.SocialAction:
+                    _social.HandleAction(session, SocialActionPacket.Read(reader));
                     break;
                 default:
                     Kick(session, ErrorCode.BadPacket, $"Beklenmeyen paket: {type}.");
@@ -338,6 +366,8 @@ public sealed class ZoneServer
         session.AccountId = ticket.AccountId;
         session.PlayerName = ticket.PilotName;
         session.ArrivalHealth = ticket is { Hull: { } hull, Shield: { } shield } ? (hull, shield) : null;
+        session.IsHandover = ticket.Handover;
+        session.LoadDeadlineMs = now + MaxLoadWaitMs;
         session.IsLoading = true;
         _sessionsByPilot[ticket.PilotId] = session;
         _store.Load(ticket.PilotId, result => OnPilotLoaded(session, result));
@@ -347,7 +377,34 @@ public sealed class ZoneServer
     private void OnPilotLoaded(Session session, PilotLoadResult result)
     {
         if (!session.IsLoading || !_sessions.TryGetValue(session.Peer.Id, out var current) || current != session)
-            return; // left (or was replaced) while loading
+        {
+            // Left (or was replaced) while loading. If the load took the online row and nobody here plays the
+            // pilot now, give the row back (a replacing login's own load is queued and takes it again).
+            if (result.Pilot is not null && !_sessionsByPilot.ContainsKey(session.PilotId))
+                _store.Release(session.PilotId);
+            return;
+        }
+
+        if (result.BusyOn is { } busyOn)
+        {
+            // Another server still plays this pilot: ask it to let go, then look again shortly.
+            var now0 = NowMs;
+            if (now0 >= session.LoadDeadlineMs)
+            {
+                session.IsLoading = false;
+                Kick(session, ErrorCode.ServerError, "Pilotun başka bir sunucuda hâlâ açık. Biraz sonra yeniden dene.");
+                return;
+            }
+            if (!session.AskedToRelease && busyOn.Length > 0)
+            {
+                session.AskedToRelease = true;
+                _social.RequestRelease(session.PilotId, busyOn);
+                Log.Info($"Pilot {session.PilotId} is still on server {busyOn}; asked it to let go.");
+            }
+            session.RetryLoadAtMs = now0 + LoadRetryIntervalMs;
+            _loadRetries.Add(session);
+            return;
+        }
         session.IsLoading = false;
 
         if (result.Pilot is not { } pilot)
@@ -380,6 +437,7 @@ public sealed class ZoneServer
         session.NextSaveMs = now + SaveIntervalMs;
         Enter(session, host, position, session.ArrivalHealth, now);
         session.ArrivalHealth = null;
+        _social.OnEntered(session, freshLogin: !session.IsHandover);
 
         Log.Info($"Peer {session.Peer.Id} joined as '{pilot.Name}' (pilot {pilot.Id}, entity {session.Ship!.Id}) " +
                  $"on {host.Definition.Name}. Online: {_sessionsByShip.Count}.");
@@ -393,7 +451,8 @@ public sealed class ZoneServer
     {
         // Spawning announces the ship to the players around it; this session gets its own view after Welcome,
         // which must come first (all reliable-ordered).
-        var ship = host.Map.SpawnPlayerShip(session.PlayerName!, now, position, session.Hangar, session.Faction, health);
+        var ship = host.Map.SpawnPlayerShip(session.PlayerName!, now, position, session.Hangar, session.Faction, health,
+            session.Social.State.ClanTag);
         session.Host = host;
         session.Ship = ship;
         session.SavedPosition = ship.PositionAt(now);
@@ -416,6 +475,32 @@ public sealed class ZoneServer
         session.Ship = null;
         session.Host = null;
         PacketBatch.Begin(session.Outbox); // whatever was queued about the old map is no longer of use
+    }
+
+    /// <summary>Loads again the pilots another server was holding, once their turn has come.</summary>
+    private void RetryLoads(long now)
+    {
+        for (var i = _loadRetries.Count - 1; i >= 0; i--)
+        {
+            var session = _loadRetries[i];
+            var live = session.IsLoading && _sessions.TryGetValue(session.Peer.Id, out var current) && current == session;
+            if (live && now < session.RetryLoadAtMs) continue;
+            _loadRetries.RemoveAt(i);
+            if (live) _store.Load(session.PilotId, result => OnPilotLoaded(session, result));
+        }
+    }
+
+    /// <summary>
+    /// Another server logs <paramref name="pilotId"/> in and asks the one holding it to let it go. If that is this
+    /// server, the player is logged out (and saved, which frees its online row); a row without a player is freed.
+    /// </summary>
+    internal void OnReleaseRequested(long pilotId, string serverId)
+    {
+        if (serverId != _directory.ServerId) return;
+        if (_sessionsByPilot.TryGetValue(pilotId, out var session))
+            Kick(session, ErrorCode.LoggedInElsewhere, "Bu pilotla başka bir yerden giriş yapıldı.");
+        else
+            _store.Release(pilotId);
     }
 
     private void PruneUsedTickets(long now)
@@ -485,7 +570,8 @@ public sealed class ZoneServer
         {
             LeaveMap(session);
             Enter(session, target, position, health, now);
-            Save(session, now); // a map change is kept at once
+            // A map change is kept at once; then friends and group see the new map.
+            Save(session, now, done: _ => _social.OnEntered(session, freshLogin: false));
             Log.Info($"'{session.PlayerName}' moved from {from} to {target.Definition.Name}.");
             return true;
         }
@@ -494,7 +580,7 @@ public sealed class ZoneServer
 
         // Single writer: the other server loads the pilot only after this save is in the database, which is why
         // the client hears about the transfer only once it is done.
-        var snapshot = TakeSnapshot(session, mapId, position);
+        var snapshot = TakeSnapshot(session, mapId, position, release: true);
         LeaveMap(session);
         session.IsTransferring = true;
         _store.Save(snapshot, ok => OnHandoverSaved(session, ok, mapId, host, port, health));
@@ -513,7 +599,8 @@ public sealed class ZoneServer
             Kick(session, ErrorCode.ServerError, "Harita geçişi kaydedilemedi. Yeniden giriş yap.");
             return;
         }
-        var ticket = _tokens.CreateTicket(session.AccountId, session.PilotId, session.PlayerName!, health: health);
+        var ticket = _tokens.CreateTicket(session.AccountId, session.PilotId, session.PlayerName!, health: health,
+            handover: true);
         Send(session, new TransferPacket(host, port, ticket));
         Log.Info($"'{session.PlayerName}' handed over to {host}:{port} ({MapCatalog.Get(mapId).Name}).");
     }
@@ -531,7 +618,10 @@ public sealed class ZoneServer
         }
     }
 
-    private void Save(Session session, long now, bool onlyIfChanged = false)
+    /// <param name="release">The pilot leaves this server: its online row goes with this save.</param>
+    /// <param name="done">Runs on the game thread once the save is in the database (or failed).</param>
+    private void Save(Session session, long now, bool onlyIfChanged = false, bool release = false,
+        Action<bool>? done = null)
     {
         if (session.Ship is not { } ship || session.Host is not { } host || session.PilotId == 0) return;
         var position = ship.PositionAt(now);
@@ -540,18 +630,18 @@ public sealed class ZoneServer
             && Vector2.Distance(position, session.SavedPosition) < 1f)
             return;
 
-        _store.Save(TakeSnapshot(session, host.Definition.Id, position));
+        _store.Save(TakeSnapshot(session, host.Definition.Id, position, release), done);
     }
 
     /// <summary>The pilot's progress to save, at <paramref name="mapId"/>/<paramref name="position"/>; marks it saved.</summary>
-    private static PilotSnapshot TakeSnapshot(Session session, int mapId, Vector2 position)
+    private static PilotSnapshot TakeSnapshot(Session session, int mapId, Vector2 position, bool release = false)
     {
         var ledger = new List<CreditEntry>(session.UnsavedLedger);
         if (session.UnsavedCredits != 0)
             ledger.Add(new CreditEntry(CreditTransactionKinds.NpcRewards, session.UnsavedCredits,
                 $"{session.UnsavedKills} kills"));
         var snapshot = new PilotSnapshot(session.PilotId, session.Xp, session.Credits, mapId, position,
-            HangarJson.Write(session.Hangar), ledger);
+            HangarJson.Write(session.Hangar), ledger, release);
         session.SavedXp = session.Xp;
         session.SavedCredits = session.Credits;
         session.SavedPosition = position;
@@ -641,6 +731,13 @@ public sealed class ZoneServer
 
     /// <summary>The session playing <paramref name="ship"/>, if it is a connected player's.</summary>
     internal Session? SessionOf(ShipEntity ship) => _sessionsByShip.GetValueOrDefault(ship.Id);
+
+    /// <summary>Every player on this server's maps.</summary>
+    internal IEnumerable<Session> Players => _sessionsByShip.Values;
+
+    /// <summary>The session playing <paramref name="pilotId"/> on one of this server's maps, if any.</summary>
+    internal Session? Player(long pilotId) =>
+        _sessionsByPilot.TryGetValue(pilotId, out var session) && session.Ship is not null ? session : null;
 
     internal void OnRewarded(ShipEntity player, int xp, int credits)
     {

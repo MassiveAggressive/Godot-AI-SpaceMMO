@@ -157,6 +157,11 @@ public partial class Minimap : Control
         foreach (var ship in _entities.Ships)
         {
             if (ship == me) continue;
+            if (ship.IsGroupMember)
+            {
+                DrawCircle(ToMinimap(ship.GamePosition), 3.2f, ShipView.GroupColor);
+                continue;
+            }
             var color = ship.Kind == EntityKind.Npc
                 ? ship.Type == ShipType.Drifter ? DrifterColor : MarauderColor
                 : ship.Faction != ownFaction ? EnemyPilotColor : FriendlyPilotColor;

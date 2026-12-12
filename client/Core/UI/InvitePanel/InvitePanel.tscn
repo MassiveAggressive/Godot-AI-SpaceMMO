@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://coex5mqflrdgq" path="res://Core/UI/InvitePanel/InvitePanel.cs" id="1_invites"]
+
+[node name="InvitePanel" type="VBoxContainer"]
+offset_right = 340.0
+offset_bottom = 60.0
+theme_override_constants/separation = 6
+script = ExtResource("1_invites")
+metadata/_custom_type_script = "uid://coex5mqflrdgq"

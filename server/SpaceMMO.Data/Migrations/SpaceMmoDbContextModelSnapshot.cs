@@ -70,6 +70,82 @@ namespace SpaceMMO.Data.Migrations
                     b.ToTable("accounts", (string)null);
                 });
 
+            modelBuilder.Entity("SpaceMMO.Data.Clan", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<short>("Faction")
+                        .HasColumnType("smallint")
+                        .HasColumnName("faction");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameNormalized")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("name_normalized");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)")
+                        .HasColumnName("tag");
+
+                    b.HasKey("Id")
+                        .HasName("pk_clans");
+
+                    b.HasIndex("NameNormalized")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clans_name_normalized");
+
+                    b.HasIndex("Tag")
+                        .IsUnique()
+                        .HasDatabaseName("ix_clans_tag");
+
+                    b.ToTable("clans", (string)null);
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.ClanMember", b =>
+                {
+                    b.Property<long>("PilotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pilot_id");
+
+                    b.Property<long>("ClanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clan_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.Property<short>("Role")
+                        .HasColumnType("smallint")
+                        .HasColumnName("role");
+
+                    b.HasKey("PilotId")
+                        .HasName("pk_clan_members");
+
+                    b.HasIndex("ClanId")
+                        .HasDatabaseName("ix_clan_members_clan_id");
+
+                    b.ToTable("clan_members", (string)null);
+                });
+
             modelBuilder.Entity("SpaceMMO.Data.CreditTransaction", b =>
                 {
                     b.Property<long>("Id")
@@ -111,6 +187,52 @@ namespace SpaceMMO.Data.Migrations
                     b.ToTable("credit_transactions", (string)null);
                 });
 
+            modelBuilder.Entity("SpaceMMO.Data.Friend", b =>
+                {
+                    b.Property<long>("PilotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pilot_id");
+
+                    b.Property<long>("FriendId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("friend_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("PilotId", "FriendId")
+                        .HasName("pk_friends");
+
+                    b.HasIndex("FriendId")
+                        .HasDatabaseName("ix_friends_friend_id");
+
+                    b.ToTable("friends", (string)null);
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.GroupMember", b =>
+                {
+                    b.Property<long>("PilotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pilot_id");
+
+                    b.Property<long>("GroupId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("group_id");
+
+                    b.Property<DateTimeOffset>("JoinedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("joined_at");
+
+                    b.HasKey("PilotId")
+                        .HasName("pk_group_members");
+
+                    b.HasIndex("GroupId")
+                        .HasDatabaseName("ix_group_members_group_id");
+
+                    b.ToTable("group_members", (string)null);
+                });
+
             modelBuilder.Entity("SpaceMMO.Data.MapServer", b =>
                 {
                     b.Property<int>("MapId")
@@ -145,6 +267,35 @@ namespace SpaceMMO.Data.Migrations
                         .HasName("pk_map_servers");
 
                     b.ToTable("map_servers", (string)null);
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.OnlinePilot", b =>
+                {
+                    b.Property<long>("PilotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pilot_id");
+
+                    b.Property<DateTimeOffset>("HeartbeatAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("heartbeat_at");
+
+                    b.Property<int>("MapId")
+                        .HasColumnType("integer")
+                        .HasColumnName("map_id");
+
+                    b.Property<string>("ServerId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("server_id");
+
+                    b.HasKey("PilotId")
+                        .HasName("pk_online_pilots");
+
+                    b.HasIndex("ServerId")
+                        .HasDatabaseName("ix_online_pilots_server_id");
+
+                    b.ToTable("online_pilots", (string)null);
                 });
 
             modelBuilder.Entity("SpaceMMO.Data.Pilot", b =>
@@ -222,6 +373,49 @@ namespace SpaceMMO.Data.Migrations
                     b.ToTable("pilots", (string)null);
                 });
 
+            modelBuilder.Entity("SpaceMMO.Data.PilotGroup", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("LeaderPilotId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("leader_pilot_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_groups");
+
+                    b.HasIndex("LeaderPilotId")
+                        .HasDatabaseName("ix_groups_leader_pilot_id");
+
+                    b.ToTable("groups", (string)null);
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.ClanMember", b =>
+                {
+                    b.HasOne("SpaceMMO.Data.Clan", null)
+                        .WithMany()
+                        .HasForeignKey("ClanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_clan_members_clans_clan_id");
+
+                    b.HasOne("SpaceMMO.Data.Pilot", null)
+                        .WithOne()
+                        .HasForeignKey("SpaceMMO.Data.ClanMember", "PilotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_clan_members_pilots_pilot_id");
+                });
+
             modelBuilder.Entity("SpaceMMO.Data.CreditTransaction", b =>
                 {
                     b.HasOne("SpaceMMO.Data.Pilot", null)
@@ -230,6 +424,50 @@ namespace SpaceMMO.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_credit_transactions_pilots_pilot_id");
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.Friend", b =>
+                {
+                    b.HasOne("SpaceMMO.Data.Pilot", null)
+                        .WithMany()
+                        .HasForeignKey("FriendId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_friends_pilots_friend_id");
+
+                    b.HasOne("SpaceMMO.Data.Pilot", null)
+                        .WithMany()
+                        .HasForeignKey("PilotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_friends_pilots_pilot_id");
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.GroupMember", b =>
+                {
+                    b.HasOne("SpaceMMO.Data.PilotGroup", null)
+                        .WithMany()
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_members_groups_group_id");
+
+                    b.HasOne("SpaceMMO.Data.Pilot", null)
+                        .WithOne()
+                        .HasForeignKey("SpaceMMO.Data.GroupMember", "PilotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_group_members_pilots_pilot_id");
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.OnlinePilot", b =>
+                {
+                    b.HasOne("SpaceMMO.Data.Pilot", null)
+                        .WithOne()
+                        .HasForeignKey("SpaceMMO.Data.OnlinePilot", "PilotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_online_pilots_pilots_pilot_id");
                 });
 
             modelBuilder.Entity("SpaceMMO.Data.Pilot", b =>
@@ -242,6 +480,16 @@ namespace SpaceMMO.Data.Migrations
                         .HasConstraintName("fk_pilots_accounts_account_id");
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("SpaceMMO.Data.PilotGroup", b =>
+                {
+                    b.HasOne("SpaceMMO.Data.Pilot", null)
+                        .WithMany()
+                        .HasForeignKey("LeaderPilotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_groups_pilots_leader_pilot_id");
                 });
 
             modelBuilder.Entity("SpaceMMO.Data.Account", b =>

@@ -14,6 +14,8 @@ public enum PacketType : byte
     Attack = 5,
     HangarAction = 6,
     Jump = 7,
+    ChatSend = 8,
+    SocialAction = 9,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -34,4 +36,8 @@ public enum PacketType : byte
     ShipChanged = 114,
     Transfer = 115,
     Notice = 116,
+    ChatMessage = 117,
+    SocialState = 118,
+    Invite = 119,
+    PilotTag = 120,
 }

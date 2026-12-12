@@ -4,6 +4,7 @@ using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Client.Social;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 using GameVector = System.Numerics.Vector2;
@@ -36,6 +37,8 @@ public partial class EntityManager : Node3D
     [Export] public SpaceCamera Camera { get; set; } = null!;
     /// <summary>The player's own ship takes its speed and range from here (the server sends only maximums).</summary>
     [Export] public PlayerHangar Hangar { get; set; } = null!;
+    /// <summary>Group members are colored, from the player's social state.</summary>
+    [Export] public PlayerSocial Social { get; set; } = null!;
 
     public ShipView? PlayerShip { get; private set; }
     public int Count => _ships.Count;
@@ -57,7 +60,9 @@ public partial class EntityManager : Node3D
         net.ShipChanged += OnShipChanged;
         net.ConnectionLost += Clear;
         net.Joined += OnJoined;
+        net.PilotTagChanged += OnPilotTag;
         Hangar.Changed += UpdatePlayerStats;
+        Social.Changed += UpdateGroupColors;
     }
 
     public override void _ExitTree()
@@ -72,7 +77,17 @@ public partial class EntityManager : Node3D
         net.ShipChanged -= OnShipChanged;
         net.ConnectionLost -= Clear;
         net.Joined -= OnJoined;
+        net.PilotTagChanged -= OnPilotTag;
         Hangar.Changed -= UpdatePlayerStats;
+        Social.Changed -= UpdateGroupColors;
+    }
+
+    private void OnPilotTag(PilotTagPacket tag) => Find(tag.EntityId)?.SetClanTag(tag.ClanTag);
+
+    private void UpdateGroupColors()
+    {
+        foreach (var ship in _ships.Values)
+            ship.SetGroupMember(ship.Kind == EntityKind.PlayerShip && Social.IsInGroup(ship.ShipName));
     }
 
     public ShipView? Find(int entityId) => _ships.GetValueOrDefault(entityId);
@@ -120,6 +135,7 @@ public partial class EntityManager : Node3D
         var ship = ShipScene.Instantiate<ShipView>();
         AddChild(ship);
         ship.Setup(spawn, isPlayer);
+        ship.SetGroupMember(spawn.Kind == EntityKind.PlayerShip && Social.IsInGroup(spawn.Name));
         _ships.Add(spawn.EntityId, ship);
         if (spawn.EntityId == _selectedId) ship.SetSelected(true, _selectedAttacking);
 

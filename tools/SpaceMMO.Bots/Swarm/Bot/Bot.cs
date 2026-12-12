@@ -253,6 +253,18 @@ public sealed class Bot
             case PacketType.Transfer:
                 TransferPacket.Read(reader); // bots never jump
                 break;
+            case PacketType.ChatMessage:
+                ChatMessagePacket.Read(reader);
+                break;
+            case PacketType.SocialState:
+                SocialStatePacket.Read(reader);
+                break;
+            case PacketType.Invite:
+                InvitePacket.Read(reader); // bots ignore invitations (they expire)
+                break;
+            case PacketType.PilotTag:
+                PilotTagPacket.Read(reader);
+                break;
             default:
                 return false; // unknown: the rest of a batch cannot be read
         }

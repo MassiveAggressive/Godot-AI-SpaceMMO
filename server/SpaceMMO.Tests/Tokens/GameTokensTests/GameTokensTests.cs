@@ -31,6 +31,15 @@ public class GameTokensTests
     }
 
     [Fact]
+    public void Only_zone_server_tickets_are_handovers()
+    {
+        Assert.False(_tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "Abc"))!.Handover);
+        var handover = _tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "Abc", handover: true))!;
+        Assert.True(handover.Handover);
+        Assert.Null(handover.Hull);
+    }
+
+    [Fact]
     public void Every_ticket_has_its_own_id()
     {
         var first = _tokens.ValidateTicket(_tokens.CreateTicket(1, 1, "Abc"))!;

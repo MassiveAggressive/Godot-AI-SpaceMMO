@@ -17,7 +17,7 @@
 | Ağ | **LiteNetLib** (UDP, güvenilir ve güvenilmez kanallar) | Oyunlarda yıllardır kullanılan, saf C# bir kütüphane. Hem Godot'da hem sunucuda çalışır. |
 | Hesap/Giriş servisi | **ASP.NET Core Minimal API** + JWT | Kayıt, giriş, oturum bileti ve sunucu listesi. Standart ve iyi belgelenmiş. |
 | Veritabanı | **PostgreSQL** + **EF Core (Npgsql)** | Ücretsiz ve sağlam. Ekonomi için gereken transaction desteği var. Migration'larla şema yönetimi yapılır. |
-| Önbellek/mesajlaşma | **Redis** (*ileride*, çoklu sunucu aşamasında) | Sunucular arası sohbet, "kim online" bilgisi, harita geçişi. MVP'de gerekmiyor. |
+| Sunucular arası mesajlaşma | **PostgreSQL LISTEN/NOTIFY** (Faz 7) | Sunucular arası sohbet, davetler, "kim online" bilgisi. Ek kurulum gerekmez. Redis ancak bu yetmezse gelir (bkz. Faz 7 tasarımı). |
 | Yerel geliştirme | PostgreSQL 18 Windows kurulumu (winget ile, Windows hizmeti) | Docker gerekmez. Kurulum `--locale C` ile yapılır (Türkçe yerel ayarın adı `initdb`'yi bozuyor). |
 | Yayın | Linux sunucu + Docker Compose | Başlangıçta tek makine yeter. Oyuncu sayısı arttıkça makine eklenir. |
 | Test | xUnit (birim testleri) + **bot istemci** (yük testi) | "Binlerce oyuncu" hedefini erkenden ölçerek doğrularız. |
@@ -91,7 +91,7 @@ Godot-AI-SpaceMMO/
 ├─ tools/
 │  └─ SpaceMMO.Bots/          Yük testi: yüzlerce sahte oyuncu bağlayan konsol uygulaması
 ├─ docs/                      Bu plan ve tasarım notları
-├─ docker-compose.yml         Yerel Postgres (+ ileride Redis)
+├─ docker-compose.yml         Yerel Postgres (Faz 8)
 └─ SpaceMMO.sln
 ```
 
@@ -245,7 +245,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
   - Veritabanında `map_servers` tablosu tutulur: harita, adres, port, sunucu kimliği, son sinyal zamanı.
   - Her süreç açılışta kendi haritalarını buraya yazar ve 5 sn'de bir sinyal verir. Düzgün kapanırken satırlarını siler.
   - Sinyali 15 sn'den eski satır ölü sayılır. Aynı harita canlı başka bir süreçteyse sunucu açılmaz.
-  - Ayrı bir program gerekmez: PostgreSQL zaten var. Faz 7'de Redis gelince taşınabilir.
+  - Ayrı bir program gerekmez: PostgreSQL zaten var.
 - **Giriş:**
   - Pilotun haritası artık kaydedilir (`pilots.map_id`).
   - API bilet verirken dizine bakar ve pilotu haritasının sunucusuna yollar. O harita kapalıysa "haritan şu an kapalı" der, istemci birkaç saniyede bir yeniden dener.
@@ -272,11 +272,66 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 - **Kapsam dışı (sonraya):**
   - Harita başına farklı boyut ve görünüm, mini harita.
   - Kapı kullanımında bekleme süresi.
-  - Aynı pilotun iki süreçte birden açılmasına karşı merkezi kilit (Faz 7, Redis).
+  - Aynı pilotun iki süreçte birden açılmasına karşı merkezi kilit (Faz 7).
 
 ### Faz 7: Sosyal
 - Sohbet (genel, harita, klan, özel mesaj), gruplar, klanlar, arkadaş listesi.
-- Sunucular arası iletişim için burada Redis devreye girer.
+- Sunucular arası iletişim burada devreye girer.
+- ✅ Başarı ölçütü: Farklı süreçlerdeki oyuncular yazışır, aynı grupta ve klanda olur, arkadaşlarının nerede olduğunu görür. Aynı pilot iki süreçte birden açılamaz.
+
+#### Faz 7 tasarımı
+- **Karar: Redis yerine PostgreSQL LISTEN/NOTIFY.**
+  - Redis'in Windows için resmi sürümü yok; WSL, Docker veya ücretli bir benzeri gerekirdi.
+  - PostgreSQL zaten kurulu ve her sunucu ona bağlı. `NOTIFY` ile gönderilen bir mesaj, dinleyen bütün sunuculara anında ulaşır.
+  - Sohbet ve davet trafiği için bu yeterli. Hız sınırıyla oyuncu başına birkaç mesaj/sn'yi geçmez.
+  - Mesajlaşma tek bir sınıfın (`ClusterBus`) arkasında durur. Ölçüm yetmediğini gösterirse yalnızca o sınıf Redis'e çevrilir.
+- **Kim online (`online_pilots` tablosu):**
+  - Satırda pilot, sunucu kimliği, harita ve son sinyal zamanı durur.
+  - Oyun sunucusu giriş ve harita değişiminde satırı yazar, 5 sn'de bir sinyal verir. Çıkış kaydıyla aynı transaction'da satırı siler.
+  - Merkezi kilit buradan gelir. Pilot başka bir canlı sunucuda açıksa yeni sunucu o sunucuya "at" mesajı yollar. Eski sunucu pilotu kaydedip satırını silene kadar bekler (en çok 10 sn), sonra yükler. Böylece tek yazar ilkesi sunucular arasında da korunur.
+- **Sohbet kanalları:**
+
+  | Kanal | Kimler görür | Nasıl gider |
+  |---|---|---|
+  | Genel | Herkes | Mesajlaşma |
+  | Harita | Aynı haritadakiler | Sunucu içinde |
+  | Grup | Grup üyeleri | Mesajlaşma |
+  | Klan | Klan üyeleri | Mesajlaşma |
+  | Özel | Tek pilot (`/w Ad mesaj`, cevap için `/r mesaj`) | Mesajlaşma |
+
+  - Mesaj en fazla 200 karakter olur.
+  - Hız sınırı: 5 sn'de en fazla 5 mesaj. Genel kanalda 3 sn'de bir mesaj.
+- **Grup:**
+  - En fazla 6 kişi, aynı fraksiyondan.
+  - Davet adla yapılır; davet edilen online olmalı. Davet 60 sn geçerlidir.
+  - Grubu ilk davet kabul edilince davet eden kurar ve lideri olur. Liderlik çıkan liderden en eski üyeye geçer.
+  - Lider grupta birini atabilir. Tek kişi kalan grup dağılır.
+  - Gruplar kalıcı değildir: oyundan çıkan gruptan da çıkar. Harita veya sunucu değiştirmek gruptan çıkarmaz.
+  - Grup üyeleri hem mini haritada hem gemilerinin üstünde kendi rengiyle görünür.
+- **Klan:**
+  - Adı 3–20 karakter, etiketi 2–4 büyük harf veya rakam. İkisi de tektir.
+  - Klanı kuran lider olur. Üyeler aynı fraksiyondan olur, en fazla 50 kişi.
+  - Lider davet eder ve üye atar. Lider dağıtabilir. Lider çıkarsa liderlik en eski üyeye geçer.
+  - Klan etiketi gemi adının önünde görünür (`[ETKT] Ad`). Kalıcıdır, veritabanında durur.
+- **Arkadaşlar:** Tek yönlü liste (en fazla 50). Ad ve online durumu, online ise bulunduğu harita gösterilir.
+- **Akış:**
+  - Bütün sosyal komutlar oyun sunucusuna paketle gider (`ChatSend`, `SocialAction`). Oyuncunun tek bir bağlantısı olur, mobilde de aynı kalır.
+  - Veritabanı işleri ayrı bir iş parçacığında (`SocialStore`) transaction içinde yapılır.
+  - Değişiklikten etkilenen pilotlar için mesajlaşmaya "sosyal durum değişti" yazılır. O pilotlar hangi sunucudaysa durumlarını yeniden yükleyip istemciye yollar.
+  - Davetler bellekte, davet edilenin sunucusunda tutulur.
+- **Protokol v8:**
+  - İstemciden: `ChatSend`, `SocialAction`.
+  - Sunucudan: `ChatMessage`, `SocialState` (grup, klan, arkadaşlar), `Invite`, `PilotTag`.
+  - `EntitySpawn` klan etiketini de taşır.
+- **İstemci:**
+  - Sohbet paneli sol altta, can çubuklarının üstünde. Enter yazmaya başlatır, Esc bırakır, kanal seçicisi yanında. Yazarken oyun kısayolları çalışmaz.
+  - "Sosyal (O)" penceresinde Grup, Klan ve Arkadaşlar sekmeleri var.
+  - Gelen davetler için HUD'da Kabul ve Reddet düğmeli küçük bir kutu çıkar.
+- **Kapsam dışı (sonraya):**
+  - Küfür filtresi, susturma ve engelleme.
+  - Klan bankası, klan savaşları, klan rütbeleri (yalnızca lider ve üye var).
+  - Grup ganimet paylaşımı.
+  - Çevrimdışı mesaj.
 
 ### Faz 8: Yayın ve operasyon
 - Linux sunucu, Docker Compose, HTTPS, otomatik DB yedekleri.

@@ -74,6 +74,28 @@ public sealed class Session : Observer
     /// </summary>
     internal bool IsTransferring { get; set; }
 
+    /// <summary>Came with a zone server's handover ticket (it moved here; a fresh login leaves its group).</summary>
+    internal bool IsHandover { get; set; }
+
+    /// <summary>
+    /// While another server still holds the pilot (<see cref="PilotLoadResult.BusyOn"/>): when to try loading
+    /// again, until when, and whether that server was asked to let it go.
+    /// </summary>
+    internal long RetryLoadAtMs { get; set; }
+    internal long LoadDeadlineMs { get; set; }
+    internal bool AskedToRelease { get; set; }
+
+    /// <summary>Group, clan and friends, as last loaded.</summary>
+    internal SocialView Social { get; set; } = SocialView.Empty;
+
+    /// <summary>Invitations waiting for an answer.</summary>
+    internal List<PendingInvite> Invites { get; } = new();
+
+    /// <summary>Server times of recent chat messages and of the last global one, for rate limiting.</summary>
+    internal Queue<long> RecentChats { get; } = new();
+    internal long LastGlobalChatMs { get; set; } = long.MinValue / 2;
+    internal long LastSocialActionMs { get; set; } = long.MinValue / 2;
+
     /// <summary>Packets waiting to go out together as one <see cref="PacketBatch"/> (sent at the end of the tick).</summary>
     internal NetDataWriter Outbox { get; } = new();
 

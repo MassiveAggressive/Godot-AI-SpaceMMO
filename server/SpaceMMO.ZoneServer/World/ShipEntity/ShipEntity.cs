@@ -38,6 +38,9 @@ public sealed class ShipEntity
     public Faction Faction { get; init; }
     public bool IsPlayer => Kind == EntityKind.PlayerShip;
 
+    /// <summary>The pilot's clan tag, shown before its name; empty when not in a clan (and for NPCs).</summary>
+    public string ClanTag { get; internal set; } = "";
+
     public MoveState Move { get; internal set; }
     public int Hull { get; internal set; }
     public int Shield { get; internal set; }
@@ -69,5 +72,5 @@ public sealed class ShipEntity
     public Vector2 PositionAt(long timeMs) => Move.PositionAt(timeMs);
 
     public EntitySpawnPacket ToSpawnPacket() =>
-        new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield, Faction);
+        new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield, Faction, ClanTag);
 }
