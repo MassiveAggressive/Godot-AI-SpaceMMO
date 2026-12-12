@@ -1,8 +1,8 @@
 [gd_scene format=3 uid="uid://b8r0o3nnr2b1q"]
 
 [ext_resource type="Script" uid="uid://j61ahca43ni5" path="res://Core/Game/Main/Main.cs" id="1_main"]
-[ext_resource type="Script" uid="uid://dk74pd4dtpi23" path="res://Core/UI/ConnectionStatus/ConnectionStatus.cs" id="1_status"]
 [ext_resource type="PackedScene" path="res://Core/Space/SpaceScene/SpaceScene.tscn" id="2_space"]
+[ext_resource type="PackedScene" path="res://Core/UI/Hud/Hud.tscn" id="3_hud"]
 
 [node name="Main" type="Node" unique_id=796711999]
 script = ExtResource("1_main")
@@ -10,13 +10,8 @@ metadata/_custom_type_script = "uid://j61ahca43ni5"
 
 [node name="SpaceScene" parent="." unique_id=1452980091 instance=ExtResource("2_space")]
 
-[node name="Hud" type="CanvasLayer" parent="." unique_id=853096936]
+[node name="HudLayer" type="CanvasLayer" parent="." unique_id=853096936]
 
-[node name="Status" type="Label" parent="Hud" unique_id=563356138]
-offset_left = 16.0
-offset_top = 12.0
-offset_right = 616.0
-offset_bottom = 72.0
-theme_override_font_sizes/font_size = 18
-script = ExtResource("1_status")
-metadata/_custom_type_script = "uid://dk74pd4dtpi23"
+[node name="Hud" parent="HudLayer" node_paths=PackedStringArray("Combat", "Entities") instance=ExtResource("3_hud")]
+Combat = NodePath("../../SpaceScene/PlayerCombat")
+Entities = NodePath("../../SpaceScene/Entities")

@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://do8ji4cifg10x" path="res://Core/Combat/Explosion/Explosion.cs" id="1_explosion"]
+
+[sub_resource type="SphereMesh" id="SphereMesh_blast"]
+radial_segments = 24
+rings = 12
+
+[node name="Explosion" type="MeshInstance3D"]
+cast_shadow = 0
+mesh = SubResource("SphereMesh_blast")
+script = ExtResource("1_explosion")
+metadata/_custom_type_script = "uid://do8ji4cifg10x"

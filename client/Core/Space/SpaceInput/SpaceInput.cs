@@ -1,4 +1,5 @@
 using Godot;
+using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
@@ -7,7 +8,9 @@ using GameVector = System.Numerics.Vector2;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// Turns pointer input in the space view into commands: press (or hold) to fly, wheel to zoom.
+/// Turns pointer input in the space view into commands: press (or hold) on empty space to fly, click a ship to
+/// lock onto it and click it again to open fire, wheel to zoom. Keys: Space toggles firing, Escape drops the
+/// target (both also have HUD buttons).
 /// Touch arrives as mouse events (Godot's "emulate mouse from touch"), so one finger works the same way;
 /// pinch zoom comes with the mobile phase. Uses unhandled input, so clicks on the HUD never move the ship.
 /// </summary>
@@ -22,6 +25,7 @@ public partial class SpaceInput : Node
 
     [Export] public SpaceCamera Camera { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
+    [Export] public PlayerCombat Combat { get; set; } = null!;
 
     private bool _held;
     private Vector2 _pointer;
@@ -33,9 +37,25 @@ public partial class SpaceInput : Node
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
-                _held = button.Pressed;
                 _pointer = button.Position;
-                if (button.Pressed) SendMove(force: true);
+                if (button.Pressed && Entities.PickAt(button.Position) is { } ship)
+                {
+                    Combat.OnShipClicked(ship.EntityId);
+                    _held = false;
+                }
+                else
+                {
+                    _held = button.Pressed;
+                    if (button.Pressed) SendMove(force: true);
+                }
+                GetViewport().SetInputAsHandled();
+                break;
+            case InputEventKey { Keycode: Key.Space, Pressed: true, Echo: false }:
+                Combat.ToggleAttack();
+                GetViewport().SetInputAsHandled();
+                break;
+            case InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false }:
+                Combat.ClearTarget();
                 GetViewport().SetInputAsHandled();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
