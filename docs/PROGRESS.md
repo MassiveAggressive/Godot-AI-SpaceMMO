@@ -102,7 +102,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - 60 yük botu biletle girdi; çıkınca hepsinin kaydı yazıldı.
 - Kullanıcı denedi: sorun yok.
 
-## Faz 5: Gemi geliştirme ve ekonomi (sürüyor, dal `faz-5-ekonomi`)
+## Faz 5: Gemi geliştirme ve ekonomi ✅ (`main`'e birleştirildi)
 - Tasarım `docs/PLAN.md` içinde ("Faz 5 tasarımı").
 - `Shared/Economy`:
   - Kataloglar: gemiler (Çaylak, Mızrak, Kale), eşyalar (LZ lazerler, KJ kalkan jeneratörleri, MT motorlar) ve cephane (Standart, Yoğun, Plazma).
@@ -127,4 +127,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Gerçek protokolle test kredisi, gemi alma ve geçme, eşya takma, alma ve yükseltme, cephane alma çalıştı. Kredi hareketleri veritabanında, toplamları krediyle tutuyor.
   - Hangar penceresinin üç sekmesi ekran görüntüsünde düzgün.
   - Otomatik pilot yoğun cephaneyle avladı: mermiler lazer başına harcandı ve kaydedildi.
-
+- Kullanıcı denedi: başarılı.
