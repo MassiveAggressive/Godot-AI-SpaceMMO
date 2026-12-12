@@ -172,3 +172,39 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Kapalı sunucular dizinden kendi satırlarını sildi.
   - Ekran görüntüsünde kapı, "Atla" düğmesi, harita adı ve mini harita düzgün.
 - Kullanıcı denedi: sorun yok.
+
+## Faz 7: Sosyal (dal `faz-7-sosyal`, kullanıcı testi bekliyor)
+- Tasarım `docs/PLAN.md` içinde ("Faz 7 tasarımı").
+- Protokol v8: `ChatSend` ve `SocialAction` (istemciden); `ChatMessage`, `SocialState`, `Invite`, `PilotTag` (sunucudan). `EntitySpawn` klan etiketini taşır.
+- Veritabanı: migration `AddSocial`. Tablolar `online_pilots`, `clans`, `clan_members`, `friends`, `groups`, `group_members`.
+- Oyun sunucusu:
+  - `ClusterBus`: sunucular arası mesajlaşma, PostgreSQL LISTEN/NOTIFY ile. Her sunucu (gönderen de) her mesajı alır ve kendi pilotlarına dağıtır.
+  - Çevrimiçi kilidi (`online_pilots`):
+    - Pilot yüklenmeden önce satırı alınır.
+    - Başka bir canlı sunucu tutuyorsa ona "bırak" mesajı gider. Satır boşalınca yükleme yeniden denenir (en çok 10 sn).
+    - Çıkış ve aktarım kaydıyla aynı transaction'da satır silinir.
+  - `SocialStore` veritabanı işlerini ayrı iş parçacığında yapar. `SocialService` grup, klan ve arkadaş kurallarını uygular; her değişiklik tek transaction ve küme çapında bir kilitle yapılır.
+  - `SocialHub` oyun iş parçacığında komutları doğrular, hız sınırlarını uygular ve davetleri bellekte tutar.
+  - Giriş, çıkış ve harita değişiminde o pilotu listesinde görenlerin durumu yenilenir. Oyundan çıkan gruptan da çıkar; aktarım gruptan çıkarmaz (zone sunucusunun verdiği biletlerde `handover` işareti var).
+- İstemci:
+  - Sohbet paneli sol altta. Enter yazmaya başlatır ve gönderir, Esc bırakır. Kanallar: Harita, Genel, Grup, Klan. Özel mesaj `/w Ad mesaj`, cevap `/r mesaj`.
+  - "Sosyal (O)" penceresinde üç sekme:
+    - Grup: üyeler, davet, atma, ayrılma.
+    - Klan: kurma; üyeler, davet, atma, ayrılma, dağıtma.
+    - Arkadaşlar: çevrimiçi olanların haritası, mesaj, silme, ekleme.
+  - Gelen davetler sol üstte Kabul ve Reddet düğmeleriyle çıkar.
+  - Gemi adının önünde klan etiketi (`[ETKT] Ad`). Grup üyeleri gemi üstünde ve mini haritada pembe görünür.
+  - `--open-social[=sekme]`: debug derlemede Sosyal penceresini kendiliğinden açar (ekran görüntüsüyle test için).
+- Yük botları yeni paketleri okur.
+- Testler: 122 (yeni paketler, `SocialState`, klan adı ve etiketi kuralları, sohbet temizleme, devir bileti).
+- Doğrulandı (ayrı bir test veritabanı ve ayrı portlarla, iki sunucu süreci, gerçek protokolle 27 kontrol):
+  - Genel sohbet iki sürece de ulaştı; harita sohbeti haritasında kaldı.
+  - Özel mesaj süreçler arasında gitti. Çevrimdışı pilota yazınca bildirim geldi. Genel kanal hız sınırı çalıştı.
+  - Farklı süreçlerdeki iki pilot grup kurdu ve grup sohbeti yaptı. Başka fraksiyondan davet reddedildi.
+  - Klan kuruldu ve etiket gemide göründü. Klan adı büyük/küçük harf fark etmeksizin tek kaldı. Davet, katılma, klan sohbeti ve dağıtma çalıştı.
+  - Arkadaş listesi çevrimiçi durumu ve haritayı gösterdi.
+  - Grup üyesi kapıdan diğer sürece geçti; grubu korundu, diğer üye yeni haritasını gördü.
+  - Aynı pilotun bileti diğer süreçte kullanılınca eski bağlantı "başka yerden giriş" ile kapandı, yeni süreç pilotu aldı.
+  - Çıkan pilot gruptan ayrıldı (iki kişilik grup dağıldı) ve arkadaş listesinde çevrimdışı göründü.
+  - Ekran görüntüsünde sohbet paneli, davet kutusu, Klan ve Arkadaşlar sekmeleri düzgün.
+  - 40 yük botu iki sürece dağılıp sorunsuz oynadı.
