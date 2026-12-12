@@ -47,6 +47,12 @@ public partial class ShipView : Node3D
     [Export] public Node3D HullBarFill { get; set; } = null!;
     [Export] public Node3D ShieldBarFill { get; set; } = null!;
 
+    /// <summary>
+    /// 3D model of the starter ship (imported .glb: nose toward -Z, origin at its center, real size in metres).
+    /// Ship types without a model show the placeholder <see cref="Hull"/>.
+    /// </summary>
+    [Export] public PackedScene? StarterModel { get; set; }
+
     public int EntityId { get; private set; }
     public EntityKind Kind { get; private set; }
     /// <summary>The pilot's faction; 0 for NPCs.</summary>
@@ -69,6 +75,7 @@ public partial class ShipView : Node3D
     private GameVector? _predictedTarget;
     private double _predictionExpiresLocalMs;
     private StandardMaterial3D? _ringMaterial;
+    private Node3D? _model;
 
     private static double ServerNow => NetworkClient.Instance.ServerNowMs;
 
@@ -128,6 +135,19 @@ public partial class ShipView : Node3D
         var catalog = ShipCatalog.IsKnown(type) ? ShipCatalog.Get(type) : ShipCatalog.Get(ShipType.Starter);
         Stats = catalog with { MaxHull = maxHull, MaxShield = maxShield };
 
+        _model?.QueueFree();
+        _model = null;
+        if (ModelFor(type) is { } scene)
+        {
+            _model = scene.Instantiate<Node3D>();
+            Model.AddChild(_model);
+            Hull.Visible = false;
+            Model.Scale = Vector3.One; // modeled at its real size
+            SelectionRing.Scale = Vector3.One * ScaleFor(type);
+            return;
+        }
+
+        Hull.Visible = true;
         var color = ColorFor(type, IsPlayer);
         Hull.MaterialOverride = new StandardMaterial3D
         {
@@ -268,6 +288,12 @@ public partial class ShipView : Node3D
         ShipType.Lancer => LancerColor,
         ShipType.Bastion => BastionColor,
         _ => OtherPlayerColor,
+    };
+
+    private PackedScene? ModelFor(ShipType type) => type switch
+    {
+        ShipType.Starter => StarterModel,
+        _ => null,
     };
 
     private static float ScaleFor(ShipType type) => type switch
