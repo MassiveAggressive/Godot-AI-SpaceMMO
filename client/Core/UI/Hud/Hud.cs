@@ -3,6 +3,7 @@ using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Dev;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Client.Social;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
@@ -15,8 +16,9 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// In-game HUD: the pilot's name, faction and map with a logout button; the player's hull, shield, XP and credits;
 /// the locked target with an attack button; ammunition buttons and the hangar button (open at the station); the jump
-/// button (next to a gate); the minimap (press on it to fly there); the death notice, reward pop-ups and short notices (the server's too). The buttons do what
-/// the keyboard shortcuts (Space, Esc, H, J, 1-3) do, so touch screens need no keys.
+/// button (next to a gate); the minimap (press on it to fly there); chat, the social window and invitations; the
+/// death notice, reward pop-ups and short notices (the server's too). The buttons do what the keyboard shortcuts
+/// (Space, Esc, H, J, O, Enter, 1-3) do, so touch screens need no keys.
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
 [GlobalClass]
@@ -61,12 +63,19 @@ public partial class Hud : Control
     [Export] public HangarWindow HangarWindow { get; set; } = null!;
     [Export] public Button JumpButton { get; set; } = null!;
     [Export] public Minimap Minimap { get; set; } = null!;
+    [Export] public PlayerSocial Social { get; set; } = null!;
+    [Export] public ChatPanel Chat { get; set; } = null!;
+    [Export] public Button SocialButton { get; set; } = null!;
+    [Export] public SocialWindow SocialWindow { get; set; } = null!;
+    [Export] public InvitePanel Invites { get; set; } = null!;
 
     private float _rewardTimeLeft;
     private float _noticeTimeLeft;
     private double _jumpAllowedAtMs;
     /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once at the station (screenshot tests).</summary>
     private int _openHangarTab = -1;
+    /// <summary>Debug builds with <c>--open-social[=tab]</c> open the social window once in game (screenshot tests).</summary>
+    private int _openSocialTab = -1;
     private readonly System.Collections.Generic.Dictionary<AmmoType, Button> _ammoButtons = new();
 
     public override void _Ready()
@@ -83,6 +92,10 @@ public partial class Hud : Control
         Hangar.AmmoRanOut += OnAmmoRanOut;
         HangarWindow.Setup(Hangar);
         Minimap.Setup(Entities, Combat);
+        Chat.Setup(Social);
+        SocialWindow.Setup(Social, Chat);
+        Invites.Setup(Social);
+        SocialButton.Pressed += SocialWindow.Toggle;
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -104,6 +117,8 @@ public partial class Hud : Control
 
         if (OS.IsDebugBuild() && (CommandLine.Has("open-hangar") || CommandLine.Value("open-hangar") is not null))
             _openHangarTab = int.TryParse(CommandLine.Value("open-hangar"), out var tab) ? tab : 0;
+        if (OS.IsDebugBuild() && (CommandLine.Has("open-social") || CommandLine.Value("open-social") is not null))
+            _openSocialTab = int.TryParse(CommandLine.Value("open-social"), out var socialTab) ? socialTab : 0;
     }
 
     public override void _ExitTree()
@@ -125,6 +140,9 @@ public partial class Hud : Control
                 break;
             case Key.J:
                 Jump();
+                break;
+            case Key.O:
+                SocialWindow.Toggle();
                 break;
             case Key.Key1:
                 SelectAmmo(AmmoType.Standard);
@@ -238,6 +256,13 @@ public partial class Hud : Control
         HangarButton.TooltipText = docked ? "Mağaza ve hangar" : "Mağaza ve hangar yalnızca üs istasyonunda açılır.";
         AmmoBar.Visible = inGame && Hangar.State is not null;
         HangarButton.Visible = inGame;
+        SocialButton.Visible = inGame;
+        if (!inGame && SocialWindow.Visible) SocialWindow.Close();
+        if (_openSocialTab >= 0 && inGame && Entities.PlayerShip is not null)
+        {
+            SocialWindow.Open(_openSocialTab);
+            _openSocialTab = -1;
+        }
         if (HangarWindow.Visible && !docked) HangarWindow.Close();
         if (_openHangarTab >= 0 && docked)
         {

@@ -15,6 +15,7 @@
 [ext_resource type="PackedScene" path="res://Core/Space/Station/Station.tscn" id="13_station"]
 [ext_resource type="Script" uid="uid://wfvimaru55ot" path="res://Core/Space/MapView/MapView.cs" id="14_mapview"]
 [ext_resource type="PackedScene" path="res://Core/Space/JumpGate/JumpGate.tscn" id="15_gate"]
+[ext_resource type="Script" uid="uid://dncjnfqv12r5u" path="res://Core/Social/PlayerSocial/PlayerSocial.cs" id="16_social"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -44,7 +45,7 @@ metadata/_custom_type_script = "uid://wfvimaru55ot"
 
 [node name="Station" parent="MapView" instance=ExtResource("13_station")]
 
-[node name="Entities" type="Node3D" parent="." node_paths=PackedStringArray("Camera", "Hangar")]
+[node name="Entities" type="Node3D" parent="." node_paths=PackedStringArray("Camera", "Hangar", "Social")]
 script = ExtResource("3_entities")
 ShipScene = ExtResource("4_ship")
 LaserScene = ExtResource("9_laser")
@@ -52,11 +53,16 @@ DamageNumberScene = ExtResource("10_number")
 ExplosionScene = ExtResource("11_explosion")
 Camera = NodePath("../Camera")
 Hangar = NodePath("../PlayerHangar")
+Social = NodePath("../PlayerSocial")
 metadata/_custom_type_script = "uid://1negisnvammr"
 
 [node name="PlayerHangar" type="Node" parent="."]
 script = ExtResource("12_hangar")
 metadata/_custom_type_script = "uid://dnge2ln5rvtx1"
+
+[node name="PlayerSocial" type="Node" parent="."]
+script = ExtResource("16_social")
+metadata/_custom_type_script = "uid://dncjnfqv12r5u"
 
 [node name="Camera" type="Camera3D" parent="."]
 current = true

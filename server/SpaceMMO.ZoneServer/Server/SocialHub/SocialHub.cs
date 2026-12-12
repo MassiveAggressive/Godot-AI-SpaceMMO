@@ -147,7 +147,11 @@ internal sealed class SocialHub
     public void HandleAction(Session session, SocialActionPacket action)
     {
         var now = _server.NowMs;
-        if (now - session.LastSocialActionMs < MinActionIntervalMs) return; // too frequent: drop
+        if (now - session.LastSocialActionMs < MinActionIntervalMs)
+        {
+            Notice(session, "Biraz yavaş; komutun işlenmedi.");
+            return;
+        }
         session.LastSocialActionMs = now;
 
         var pilotId = session.PilotId;

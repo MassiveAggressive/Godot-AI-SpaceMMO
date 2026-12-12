@@ -57,6 +57,10 @@ public partial class NetworkClient : Node
     public event Action<HangarPacket>? HangarReceived;
     public event Action<AmmoPacket>? AmmoChanged;
     public event Action<ShipChangedPacket>? ShipChanged;
+    public event Action<ChatMessagePacket>? ChatReceived;
+    public event Action<SpaceMMO.Shared.Social.SocialState>? SocialReceived;
+    public event Action<InvitePacket>? Invited;
+    public event Action<PilotTagPacket>? PilotTagChanged;
     /// <summary>A short message from the server to show the player.</summary>
     public event Action<string>? Noticed;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
@@ -326,6 +330,18 @@ public partial class NetworkClient : Node
                 var notice = NoticePacket.Read(reader);
                 GD.Print($"[Net] Notice: {notice.Message}");
                 Noticed?.Invoke(notice.Message);
+                break;
+            case PacketType.ChatMessage:
+                ChatReceived?.Invoke(ChatMessagePacket.Read(reader));
+                break;
+            case PacketType.SocialState:
+                SocialReceived?.Invoke(SocialStatePacket.Read(reader).State);
+                break;
+            case PacketType.Invite:
+                Invited?.Invoke(InvitePacket.Read(reader));
+                break;
+            case PacketType.PilotTag:
+                PilotTagChanged?.Invoke(PilotTagPacket.Read(reader));
                 break;
             case PacketType.Transfer:
                 HandleTransfer(TransferPacket.Read(reader));
