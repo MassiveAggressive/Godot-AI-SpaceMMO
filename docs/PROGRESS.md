@@ -9,4 +9,12 @@
 - Uçtan uca doğrulandı: ekransız istemci bağlanıp `Welcome` aldı; geçersiz isimle bağlanan istemci nedeniyle birlikte atıldı.
 - Ertelendi: PostgreSQL kurulumu (Faz 4'te gerekecek), Account API ve Data projeleri (Faz 4), bot istemcisi (Faz 3).
 
-## Sıradaki: Faz 1 (tek harita, ağ üzerinden hareket)
+## Faz 1: Tek harita, ağ üzerinden hareket 🔶 (dal `faz-1-hareket`, kullanıcı denemesi bekleniyor)
+- Protokol v2: `MoveTo`, `TimeSyncRequest`/`Response`, `EntitySpawn`/`Despawn`/`Move`; Welcome sunucu saatini de taşıyor.
+- `Shared`: `MoveState` (düz çizgide hareket; konum zamandan hesaplanır), `ClockSync` (en düşük RTT'li örneği kullanır), `WorldConfig` (harita 2000×1200 m, gemi hızı 30 m/s).
+- Sunucu: ağdan bağımsız `Map` (doğma, hareket, haritaya sınırlama); komut doğrulama (sonlu sayı, 50 ms hız sınırı); giren oyuncuya mevcut gemiler, diğerlerine yeni gemi; çıkan gemi herkesten silinir.
+- İstemci: eğik kamera (takip, tekerlekle yakınlaştırma); tıkla veya basılı tut ile hareket; kendi gemisinin önceden hareket ettirilmesi (eski cevapları atlar, sunucu onaylamazsa ona döner); rota değişiminde yumuşak geçiş; yön çevirme; ızgaralı harita zemini ve sınır çizgisi; HUD'da ping.
+- Test araçları: `--autopilot`, `--verbose-net`, video kayıt modu ile kare yakalama.
+- Testler: 36 (hareket, saat senkronizasyonu, harita mantığı, yeni paketler).
+- Doğrulandı: iki ekransız istemci birbirini görüyor ve hareket paketlerini alıyor; video kaydında iki gemi doğru yerde ve doğru yöne bakıyor.
+- Açık: elle oynayınca hareketin akıcılığı ve tıklama hissi kullanıcı tarafından denenmeli.

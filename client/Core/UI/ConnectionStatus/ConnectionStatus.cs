@@ -3,17 +3,23 @@ using SpaceMMO.Client.Net;
 
 namespace SpaceMMO.Client.UI;
 
-/// <summary>Shows the <see cref="NetworkClient"/> status. Temporary Phase 0 screen.</summary>
+/// <summary>Connection status and ping in a corner of the HUD. Temporary until the real HUD.</summary>
 [GlobalClass]
 public partial class ConnectionStatus : Label
 {
-    public override void _Ready()
+    private const double RefreshSeconds = 0.5;
+
+    private double _untilRefresh;
+
+    public override void _Process(double delta)
     {
-        Text = NetworkClient.Instance.Status;
-        NetworkClient.Instance.StatusChanged += OnStatusChanged;
+        _untilRefresh -= delta;
+        if (_untilRefresh > 0) return;
+        _untilRefresh = RefreshSeconds;
+
+        var net = NetworkClient.Instance;
+        Text = net.CurrentState == NetworkClient.State.InGame
+            ? $"{net.Status}\nPing: {net.RttMs:F0} ms"
+            : net.Status;
     }
-
-    public override void _ExitTree() => NetworkClient.Instance.StatusChanged -= OnStatusChanged;
-
-    private void OnStatusChanged(string status) => Text = status;
 }

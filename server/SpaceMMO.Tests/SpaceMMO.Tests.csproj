@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\shared\SpaceMMO.Shared\SpaceMMO.Shared.csproj" />
+    <ProjectReference Include="..\SpaceMMO.ZoneServer\SpaceMMO.ZoneServer.csproj" />
   </ItemGroup>
 
 </Project>

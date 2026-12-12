@@ -8,8 +8,14 @@ public enum PacketType : byte
 {
     // Client -> server: 1..99
     Hello = 1,
+    MoveTo = 2,
+    TimeSyncRequest = 3,
 
     // Server -> client: 100..199
     Welcome = 100,
     Error = 101,
+    TimeSyncResponse = 102,
+    EntitySpawn = 103,
+    EntityDespawn = 104,
+    EntityMove = 105,
 }

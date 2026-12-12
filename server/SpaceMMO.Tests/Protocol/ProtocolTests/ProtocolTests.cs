@@ -1,4 +1,6 @@
+using System.Numerics;
 using LiteNetLib.Utils;
+using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Tests;
@@ -24,7 +26,7 @@ public class ProtocolTests
     [Fact]
     public void Welcome_round_trips()
     {
-        var sent = new WelcomePacket(3, 20, "Hoş geldin!");
+        var sent = new WelcomePacket(3, 20, 123_456_789_012L, "Hoş geldin!");
         Assert.Equal(sent, WelcomePacket.Read(RoundTrip(sent, PacketType.Welcome)));
     }
 
@@ -33,6 +35,38 @@ public class ProtocolTests
     {
         var sent = new ErrorPacket(ErrorCode.InvalidName, "bad name");
         Assert.Equal(sent, ErrorPacket.Read(RoundTrip(sent, PacketType.Error)));
+    }
+
+    [Fact]
+    public void MoveTo_round_trips()
+    {
+        var sent = new MoveToPacket(12.5f, -3.25f);
+        Assert.Equal(sent, MoveToPacket.Read(RoundTrip(sent, PacketType.MoveTo)));
+    }
+
+    [Fact]
+    public void TimeSync_round_trips()
+    {
+        var request = new TimeSyncRequestPacket(98765.4321);
+        Assert.Equal(request, TimeSyncRequestPacket.Read(RoundTrip(request, PacketType.TimeSyncRequest)));
+
+        var response = new TimeSyncResponsePacket(98765.4321, 5_000_000_000L);
+        Assert.Equal(response, TimeSyncResponsePacket.Read(RoundTrip(response, PacketType.TimeSyncResponse)));
+    }
+
+    [Fact]
+    public void Entity_packets_round_trip()
+    {
+        var move = new MoveState(new Vector2(1, 2), new Vector2(300, 400), 30f, 4_000_000_000L);
+
+        var spawn = new EntitySpawnPacket(7, EntityKind.PlayerShip, "Pilot_7", move);
+        Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
+
+        var moved = new EntityMovePacket(7, move);
+        Assert.Equal(moved, EntityMovePacket.Read(RoundTrip(moved, PacketType.EntityMove)));
+
+        var despawn = new EntityDespawnPacket(7);
+        Assert.Equal(despawn, EntityDespawnPacket.Read(RoundTrip(despawn, PacketType.EntityDespawn)));
     }
 
     [Fact]

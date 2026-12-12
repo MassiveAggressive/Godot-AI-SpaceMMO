@@ -1,0 +1,81 @@
+using Godot;
+using SpaceMMO.Client.Net;
+using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.World;
+using GameVector = System.Numerics.Vector2;
+
+namespace SpaceMMO.Client.Space;
+
+/// <summary>
+/// Turns pointer input in the space view into commands: press (or hold) to fly, wheel to zoom.
+/// Touch arrives as mouse events (Godot's "emulate mouse from touch"), so one finger works the same way;
+/// pinch zoom comes with the mobile phase. Uses unhandled input, so clicks on the HUD never move the ship.
+/// </summary>
+[GlobalClass]
+public partial class SpaceInput : Node
+{
+    /// <summary>While the button is held, the target is resent at most this often...</summary>
+    private const double HoldResendIntervalMs = 100;
+    /// <summary>...and only if it moved at least this far.</summary>
+    private const float HoldResendMinDistance = 2f;
+    private const float ZoomStep = 1.15f;
+
+    [Export] public SpaceCamera Camera { get; set; } = null!;
+    [Export] public EntityManager Entities { get; set; } = null!;
+
+    private bool _held;
+    private Vector2 _pointer;
+    private double _lastSendLocalMs;
+    private GameVector _lastSentTarget;
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        switch (@event)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
+                _held = button.Pressed;
+                _pointer = button.Position;
+                if (button.Pressed) SendMove(force: true);
+                GetViewport().SetInputAsHandled();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
+                Camera.Zoom(1f / ZoomStep);
+                GetViewport().SetInputAsHandled();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true }:
+                Camera.Zoom(ZoomStep);
+                GetViewport().SetInputAsHandled();
+                break;
+            case InputEventMouseMotion motion:
+                _pointer = motion.Position;
+                break;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (!_held) return;
+        if (!Input.IsMouseButtonPressed(MouseButton.Left))
+        {
+            _held = false; // released outside the window
+            return;
+        }
+        if (NetworkClient.LocalNowMs - _lastSendLocalMs >= HoldResendIntervalMs)
+            SendMove(force: false);
+    }
+
+    private void SendMove(bool force)
+    {
+        var net = NetworkClient.Instance;
+        if (net.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is null) return;
+        if (Camera.ScreenToGround(_pointer) is not { } ground) return;
+
+        var target = WorldConfig.ClampToMap(WorldCoords.ToGame(ground));
+        if (!force && GameVector.Distance(target, _lastSentTarget) < HoldResendMinDistance) return;
+
+        net.Send(new MoveToPacket(target.X, target.Y));
+        Entities.PredictPlayerMove(target);
+        _lastSendLocalMs = NetworkClient.LocalNowMs;
+        _lastSentTarget = target;
+    }
+}

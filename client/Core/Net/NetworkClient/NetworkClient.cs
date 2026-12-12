@@ -2,36 +2,59 @@ using System;
 using Godot;
 using LiteNetLib;
 using LiteNetLib.Utils;
+using SpaceMMO.Client.Dev;
 using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Client.Net;
 
 /// <summary>
-/// Autoload that owns the connection to the zone server. Network events are raised from <see cref="_Process"/>
-/// (inside <c>PollEvents</c>), so handlers run on the main thread and may touch nodes.
-/// <para>
-/// Command line (after <c>--</c>): <c>--server=host:port</c>, <c>--name=PlayerName</c>.
-/// </para>
+/// Autoload that owns the connection to the zone server and the estimate of the server clock. Network events are
+/// raised from <see cref="_Process"/> (inside <c>PollEvents</c>), so handlers run on the main thread.
+/// <para>Command line (after <c>--</c>): <c>--server=host:port</c>, <c>--name=PlayerName</c>, <c>--verbose-net</c>.</para>
 /// </summary>
 [GlobalClass]
 public partial class NetworkClient : Node
 {
     public enum State { Disconnected, Connecting, Connected, InGame }
 
+    /// <summary>Time syncs right after joining come quickly to settle the clock, then slow down.</summary>
+    private const int FastTimeSyncCount = 5;
+    private const double FastTimeSyncIntervalMs = 200;
+    private const double TimeSyncIntervalMs = 2000;
+
     [Signal] public delegate void StatusChangedEventHandler(string status);
-    [Signal] public delegate void WelcomedEventHandler(int playerId, string message);
+    [Signal] public delegate void WelcomedEventHandler(int playerEntityId, string message);
+
+    // Packet events carry structs, which Godot signals cannot.
+    public event Action<EntitySpawnPacket>? EntitySpawned;
+    public event Action<EntityMovePacket>? EntityMoved;
+    public event Action<int>? EntityDespawned;
+    public event Action? ConnectionLost;
 
     public static NetworkClient Instance { get; private set; } = null!;
 
+    /// <summary>Local monotonic clock in milliseconds.</summary>
+    public static double LocalNowMs => Time.GetTicksUsec() / 1000.0;
+
     public State CurrentState { get; private set; } = State.Disconnected;
     public string Status { get; private set; } = "";
-    public int PlayerId { get; private set; } = -1;
+    public int PlayerEntityId { get; private set; } = -1;
+    public bool Verbose { get; } = CommandLine.Has("verbose-net");
+
+    /// <summary>Estimated current server time in milliseconds (the clock all <c>MoveState</c>s use).</summary>
+    public double ServerNowMs => _clock.ServerTimeMs(LocalNowMs);
+
+    /// <summary>Round trip time of the clock sample in use, in milliseconds.</summary>
+    public double RttMs => _clock.RttMs;
 
     private NetManager _net = null!;
     private NetPeer? _server;
     private readonly NetDataWriter _writer = new();
+    private ClockSync _clock = new();
     private string _playerName = "";
+    private int _timeSyncsSent;
+    private double _nextTimeSyncMs;
 
     public override void _EnterTree() => Instance = this;
 
@@ -44,12 +67,23 @@ public partial class NetworkClient : Node
         _net = new NetManager(listener) { AutoRecycle = true };
         _net.Start();
 
-        var (host, port, name) = ReadCommandLine();
-        _playerName = name;
+        _playerName = CommandLine.Value("name") ?? $"Pilot{Random.Shared.Next(1000, 10000)}";
+        var (host, port) = ParseServer(CommandLine.Value("server"));
         Connect(host, port);
     }
 
-    public override void _Process(double delta) => _net.PollEvents();
+    public override void _Process(double delta)
+    {
+        _net.PollEvents();
+
+        if (CurrentState == State.InGame && LocalNowMs >= _nextTimeSyncMs)
+        {
+            Send(new TimeSyncRequestPacket(LocalNowMs), DeliveryMethod.Unreliable);
+            _timeSyncsSent++;
+            _nextTimeSyncMs = LocalNowMs +
+                              (_timeSyncsSent < FastTimeSyncCount ? FastTimeSyncIntervalMs : TimeSyncIntervalMs);
+        }
+    }
 
     public override void _ExitTree() => _net.Stop();
 
@@ -57,6 +91,11 @@ public partial class NetworkClient : Node
     {
         SetStatus(State.Connecting, $"Connecting to {host}:{port}...");
         _server = _net.Connect(host, port, NetConfig.ConnectionKey);
+    }
+
+    public void Send<T>(in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered) where T : IPacket
+    {
+        _server?.Send(PacketIO.Write(_writer, packet), method);
     }
 
     private void OnConnected(NetPeer peer)
@@ -67,8 +106,9 @@ public partial class NetworkClient : Node
 
     private void OnDisconnected(NetPeer peer, DisconnectInfo info)
     {
+        var wasInGame = CurrentState == State.InGame;
         _server = null;
-        PlayerId = -1;
+        PlayerEntityId = -1;
 
         // A server kick carries an ErrorPacket as the disconnect data.
         var reason = info.Reason.ToString();
@@ -79,6 +119,7 @@ public partial class NetworkClient : Node
             reason = $"{error.Code}: {error.Message}";
         }
         SetStatus(State.Disconnected, $"Disconnected ({reason})");
+        if (wasInGame) ConnectionLost?.Invoke();
     }
 
     private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -92,10 +133,20 @@ public partial class NetworkClient : Node
         switch (type)
         {
             case PacketType.Welcome:
-                var welcome = WelcomePacket.Read(reader);
-                PlayerId = welcome.PlayerId;
-                SetStatus(State.InGame, $"{welcome.Message} (id {welcome.PlayerId}, {welcome.TickRate} Hz)");
-                EmitSignal(SignalName.Welcomed, welcome.PlayerId, welcome.Message);
+                HandleWelcome(peer, WelcomePacket.Read(reader));
+                break;
+            case PacketType.TimeSyncResponse:
+                var sync = TimeSyncResponsePacket.Read(reader);
+                _clock.AddSample(sync.ClientTimeMs, sync.ServerTimeMs, LocalNowMs);
+                break;
+            case PacketType.EntitySpawn:
+                EntitySpawned?.Invoke(EntitySpawnPacket.Read(reader));
+                break;
+            case PacketType.EntityMove:
+                EntityMoved?.Invoke(EntityMovePacket.Read(reader));
+                break;
+            case PacketType.EntityDespawn:
+                EntityDespawned?.Invoke(EntityDespawnPacket.Read(reader).EntityId);
                 break;
             default:
                 GD.PushWarning($"Unhandled packet {type}.");
@@ -103,9 +154,16 @@ public partial class NetworkClient : Node
         }
     }
 
-    public void Send<T>(in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered) where T : IPacket
+    private void HandleWelcome(NetPeer peer, WelcomePacket welcome)
     {
-        _server?.Send(PacketIO.Write(_writer, packet), method);
+        PlayerEntityId = welcome.PlayerEntityId;
+        _clock = new ClockSync();
+        _clock.SetInitial(welcome.ServerTimeMs, LocalNowMs, peer.RoundTripTime / 2.0);
+        _timeSyncsSent = 0;
+        _nextTimeSyncMs = LocalNowMs;
+
+        SetStatus(State.InGame, $"{welcome.Message} (entity {welcome.PlayerEntityId}, {welcome.TickRate} Hz)");
+        EmitSignal(SignalName.Welcomed, welcome.PlayerEntityId, welcome.Message);
     }
 
     private void SetStatus(State state, string status)
@@ -116,28 +174,12 @@ public partial class NetworkClient : Node
         EmitSignal(SignalName.StatusChanged, status);
     }
 
-    private static (string host, int port, string name) ReadCommandLine()
+    private static (string host, int port) ParseServer(string? value)
     {
-        var host = "127.0.0.1";
-        var port = NetConfig.DefaultZonePort;
-        var name = $"Pilot{Random.Shared.Next(1000, 10000)}";
-
-        foreach (var arg in OS.GetCmdlineUserArgs())
-        {
-            if (arg.StartsWith("--server="))
-            {
-                var value = arg["--server=".Length..];
-                var colon = value.LastIndexOf(':');
-                if (colon > 0 && int.TryParse(value[(colon + 1)..], out var p))
-                {
-                    host = value[..colon];
-                    port = p;
-                }
-                else host = value;
-            }
-            else if (arg.StartsWith("--name="))
-                name = arg["--name=".Length..];
-        }
-        return (host, port, name);
+        if (string.IsNullOrEmpty(value)) return ("127.0.0.1", NetConfig.DefaultZonePort);
+        var colon = value.LastIndexOf(':');
+        return colon > 0 && int.TryParse(value[(colon + 1)..], out var port)
+            ? (value[..colon], port)
+            : (value, NetConfig.DefaultZonePort);
     }
 }

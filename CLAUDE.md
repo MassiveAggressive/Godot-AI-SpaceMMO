@@ -8,7 +8,8 @@
 ## Yapı
 - `client/`: Godot 4.7.2 .NET istemcisi (`SpaceMMO.Client`, net9.0). Kod ve sahneler `Core/`, namespace `SpaceMMO.Client.<SistemÜstBaşlığı>`. Ana sahne `Core/Game/Main/Main.tscn`. Ağ bağlantısı: autoload `Core/Net/NetworkClient/NetworkClient.tscn`.
 - `shared/SpaceMMO.Shared/`: İstemci ve sunucunun ortak kodu (net9.0; Godot sürümüyle uyumlu kalmalı). Protokol `Protocol/`, ağ sabitleri `Net/NetConfig/`. Godot'ya bağımlı olamaz.
-- `server/SpaceMMO.ZoneServer/`: Gerçek zamanlı harita sunucusu (net10.0). Tek iş parçacığı, 20 Hz tick, kilitsiz oyun mantığı.
+- `server/SpaceMMO.ZoneServer/`: Gerçek zamanlı harita sunucusu (net10.0), tek namespace `SpaceMMO.ZoneServer`. Tek iş parçacığı, 20 Hz tick, kilitsiz oyun mantığı. Oyun durumu (`World/Map`) ağdan bağımsızdır ve doğrudan test edilir.
+- Hareket: `Shared/Movement/MoveState` (başlangıç, hedef, hız, sunucu zamanı). Konum her zaman bundan hesaplanır; sunucu yalnızca rota değişince paket yollar. İstemci sunucu saatini `ClockSync` ile tahmin eder ve kendi gemisini önceden hareket ettirir (`ShipView`).
 - `server/SpaceMMO.Tests/`: xUnit testleri.
 - Kök `SpaceMMO.sln` her şeyi içerir. `client/SpaceMMO.Client.sln` Godot editörü içindir.
 
@@ -43,5 +44,7 @@ metadata/_custom_type_script = "uid://dk74pd4dtpi23"
 - Derle ve test et: `dotnet test SpaceMMO.sln`
 - Sunucu: `dotnet run --project server/SpaceMMO.ZoneServer [-- --port 7777 --max-players 500]`
 - İstemci (editör): `client/project.godot`. Komut satırı: `Godot_..._console.exe --path client -- --name=Pilot1 --server=127.0.0.1:7777`
-- Ekransız uçtan uca deneme: `... --headless --path client --quit-after 120 -- --name=Tester_1`
+- İstemci argümanları (`--` sonrasında): `--name=Ad`, `--server=host:port`, `--autopilot` (birkaç saniyede bir rastgele bir noktaya uçar; ikinci istemciye izleyecek bir şey sağlar), `--verbose-net` (başka gemilerin hareket paketlerini yazdırır).
+- Ekransız uçtan uca deneme: `... --headless --path client --max-fps 60 --quit-after 600 -- --name=Alpha --autopilot`. İkinci istemci aynı anda `--verbose-net` ile çalıştırılır.
+- Görsel kontrol: `... --path client --resolution 1280x720 --write-movie <klasör>/f.png --quit-after 240 -- --autopilot` kareleri PNG olarak yazar. Pencere açar; test için başlatılan süreçler yalnızca kendi PID'leriyle kapatılır, kullanıcının açık Godot editörüne dokunulmaz.
 - Godot: `C:\Users\omerh\Desktop\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`

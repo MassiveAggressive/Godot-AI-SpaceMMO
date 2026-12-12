@@ -2,14 +2,17 @@ using LiteNetLib;
 
 namespace SpaceMMO.ZoneServer;
 
-/// <summary>One connected client. A session starts unauthenticated and is accepted by a valid Hello.</summary>
+/// <summary>One connected client. A session starts unaccepted and is accepted by a valid Hello.</summary>
 public sealed class Session(NetPeer peer)
 {
     public NetPeer Peer { get; } = peer;
 
-    /// <summary>The player id the client sees; for now the LiteNetLib peer id.</summary>
-    public int PlayerId => Peer.Id;
-
     public string? PlayerName { get; set; }
-    public bool IsAccepted => PlayerName is not null;
+    public bool IsAccepted => Ship is not null;
+
+    /// <summary>The ship this client controls, set when Hello is accepted.</summary>
+    public ShipEntity? Ship { get; set; }
+
+    /// <summary>Server time of the last accepted move command, for rate limiting.</summary>
+    public long LastMoveCommandMs { get; set; } = long.MinValue / 2; // "long ago", without overflow in now - last
 }

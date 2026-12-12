@@ -1,0 +1,53 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dtfpjiyccytnd" path="res://Core/Space/SpaceScene/SpaceScene.cs" id="1_scene"]
+[ext_resource type="PackedScene" path="res://Core/Space/SpaceGrid/SpaceGrid.tscn" id="2_grid"]
+[ext_resource type="Script" uid="uid://1negisnvammr" path="res://Core/Space/EntityManager/EntityManager.cs" id="3_entities"]
+[ext_resource type="PackedScene" path="res://Core/Space/ShipView/ShipView.tscn" id="4_ship"]
+[ext_resource type="Script" uid="uid://ddbtn5u0u8s5y" path="res://Core/Space/SpaceCamera/SpaceCamera.cs" id="5_camera"]
+[ext_resource type="Script" uid="uid://crtjxsmj4blwh" path="res://Core/Space/SpaceInput/SpaceInput.cs" id="6_input"]
+[ext_resource type="Script" uid="uid://b4b7jdso6ugdj" path="res://Core/Dev/Autopilot/Autopilot.cs" id="7_autopilot"]
+
+[sub_resource type="Environment" id="Environment_space"]
+background_mode = 1
+background_color = Color(0.004, 0.006, 0.016, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.45, 0.5, 0.65, 1)
+ambient_light_energy = 0.6
+
+[node name="SpaceScene" type="Node3D"]
+script = ExtResource("1_scene")
+metadata/_custom_type_script = "uid://dtfpjiyccytnd"
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_space")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.5736, -0.8192, 0, 0.8192, 0.5736, 0, 50, 0)
+light_energy = 1.2
+
+[node name="SpaceGrid" parent="." instance=ExtResource("2_grid")]
+
+[node name="Entities" type="Node3D" parent="." node_paths=PackedStringArray("Camera")]
+script = ExtResource("3_entities")
+ShipScene = ExtResource("4_ship")
+Camera = NodePath("../Camera")
+metadata/_custom_type_script = "uid://1negisnvammr"
+
+[node name="Camera" type="Camera3D" parent="."]
+current = true
+fov = 50.0
+far = 3000.0
+script = ExtResource("5_camera")
+metadata/_custom_type_script = "uid://ddbtn5u0u8s5y"
+
+[node name="Input" type="Node" parent="." node_paths=PackedStringArray("Camera", "Entities")]
+script = ExtResource("6_input")
+Camera = NodePath("../Camera")
+Entities = NodePath("../Entities")
+metadata/_custom_type_script = "uid://crtjxsmj4blwh"
+
+[node name="Autopilot" type="Node" parent="." node_paths=PackedStringArray("Entities")]
+script = ExtResource("7_autopilot")
+Entities = NodePath("../Entities")
+metadata/_custom_type_script = "uid://b4b7jdso6ugdj"
