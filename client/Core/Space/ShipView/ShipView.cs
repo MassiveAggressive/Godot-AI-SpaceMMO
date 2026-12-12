@@ -23,7 +23,20 @@ public partial class ShipView : Node3D
     /// <summary>A course change farther than this from the shown position snaps instead of smoothing.</summary>
     private const float SnapDistance = 30f;
     private const float ErrorDecayPerSecond = 8f;
-    private const float TurnSharpness = 10f;
+    // Turning: the heading chases the course with a capped, smoothly changing turn rate.
+    /// <summary>Turn rate per radian of heading still to turn (1/s), until <see cref="MaxTurnRate"/>.</summary>
+    private const float TurnGain = 7f;
+    /// <summary>Fastest turn, rad/s (about 290°/s: a full reversal takes roughly 0.7 s).</summary>
+    private const float MaxTurnRate = 5f;
+    /// <summary>How quickly the turn rate follows its target (1/s): the ease into and out of a turn.</summary>
+    private const float TurnRateSharpness = 10f;
+
+    // Banking: the ship leans into a turn in proportion to how fast it turns, following a slightly springy
+    // (underdamped) target so it settles with a small sway when the turn ends.
+    private const float MaxBank = 0.6f;          // ~35°
+    private const float BankStiffness = 9f;      // natural frequency, rad/s
+    private const float BankDamping = 0.65f;     // < 1: a little overshoot
+    private const float MaxStep = 1f / 60f;      // integrate in small steps so a slow frame stays stable
     private const float SameTargetTolerance = 0.5f;
     /// <summary>Full width of a bar fill, in meters (matches the fill quads in the scene).</summary>
     private const float BarWidth = 6f;
@@ -72,6 +85,9 @@ public partial class ShipView : Node3D
     private MoveState _serverMove;    // latest course from the server
     private GameVector _errorOffset;
     private float _yaw;
+    private float _yawRate;      // rad/s, positive = turning left (counter-clockwise seen from above)
+    private float _bank;         // rad, roll about the ship's forward axis; positive = right wing up
+    private float _bankVelocity;
     private GameVector? _predictedTarget;
     private double _predictionExpiresLocalMs;
     private StandardMaterial3D? _ringMaterial;
@@ -112,6 +128,7 @@ public partial class ShipView : Node3D
         _move = _serverMove = spawn.Move;
         _errorOffset = GameVector.Zero;
         if (spawn.Move.Direction != GameVector.Zero) _yaw = YawOf(spawn.Move.Direction);
+        _yawRate = _bank = _bankVelocity = 0f;
         UpdateTransform(0.0);
     }
 
@@ -230,12 +247,30 @@ public partial class ShipView : Node3D
         var now = ServerNow;
         Position = WorldCoords.ToGodot(ShownPosition(now));
 
-        if (_move.IsMovingAt(now))
-        {
-            var weight = delta <= 0.0 ? 1f : 1f - Mathf.Exp(-TurnSharpness * (float)delta);
-            _yaw = Mathf.LerpAngle(_yaw, YawOf(_move.Direction), weight);
-        }
-        Model.Rotation = new Vector3(0f, _yaw, 0f);
+        var moving = _move.IsMovingAt(now);
+        var heading = moving ? YawOf(_move.Direction) : _yaw;
+        for (var left = (float)delta; left > 0f; left -= MaxStep)
+            StepTurn(Mathf.Min(left, MaxStep), heading);
+        // Euler order YXZ: yaw first, then roll about the ship's own forward axis.
+        Model.Rotation = new Vector3(0f, _yaw, _bank);
+    }
+
+    private void StepTurn(float dt, float heading)
+    {
+        var remaining = Mathf.AngleDifference(_yaw, heading);
+        var targetRate = Mathf.Clamp(remaining * TurnGain, -MaxTurnRate, MaxTurnRate);
+        _yawRate = Mathf.Lerp(_yawRate, targetRate, 1f - Mathf.Exp(-TurnRateSharpness * dt));
+        // Never turn past the heading in one step.
+        var turn = _yawRate * dt;
+        if (Mathf.Abs(turn) > Mathf.Abs(remaining)) turn = remaining;
+        _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
+
+        // Turning left (positive rate) lifts the right wing: lean into the turn.
+        var targetBank = Mathf.Clamp(_yawRate / MaxTurnRate, -1f, 1f) * MaxBank;
+        var acceleration = BankStiffness * BankStiffness * (targetBank - _bank)
+                           - 2f * BankDamping * BankStiffness * _bankVelocity;
+        _bankVelocity += acceleration * dt;
+        _bank += _bankVelocity * dt;
     }
 
     /// <summary>Shrinks a bar toward its left end. The camera never turns sideways, so local X is screen X.</summary>

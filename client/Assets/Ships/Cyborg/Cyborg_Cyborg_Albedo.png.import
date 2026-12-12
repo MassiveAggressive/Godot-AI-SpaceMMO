@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bg20i0evxs4cs"
-path="res://.godot/imported/Cyborg_Cyborg_Albedo.png-cafd752427d74c87a78c1defc0931d34.ctex"
+path.s3tc="res://.godot/imported/Cyborg_Cyborg_Albedo.png-cafd752427d74c87a78c1defc0931d34.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "d14d9303ce9ab1aff270c9bff059b62a"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://Assets/Ships/Cyborg/Cyborg_Cyborg_Albedo.png"
-dest_files=["res://.godot/imported/Cyborg_Cyborg_Albedo.png-cafd752427d74c87a78c1defc0931d34.ctex"]
+dest_files=["res://.godot/imported/Cyborg_Cyborg_Albedo.png-cafd752427d74c87a78c1defc0931d34.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
