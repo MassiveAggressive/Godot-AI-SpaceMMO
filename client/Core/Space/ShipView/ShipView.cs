@@ -47,6 +47,8 @@ public partial class ShipView : Node3D
 
     public int EntityId { get; private set; }
     public EntityKind Kind { get; private set; }
+    /// <summary>The pilot's faction; 0 for NPCs.</summary>
+    public Faction Faction { get; private set; }
     public ShipType Type { get; private set; }
     public ShipStats Stats { get; private set; } = ShipCatalog.Get(ShipType.Starter);
     public string ShipName { get; private set; } = "";
@@ -74,6 +76,7 @@ public partial class ShipView : Node3D
     {
         EntityId = spawn.EntityId;
         Kind = spawn.Kind;
+        Faction = spawn.Faction;
         ShipName = spawn.Name;
         IsPlayer = isPlayer;
         Name = $"Ship{spawn.EntityId}";

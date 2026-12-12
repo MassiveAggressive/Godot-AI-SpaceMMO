@@ -15,7 +15,7 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// In-game HUD: the pilot's name, faction and map with a logout button; the player's hull, shield, XP and credits;
 /// the locked target with an attack button; ammunition buttons and the hangar button (open at the station); the jump
-/// button (next to a gate); the death notice, reward pop-ups and short notices (the server's too). The buttons do what
+/// button (next to a gate); the minimap (press on it to fly there); the death notice, reward pop-ups and short notices (the server's too). The buttons do what
 /// the keyboard shortcuts (Space, Esc, H, J, 1-3) do, so touch screens need no keys.
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
@@ -60,6 +60,7 @@ public partial class Hud : Control
     [Export] public Button HangarButton { get; set; } = null!;
     [Export] public HangarWindow HangarWindow { get; set; } = null!;
     [Export] public Button JumpButton { get; set; } = null!;
+    [Export] public Minimap Minimap { get; set; } = null!;
 
     private float _rewardTimeLeft;
     private float _noticeTimeLeft;
@@ -81,6 +82,7 @@ public partial class Hud : Control
         Hangar.Refused += OnHangarRefused;
         Hangar.AmmoRanOut += OnAmmoRanOut;
         HangarWindow.Setup(Hangar);
+        Minimap.Setup(Entities, Combat);
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;

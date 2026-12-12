@@ -153,6 +153,12 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Başka fraksiyondan pilotların adı turuncu.
   - Süreç değiştirirken bağlantı kendiliğinden yenilenir.
   - `--autopilot=jump`: kapıdan kapıya gezen otomatik pilot.
+  - Mini harita (sağ altta, kullanıcı isteği):
+    - Haritanın adını ve geminin koordinatlarını gösterir.
+    - Haritada şunlar çizilir: istasyon, kapılar (gittikleri haritanın adıyla), geminin rotası ve görüş çemberi.
+    - Görüşteki gemiler renkleriyle çizilir: Drifter sarı, Marauder kırmızı, başka fraksiyondan pilot turuncu, kendi fraksiyonundan pilot yeşil.
+    - Kilitli hedef, nerede olursa olsun halkayla gösterilir (ateş ederken kırmızı).
+    - Mini haritaya basmak ya da basılı tutup sürüklemek gemiyi oraya götürür.
 - Panel:
   - İki oyun sunucusu açar: A (UDP 7777: Aurelia, Noktis, Kesişim) ve B (UDP 7778: Ferrum). Kayıtları `.dev/zone.log` ve `.dev/zone-b.log`.
   - "+ Gezgin" düğmesi kapıları gezen bir test oyuncusu ekler.
@@ -164,4 +170,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Kesişim'de ölen Kestrel pilotu 5 sn sonra diğer süreçteki Ferrum istasyonunda doğdu.
   - 30 yük botu fraksiyonlarına göre iki sürece dağıldı (20 + 10).
   - Kapalı sunucular dizinden kendi satırlarını sildi.
-  - Ekran görüntüsünde kapı, "Atla" düğmesi ve harita adı düzgün.
+  - Ekran görüntüsünde kapı, "Atla" düğmesi, harita adı ve mini harita düzgün.
