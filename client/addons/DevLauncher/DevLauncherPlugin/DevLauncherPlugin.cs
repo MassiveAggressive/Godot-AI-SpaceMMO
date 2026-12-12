@@ -7,7 +7,7 @@ namespace SpaceMMO.Client.DevLauncher;
 
 /// <summary>
 /// Editor panel for testing without a terminal: starts the local zone server (also automatically when the game is
-/// run with F5), adds bot ships and extra game windows, and shows the server log.
+/// run with F5), adds test players, extra game windows and load-test bots, and shows the server and bot logs.
 /// <para>
 /// Survives the editor's C# reload after each build: that reload keeps this node and its plain fields, but plain
 /// C# objects in fields are lost. So the process manager is recreated on demand (its state is in a file), the
@@ -23,6 +23,7 @@ public partial class DevLauncherPlugin : EditorPlugin
     private const int ServerStartTimeoutMs = 10_000;
     private const int MaxLogCharacters = 60_000;
     private const string PanelName = "SpaceMmoDevLauncherPanel";
+    private const int BotsPerClick = 100;
 
     private EditorDock? _dock;
     private Label? _status;
@@ -31,6 +32,7 @@ public partial class DevLauncherPlugin : EditorPlugin
     private TextEdit? _log;
     private DevProcesses? _processes;
     private long _logOffset;
+    private long _botLogOffset;
     private double _untilRefresh;
     private int _botNumber;
     private int _windowNumber;
@@ -126,6 +128,10 @@ public partial class DevLauncherPlugin : EditorPlugin
         Append("Sunucu ve tüm istemciler kapatıldı.");
     }
 
+    public void OnAddLoadBots() => Append(Processes.StartBots(BotsPerClick));
+
+    public void OnStopLoadBots() => Append(Processes.StopBots());
+
     public void OnClearLog()
     {
         if (EnsureUi()) _log!.Text = "";
@@ -163,6 +169,13 @@ public partial class DevLauncherPlugin : EditorPlugin
         clientRow.AddChild(MakeButton("Hepsini Kapat", MethodName.OnStopAll));
         clientRow.AddChild(MakeButton("Kaydı Temizle", MethodName.OnClearLog));
         root.AddChild(clientRow);
+
+        var loadRow = new HBoxContainer();
+        loadRow.AddChild(MakeButton($"+{BotsPerClick} Yük Botu", MethodName.OnAddLoadBots,
+            "Godot'suz, hafif sahte oyuncular: sunucuya gerçek protokolle bağlanır, haritada dolaşır, bir kısmı NPC avlar. " +
+            "Sunucunun kaç oyuncu kaldırdığını ölçmek için. Sunucu her 10 sn'de tick süresi, işlemci, bellek ve bant genişliğini kayda yazar."));
+        loadRow.AddChild(MakeButton("Yük Botlarını Kapat", MethodName.OnStopLoadBots));
+        root.AddChild(loadRow);
 
         _log = new TextEdit
         {
@@ -210,11 +223,13 @@ public partial class DevLauncherPlugin : EditorPlugin
 
         if (Processes.PollBuild() is { } buildResult) Append(buildResult);
         if (LogTail.ReadNew(Processes.ServerLogPath, ref _logOffset) is { } text) AppendRaw(text);
+        if (LogTail.ReadNew(Processes.BotsLogPath, ref _botLogOffset) is { } botText) AppendRaw(botText);
 
         var server = DevProcesses.IsServerPortOpen()
             ? Processes.OwnServerPid is { } pid ? $"çalışıyor (PID {pid})" : "çalışıyor (dışarıdan başlatılmış)"
             : Processes.IsBuilding ? "derleniyor..." : "kapalı";
-        _status!.Text = $"Sunucu: {server}   |   Ek istemciler: {Processes.ClientCount}";
+        _status!.Text = $"Sunucu: {server}   |   Ek istemciler: {Processes.ClientCount}   |   " +
+                        $"Yük botu süreçleri: {Processes.BotProcessCount}";
     }
 
     private void Append(string line) => AppendRaw($"[Panel] {line}\n");

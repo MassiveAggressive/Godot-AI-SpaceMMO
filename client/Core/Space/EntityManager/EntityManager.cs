@@ -118,7 +118,7 @@ public partial class EntityManager : Node3D
             PlayerShip = ship;
             Camera.Follow(ship);
         }
-        if (spawn.Kind == EntityKind.PlayerShip || NetworkClient.Instance.Verbose)
+        if (isPlayer || NetworkClient.Instance.Verbose) // ships come and go with the view; log only on request
             GD.Print($"[Entities] Spawn {spawn.EntityId} '{spawn.Name}'{(isPlayer ? " (you)" : "")}. Visible: {_ships.Count}.");
     }
 
@@ -132,7 +132,7 @@ public partial class EntityManager : Node3D
 
     private void OnEntityDespawned(int entityId)
     {
-        if (Remove(entityId))
+        if (Remove(entityId) && NetworkClient.Instance.Verbose)
             GD.Print($"[Entities] Despawn {entityId}. Visible: {_ships.Count}.");
     }
 

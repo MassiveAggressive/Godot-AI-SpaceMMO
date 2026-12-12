@@ -170,6 +170,26 @@ public partial class NetworkClient : Node
             return;
         }
 
+        if (type != PacketType.Batch)
+        {
+            Dispatch(peer, reader, type);
+            return;
+        }
+
+        // A batch: whole packets back to back until the end of the message.
+        while (reader.AvailableBytes > 0)
+        {
+            if (!PacketIO.TryReadType(reader, out type) || !Dispatch(peer, reader, type))
+            {
+                GD.PushWarning($"Bad packet {type} inside a batch; skipping the rest of it.");
+                return;
+            }
+        }
+    }
+
+    /// <summary>Handles one packet whose type byte was read. Returns false for a type it does not know.</summary>
+    private bool Dispatch(NetPeer peer, NetPacketReader reader, PacketType type)
+    {
         switch (type)
         {
             case PacketType.Welcome:
@@ -208,8 +228,9 @@ public partial class NetworkClient : Node
                 break;
             default:
                 GD.PushWarning($"Unhandled packet {type}.");
-                break;
+                return false;
         }
+        return true;
     }
 
     private void HandleWelcome(NetPeer peer, WelcomePacket welcome)

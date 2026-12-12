@@ -25,4 +25,6 @@ public enum PacketType : byte
     Death = 108,
     Reward = 109,
     CombatState = 110,
+    /// <summary>Container of several server packets; see <see cref="PacketBatch"/>.</summary>
+    Batch = 111,
 }

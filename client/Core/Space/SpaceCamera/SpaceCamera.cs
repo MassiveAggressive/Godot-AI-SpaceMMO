@@ -14,7 +14,11 @@ public partial class SpaceCamera : Camera3D
     [Export(PropertyHint.Range, "30,90")] public float PitchDegrees { get; set; } = 60f;
     [Export] public float Distance { get; set; } = 90f;
     [Export] public float MinDistance { get; set; } = 40f;
-    [Export] public float MaxDistance { get; set; } = 220f;
+    /// <summary>
+    /// Kept so the screen corners stay within the server's view radius (260 m, <c>InterestSettings</c>): farther
+    /// out, ships would pop in and out on screen.
+    /// </summary>
+    [Export] public float MaxDistance { get; set; } = 160f;
     /// <summary>Higher follows more tightly.</summary>
     [Export] public float FollowSharpness { get; set; } = 10f;
 
