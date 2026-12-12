@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Client.Combat;
+using SpaceMMO.Client.Economy;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
@@ -32,6 +34,8 @@ public partial class EntityManager : Node3D
     [Export] public PackedScene DamageNumberScene { get; set; } = null!;
     [Export] public PackedScene ExplosionScene { get; set; } = null!;
     [Export] public SpaceCamera Camera { get; set; } = null!;
+    /// <summary>The player's own ship takes its speed and range from here (the server sends only maximums).</summary>
+    [Export] public PlayerHangar Hangar { get; set; } = null!;
 
     public ShipView? PlayerShip { get; private set; }
     public int Count => _ships.Count;
@@ -50,7 +54,9 @@ public partial class EntityManager : Node3D
         net.ShotFired += OnShotFired;
         net.HealthChanged += OnHealthChanged;
         net.EntityDied += OnEntityDied;
+        net.ShipChanged += OnShipChanged;
         net.ConnectionLost += Clear;
+        Hangar.Changed += UpdatePlayerStats;
     }
 
     public override void _ExitTree()
@@ -62,7 +68,9 @@ public partial class EntityManager : Node3D
         net.ShotFired -= OnShotFired;
         net.HealthChanged -= OnHealthChanged;
         net.EntityDied -= OnEntityDied;
+        net.ShipChanged -= OnShipChanged;
         net.ConnectionLost -= Clear;
+        Hangar.Changed -= UpdatePlayerStats;
     }
 
     public ShipView? Find(int entityId) => _ships.GetValueOrDefault(entityId);
@@ -117,6 +125,7 @@ public partial class EntityManager : Node3D
         {
             PlayerShip = ship;
             Camera.Follow(ship);
+            UpdatePlayerStats();
         }
         if (isPlayer || NetworkClient.Instance.Verbose) // ships come and go with the view; log only on request
             GD.Print($"[Entities] Spawn {spawn.EntityId} '{spawn.Name}'{(isPlayer ? " (you)" : "")}. Visible: {_ships.Count}.");
@@ -155,6 +164,18 @@ public partial class EntityManager : Node3D
             AddChild(number);
             number.Pop(target.GlobalPosition, text, textColor);
         });
+    }
+
+    private void OnShipChanged(ShipChangedPacket change)
+    {
+        if (Find(change.EntityId) is not { } ship) return;
+        ship.ApplyChange(change);
+        if (ship == PlayerShip) UpdatePlayerStats();
+    }
+
+    private void UpdatePlayerStats()
+    {
+        if (PlayerShip is not null && Hangar.State is { } state) PlayerShip.SetOwnStats(LoadoutMath.Compute(state));
     }
 
     private void OnHealthChanged(HealthPacket health) => Find(health.EntityId)?.SetHealth(health.Hull, health.Shield);

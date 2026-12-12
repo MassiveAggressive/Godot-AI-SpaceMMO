@@ -1,0 +1,78 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://d3p4d45lc6nm8" path="res://Core/Space/Station/Station.cs" id="1_station"]
+
+[sub_resource type="StandardMaterial3D" id="Material_hull"]
+albedo_color = Color(0.55, 0.6, 0.7, 1)
+metallic = 0.6
+roughness = 0.4
+emission_enabled = true
+emission = Color(0.3, 0.5, 0.8, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="StandardMaterial3D" id="Material_glow"]
+shading_mode = 0
+albedo_color = Color(0.4, 0.85, 1, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_zone"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.35, 0.8, 1, 0.3)
+
+[sub_resource type="CylinderMesh" id="Mesh_core"]
+material = SubResource("Material_hull")
+top_radius = 5.0
+bottom_radius = 7.0
+height = 3.0
+
+[sub_resource type="TorusMesh" id="Mesh_ring"]
+material = SubResource("Material_glow")
+inner_radius = 9.5
+outer_radius = 10.5
+rings = 48
+
+[sub_resource type="CylinderMesh" id="Mesh_spire"]
+material = SubResource("Material_hull")
+top_radius = 0.5
+bottom_radius = 1.5
+height = 8.0
+
+[sub_resource type="TorusMesh" id="Mesh_zone"]
+material = SubResource("Material_zone")
+inner_radius = 69.4
+outer_radius = 70.6
+rings = 128
+ring_segments = 4
+
+[node name="Station" type="Node3D" node_paths=PackedStringArray("SafeZoneRing")]
+script = ExtResource("1_station")
+SafeZoneRing = NodePath("SafeZoneRing")
+metadata/_custom_type_script = "uid://d3p4d45lc6nm8"
+
+[node name="Core" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("Mesh_core")
+
+[node name="Ring" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+mesh = SubResource("Mesh_ring")
+
+[node name="Spire" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 0)
+mesh = SubResource("Mesh_spire")
+
+[node name="SafeZoneRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+cast_shadow = 0
+mesh = SubResource("Mesh_zone")
+
+[node name="Label" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 13, 0)
+pixel_size = 0.05
+billboard = 1
+no_depth_test = true
+modulate = Color(0.6, 0.9, 1, 1)
+outline_modulate = Color(0, 0, 0, 0.8)
+text = "Üs İstasyonu"
+font_size = 48
+outline_size = 12
