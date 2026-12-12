@@ -76,7 +76,7 @@ public sealed class Map
     /// (a jump keeps the damage).
     /// </summary>
     public ShipEntity SpawnPlayerShip(string name, long nowMs, Vector2? position = null, HangarState? hangar = null,
-        Faction faction = default, (int Hull, int Shield)? health = null)
+        Faction faction = default, (int Hull, int Shield)? health = null, string clanTag = "")
     {
         hangar ??= HangarState.CreateStarter();
         var ship = new ShipEntity(_ids.Next(), EntityKind.PlayerShip, hangar.ActiveShip, name,
@@ -85,6 +85,7 @@ public sealed class Map
         {
             Hangar = hangar,
             Faction = faction,
+            ClanTag = clanTag,
         };
         if (health is var (hull, shield))
         {

@@ -24,6 +24,7 @@ public sealed class GameTokens
     private const string PilotNameClaim = "pname";
     private const string HullClaim = "hull";
     private const string ShieldClaim = "shield";
+    private const string HandoverClaim = "handover";
 
     private readonly JsonWebTokenHandler _handler = new();
     private readonly SigningCredentials _credentials;
@@ -49,8 +50,9 @@ public sealed class GameTokens
     }
 
     /// <param name="health">Hull and shield to arrive with: set by a zone server handing a player over.</param>
+    /// <param name="handover">Issued by a zone server handing the player over (it stays in its group).</param>
     public string CreateTicket(long accountId, long pilotId, string pilotName, DateTimeOffset? now = null,
-        (int Hull, int Shield)? health = null)
+        (int Hull, int Shield)? health = null, bool handover = false)
     {
         var issued = now ?? DateTimeOffset.UtcNow;
         var claims = new Dictionary<string, object>
@@ -65,6 +67,7 @@ public sealed class GameTokens
             claims[HullClaim] = hull.ToString();
             claims[ShieldClaim] = shield.ToString();
         }
+        if (handover) claims[HandoverClaim] = "1";
         return Create(ZoneAudience, issued, issued + TicketLifetime, claims);
     }
 
@@ -84,7 +87,7 @@ public sealed class GameTokens
         int? hull = token.TryGetPayloadValue<string>(HullClaim, out var hullText) && int.TryParse(hullText, out var h) ? h : null;
         int? shield = token.TryGetPayloadValue<string>(ShieldClaim, out var shieldText) && int.TryParse(shieldText, out var s) ? s : null;
         return new GameTicket(accountId, pilotId, pilotName, token.Id, new DateTimeOffset(token.ValidTo, TimeSpan.Zero),
-            hull, shield);
+            hull, shield, token.TryGetPayloadValue<string>(HandoverClaim, out var handover) && handover == "1");
     }
 
     /// <summary>Validation settings for session tokens (used by the API's Bearer authentication).</summary>

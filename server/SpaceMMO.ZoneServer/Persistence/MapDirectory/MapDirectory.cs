@@ -8,6 +8,7 @@ namespace SpaceMMO.ZoneServer;
 /// registers the maps it hosts when it starts; a background thread then refreshes their heartbeat every
 /// <see cref="MapServer.HeartbeatInterval"/> and reads which server hosts every other map, for handing players over
 /// (<see cref="Find"/>). <see cref="Release"/> removes the rows when the server shuts down cleanly.
+/// The heartbeat also keeps this server's <see cref="OnlinePilot"/> rows alive.
 /// </summary>
 public sealed class MapDirectory : IDisposable
 {
@@ -125,6 +126,8 @@ public sealed class MapDirectory : IDisposable
         }
 
         db.SaveChanges();
+        // The pilots playing here stay ours too (online_pilots, the one-writer lock).
+        db.OnlinePilots.Where(o => o.ServerId == ServerId).ExecuteUpdate(set => set.SetProperty(o => o.HeartbeatAt, now));
         transaction.Commit();
         return null;
     }
