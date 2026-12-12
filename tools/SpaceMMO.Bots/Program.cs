@@ -3,9 +3,11 @@ using SpaceMMO.Bots;
 using SpaceMMO.Shared.Net;
 
 // Load test: connects many fake players to a zone server.
-// Usage: SpaceMMO.Bots [--server 127.0.0.1:7777] [--count 100] [--prefix Bot] [--hunters 0.3]
-//                      [--connects-per-second 50] [--log-file path]
-var (host, port) = ParseServer(ReadArg(args, "--server"));
+// Bots log in with tickets from the account API's development endpoint, which also names the zone server.
+// Usage: SpaceMMO.Bots [--api http://localhost:5080] [--server host:port] [--count 100] [--prefix Bot]
+//                      [--hunters 0.3] [--connects-per-second 50] [--log-file path]
+var api = ReadArg(args, "--api") ?? NetConfig.DefaultAccountApiUrl;
+var server = ReadArg(args, "--server") is { } s ? ParseServer(s) : ((string, int)?)null;
 var count = int.TryParse(ReadArg(args, "--count"), out var c) ? c : 100;
 var prefix = ReadArg(args, "--prefix") ?? "Bot";
 var hunters = double.TryParse(ReadArg(args, "--hunters"), NumberStyles.Float, CultureInfo.InvariantCulture, out var h)
@@ -22,7 +24,7 @@ Console.CancelKeyPress += (_, e) =>
     stop.Cancel();
 };
 
-new BotSwarm(host, port, count, prefix, hunters) { ConnectsPerSecond = rate }.Run(stop.Token);
+new BotSwarm(api, server, count, prefix, hunters) { ConnectsPerSecond = rate }.Run(stop.Token);
 
 static string? ReadArg(string[] args, string name)
 {
@@ -30,9 +32,8 @@ static string? ReadArg(string[] args, string name)
     return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
 }
 
-static (string host, int port) ParseServer(string? value)
+static (string host, int port) ParseServer(string value)
 {
-    if (string.IsNullOrEmpty(value)) return ("127.0.0.1", NetConfig.DefaultZonePort);
     var colon = value.LastIndexOf(':');
     return colon > 0 && int.TryParse(value[(colon + 1)..], out var p) ? (value[..colon], p) : (value, NetConfig.DefaultZonePort);
 }

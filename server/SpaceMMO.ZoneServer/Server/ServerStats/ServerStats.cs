@@ -39,7 +39,7 @@ public sealed class ServerStats
 
     /// <summary>Returns a report line when one is due, else null. Byte counters are totals since start.</summary>
     public string? TryReport(long nowMs, int online, int ships, double averageVisible, long viewChanges,
-        long bytesSent, long bytesReceived)
+        int databaseQueue, long bytesSent, long bytesReceived)
     {
         if (nowMs < _nextReportMs) return null;
         _nextReportMs = nowMs + IntervalMs;
@@ -67,7 +67,7 @@ public sealed class ServerStats
         return $"Stats: {online} online, {ships} ships, sees {averageVisible:F0} on average, " +
                $"{viewChanges / seconds:F0} view changes/s | " +
                $"tick {averageTick:F2} ms avg ({split}), {maxTick:F1} ms max | CPU {cpuPercent:F0}% | " +
-               $"memory {GC.GetTotalMemory(false) / (1024 * 1024)} MB | " +
+               $"memory {GC.GetTotalMemory(false) / (1024 * 1024)} MB | database queue {databaseQueue} | " +
                $"out {sentKbPerSecond:F0} KB/s ({perPlayer:F1} KB/s per player, {sentKbPerSecond * 8 / 1024:F1} Mbit/s), " +
                $"in {receivedKbPerSecond:F0} KB/s";
     }

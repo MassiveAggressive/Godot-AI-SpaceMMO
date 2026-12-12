@@ -2,6 +2,7 @@ using System.Numerics;
 using LiteNetLib.Utils;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
+using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Tests;
@@ -20,14 +21,14 @@ public class ProtocolTests
     [Fact]
     public void Hello_round_trips()
     {
-        var sent = new HelloPacket(7, "Pilot_42");
+        var sent = new HelloPacket(7, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl");
         Assert.Equal(sent, HelloPacket.Read(RoundTrip(sent, PacketType.Hello)));
     }
 
     [Fact]
     public void Welcome_round_trips()
     {
-        var sent = new WelcomePacket(3, 20, 123_456_789_012L, "Hoş geldin!");
+        var sent = new WelcomePacket(3, 20, 123_456_789_012L, "Kaptan_Şule", Faction.Kestrel, 9_000_000_000L, 42);
         Assert.Equal(sent, WelcomePacket.Read(RoundTrip(sent, PacketType.Welcome)));
     }
 
@@ -132,7 +133,7 @@ public class ProtocolTests
         PacketIO.Write(writer, new HelloPacket(1, "Abc"));
         var reader = new NetDataReader(writer.CopyData());
         Assert.True(PacketIO.TryReadType(reader, out _));
-        Assert.Equal("Abc", HelloPacket.Read(reader).PlayerName);
+        Assert.Equal("Abc", HelloPacket.Read(reader).Ticket);
         Assert.True(reader.EndOfData);
     }
 
@@ -146,9 +147,9 @@ public class ProtocolTests
     }
 
     [Fact]
-    public void Overlong_name_reads_as_empty()
+    public void Overlong_ticket_reads_as_empty()
     {
-        var reader = RoundTrip(new HelloPacket(1, new string('x', 100)), PacketType.Hello);
-        Assert.Equal("", HelloPacket.Read(reader).PlayerName);
+        var reader = RoundTrip(new HelloPacket(1, new string('x', NetConfig.MaxTicketLength + 1)), PacketType.Hello);
+        Assert.Equal("", HelloPacket.Read(reader).Ticket);
     }
 }

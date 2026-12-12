@@ -39,11 +39,14 @@ public sealed class Map
 
     // ---- Spawning ----
 
-    /// <summary>Places a new player ship at a random point near the spawn center.</summary>
-    public ShipEntity SpawnPlayerShip(string name, long nowMs)
+    /// <summary>
+    /// Places a player ship at <paramref name="position"/> (where the pilot logged out) or, without one, at a random
+    /// point near the spawn center.
+    /// </summary>
+    public ShipEntity SpawnPlayerShip(string name, long nowMs, Vector2? position = null)
     {
         var ship = new ShipEntity(_nextEntityId++, EntityKind.PlayerShip, ShipType.Starter, name,
-            MoveState.Stationary(RandomSpawnPoint(), nowMs));
+            MoveState.Stationary(position is { } at ? WorldConfig.ClampToMap(at) : RandomSpawnPoint(), nowMs));
         _ships.Add(ship.Id, ship);
         _events.ShipSpawned(ship);
         return ship;

@@ -2,9 +2,10 @@ using System.Diagnostics;
 using System.Numerics;
 using LiteNetLib;
 using LiteNetLib.Utils;
+using SpaceMMO.Data;
 using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Protocol;
-using SpaceMMO.Shared.Validation;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -21,6 +22,11 @@ namespace SpaceMMO.ZoneServer;
 /// Answers to the client's own commands (its own course, combat state, time sync) go out at once; its pending
 /// batch is sent first so that order is kept.
 /// </para>
+/// <para>
+/// Players join with a game ticket from the account API, checked here by its signature. Pilots are loaded and
+/// saved by the <see cref="PilotStore"/> on its own thread; progress is saved every half minute, on logout and on
+/// shutdown. While a pilot is online this server is the only one writing its progress.
+/// </para>
 /// </summary>
 public sealed class ZoneServer : IMapEvents, IInterestEvents
 {
@@ -30,12 +36,20 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     /// <summary>A batch is sent early when it would grow past this, keeping messages within one UDP datagram.</summary>
     private const int MaxBatchBytes = 1100;
 
+    /// <summary>Progress is saved this often (each player on its own schedule) besides logout.</summary>
+    private const long SaveIntervalMs = 30_000;
+
     private readonly int _port;
     private readonly int _maxPlayers;
     private readonly NetManager _net;
     private readonly NetDataWriter _writer = new();
     private readonly Dictionary<int, Session> _sessions = new();          // by peer id
     private readonly Dictionary<int, Session> _sessionsByShip = new();    // by entity id of the player's ship
+    private readonly Dictionary<long, Session> _sessionsByPilot = new();  // loading or playing, by pilot id
+    private readonly Dictionary<string, long> _usedTickets = new();       // ticket id -> server time it expires
+    private readonly GameTokens _tokens;
+    private readonly PilotStore _store;
+    private long _nextTicketPruneMs;
     private readonly Map _map;
     private readonly InterestManager _interest;
     private readonly ServerStats _stats = new();
@@ -53,6 +67,8 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         _maxPlayers = maxPlayers;
         _map = new Map(this, spawners: MapLayout.DefaultSpawners);
         _interest = new InterestManager(this, _map.Find);
+        _tokens = new GameTokens(ServerConfig.SigningKey());
+        _store = new PilotStore(ServerConfig.ConnectionString());
 
         var listener = new EventBasedNetListener();
         listener.ConnectionRequestEvent += OnConnectionRequest;
@@ -80,6 +96,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             // Handle packets right away instead of once per tick: a command or time sync would otherwise wait
             // up to a whole tick (50 ms) before the server even reads it.
             _net.PollEvents();
+            _store.RunCompletions(); // pilots loaded meanwhile join the map now
 
             if (_clock.Elapsed >= nextTick)
             {
@@ -92,6 +109,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
                 FlushAll();
                 var t3 = _clock.Elapsed;
                 _stats.AddTick((t1 - t0).TotalMilliseconds, (t2 - t1).TotalMilliseconds, (t3 - t2).TotalMilliseconds);
+                SaveDue(now);
                 ReportStats(now);
                 Tick++;
                 nextTick += tickLength;
@@ -112,6 +130,10 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             Thread.Sleep(1);
         }
 
+        // Save everyone before going: the database is the only thing that outlives this process.
+        foreach (var session in _sessionsByShip.Values) Save(session, NowMs);
+        Log.Info($"Saving {_store.Pending} pilot(s)...");
+        if (!_store.Drain(TimeSpan.FromSeconds(15))) Log.Error("Saving did not finish in time; recent progress may be lost.");
         _net.Stop();
         Log.Info("Zone server stopped.");
     }
@@ -136,17 +158,30 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
 
     private void OnPeerDisconnected(NetPeer peer, DisconnectInfo info)
     {
-        if (!_sessions.Remove(peer.Id, out var session))
-            return;
-
-        if (session.Ship is { } ship)
-        {
-            _sessionsByShip.Remove(ship.Id);
-            _interest.RemoveObserver(session);
-            _map.RemovePlayerShip(ship);
-        }
+        if (!_sessions.TryGetValue(peer.Id, out var session))
+            return; // already ended (kicked)
+        EndSession(session);
         Log.Info($"Peer {peer.Id} ({session.PlayerName ?? "not accepted"}) disconnected: {info.Reason}. " +
                  $"Online: {_sessionsByShip.Count}.");
+    }
+
+    /// <summary>
+    /// Takes the session out of the game: saves the pilot, removes the ship. Runs at once when kicking, so a
+    /// replacing login's load is queued after this save.
+    /// </summary>
+    private void EndSession(Session session)
+    {
+        _sessions.Remove(session.Peer.Id);
+        if (session.PilotId != 0 && _sessionsByPilot.TryGetValue(session.PilotId, out var current) && current == session)
+            _sessionsByPilot.Remove(session.PilotId);
+        session.IsLoading = false;
+
+        if (session.Ship is not { } ship) return;
+        Save(session, NowMs);
+        _sessionsByShip.Remove(ship.Id);
+        _interest.RemoveObserver(session);
+        _map.RemovePlayerShip(ship);
+        session.Ship = null;
     }
 
     private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -162,11 +197,11 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
                 return;
             }
 
-            // Until Hello is accepted, Hello is the only packet a client may send.
+            // Until its pilot is on the map, Hello is the only packet a client may send.
             if (!session.IsAccepted && type != PacketType.Hello)
             {
-                Kick(session, ErrorCode.BadPacket, "Expected Hello.");
-                return;
+                if (!session.IsLoading) Kick(session, ErrorCode.BadPacket, "Expected Hello.");
+                return; // loading: ignore, the client will resend once it is in
             }
 
             switch (type)
@@ -203,7 +238,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
 
     private void HandleHello(Session session, HelloPacket hello)
     {
-        if (session.IsAccepted)
+        if (session.IsAccepted || session.IsLoading)
         {
             Kick(session, ErrorCode.BadPacket, "Hello sent twice.");
             return;
@@ -215,25 +250,107 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
             return;
         }
 
-        var name = hello.PlayerName.Trim();
-        if (!PlayerName.IsValid(name))
+        var now = NowMs;
+        var ticket = _tokens.ValidateTicket(hello.Ticket);
+        if (ticket is null)
         {
-            Kick(session, ErrorCode.InvalidName, "Name must be 3-16 letters, digits, '_' or '-'.");
+            Kick(session, ErrorCode.InvalidTicket, "Invalid or expired game ticket. Please log in again.");
+            return;
+        }
+        PruneUsedTickets(now);
+        if (!_usedTickets.TryAdd(ticket.TicketId, now + (long)GameTokens.TicketLifetime.TotalMilliseconds + 10_000))
+        {
+            Kick(session, ErrorCode.InvalidTicket, "This game ticket was already used.");
             return;
         }
 
-        // Spawning announces the ship to the players already here; this session is not accepted yet, so it gets
-        // nothing until its Welcome, which must come first (all reliable-ordered).
-        var ship = _map.SpawnPlayerShip(name, NowMs);
-        session.PlayerName = name;
+        // One pilot, one connection: a new login replaces the old one (e.g. after a crash).
+        if (_sessionsByPilot.TryGetValue(ticket.PilotId, out var previous))
+            Kick(previous, ErrorCode.LoggedInElsewhere, "This pilot logged in from somewhere else.");
+
+        session.PilotId = ticket.PilotId;
+        session.PlayerName = ticket.PilotName;
+        session.IsLoading = true;
+        _sessionsByPilot[ticket.PilotId] = session;
+        _store.Load(ticket.PilotId, result => OnPilotLoaded(session, result));
+    }
+
+    /// <summary>The database answered (game thread): put the pilot on the map.</summary>
+    private void OnPilotLoaded(Session session, PilotLoadResult result)
+    {
+        if (!session.IsLoading || !_sessions.TryGetValue(session.Peer.Id, out var current) || current != session)
+            return; // left (or was replaced) while loading
+        session.IsLoading = false;
+
+        if (result.Pilot is not { } pilot)
+        {
+            if (result.Failed) Kick(session, ErrorCode.ServerError, "Could not load your pilot. Please try again later.");
+            else Kick(session, ErrorCode.InvalidTicket, "Pilot not found.");
+            return;
+        }
+
+        var now = NowMs;
+        Vector2? position = pilot.Position is { } saved && float.IsFinite(saved.X) && float.IsFinite(saved.Y)
+            ? WorldConfig.ClampToMap(saved)
+            : null;
+
+        // Spawning announces the ship to the players around it; this session gets its own view after Welcome,
+        // which must come first (all reliable-ordered).
+        var ship = _map.SpawnPlayerShip(pilot.Name, now, position);
+        session.PlayerName = pilot.Name;
+        session.Faction = pilot.Faction;
         session.Ship = ship;
+        session.Xp = session.SavedXp = pilot.Xp;
+        session.Credits = session.SavedCredits = pilot.Credits;
+        session.SavedPosition = ship.PositionAt(now);
+        session.NextSaveMs = now + SaveIntervalMs;
         _sessionsByShip[ship.Id] = session;
 
-        Send(session, new WelcomePacket(ship.Id, NetConfig.TickRate, NowMs, $"Welcome, {name}!"));
-        _interest.AddObserver(session, NowMs); // queues a spawn for everything in view, its own ship included
+        Send(session, new WelcomePacket(ship.Id, NetConfig.TickRate, now, pilot.Name, pilot.Faction, session.Xp,
+            session.Credits));
+        _interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
         Flush(session);
 
-        Log.Info($"Peer {session.Peer.Id} accepted as '{name}' (entity {ship.Id}). Online: {_sessionsByShip.Count}.");
+        Log.Info($"Peer {session.Peer.Id} joined as '{pilot.Name}' (pilot {pilot.Id}, entity {ship.Id}). " +
+                 $"Online: {_sessionsByShip.Count}.");
+    }
+
+    private void PruneUsedTickets(long now)
+    {
+        if (now < _nextTicketPruneMs) return;
+        _nextTicketPruneMs = now + 10_000;
+        foreach (var (id, expires) in _usedTickets)
+            if (expires < now) _usedTickets.Remove(id);
+    }
+
+    // ---- Saving ----
+
+    /// <summary>Queues a save for players whose turn has come (each every <see cref="SaveIntervalMs"/>).</summary>
+    private void SaveDue(long now)
+    {
+        foreach (var session in _sessionsByShip.Values)
+        {
+            if (now < session.NextSaveMs) continue;
+            session.NextSaveMs = now + SaveIntervalMs;
+            Save(session, now, onlyIfChanged: true);
+        }
+    }
+
+    private void Save(Session session, long now, bool onlyIfChanged = false)
+    {
+        if (session.Ship is not { } ship || session.PilotId == 0) return;
+        var position = ship.PositionAt(now);
+        if (onlyIfChanged && session.Xp == session.SavedXp && session.Credits == session.SavedCredits
+            && Vector2.Distance(position, session.SavedPosition) < 1f)
+            return;
+
+        _store.Save(new PilotSnapshot(session.PilotId, session.Xp, session.Credits, position,
+            session.UnsavedCredits, session.UnsavedKills));
+        session.SavedXp = session.Xp;
+        session.SavedCredits = session.Credits;
+        session.SavedPosition = position;
+        session.UnsavedCredits = 0;
+        session.UnsavedKills = 0;
     }
 
     private void HandleMoveTo(Session session, MoveToPacket move)
@@ -296,6 +413,8 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         if (!_sessionsByShip.TryGetValue(player.Id, out var owner)) return;
         owner.Xp += xp;
         owner.Credits += credits;
+        owner.UnsavedCredits += credits;
+        owner.UnsavedKills++;
         Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits));
     }
 
@@ -357,7 +476,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
         foreach (var session in _sessionsByShip.Values) visible += session.Visible.Count;
         var statistics = _net.Statistics;
         var report = _stats.TryReport(nowMs, online, _map.Ships.Count, online == 0 ? 0 : (double)visible / online,
-            _interest.ViewChanges, statistics.BytesSent, statistics.BytesReceived);
+            _interest.ViewChanges, _store.Pending, statistics.BytesSent, statistics.BytesReceived);
         _interest.ViewChanges = 0;
         if (report is not null) Log.Info(report);
     }
@@ -370,6 +489,7 @@ public sealed class ZoneServer : IMapEvents, IInterestEvents
     private void Kick(Session session, ErrorCode code, string message)
     {
         Log.Warn($"Kicking peer {session.Peer.Id}: {code} ({message})");
+        EndSession(session);
         _net.DisconnectPeer(session.Peer, PacketIO.Write(_writer, new ErrorPacket(code, message)));
     }
 }
