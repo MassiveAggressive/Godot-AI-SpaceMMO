@@ -219,3 +219,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Kamera yaklaştı: en uzak 65 m, varsayılan 60 m, en yakın 30 m. Gemi en uzak zoom'da ekran genişliğinin yaklaşık %7'sini kaplar.
 - Arka plan: Izgara kaldırıldı; yerine kamerayla sarmalanan yaklaşık 9.000 parlak toz tanesi var (`Core/Space/SpaceDust`).
 - Kullanıcı denedi: sorun yok.
+
+## Pencereler ve ekran ayarları (`pencere-ve-ekran-ayarlari` dalı)
+- Kamera daha çok yaklaşıyor: en yakın 12 m (önceden 30 m). Gemi ekran yüksekliğinin büyük kısmını kaplıyor, can çubukları ekranda kalıyor.
+- Mini harita ve sohbet kapatılıp açılabiliyor: sağ üstteki "Harita (M)" ve "Sohbet (C)" düğmeleri ya da panellerin köşesindeki X. Enter kapalı sohbeti açar. Hangar ve Sosyal pencereleri zaten açılıp kapanıyordu.
+- Ayarlar penceresi ("Ayarlar (F10)"): pencere veya tam ekran, pencere boyutu (1280x720'den ekrana sığan en büyük standart boyuta kadar). F11 her ekranda tam ekranı açar/kapatır. Tam ekran kenarlıksızdır ve ekranın kendi çözünürlüğünü kullanır. 3D görüntü pencerenin gerçek çözünürlüğünde çizilir; arayüz pencereyle birlikte ölçeklenir.
+- Seçimler `user://settings.cfg`'de saklanır, oyun bir dahaki açılışta da öyle başlar. Editöre gömülü çalışırken, komut satırı pencereyi ayarlarken veya panelin ek oyuncu pencerelerinde (`--default-window`) kayıtlı pencere uygulanmaz ve kaydedilmez.
+- Ekran görüntüsüyle denendi: Ayarlar penceresi, düğme çubuğu, X'ler ve en yakın zoom düzgün. Testler: 122.

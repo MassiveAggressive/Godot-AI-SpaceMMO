@@ -18,7 +18,7 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
-[node name="ChatPanel" type="PanelContainer" node_paths=PackedStringArray("Log", "ChannelPicker", "Input", "SendButton")]
+[node name="ChatPanel" type="PanelContainer" node_paths=PackedStringArray("Log", "ChannelPicker", "Input", "SendButton", "CloseButton")]
 offset_right = 440.0
 offset_bottom = 220.0
 theme_override_styles/panel = SubResource("Style_panel")
@@ -27,6 +27,7 @@ Log = NodePath("Box/Log")
 ChannelPicker = NodePath("Box/Bottom/Channel")
 Input = NodePath("Box/Bottom/Input")
 SendButton = NodePath("Box/Bottom/Send")
+CloseButton = NodePath("Box/Bottom/Close")
 metadata/_custom_type_script = "uid://cc4cgjohtvgff"
 
 [node name="Box" type="VBoxContainer" parent="."]
@@ -64,3 +65,10 @@ custom_minimum_size = Vector2(70, 34)
 layout_mode = 2
 focus_mode = 0
 text = "Gönder"
+
+[node name="Close" type="Button" parent="Box/Bottom"]
+custom_minimum_size = Vector2(34, 34)
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Sohbeti kapat (C)"
+text = "X"

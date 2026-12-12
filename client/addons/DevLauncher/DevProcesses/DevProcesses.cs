@@ -371,6 +371,7 @@ public sealed class DevProcesses
         if (headless) start.ArgumentList.Add("--headless");
         start.ArgumentList.Add("--");
         start.ArgumentList.Add($"--name={playerName}");
+        start.ArgumentList.Add("--default-window"); // ignore the player's saved window size and full screen
         if (autopilot) start.ArgumentList.Add(travel ? "--autopilot=jump" : "--autopilot");
 
         using var process = Process.Start(start);

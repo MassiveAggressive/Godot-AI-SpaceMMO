@@ -1,5 +1,6 @@
 using Godot;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Client.Settings;
 using SpaceMMO.Client.Social;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.Social;
@@ -10,7 +11,8 @@ namespace SpaceMMO.Client.UI;
 /// Chat: the messages of every channel in one log (each in its own color), a channel picker and the input line.
 /// Enter starts typing and sends; Esc stops typing. While the input has focus it takes the keys, so the game's
 /// shortcuts do not fire. <c>/w Name message</c> writes privately, <c>/r message</c> answers the last private
-/// message. The send button does what Enter does, for touch screens.
+/// message. The send button does what Enter does, for touch screens. The X button, the HUD's chat button and C
+/// hide and show it (remembered in <see cref="ClientSettings"/>); Enter shows it again too.
 /// </summary>
 [GlobalClass]
 public partial class ChatPanel : PanelContainer
@@ -24,6 +26,7 @@ public partial class ChatPanel : PanelContainer
     [Export] public OptionButton ChannelPicker { get; set; } = null!;
     [Export] public LineEdit Input { get; set; } = null!;
     [Export] public Button SendButton { get; set; } = null!;
+    [Export] public Button CloseButton { get; set; } = null!;
 
     private PlayerSocial _social = null!;
     private int _lines;
@@ -37,6 +40,7 @@ public partial class ChatPanel : PanelContainer
         Input.TextSubmitted += Submit;
         Input.GuiInput += OnInputGui;
         SendButton.Pressed += () => Submit(Input.Text);
+        CloseButton.Pressed += () => Shown = false;
         NetworkClient.Instance.ChatReceived += OnChat;
     }
 
@@ -44,13 +48,29 @@ public partial class ChatPanel : PanelContainer
 
     public void Setup(PlayerSocial social) => _social = social;
 
+    /// <summary>Whether the player wants the chat; it shows only in game.</summary>
+    public bool Shown
+    {
+        get => ClientSettings.ChatShown;
+        set
+        {
+            ClientSettings.ChatShown = value;
+            if (!value) Input.ReleaseFocus();
+        }
+    }
+
     public override void _Process(double delta) =>
-        Visible = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
+        Visible = Shown && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (!IsVisibleInTree() || @event is not InputEventKey { Pressed: true, Echo: false } key) return;
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key) return;
         if (key.Keycode is not (Key.Enter or Key.KpEnter)) return;
+        // Enter also brings a hidden chat back (the HUD is hidden on the login screen, so it does nothing there).
+        if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || GetParentControl()?.IsVisibleInTree() == false)
+            return;
+        Shown = true;
+        Visible = true;
         Input.GrabFocus();
         GetViewport().SetInputAsHandled();
     }

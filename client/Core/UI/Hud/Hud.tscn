@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://Core/UI/ChatPanel/ChatPanel.tscn" id="5_chat"]
 [ext_resource type="PackedScene" path="res://Core/UI/SocialWindow/SocialWindow.tscn" id="6_social"]
 [ext_resource type="PackedScene" path="res://Core/UI/InvitePanel/InvitePanel.tscn" id="7_invites"]
+[ext_resource type="PackedScene" path="res://Core/UI/SettingsWindow/SettingsWindow.tscn" id="8_settings"]
 
 [sub_resource type="StyleBoxFlat" id="Style_panel"]
 content_margin_left = 10.0
@@ -33,7 +34,7 @@ bg_color = Color(0.3, 0.8, 0.3, 1)
 [sub_resource type="StyleBoxFlat" id="Style_shield_fill"]
 bg_color = Color(0.25, 0.55, 1, 1)
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "PilotPanel", "PilotLabel", "LogoutButton", "PlayerPanel", "PlayerHullBar", "PlayerHullText", "PlayerShieldBar", "PlayerShieldText", "PlayerStatsLabel", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "AmmoBar", "HangarButton", "HangarWindow", "JumpButton", "Minimap", "Chat", "SocialButton", "SocialWindow", "Invites")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "PilotPanel", "PilotLabel", "LogoutButton", "PlayerPanel", "PlayerHullBar", "PlayerHullText", "PlayerShieldBar", "PlayerShieldText", "PlayerStatsLabel", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "AmmoBar", "HangarButton", "HangarWindow", "JumpButton", "Minimap", "Chat", "SocialButton", "SocialWindow", "Invites", "WindowBar", "MinimapButton", "ChatButton", "SettingsButton", "SettingsWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -70,6 +71,11 @@ Chat = NodePath("ChatPanel")
 SocialButton = NodePath("ActionPanel/Box/Social")
 SocialWindow = NodePath("SocialWindow")
 Invites = NodePath("InvitePanel")
+WindowBar = NodePath("WindowBar")
+MinimapButton = NodePath("WindowBar/Box/Minimap")
+ChatButton = NodePath("WindowBar/Box/Chat")
+SettingsButton = NodePath("WindowBar/Box/Settings")
+SettingsWindow = NodePath("SettingsWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
 [node name="Status" type="Label" parent="."]
@@ -110,6 +116,50 @@ custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 focus_mode = 0
 text = "Çıkış Yap"
+
+[node name="WindowBar" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -376.0
+offset_top = 100.0
+offset_right = -16.0
+offset_bottom = 148.0
+grow_horizontal = 0
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Box" type="HBoxContainer" parent="WindowBar"]
+layout_mode = 2
+alignment = 2
+theme_override_constants/separation = 8
+
+[node name="Minimap" type="Button" parent="WindowBar/Box"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+tooltip_text = "Mini haritayı aç veya kapat"
+toggle_mode = true
+text = "Harita (M)"
+
+[node name="Chat" type="Button" parent="WindowBar/Box"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+tooltip_text = "Sohbeti aç veya kapat"
+toggle_mode = true
+text = "Sohbet (C)"
+
+[node name="Settings" type="Button" parent="WindowBar/Box"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+tooltip_text = "Görüntü ayarları: tam ekran ve çözünürlük"
+toggle_mode = true
+text = "Ayarlar (F10)"
 
 [node name="PlayerPanel" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -397,4 +447,7 @@ offset_right = 356.0
 offset_bottom = 140.0
 
 [node name="SocialWindow" parent="." instance=ExtResource("6_social")]
+layout_mode = 1
+
+[node name="SettingsWindow" parent="." instance=ExtResource("8_settings")]
 layout_mode = 1

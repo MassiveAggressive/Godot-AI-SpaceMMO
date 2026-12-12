@@ -1,4 +1,5 @@
 using Godot;
+using SpaceMMO.Client.Dev;
 using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.Space;
@@ -13,7 +14,8 @@ public partial class SpaceCamera : Camera3D
     /// <summary>Angle below the horizon, in degrees (90 = straight down).</summary>
     [Export(PropertyHint.Range, "30,90")] public float PitchDegrees { get; set; } = 60f;
     [Export] public float Distance { get; set; } = 60f;
-    [Export] public float MinDistance { get; set; } = 30f;
+    /// <summary>Fully zoomed in, a starter ship fills most of the screen height.</summary>
+    [Export] public float MinDistance { get; set; } = 12f;
     /// <summary>
     /// Fully zoomed out, a starter ship (about 8.5 m long) still spans about an eighth of the screen height. Must
     /// keep the screen corners within the server's view radius (260 m, <c>InterestSettings</c>), or ships would pop
@@ -25,6 +27,13 @@ public partial class SpaceCamera : Camera3D
 
     private Node3D? _target;
     private Vector3 _focus = new(WorldConfig.MapWidth / 2f, 0f, WorldConfig.MapHeight / 2f);
+
+    /// <summary>Debug builds with <c>--zoom=metres</c> start at that distance (screenshot tests).</summary>
+    public override void _Ready()
+    {
+        if (OS.IsDebugBuild() && float.TryParse(CommandLine.Value("zoom"), System.Globalization.CultureInfo.InvariantCulture, out var zoom))
+            Distance = Mathf.Clamp(zoom, MinDistance, MaxDistance);
+    }
 
     public void Follow(Node3D? target)
     {
