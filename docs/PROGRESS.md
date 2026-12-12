@@ -129,7 +129,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Otomatik pilot yoğun cephaneyle avladı: mermiler lazer başına harcandı ve kaydedildi.
 - Kullanıcı denedi: başarılı.
 
-## Faz 6: Çoklu harita (kullanıcı denemesi bekleniyor, dal `faz-6-coklu-harita`)
+## Faz 6: Çoklu harita ✅ (`main`'e birleştirildi)
 - Tasarım `docs/PLAN.md` içinde ("Faz 6 tasarımı").
 - `Shared/World`:
   - `MapCatalog` dört harita tanımlar: Aurelia (Helion), Noktis (Vanta), Ferrum (Kestrel) ve ortak sınır bölgesi Kesişim Kuşağı.
@@ -171,3 +171,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - 30 yük botu fraksiyonlarına göre iki sürece dağıldı (20 + 10).
   - Kapalı sunucular dizinden kendi satırlarını sildi.
   - Ekran görüntüsünde kapı, "Atla" düğmesi, harita adı ve mini harita düzgün.
+- Kullanıcı denedi: sorun yok.
