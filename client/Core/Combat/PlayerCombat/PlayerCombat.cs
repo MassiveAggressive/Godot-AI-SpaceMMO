@@ -40,6 +40,7 @@ public partial class PlayerCombat : Node
         net.EntityDied += OnEntityDied;
         net.EntitySpawned += OnEntitySpawned;
         net.Rewarded += OnRewarded;
+        net.Joined += OnJoined;
         net.ConnectionLost += Reset;
     }
 
@@ -50,6 +51,7 @@ public partial class PlayerCombat : Node
         net.EntityDied -= OnEntityDied;
         net.EntitySpawned -= OnEntitySpawned;
         net.Rewarded -= OnRewarded;
+        net.Joined -= OnJoined;
         net.ConnectionLost -= Reset;
     }
 
@@ -100,6 +102,13 @@ public partial class PlayerCombat : Node
     {
         if (spawn.EntityId != NetworkClient.Instance.PlayerEntityId || !IsDead) return;
         IsDead = false;
+        Changed?.Invoke();
+    }
+
+    private void OnJoined(WelcomePacket welcome)
+    {
+        Xp = welcome.Xp;
+        Credits = welcome.Credits;
         Changed?.Invoke();
     }
 

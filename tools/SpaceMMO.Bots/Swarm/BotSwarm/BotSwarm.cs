@@ -4,9 +4,11 @@ namespace SpaceMMO.Bots;
 
 /// <summary>
 /// Runs many <see cref="Bot"/>s from one thread. Bots connect gradually (<see cref="ConnectsPerSecond"/>) so the
-/// server sees players arriving rather than one burst, and a summary is logged every few seconds.
+/// server sees players arriving rather than one burst, and a summary is logged every few seconds. Each bot logs in
+/// with a game ticket from <see cref="TicketSource"/>; <paramref name="server"/>, when given, overrides the zone
+/// server the account API names.
 /// </summary>
-public sealed class BotSwarm(string host, int port, int count, string prefix, double hunterShare)
+public sealed class BotSwarm(string apiUrl, (string Host, int Port)? server, int count, string prefix, double hunterShare)
 {
     private const double ReportIntervalMs = 10_000;
 
@@ -18,12 +20,15 @@ public sealed class BotSwarm(string host, int port, int count, string prefix, do
     public int ConnectsPerSecond { get; init; } = 50;
 
     private readonly List<Bot> _bots = new();
+    private TicketSource _tickets = null!;
     private readonly HashSet<Bot> _reportedDisconnects = new();
     private long _lastBytes;
 
     public void Run(CancellationToken stop)
     {
-        BotLog.Info($"Connecting {count} bots to {host}:{port} ({hunterShare:P0} hunters, {ConnectsPerSecond}/s).");
+        BotLog.Info($"Connecting {count} bots with tickets from {apiUrl} ({hunterShare:P0} hunters, " +
+                    $"{ConnectsPerSecond}/s).");
+        _tickets = new TicketSource(apiUrl, prefix, count, chunkSize: Math.Clamp(ConnectsPerSecond * 2, 20, 500));
         var last = NowMs;
         var nextReport = NowMs + ReportIntervalMs;
         var lastReport = NowMs;
@@ -34,8 +39,9 @@ public sealed class BotSwarm(string host, int port, int count, string prefix, do
             var elapsed = (float)(now - last);
             last = now;
 
+            _tickets.Update(now);
             var due = Math.Min(count, 1 + (int)(now / 1000.0 * ConnectsPerSecond));
-            while (_bots.Count < due) StartBot(now);
+            while (_bots.Count < due && _tickets.TryTake(out var ticket)) StartBot(ticket, now);
 
             foreach (var bot in _bots) bot.Update(now, elapsed);
 
@@ -52,11 +58,12 @@ public sealed class BotSwarm(string host, int port, int count, string prefix, do
         BotLog.Info("Bots stopped.");
     }
 
-    private void StartBot(double now)
+    private void StartBot(string ticket, double now)
     {
         var number = _bots.Count + 1;
         var hunter = number % 100 < hunterShare * 100;
-        var bot = new Bot($"{prefix}{number:D4}", hunter, seed: HashCode.Combine(prefix, number));
+        var (host, port) = server ?? _tickets.Zone!.Value;
+        var bot = new Bot(ticket, hunter, seed: HashCode.Combine(prefix, number));
         bot.Connect(host, port, now);
         _bots.Add(bot);
     }

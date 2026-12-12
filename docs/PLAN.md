@@ -18,7 +18,7 @@
 | Hesap/Giriş servisi | **ASP.NET Core Minimal API** + JWT | Kayıt, giriş, oturum bileti ve sunucu listesi. Standart ve iyi belgelenmiş. |
 | Veritabanı | **PostgreSQL** + **EF Core (Npgsql)** | Ücretsiz ve sağlam. Ekonomi için gereken transaction desteği var. Migration'larla şema yönetimi yapılır. |
 | Önbellek/mesajlaşma | **Redis** (*ileride*, çoklu sunucu aşamasında) | Sunucular arası sohbet, "kim online" bilgisi, harita geçişi. MVP'de gerekmiyor. |
-| Yerel geliştirme | Docker Desktop (Postgres için) veya PostgreSQL Windows kurulumu | |
+| Yerel geliştirme | PostgreSQL 18 Windows kurulumu (winget ile, Windows hizmeti) | Docker gerekmez. Kurulum `--locale C` ile yapılır (Türkçe yerel ayarın adı `initdb`'yi bozuyor). |
 | Yayın | Linux sunucu + Docker Compose | Başlangıçta tek makine yeter. Oyuncu sayısı arttıkça makine eklenir. |
 | Test | xUnit (birim testleri) + **bot istemci** (yük testi) | "Binlerce oyuncu" hedefini erkenden ölçerek doğrularız. |
 
@@ -201,7 +201,16 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
   - **Kontroller:** Tıkla-hareket et ve tıkla-hedefle zaten dokunmatiğe birebir uyuyor. Girdi, fare/dokunma farkını soyutlayan tek bir katmandan geçer. Klavye kısayolları ekrandaki butonların *ek* yolu olur, tek yolu olmaz.
   - **Arayüz:** Ekran boyutuna ve en-boy oranına göre ölçeklenir (anchor/container). Butonlar parmakla basılabilecek büyüklükte olur.
   - **Grafik:** Godot'nun **Mobile** renderer'ı ile test edilir. Düşük poligonlu modeller, az malzeme, LOD kullanılır. Ekranda aynı anda çizilen gemi sayısına bir sınır konur.
-  - **Ağ:** Mobil bağlantı kopabilir ve IP değişebilir. Yeniden bağlanma akışı (aynı biletle ve kısa sürede oyuna geri dönme) Faz 4'te yapılır.
+  - **Ağ:** Mobil bağlantı kopabilir ve IP değişebilir. Faz 4'te yapıldı: bağlantı koparsa istemci, 12 saatlik oturum jetonuyla yeni bir oyun bileti alıp kendiliğinden geri döner.
+
+### Hesaplar ve kalıcılık (Faz 4'te karar verildi)
+- **İki jeton:**
+  - Oturum jetonu (JWT, 12 saat): istemci API'ye bununla konuşur.
+  - Oyun bileti (JWT, 60 sn, tek kullanımlık): oyun sunucusuna girişte verilir.
+  - İkisi de aynı gizli anahtarla imzalanır. Anahtar ortam değişkeninde (`SPACEMMO_TOKEN_KEY`) veya geliştirmede `.dev/token-key.txt` dosyasında durur.
+- **Kayıt:** Oyun sunucusu veritabanını ayrı bir iş parçacığından kullanır. Değişen pilotlar 30 sn'de bir, çıkışta ve kapanışta toplu olarak yazılır. Bir çökmede en fazla son 30 sn kaybolur.
+- **Kredi hareketleri:** Her kayıtta kazanılan kredi `credit_transactions`'a bir satır olarak eklenir, ekonomi sonradan denetlenebilsin diye.
+- **Hesap başına bir pilot.** Kullanıcı adları büyük/küçük harf duyarsız benzersiz.
 
 ### Ertelenen kararlar
 - **Premium para ve para kazanma modeli:** Şimdilik karar yok. Ekonomi kodunda para birimleri genel tutulur (`CurrencyType`), böylece premium para sonradan tek satırla eklenebilir.

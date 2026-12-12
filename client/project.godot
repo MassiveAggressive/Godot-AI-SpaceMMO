@@ -16,6 +16,7 @@ config/features=PackedStringArray("4.7", "C#", "Mobile")
 
 [autoload]
 
+AccountClient="*res://Core/Net/AccountClient/AccountClient.tscn"
 NetworkClient="*res://Core/Net/NetworkClient/NetworkClient.tscn"
 
 [display]

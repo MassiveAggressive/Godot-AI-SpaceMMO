@@ -1,0 +1,7 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://balthf28xglob" path="res://Core/Net/AccountClient/AccountClient.cs" id="1_account"]
+
+[node name="AccountClient" type="Node"]
+script = ExtResource("1_account")
+metadata/_custom_type_script = "uid://balthf28xglob"

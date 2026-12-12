@@ -27,7 +27,7 @@ public sealed class Bot
     private const float ApproachAbove = 0.85f;
     private const float ApproachTo = 0.6f;
 
-    private readonly string _name;
+    private readonly string _ticket;
     private readonly bool _hunter;
     private readonly Random _random;
     private readonly NetManager _net;
@@ -42,9 +42,9 @@ public sealed class Bot
     private int _targetId;
     private bool _attacking;
 
-    public Bot(string name, bool hunter, int seed)
+    public Bot(string ticket, bool hunter, int seed)
     {
-        _name = name;
+        _ticket = ticket;
         _hunter = hunter;
         _random = new Random(seed);
 
@@ -162,7 +162,7 @@ public sealed class Bot
 
     // ---- Network events ----
 
-    private void OnConnected(NetPeer peer) => Send(new HelloPacket(NetConfig.ProtocolVersion, _name));
+    private void OnConnected(NetPeer peer) => Send(new HelloPacket(NetConfig.ProtocolVersion, _ticket));
 
     private void OnDisconnected(NetPeer peer, DisconnectInfo info)
     {

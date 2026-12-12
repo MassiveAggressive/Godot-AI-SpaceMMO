@@ -68,3 +68,36 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Görüş değişimleri bu senaryoda çok yüksek (1000 oyuncuda saniyede ~35 bin, yani oyuncu başına ~35 gemi girip çıkıyor). Gerçek oyuncular çok daha az dolaşır.
 - Yapılan iyileştirmeler: konumlar tick başına bir kez hesaplanıyor; her oyuncunun görüşü 200 ms yerine 500 ms'de bir yenileniyor. 1000 oyuncuda tick 18 ms'den (Debug) 4,3 ms'ye indi.
 - Sonuç: Faz 3 hedefi (1000 bot, tick bütçesinin altında) tuttu. Plandaki "oyuncu başına birkaç KB/sn" tahmini ölçümle doğrulandı.
+
+## Faz 4: Hesaplar ve kalıcılık ✅ (`main`'e birleştirildi)
+- Veritabanı: PostgreSQL 18 (winget ile Windows hizmeti, port 5432). Kurulum `--locale C` ile yapıldı, çünkü Türkçe Windows yerel ayarının adındaki "ü" harfi `initdb`'yi bozuyor. Kullanıcı ve veritabanı `spacemmo`; bağlantı ve şifreler yalnızca `.dev/` içinde (git'e girmez).
+- `server/SpaceMMO.Data`: EF Core 10 + Npgsql, tablolar `accounts`, `pilots`, `credit_transactions` (snake_case). Migration'lar `Migrations/` klasöründe; API açılırken kendisi uygular.
+- `server/SpaceMMO.AccountApi` (http://localhost:5080):
+  - Kayıt ve giriş (şifreler PBKDF2 ile hash'lenir; IP başına dakikada 20 deneme).
+  - Pilot oluşturma: ad ve üç fraksiyondan biri (Helion Konsorsiyumu, Vanta Birliği, Kestrel Cumhuriyeti).
+  - Oyun bileti: 60 sn geçerli, tek kullanımlık. Oturum jetonu 12 saat geçerli.
+  - Geliştirme ortamında yük botları için toplu bilet ucu (yalnızca bu bilgisayardan).
+- Oyun sunucusu:
+  - Hello artık isim değil bilet taşıyor (protokol v5). Bileti doğrular, aynı bilet ikinci kez kullanılamaz.
+  - Aynı pilot başka yerden girerse eski bağlantı atılır.
+  - Pilot ayrı bir iş parçacığında yüklenip kaydedilir; oyun döngüsü veritabanını beklemez.
+  - Kayıt zamanları: 30 sn'de bir, çıkışta ve sunucu kapanırken. Kazanılan krediler `credit_transactions`'a da yazılır.
+  - Kaldığı konumda doğar. Welcome; pilot adını, fraksiyonu, XP'yi ve krediyi taşır.
+  - Oyuncuya gösterilen atılma mesajları Türkçe.
+  - `--stop-file` verilirse o dosya oluşunca herkesi kaydedip düzgünce kapanır (panel böyle kapatıyor).
+- İstemci:
+  - `AccountClient` autoload'u ve giriş ekranı: kayıt, giriş, pilot adı ve fraksiyon seçimi. Kullanıcı adı hatırlanır.
+  - Giriş sonrası biletle bağlanır. Bağlantı koparsa yeni biletle yeniden dener; atılınca giriş ekranına döner.
+  - HUD'da pilot adı, fraksiyonu ve "Çıkış Yap" düğmesi.
+  - Debug derlemede `--name=X` ile açılan istemci X hesabına kendisi girer (yoksa açar). Paneldeki test oyuncuları bu yüzden yazı yazmadan oyuna girer.
+- Panel:
+  - Sunucu ve hesap API'sini birlikte derleyip başlatıyor (`SpaceMMO.Servers.slnf`).
+  - Durum satırında oyun sunucusu, API ve veritabanı görünüyor. API kaydı `.dev/api.log`.
+  - Sunucuyu durdururken önce pilotların kaydedilmesini bekliyor.
+- Yük botları biletlerini API'den parça parça, bağlanmadan hemen önce alıyor.
+- Testler: 80 (bilet gidiş-dönüşü, süresi dolmuş, başka anahtarla imzalı veya değiştirilmiş bilet, hesap kuralları, fraksiyonlar).
+- Doğrulandı:
+  - Ekransız istemci hesabını açtı, oyuna girdi ve NPC avladı. Çıkınca XP, kredi ve konum kaydedildi.
+  - İkinci girişte kaldığı yerden devam etti. Sunucu dur dosyasıyla kapanırken son ilerlemeyi de kaydetti (40 → 70 XP).
+  - 60 yük botu biletle girdi; çıkınca hepsinin kaydı yazıldı.
+- Kullanıcı denedi: sorun yok.

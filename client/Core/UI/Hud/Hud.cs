@@ -2,14 +2,15 @@ using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// In-game HUD: the player's hull, shield, XP and credits; the locked target with an attack button; the death
-/// notice and reward pop-ups. The buttons do what the keyboard shortcuts do, so touch screens need no keys.
+/// In-game HUD: the pilot's name and faction with a logout button; the player's hull, shield, XP and credits; the
+/// locked target with an attack button; the death notice and reward pop-ups. The buttons do what the keyboard shortcuts do, so touch screens need no keys.
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
 [GlobalClass]
@@ -17,8 +18,14 @@ public partial class Hud : Control
 {
     private const float RewardShowSeconds = 2.5f;
 
+    [Signal] public delegate void LogoutRequestedEventHandler();
+
     [Export] public PlayerCombat Combat { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
+
+    [Export] public Control PilotPanel { get; set; } = null!;
+    [Export] public Label PilotLabel { get; set; } = null!;
+    [Export] public Button LogoutButton { get; set; } = null!;
 
     [Export] public Control PlayerPanel { get; set; } = null!;
     [Export] public ProgressBar PlayerHullBar { get; set; } = null!;
@@ -44,6 +51,7 @@ public partial class Hud : Control
     {
         AttackButton.Pressed += OnAttackPressed;
         ClearTargetButton.Pressed += OnClearTargetPressed;
+        LogoutButton.Pressed += OnLogoutPressed;
         Combat.Rewarded += OnRewarded;
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
@@ -54,6 +62,7 @@ public partial class Hud : Control
     public override void _Process(double delta)
     {
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
+        UpdatePilot();
         UpdatePlayer(inGame);
         UpdateTarget(inGame);
         UpdateDeath(inGame);
@@ -64,6 +73,12 @@ public partial class Hud : Control
             RewardLabel.Visible = _rewardTimeLeft > 0f;
             RewardLabel.Modulate = RewardLabel.Modulate with { A = Mathf.Clamp(_rewardTimeLeft / 0.5f, 0f, 1f) };
         }
+    }
+
+    private void UpdatePilot()
+    {
+        var welcome = NetworkClient.Instance.Welcome;
+        PilotLabel.Text = welcome is { } w ? $"{w.PilotName}\n{Factions.Name(w.Faction)}" : "";
     }
 
     private void UpdatePlayer(bool inGame)
@@ -129,6 +144,8 @@ public partial class Hud : Control
         RewardLabel.Visible = true;
         _rewardTimeLeft = RewardShowSeconds;
     }
+
+    private void OnLogoutPressed() => EmitSignal(SignalName.LogoutRequested);
 
     private void OnAttackPressed() => Combat.ToggleAttack();
 

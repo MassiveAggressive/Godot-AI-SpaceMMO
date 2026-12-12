@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "path": "SpaceMMO.sln",
+    "projects": [
+      "shared\\SpaceMMO.Shared\\SpaceMMO.Shared.csproj",
+      "server\\SpaceMMO.Data\\SpaceMMO.Data.csproj",
+      "server\\SpaceMMO.ZoneServer\\SpaceMMO.ZoneServer.csproj",
+      "server\\SpaceMMO.AccountApi\\SpaceMMO.AccountApi.csproj",
+      "tools\\SpaceMMO.Bots\\SpaceMMO.Bots.csproj"
+    ]
+  }
+}
