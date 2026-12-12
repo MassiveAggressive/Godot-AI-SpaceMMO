@@ -69,7 +69,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yapılan iyileştirmeler: konumlar tick başına bir kez hesaplanıyor; her oyuncunun görüşü 200 ms yerine 500 ms'de bir yenileniyor. 1000 oyuncuda tick 18 ms'den (Debug) 4,3 ms'ye indi.
 - Sonuç: Faz 3 hedefi (1000 bot, tick bütçesinin altında) tuttu. Plandaki "oyuncu başına birkaç KB/sn" tahmini ölçümle doğrulandı.
 
-## Faz 4: Hesaplar ve kalıcılık (sürüyor, dal `faz-4-hesaplar`)
+## Faz 4: Hesaplar ve kalıcılık ✅ (`main`'e birleştirildi)
 - Veritabanı: PostgreSQL 18 (winget ile Windows hizmeti, port 5432). Kurulum `--locale C` ile yapıldı, çünkü Türkçe Windows yerel ayarının adındaki "ü" harfi `initdb`'yi bozuyor. Kullanıcı ve veritabanı `spacemmo`; bağlantı ve şifreler yalnızca `.dev/` içinde (git'e girmez).
 - `server/SpaceMMO.Data`: EF Core 10 + Npgsql, tablolar `accounts`, `pilots`, `credit_transactions` (snake_case). Migration'lar `Migrations/` klasöründe; API açılırken kendisi uygular.
 - `server/SpaceMMO.AccountApi` (http://localhost:5080):
@@ -100,3 +100,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Ekransız istemci hesabını açtı, oyuna girdi ve NPC avladı. Çıkınca XP, kredi ve konum kaydedildi.
   - İkinci girişte kaldığı yerden devam etti. Sunucu dur dosyasıyla kapanırken son ilerlemeyi de kaydetti (40 → 70 XP).
   - 60 yük botu biletle girdi; çıkınca hepsinin kaydı yazıldı.
+- Kullanıcı denedi: sorun yok.

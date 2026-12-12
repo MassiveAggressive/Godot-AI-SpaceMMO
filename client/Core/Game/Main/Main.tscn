@@ -19,7 +19,7 @@ metadata/_custom_type_script = "uid://j61ahca43ni5"
 Combat = NodePath("../../SpaceScene/PlayerCombat")
 Entities = NodePath("../../SpaceScene/Entities")
 
-[node name="LoginLayer" type="CanvasLayer" parent="."]
+[node name="LoginLayer" type="CanvasLayer" parent="." unique_id=1207084502]
 layer = 2
 
-[node name="LoginScreen" parent="LoginLayer" instance=ExtResource("4_login")]
+[node name="LoginScreen" parent="LoginLayer" unique_id=1000001594 instance=ExtResource("4_login")]
