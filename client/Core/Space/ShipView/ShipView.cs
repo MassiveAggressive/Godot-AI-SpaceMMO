@@ -23,19 +23,20 @@ public partial class ShipView : Node3D
     /// <summary>A course change farther than this from the shown position snaps instead of smoothing.</summary>
     private const float SnapDistance = 30f;
     private const float ErrorDecayPerSecond = 8f;
-    // Turning: the heading chases the course with a capped, smoothly changing turn rate.
+    // Turning: the heading chases the course with a capped turn rate that eases in and out quickly
+    // (a full reversal takes about 0.25 s).
     /// <summary>Turn rate per radian of heading still to turn (1/s), until <see cref="MaxTurnRate"/>.</summary>
-    private const float TurnGain = 7f;
-    /// <summary>Fastest turn, rad/s (about 290°/s: a full reversal takes roughly 0.7 s).</summary>
-    private const float MaxTurnRate = 5f;
-    /// <summary>How quickly the turn rate follows its target (1/s): the ease into and out of a turn.</summary>
-    private const float TurnRateSharpness = 10f;
+    private const float TurnGain = 25f;
+    /// <summary>Fastest turn, rad/s (about 800°/s).</summary>
+    private const float MaxTurnRate = 14f;
+    /// <summary>How quickly the turn rate follows its target (1/s).</summary>
+    private const float TurnRateSharpness = 40f;
 
-    // Banking: the ship leans into a turn in proportion to how fast it turns, following a slightly springy
-    // (underdamped) target so it settles with a small sway when the turn ends.
-    private const float MaxBank = 0.6f;          // ~35°
-    private const float BankStiffness = 9f;      // natural frequency, rad/s
-    private const float BankDamping = 0.65f;     // < 1: a little overshoot
+    // Banking: a light lean into the turn, in proportion to the turn rate, that levels out again within about
+    // a fifth of a second after the turn.
+    private const float MaxBank = 0.26f;         // ~15°
+    private const float BankStiffness = 22f;     // natural frequency, rad/s
+    private const float BankDamping = 0.85f;     // just under critical: settles without visible sway
     private const float MaxStep = 1f / 60f;      // integrate in small steps so a slow frame stays stable
     private const float SameTargetTolerance = 0.5f;
     /// <summary>Full width of a bar fill, in meters (matches the fill quads in the scene).</summary>
