@@ -1,0 +1,47 @@
+# Godot-AI-SpaceMMO
+
+Üstten bakışlı, tıkla-hareket et / tıkla-hedefle-ateş et mekanikli, 3D görselli uzay MMO'su. Sunucu otoriter; binlerce eşzamanlı oyuncu hedefi. Şimdilik PC, ileride mobil. Tür bilinen oyunlara benzese de tüm içerik özgün: isimler, fraksiyonlar, gemiler, haritalar, görseller. Başka bir oyunun içeriğini kopyalama.
+
+## Her oturumda
+- Mimari, kararlar ve yol haritası: `docs/PLAN.md`. Nerede kaldık: `docs/PROGRESS.md` (faz bitince veya önemli bir şey eklenince güncelle).
+
+## Yapı
+- `client/`: Godot 4.7.2 .NET istemcisi (`SpaceMMO.Client`, net9.0). Kod ve sahneler `Core/`, namespace `SpaceMMO.Client.<SistemÜstBaşlığı>`. Ana sahne `Core/Game/Main/Main.tscn`. Ağ bağlantısı: autoload `Core/Net/NetworkClient/NetworkClient.tscn`.
+- `shared/SpaceMMO.Shared/`: İstemci ve sunucunun ortak kodu (net9.0; Godot sürümüyle uyumlu kalmalı). Protokol `Protocol/`, ağ sabitleri `Net/NetConfig/`. Godot'ya bağımlı olamaz.
+- `server/SpaceMMO.ZoneServer/`: Gerçek zamanlı harita sunucusu (net10.0). Tek iş parçacığı, 20 Hz tick, kilitsiz oyun mantığı.
+- `server/SpaceMMO.Tests/`: xUnit testleri.
+- Kök `SpaceMMO.sln` her şeyi içerir. `client/SpaceMMO.Client.sln` Godot editörü içindir.
+
+## Kurallar
+- Sunucu otoriterdir: istemci yalnızca niyet gönderir, sunucu her komutu doğrular. Konum, hasar ve ödülde istemciye güvenme.
+- Protokol: Her paket `IPacket` uygular ve `Shared/Protocol` içinde durur. `PacketType` değerleri değiştirilmez veya yeniden kullanılmaz; paket değişince `NetConfig.ProtocolVersion` artırılır ve gidiş-dönüş testi eklenir.
+- Ağ: LiteNetLib 2.x (1.x örnekleri birebir uymaz). Bağlantıyı keserken hata mesajı `DisconnectPeer(peer, writer)` ile kesme paketinin içinde gönderilir.
+- Mobil uyumu: Girdi tek bir katmandan geçer (fare veya dokunma). Her kısayolun ekranda bir butonu da olur. Arayüz ölçeklenir. Renderer `mobile`.
+- Kod yorumları İngilizce, dokümanlar Türkçe.
+
+## Klasör
+- İstemcide oyun kodu ve sahneleri `client/Core/` altında durur: `Core/<SistemÜstBaşlığı>/<SistemVeyaSınıfAdı>/<SistemVeyaSınıfAdı>.cs` (+ `.cs.uid`) veya `.tscn`. Örnek: `Core/Net/NetworkClient/NetworkClient.cs`, `Core/Net/NetworkClient/NetworkClient.tscn`.
+- `shared/` ve `server/` projelerinde de aynı düzen geçerlidir; orada proje kökü `Core/`'un yerini tutar. Örnek: `SpaceMMO.Shared/Protocol/HelloPacket/HelloPacket.cs`. İstisna: giriş noktası `Program.cs` proje kökünde durur. Testler test ettikleri sistemin başlığı altındadır (`SpaceMMO.Tests/Protocol/ProtocolTests/ProtocolTests.cs`).
+- Her sınıf kendi klasöründe durur. Sınıfı klasöründen çıkarıp üst klasöre düz koymak yok. Bir sistem büyürse kendi klasörü içinde alt sınıf klasörleri açar (`Core/Combat/Weapon/WeaponData/WeaponData.cs`).
+- Sahne (`.tscn`), kök düğümünün sınıfıyla aynı klasörde ve aynı adla durur.
+- Yeni sınıf, ait olduğu sistemin altında kendi klasörünü açar. Gerekirse yeni bir sistem üst başlığı sormadan açılır.
+- Dosya adı = sınıf adı (`PascalCase`). Dosya başına tek ana tip; sınıfa ait küçük `enum`/`struct` ayrı dosyada, yanında durur (`ErrorPacket/ErrorCode.cs`). İstemcide her `.cs`'nin `.cs.uid`'i yanındadır ve commit'lenir.
+
+## Sahne
+Önce `Node`/`Node2D`/`Control` ekleyip sonra script bağlamak yasak. Düğüm doğrudan sınıfından yaratılır (sınıf `[GlobalClass]`):
+```ini
+[ext_resource type="Script" uid="uid://dk74pd4dtpi23" path="res://Core/UI/ConnectionStatus/ConnectionStatus.cs" id="1_status"]
+
+[node name="Status" type="Label" parent="."]
+script = ExtResource("1_status")
+metadata/_custom_type_script = "uid://dk74pd4dtpi23"
+```
+- UID, `.cs.uid` dosyasındakiyle birebir aynı olmalı; uydurma. Dosya yoksa Godot'a ürettir: açık editör yeni dosyada kendisi üretir, değilse `--headless --path client --import`.
+- Autoload'a .cs dosyası değil, böyle kurulmuş ve sınıfının yanında duran bir sahne verilir.
+
+## Komutlar
+- Derle ve test et: `dotnet test SpaceMMO.sln`
+- Sunucu: `dotnet run --project server/SpaceMMO.ZoneServer [-- --port 7777 --max-players 500]`
+- İstemci (editör): `client/project.godot`. Komut satırı: `Godot_..._console.exe --path client -- --name=Pilot1 --server=127.0.0.1:7777`
+- Ekransız uçtan uca deneme: `... --headless --path client --quit-after 120 -- --name=Tester_1`
+- Godot: `C:\Users\omerh\Desktop\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe`

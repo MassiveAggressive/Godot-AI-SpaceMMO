@@ -1,0 +1,7 @@
+[gd_scene format=3 uid="uid://ckkroucvcmoov"]
+
+[ext_resource type="Script" uid="uid://bn54kt5n4v6bu" path="res://Core/Net/NetworkClient/NetworkClient.cs" id="1_net"]
+
+[node name="NetworkClient" type="Node" unique_id=160990822]
+script = ExtResource("1_net")
+metadata/_custom_type_script = "uid://bn54kt5n4v6bu"

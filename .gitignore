@@ -1,0 +1,23 @@
+# Godot
+.godot/
+/client/export/
+*.translation
+
+# .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+mono_crash.*
+
+# Local secrets and settings
+.env
+*.local.json
+.claude/settings.local.json
+
+# OS
+Thumbs.db
+.DS_Store
