@@ -33,9 +33,11 @@ public partial class ShipView : Node3D
     /// <summary>How quickly the turn rate follows its target (1/s).</summary>
     private const float TurnRateSharpness = 40f;
 
-    // Banking: a light lean into the turn, in proportion to the turn rate, that levels out again within about
-    // a fifth of a second after the turn.
-    private const float MaxBank = 0.26f;         // ~15°
+    // Banking: a clear lean into the turn. It is full from a moderate turn rate on (so even a short, quick turn
+    // shows it) and levels out again within about a fifth of a second after the turn.
+    private const float MaxBank = 0.35f;         // ~20°
+    /// <summary>Turn rate (rad/s) from which the ship leans by the full <see cref="MaxBank"/>.</summary>
+    private const float FullBankTurnRate = 2.5f;
     private const float BankStiffness = 22f;     // natural frequency, rad/s
     private const float BankDamping = 0.85f;     // just under critical: settles without visible sway
     private const float MaxStep = 1f / 60f;      // integrate in small steps so a slow frame stays stable
@@ -280,7 +282,7 @@ public partial class ShipView : Node3D
         _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
 
         // Turning left (positive rate) lifts the right wing: lean into the turn.
-        var targetBank = Mathf.Clamp(_yawRate / MaxTurnRate, -1f, 1f) * MaxBank;
+        var targetBank = Mathf.Clamp(_yawRate / FullBankTurnRate, -1f, 1f) * MaxBank;
         var acceleration = BankStiffness * BankStiffness * (targetBank - _bank)
                            - 2f * BankDamping * BankStiffness * _bankVelocity;
         _bankVelocity += acceleration * dt;
