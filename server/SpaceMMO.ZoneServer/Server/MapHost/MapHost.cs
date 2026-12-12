@@ -1,0 +1,86 @@
+using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.World;
+
+namespace SpaceMMO.ZoneServer;
+
+/// <summary>
+/// One map a zone server hosts: its game state (<see cref="Map"/>) and who sees what on it
+/// (<see cref="InterestManager"/>). It turns what happens on the map into packets for the clients that can see it,
+/// through the server's sending helpers. All maps of a server run on the server's single game thread.
+/// </summary>
+public sealed class MapHost : IMapEvents, IInterestEvents
+{
+    private readonly ZoneServer _server;
+
+    public MapHost(ZoneServer server, MapDefinition definition, EntityIdSource ids)
+    {
+        _server = server;
+        Definition = definition;
+        Map = new Map(this, spawners: MapLayout.For(definition), definition: definition, ids: ids)
+        {
+            StationSafeZone = true,
+        };
+        Interest = new InterestManager(this, Map.Find);
+    }
+
+    public MapDefinition Definition { get; }
+    public Map Map { get; }
+    public InterestManager Interest { get; }
+
+    // ---- Map events -> packets ----
+
+    void IMapEvents.ShipSpawned(ShipEntity ship) => Interest.ShipAppeared(ship, _server.NowMs);
+
+    void IMapEvents.ShipMoved(ShipEntity ship)
+    {
+        // The owner gets its own new course at once (it confirms the client's prediction); the rest at tick end.
+        var owner = _server.SessionOf(ship);
+        _server.SendToObservers(ship, new EntityMovePacket(ship.Id, ship.Move), except: owner);
+        if (owner is not null && owner.Visible.Contains(ship))
+            _server.Send(owner, new EntityMovePacket(ship.Id, ship.Move));
+    }
+
+    void IMapEvents.ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit) =>
+        _server.SendToObservers(attacker, new ShotPacket(attacker.Id, target.Id, damage, hit));
+
+    void IMapEvents.HealthChanged(ShipEntity ship) =>
+        _server.SendToObservers(ship, new HealthPacket(ship.Id, ship.Hull, ship.Shield));
+
+    void IMapEvents.ShipDied(ShipEntity ship, ShipEntity? killer)
+    {
+        _server.SendToObservers(ship, new DeathPacket(ship.Id, killer?.Id ?? 0));
+        Interest.ShipGone(ship);
+        if (ship.IsPlayer)
+            Log.Info($"'{ship.Name}' was destroyed by '{killer?.Name ?? "?"}' on {Definition.Name}.");
+    }
+
+    void IMapEvents.ShipRemoved(ShipEntity ship)
+    {
+        _server.SendToObservers(ship, new EntityDespawnPacket(ship.Id));
+        Interest.ShipGone(ship);
+    }
+
+    void IMapEvents.CombatStateChanged(ShipEntity ship)
+    {
+        if (_server.SessionOf(ship) is { } owner)
+            _server.Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking));
+    }
+
+    void IMapEvents.Rewarded(ShipEntity player, int xp, int credits) => _server.OnRewarded(player, xp, credits);
+
+    void IMapEvents.ShipChanged(ShipEntity ship) =>
+        _server.SendToObservers(ship, new ShipChangedPacket(ship.Id, ship.Type, ship.Stats.MaxHull,
+            ship.Stats.MaxShield, ship.Hull, ship.Shield));
+
+    void IMapEvents.AmmoChanged(ShipEntity ship) => _server.OnAmmoChanged(ship);
+
+    void IMapEvents.RespawnDue(ShipEntity ship) => _server.OnRespawnDue(this, ship);
+
+    // ---- Visibility -> packets ----
+
+    void IInterestEvents.Entered(Observer observer, ShipEntity ship) =>
+        _server.Enqueue((Session)observer, ship.ToSpawnPacket());
+
+    void IInterestEvents.Left(Observer observer, ShipEntity ship) =>
+        _server.Enqueue((Session)observer, new EntityDespawnPacket(ship.Id));
+}

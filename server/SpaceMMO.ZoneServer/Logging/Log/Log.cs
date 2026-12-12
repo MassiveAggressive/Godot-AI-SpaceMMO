@@ -9,6 +9,9 @@ public static class Log
     private static readonly Lock WriteLock = new();
     private static StreamWriter? _file;
 
+    /// <summary>Written in every line when set, to tell several servers' logs apart.</summary>
+    public static string? Tag { get; set; }
+
     /// <summary>Also writes every line to <paramref name="path"/>, replacing an older file. Others may read it meanwhile.</summary>
     public static void OpenFile(string path)
     {
@@ -23,7 +26,9 @@ public static class Log
 
     private static void Write(string level, string message)
     {
-        var line = $"{DateTime.Now:HH:mm:ss.fff} [{level}] {message}";
+        var line = Tag is null
+            ? $"{DateTime.Now:HH:mm:ss.fff} [{level}] {message}"
+            : $"{DateTime.Now:HH:mm:ss.fff} [{level}] [{Tag}] {message}";
         lock (WriteLock)
         {
             Console.WriteLine(line);

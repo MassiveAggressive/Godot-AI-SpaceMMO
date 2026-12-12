@@ -22,6 +22,8 @@ public sealed class GameTokens
 
     private const string PilotIdClaim = "pid";
     private const string PilotNameClaim = "pname";
+    private const string HullClaim = "hull";
+    private const string ShieldClaim = "shield";
 
     private readonly JsonWebTokenHandler _handler = new();
     private readonly SigningCredentials _credentials;
@@ -46,16 +48,24 @@ public sealed class GameTokens
         return (token, expires);
     }
 
-    public string CreateTicket(long accountId, long pilotId, string pilotName, DateTimeOffset? now = null)
+    /// <param name="health">Hull and shield to arrive with: set by a zone server handing a player over.</param>
+    public string CreateTicket(long accountId, long pilotId, string pilotName, DateTimeOffset? now = null,
+        (int Hull, int Shield)? health = null)
     {
         var issued = now ?? DateTimeOffset.UtcNow;
-        return Create(ZoneAudience, issued, issued + TicketLifetime, new Dictionary<string, object>
+        var claims = new Dictionary<string, object>
         {
             [JwtRegisteredClaimNames.Sub] = accountId.ToString(),
             [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N"),
             [PilotIdClaim] = pilotId.ToString(),
             [PilotNameClaim] = pilotName,
-        });
+        };
+        if (health is var (hull, shield))
+        {
+            claims[HullClaim] = hull.ToString();
+            claims[ShieldClaim] = shield.ToString();
+        }
+        return Create(ZoneAudience, issued, issued + TicketLifetime, claims);
     }
 
     /// <summary>Checks a game ticket's signature, issuer, audience and expiry. Null if anything is wrong.</summary>
@@ -65,12 +75,16 @@ public sealed class GameTokens
         var result = _handler.ValidateTokenAsync(ticket, Parameters(ZoneAudience)).GetAwaiter().GetResult();
         if (!result.IsValid || result.SecurityToken is not JsonWebToken token) return null;
 
-        return long.TryParse(token.Subject, out var accountId)
-               && token.TryGetPayloadValue<string>(PilotIdClaim, out var pilotText) && long.TryParse(pilotText, out var pilotId)
-               && token.TryGetPayloadValue<string>(PilotNameClaim, out var pilotName)
-               && !string.IsNullOrEmpty(token.Id)
-            ? new GameTicket(accountId, pilotId, pilotName, token.Id, new DateTimeOffset(token.ValidTo, TimeSpan.Zero))
-            : null;
+        if (!long.TryParse(token.Subject, out var accountId)
+            || !token.TryGetPayloadValue<string>(PilotIdClaim, out var pilotText) || !long.TryParse(pilotText, out var pilotId)
+            || !token.TryGetPayloadValue<string>(PilotNameClaim, out var pilotName)
+            || string.IsNullOrEmpty(token.Id))
+            return null;
+
+        int? hull = token.TryGetPayloadValue<string>(HullClaim, out var hullText) && int.TryParse(hullText, out var h) ? h : null;
+        int? shield = token.TryGetPayloadValue<string>(ShieldClaim, out var shieldText) && int.TryParse(shieldText, out var s) ? s : null;
+        return new GameTicket(accountId, pilotId, pilotName, token.Id, new DateTimeOffset(token.ValidTo, TimeSpan.Zero),
+            hull, shield);
     }
 
     /// <summary>Validation settings for session tokens (used by the API's Bearer authentication).</summary>

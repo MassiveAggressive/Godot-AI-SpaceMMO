@@ -4,12 +4,13 @@ using SpaceMMO.Data;
 using SpaceMMO.Shared.Account;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Validation;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.AccountApi;
 
 /// <summary>
 /// Development-only helpers, mapped only in the Development environment and answering only this computer.
-/// Load-test bots get their tickets here in bulk, without passwords to hash.
+/// Load-test bots get their tickets here in bulk, without passwords to hash, each with its map's zone server.
 /// </summary>
 public static class DevEndpoints
 {
@@ -19,7 +20,7 @@ public static class DevEndpoints
         app.MapPost("/dev/bot-tickets", BotTickets);
 
     private static async Task<IResult> BotTickets(BotTicketsRequest request, HttpContext http, SpaceMmoDbContext db,
-        GameTokens tokens, ApiSettings settings)
+        GameTokens tokens)
     {
         if (http.Connection.RemoteIpAddress is not { } remote || !IPAddress.IsLoopback(remote))
             return Results.NotFound();
@@ -55,6 +56,7 @@ public static class DevEndpoints
                 Name = names[i],
                 NameNormalized = normalized[i],
                 Faction = Factions.All[i % Factions.All.Count],
+                MapId = MapCatalog.HomeOf(Factions.All[i % Factions.All.Count]),
                 CreatedAt = now,
                 UpdatedAt = now,
             };
@@ -62,7 +64,13 @@ public static class DevEndpoints
         }
         await db.SaveChangesAsync();
 
-        var tickets = accounts.Select(a => tokens.CreateTicket(a.Id, a.Pilot!.Id, a.Pilot.Name)).ToList();
-        return Results.Ok(new BotTicketsResponse(tickets, settings.ZoneHost, settings.ZonePort));
+        var servers = await ZoneLookup.LiveServers(db);
+        var tickets = accounts.Select(a =>
+        {
+            var pilot = a.Pilot!;
+            var (host, port) = servers.GetValueOrDefault(MapCatalog.Resolve(pilot.MapId, pilot.Faction), ("", 0));
+            return new BotTicket(tokens.CreateTicket(a.Id, pilot.Id, pilot.Name), host, port);
+        }).ToList();
+        return Results.Ok(new BotTicketsResponse(tickets));
     }
 }

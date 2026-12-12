@@ -247,6 +247,12 @@ public sealed class Bot
             case PacketType.ShipChanged:
                 ShipChangedPacket.Read(reader);
                 break;
+            case PacketType.Notice:
+                NoticePacket.Read(reader);
+                break;
+            case PacketType.Transfer:
+                TransferPacket.Read(reader); // bots never jump
+                break;
             default:
                 return false; // unknown: the rest of a batch cannot be read
         }

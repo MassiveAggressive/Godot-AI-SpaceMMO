@@ -9,11 +9,16 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
-/// Game state of one map, without any networking: the server feeds it commands and <see cref="Update"/> calls, and
-/// it reports every change through <see cref="IMapEvents"/>. Times are server milliseconds.
+/// Game state of one map (<see cref="Definition"/>), without any networking: the server feeds it commands and
+/// <see cref="Update"/> calls, and it reports every change through <see cref="IMapEvents"/>. Times are server
+/// milliseconds.
 /// <para>
-/// With <see cref="StationSafeZone"/> the base station is a safe zone: nobody fires from it or at a player in it,
-/// and aggressive NPCs ignore players there.
+/// With <see cref="StationSafeZone"/> the base station (if the map has one) is a safe zone: nobody fires from it or
+/// at a player in it, and aggressive NPCs ignore players there.
+/// </para>
+/// <para>
+/// Players may fire at each other only where <see cref="MapDefinition.PvpAllowed"/>, and only at other factions.
+/// A player destroyed on a map without a station is not brought back here: see <see cref="IMapEvents.RespawnDue"/>.
 /// </para>
 /// </summary>
 public sealed class Map
@@ -24,15 +29,21 @@ public sealed class Map
     private readonly List<NpcSpawner> _spawners;
     private readonly IMapEvents _events;
     private readonly List<ShipEntity> _updateBuffer = new();
-    private int _nextEntityId = 1;
+    private readonly EntityIdSource _ids;
 
-    public Map(IMapEvents events, Random? random = null, IEnumerable<SpawnerConfig>? spawners = null)
+    /// <param name="definition">The map (default: <see cref="MapCatalog.Default"/>).</param>
+    /// <param name="ids">Entity ids, shared by all maps of a server (default: this map's own).</param>
+    public Map(IMapEvents events, Random? random = null, IEnumerable<SpawnerConfig>? spawners = null,
+        MapDefinition? definition = null, EntityIdSource? ids = null)
     {
         _events = events;
         Random = random ?? new Random();
         _spawners = (spawners ?? []).Select(config => new NpcSpawner(config)).ToList();
+        Definition = definition ?? MapCatalog.Default;
+        _ids = ids ?? new EntityIdSource();
     }
 
+    public MapDefinition Definition { get; }
     public Random Random { get; }
 
     /// <summary>Whether the station (<see cref="WorldConfig.StationPosition"/>) is a safe zone. Off in most tests.</summary>
@@ -40,7 +51,14 @@ public sealed class Map
 
     /// <summary>True if <paramref name="ship"/> is protected by the safe zone right now.</summary>
     public bool IsInSafeZone(ShipEntity ship, long nowMs) =>
-        StationSafeZone && WorldConfig.IsAtStation(ship.PositionAt(nowMs));
+        StationSafeZone && Definition.IsAtStation(ship.PositionAt(nowMs));
+
+    /// <summary>
+    /// Whether <paramref name="ship"/> may fire at <paramref name="target"/> at all on this map (safe zones aside):
+    /// NPCs and players fight each other everywhere; players fight players only on PvP maps and of other factions.
+    /// </summary>
+    public bool MayAttack(ShipEntity ship, ShipEntity target) =>
+        !ship.IsPlayer || !target.IsPlayer || (Definition.PvpAllowed && ship.Faction != target.Faction);
 
     /// <summary>All ships, including destroyed player ships waiting to respawn.</summary>
     public IReadOnlyCollection<ShipEntity> Ships => _ships.Values;
@@ -52,19 +70,27 @@ public sealed class Map
     // ---- Spawning ----
 
     /// <summary>
-    /// Places a player ship at <paramref name="position"/> (where the pilot logged out) or, without one, at a random
-    /// point near the spawn center. The ship and its values come from <paramref name="hangar"/> (a new pilot's
-    /// starter kit if null).
+    /// Places a player ship at <paramref name="position"/> (where the pilot logged out, or a gate's exit) or, without
+    /// one, at a random point near the spawn center. The ship and its values come from <paramref name="hangar"/> (a
+    /// new pilot's starter kit if null). It arrives fully repaired unless <paramref name="health"/> says otherwise
+    /// (a jump keeps the damage).
     /// </summary>
-    public ShipEntity SpawnPlayerShip(string name, long nowMs, Vector2? position = null, HangarState? hangar = null)
+    public ShipEntity SpawnPlayerShip(string name, long nowMs, Vector2? position = null, HangarState? hangar = null,
+        Faction faction = default, (int Hull, int Shield)? health = null)
     {
         hangar ??= HangarState.CreateStarter();
-        var ship = new ShipEntity(_nextEntityId++, EntityKind.PlayerShip, hangar.ActiveShip, name,
+        var ship = new ShipEntity(_ids.Next(), EntityKind.PlayerShip, hangar.ActiveShip, name,
             MoveState.Stationary(position is { } at ? WorldConfig.ClampToMap(at) : RandomSpawnPoint(), nowMs),
             LoadoutMath.Compute(hangar))
         {
             Hangar = hangar,
+            Faction = faction,
         };
+        if (health is var (hull, shield))
+        {
+            ship.Hull = Math.Clamp(hull, 1, ship.Stats.MaxHull);
+            ship.Shield = Math.Clamp(shield, 0, ship.Stats.MaxShield);
+        }
         _ships.Add(ship.Id, ship);
         _events.ShipSpawned(ship);
         return ship;
@@ -73,7 +99,7 @@ public sealed class Map
     public ShipEntity SpawnNpc(NpcSpawner spawner, long nowMs)
     {
         var type = spawner.Config.Type;
-        var ship = new ShipEntity(_nextEntityId++, EntityKind.Npc, type, ShipCatalog.Get(type).Name,
+        var ship = new ShipEntity(_ids.Next(), EntityKind.Npc, type, ShipCatalog.Get(type).Name,
             MoveState.Stationary(spawner.RandomPoint(Random), nowMs))
         {
             Brain = new NpcBrain(spawner),
@@ -83,7 +109,7 @@ public sealed class Map
         return ship;
     }
 
-    /// <summary>A player leaves the map (disconnect).</summary>
+    /// <summary>A player leaves the map (disconnect, or a jump to another map).</summary>
     public void RemovePlayerShip(ShipEntity ship)
     {
         if (!_ships.Remove(ship.Id)) return;
@@ -133,12 +159,15 @@ public sealed class Map
         _events.CombatStateChanged(ship);
     }
 
-    /// <summary>Starts or stops firing at the locked target. Starting without a valid target is refused.</summary>
+    /// <summary>
+    /// Starts or stops firing at the locked target. Starting without a valid target, or at a player this ship may
+    /// not fight here (<see cref="MayAttack"/>), is refused.
+    /// </summary>
     public void SetAttacking(ShipEntity ship, bool attacking, long nowMs)
     {
         if (ship.IsDead) return;
         var target = Find(ship.TargetId);
-        ship.Attacking = attacking && target is { IsDead: false };
+        ship.Attacking = attacking && target is { IsDead: false } && MayAttack(ship, target);
         _events.CombatStateChanged(ship);
     }
 
@@ -156,7 +185,11 @@ public sealed class Map
         {
             if (ship.IsDead)
             {
-                if (ship.IsPlayer && nowMs >= ship.RespawnAtMs) Respawn(ship, nowMs);
+                if (ship.IsPlayer && nowMs >= ship.RespawnAtMs)
+                {
+                    if (Definition.HasStation) Respawn(ship, nowMs);
+                    else _events.RespawnDue(ship);
+                }
                 continue;
             }
             ship.Brain?.Update(this, ship, nowMs);
@@ -177,7 +210,7 @@ public sealed class Map
         if (!ship.Attacking) return;
 
         var target = Find(ship.TargetId);
-        if (target is null || target.IsDead)
+        if (target is null || target.IsDead || !MayAttack(ship, target))
         {
             ship.Attacking = false;
             ship.TargetId = 0;
@@ -258,8 +291,10 @@ public sealed class Map
         }
     }
 
-    private void Respawn(ShipEntity ship, long nowMs)
+    /// <summary>Brings a destroyed player back, fully repaired, near the spawn center (the station if there is one).</summary>
+    public void Respawn(ShipEntity ship, long nowMs)
     {
+        if (!ship.IsDead || !_ships.ContainsKey(ship.Id)) return;
         ship.IsDead = false;
         ship.Hull = ship.Stats.MaxHull;
         ship.Shield = ship.Stats.MaxShield;
@@ -290,11 +325,5 @@ public sealed class Map
         }
     }
 
-    private Vector2 RandomSpawnPoint()
-    {
-        var angle = Random.NextSingle() * MathF.Tau;
-        var distance = MathF.Sqrt(Random.NextSingle()) * WorldConfig.SpawnRadius;
-        return WorldConfig.ClampToMap(
-            WorldConfig.SpawnCenter + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
-    }
+    private Vector2 RandomSpawnPoint() => WorldConfig.RandomSpawnPoint(Random);
 }

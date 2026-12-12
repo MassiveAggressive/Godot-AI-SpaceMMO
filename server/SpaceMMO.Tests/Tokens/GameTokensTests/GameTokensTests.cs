@@ -18,6 +18,16 @@ public class GameTokensTests
         Assert.Equal(42, parsed.PilotId);
         Assert.Equal("Kaptan_Şule", parsed.PilotName);
         Assert.False(string.IsNullOrEmpty(parsed.TicketId));
+        Assert.Null(parsed.Hull); // the account API's tickets: fully repaired
+        Assert.Null(parsed.Shield);
+    }
+
+    [Fact]
+    public void Handover_ticket_carries_hull_and_shield()
+    {
+        var parsed = _tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "Abc", health: (1234, 56)))!;
+        Assert.Equal(1234, parsed.Hull);
+        Assert.Equal(56, parsed.Shield);
     }
 
     [Fact]

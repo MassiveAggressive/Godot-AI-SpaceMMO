@@ -12,4 +12,6 @@ public enum ErrorCode : byte
     LoggedInElsewhere = 5,
     /// <summary>The server could not load or save the pilot (database trouble).</summary>
     ServerError = 6,
+    /// <summary>The pilot's map is on another zone server: get a new ticket from the account API, which knows where.</summary>
+    WrongServer = 7,
 }

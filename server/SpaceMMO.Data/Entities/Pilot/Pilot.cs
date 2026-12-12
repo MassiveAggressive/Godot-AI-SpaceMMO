@@ -4,7 +4,8 @@ namespace SpaceMMO.Data;
 
 /// <summary>
 /// The account's character. While the pilot is online its zone server is the only writer of the progress fields
-/// (XP, credits, position, hangar), saved every half minute, on logout and right after every purchase.
+/// (XP, credits, map, position, hangar), saved every half minute, on logout and right after every purchase or map
+/// change.
 /// </summary>
 public sealed class Pilot
 {
@@ -21,7 +22,10 @@ public sealed class Pilot
     public long Xp { get; set; }
     public long Credits { get; set; }
 
-    /// <summary>Map the pilot was on (only map 1 exists until Phase 6).</summary>
+    /// <summary>
+    /// Map the pilot is on (<c>MapCatalog</c>), set to the faction's home map on creation and saved by the zone
+    /// server on every map change. The account API sends the pilot to the zone server hosting it.
+    /// </summary>
     public int MapId { get; set; } = 1;
 
     /// <summary>Last saved position; null for a new pilot (spawns at the map's spawn point).</summary>

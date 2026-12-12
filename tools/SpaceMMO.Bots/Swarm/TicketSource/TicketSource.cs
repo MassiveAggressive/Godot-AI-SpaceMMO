@@ -6,20 +6,18 @@ namespace SpaceMMO.Bots;
 /// <summary>
 /// Fetches game tickets for the bots from the account API's development endpoint, a chunk at a time and in the
 /// background. Tickets expire a minute after they are issued, so they are fetched shortly before they are used.
+/// Each comes with the zone server hosting that bot's map (bots of different factions start on different maps).
 /// </summary>
 public sealed class TicketSource(string apiUrl, string prefix, int total, int chunkSize)
 {
     private const double RetryDelayMs = 2000;
 
     private readonly HttpClient _http = new() { BaseAddress = new Uri(apiUrl), Timeout = TimeSpan.FromSeconds(30) };
-    private readonly Queue<string> _tickets = new();
+    private readonly Queue<BotTicket> _tickets = new();
     private Task<BotTicketsResponse?>? _fetch;
     private int _requested;
     private int _fetchFirst;
     private double _retryAtMs;
-
-    /// <summary>The zone server named by the last answer; null until one arrived.</summary>
-    public (string Host, int Port)? Zone { get; private set; }
 
     /// <summary>Collects a finished fetch and starts the next one when the queue runs low. Call every loop.</summary>
     public void Update(double nowMs)
@@ -29,7 +27,6 @@ public sealed class TicketSource(string apiUrl, string prefix, int total, int ch
             if (_fetch.IsCompletedSuccessfully && _fetch.Result is { } response)
             {
                 foreach (var ticket in response.Tickets) _tickets.Enqueue(ticket);
-                Zone ??= (response.ZoneHost, response.ZonePort);
             }
             else
             {
@@ -50,7 +47,7 @@ public sealed class TicketSource(string apiUrl, string prefix, int total, int ch
         }
     }
 
-    public bool TryTake(out string ticket) => _tickets.TryDequeue(out ticket!);
+    public bool TryTake(out BotTicket ticket) => _tickets.TryDequeue(out ticket!);
 
     private async Task<BotTicketsResponse?> Fetch(BotTicketsRequest request)
     {

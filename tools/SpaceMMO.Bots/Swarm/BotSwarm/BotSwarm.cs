@@ -1,12 +1,13 @@
 using System.Diagnostics;
+using SpaceMMO.Shared.Account;
 
 namespace SpaceMMO.Bots;
 
 /// <summary>
 /// Runs many <see cref="Bot"/>s from one thread. Bots connect gradually (<see cref="ConnectsPerSecond"/>) so the
 /// server sees players arriving rather than one burst, and a summary is logged every few seconds. Each bot logs in
-/// with a game ticket from <see cref="TicketSource"/>; <paramref name="server"/>, when given, overrides the zone
-/// server the account API names.
+/// with a game ticket from <see cref="TicketSource"/> on the zone server hosting its map; <paramref name="server"/>,
+/// when given, overrides the zone server the account API names.
 /// </summary>
 public sealed class BotSwarm(string apiUrl, (string Host, int Port)? server, int count, string prefix, double hunterShare)
 {
@@ -58,12 +59,17 @@ public sealed class BotSwarm(string apiUrl, (string Host, int Port)? server, int
         BotLog.Info("Bots stopped.");
     }
 
-    private void StartBot(string ticket, double now)
+    private void StartBot(BotTicket ticket, double now)
     {
         var number = _bots.Count + 1;
         var hunter = number % 100 < hunterShare * 100;
-        var (host, port) = server ?? _tickets.Zone!.Value;
-        var bot = new Bot(ticket, hunter, seed: HashCode.Combine(prefix, number));
+        var (host, port) = server ?? (ticket.ZoneHost, ticket.ZonePort);
+        if (host.Length == 0)
+        {
+            BotLog.Info("A bot was skipped: no running zone server hosts its map.");
+            return;
+        }
+        var bot = new Bot(ticket.Ticket, hunter, seed: HashCode.Combine(prefix, number));
         bot.Connect(host, port, now);
         _bots.Add(bot);
     }
