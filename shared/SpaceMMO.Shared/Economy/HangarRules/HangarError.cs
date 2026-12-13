@@ -27,4 +27,6 @@ public enum HangarError : byte
     /// <summary>Drones carry only lasers and shield generators.</summary>
     NotForDrone = 17,
     TooManyDrones = 18,
+    /// <summary>No layout was saved to restore.</summary>
+    NothingSaved = 19,
 }

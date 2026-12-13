@@ -329,3 +329,11 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Dronlar gemiye kemik gibi bağlı değil: gemi dönünce dizilim sınırlı açısal hızla arkasından döner.
 - Dronların dizilim kuralı henüz yay; kullanıcının örneğiyle değişecek.
 - Protokol 11 (bir eşya konfigürasyon başına birden çok gemide).
+
+### Dron satışı, dizilim kaydı, dron formasyonu (aynı dal)
+- Dronlar hangarın Dronlar sekmesinden fiyatlarının yarısına satılır (onay sorulur); üstlerindeki eşyalar envantere döner. Her yerde çalışır.
+- "Tümünü Çıkar" artık gösterilen konfigürasyonda etkin gemi ile birlikte dronlardaki eşyaları da çıkarır.
+- "Kaydet" bütün eşyaların iki konfigürasyondaki yerini (bütün gemiler ve dronlar) kaydeder, "Geri Yükle" geri takar. Kayıttan sonra alınan eşyalar envantere, satılan dronların yerleri boş kalır. Geri yükleme istasyonda yapılır.
+- Dronlar gemiyi daha hızlı izler (saniyede 300°).
+- Dronların varsayılan formasyonu: arkada baklava, iki yanda üçlü gruplar; her dron sayısında en simetrik dizilim.
+- Protokol 12.

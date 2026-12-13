@@ -18,7 +18,8 @@ namespace SpaceMMO.Client.UI;
 /// <item><b>Donanım</b>: the configuration buttons (1, 2) choose which configuration of the active ship is shown and
 /// changed (C or the ship window switches the one in use). On the left the equipment in two tabs: "Gemi", one
 /// foldable section per slot kind of the active ship (lasers, generators), and "Dronlar", one foldable section per
-/// drone with its slots (lasers and shield generators), and a button that takes everything off the ship; on the right
+/// drone with its slots (lasers and shield generators) and a button to sell it. Above them "Tümünü Çıkar" empties the
+/// shown configuration (ship and drones), "Kaydet" keeps where every item is and "Geri Yükle" puts them back. On the right
 /// the inventory, a foldable section per item kind with the items the active ship does not use in the shown
 /// configuration (those used in the other one marked), strongest first. Items are a shared pool: an item fitted to
 /// another ship can be fitted to this one too. Drag an item between them, double press it, or select it and use the
@@ -73,6 +74,11 @@ public partial class HangarWindow : HudWindow
     private Label _itemInfo = null!;
     private Button _fitButton = null!;
     private Button _upgradeButton = null!;
+    private Button _clearButton = null!;
+    private Button _saveButton = null!;
+    private Button _restoreButton = null!;
+    private ConfirmationDialog? _confirm;
+    private Action? _confirmed;
 
     public override void _Ready()
     {
@@ -305,6 +311,15 @@ public partial class HangarWindow : HudWindow
         left.AddChild(top);
         _loadout = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
         left.AddChild(_loadout);
+        var actions = UiKit.Row(6);
+        _clearButton = UiKit.Button("Tümünü Çıkar", OnUnequipAllPressed);
+        _saveButton = UiKit.Button("Kaydet", OnSaveLayoutPressed);
+        _saveButton.TooltipText = "İki konfigürasyonda da her eşyanın nerede takılı olduğunu (bütün gemiler ve dronlar) kaydeder.";
+        _restoreButton = UiKit.Button("Geri Yükle", OnRestoreLayoutPressed);
+        actions.AddChild(_clearButton);
+        actions.AddChild(_saveButton);
+        actions.AddChild(_restoreButton);
+        left.AddChild(actions);
         _equipmentTabs = new TabBar { FocusMode = FocusModeEnum.None, ClipTabs = false };
         _equipmentTabs.AddTab("Gemi");
         _equipmentTabs.AddTab("Dronlar");
@@ -357,17 +372,20 @@ public partial class HangarWindow : HudWindow
                         "seçip alttaki düğmeleri kullan.";
         if (_selectedItem is { } id && state.FindItem(id) is null) _selectedItem = null;
 
+        var anyFitted = state.Items.Any(i => i.IsUsedBy(state.ActiveShip, _editConfig));
+        _clearButton.Disabled = !_shownDocked || !anyFitted;
+        _clearButton.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda."
+            : $"Konfigürasyon {_editConfig}'deki her şeyi çıkarır: {ship.Name} ve dronlar (öbür gemiler kalır).";
+        _restoreButton.Disabled = !_shownDocked || state.SavedLayout is null;
+        _restoreButton.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda."
+            : state.SavedLayout is null ? "Henüz kayıt yok; önce Kaydet'e bas."
+            : "Eşyaları kaydedilen yerlerine geri takar (iki konfigürasyon, bütün gemiler ve dronlar).";
+
         UiKit.Clear(_sections);
         _equipmentTabs.SetTabTitle(0, $"Gemi: {ship.Name}");
         _equipmentTabs.SetTabTitle(1, $"Dronlar ({state.Drones.Count}/{HangarRules.MaxDrones})");
         if (_equipmentTabs.CurrentTab == ShipEquipmentTab)
         {
-            var clear = UiKit.Button("Tümünü Çıkar", OnUnequipAllPressed);
-            clear.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-            clear.Disabled = !_shownDocked || onShip.Count == 0;
-            clear.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda."
-                : $"{ship.Name} gemisindeki bütün eşyaları konfigürasyon {_editConfig}'den çıkarır (dronlarınki kalır).";
-            _sections.AddChild(clear);
             AddSection("Silahlar: Lazerler", CellZone.Lasers, ship.LaserSlots,
                 onShip.Where(i => ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
             AddSection("Jeneratörler: Kalkan ve Motor", CellZone.Generators, ship.GeneratorSlots,
@@ -399,6 +417,7 @@ public partial class HangarWindow : HudWindow
         for (var n = 0; n < state.Drones.Count; n++)
         {
             var drone = state.Drones[n];
+            var index = n;
             var kind = DroneCatalog.Get(drone.Type);
             var items = Strongest(state.ItemsOnDrone(drone.Id, _editConfig)).ToList();
             var id = drone.Id;
@@ -414,9 +433,47 @@ public partial class HangarWindow : HudWindow
                 if (cell.Item is null) cell.TooltipText = $"{kind.Name}: boş slot (lazer veya kalkan jeneratörü)";
                 grid.AddChild(cell);
             }
-            section.AddChild(grid);
+            var content = UiKit.Column(4);
+            content.AddChild(grid);
+            var price = HangarRules.SellPrice(drone.Type);
+            var sell = UiKit.Button($"Sat ({price:N0} kredi)", () => AskToSell(drone, index, price));
+            sell.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            sell.TooltipText = "Fiyatının yarısına satar; taktığın eşyalar envantere döner.";
+            content.AddChild(sell);
+            section.AddChild(content);
             _sections.AddChild(section);
         }
+    }
+
+    private void AskToSell(OwnedDrone drone, int index, long price)
+    {
+        var id = drone.Id;
+        Confirm($"{index + 1}. {DroneCatalog.Get(drone.Type).Name} dronunu {price:N0} krediye satmak istiyor musun?\n" +
+                "Üstündeki eşyalar envantere döner.", () =>
+        {
+            _message.Text = "";
+            _hangar.Send(HangarActionType.SellDrone, id);
+        });
+    }
+
+    private void Confirm(string text, Action confirmed)
+    {
+        if (_confirm is null)
+        {
+            _confirm = new ConfirmationDialog { Title = "Emin misin?", OkButtonText = "Evet", CancelButtonText = "Vazgeç" };
+            _confirm.Confirmed += OnConfirmed;
+            AddChild(_confirm);
+        }
+        _confirmed = confirmed;
+        _confirm.DialogText = text;
+        _confirm.PopupCentered();
+    }
+
+    private void OnConfirmed()
+    {
+        var action = _confirmed;
+        _confirmed = null;
+        action?.Invoke();
     }
 
     private void AddInventorySection(ItemCategory category, List<OwnedItem> items)
@@ -598,6 +655,18 @@ public partial class HangarWindow : HudWindow
     {
         _message.Text = "";
         _hangar.Send(HangarActionType.UnequipAll, 0, _editConfig);
+    }
+
+    private void OnSaveLayoutPressed()
+    {
+        _message.Text = "";
+        _hangar.Send(HangarActionType.SaveLayout, 0);
+    }
+
+    private void OnRestoreLayoutPressed()
+    {
+        _message.Text = "";
+        _hangar.Send(HangarActionType.RestoreLayout, 0);
     }
 
     private void OnUpgradePressed()

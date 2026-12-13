@@ -158,6 +158,7 @@ public class ProtocolTests
         state.Items[0].Ships2.Add(ShipType.Lancer);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         state.Items[1].PutOnDrone(1, state.Drones[0].Id);
+        HangarRules.SaveLayout(state);
         var sent = new HangarPacket(HangarError.NoFreeSlot, state);
         var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
@@ -166,6 +167,11 @@ public class ProtocolTests
         Assert.Empty(read.State.Items[1].Ships1);
         Assert.Equal(state.Drones[0].Id, read.State.Items[1].Drone1);
         Assert.Equal(DroneType.Sentinel, read.State.Drones[0].Type);
+        Assert.Equal(state.Items.Count, read.State.SavedLayout!.Count);
+        Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.SavedLayout[0].Ships2);
+        Assert.Equal(state.Drones[0].Id, read.State.SavedLayout[1].Drone1);
+        var unsaved = new HangarPacket(HangarError.None, HangarState.CreateStarter());
+        Assert.Null(HangarPacket.Read(RoundTrip(unsaved, PacketType.Hangar)).State.SavedLayout);
         Assert.Equal(Bytes(sent), Bytes(read));
         Assert.Equal(state.NextItemId, read.State.NextItemId);
 

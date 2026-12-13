@@ -31,6 +31,8 @@ public sealed class HangarState
     public int NextItemId { get; set; } = 1;
     /// <summary>The configuration in use, 1 or 2.</summary>
     public int ActiveConfig { get; set; } = 1;
+    /// <summary>Where every item was fitted when the pilot last saved the layout (null: never saved).</summary>
+    public List<ItemPlacement>? SavedLayout { get; set; }
 
     /// <summary>A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator (in configuration 1).</summary>
     public static HangarState CreateStarter(long credits = 0)
@@ -127,6 +129,17 @@ public sealed class HangarState
             writer.Put((byte)type);
             writer.Put(count);
         }
+        writer.Put(SavedLayout is not null);
+        if (SavedLayout is null) return;
+        writer.Put((byte)SavedLayout.Count);
+        foreach (var place in SavedLayout)
+        {
+            writer.Put(place.Id);
+            PutShips(writer, place.Ships1);
+            PutShips(writer, place.Ships2);
+            writer.Put(place.Drone1 ?? 0);
+            writer.Put(place.Drone2 ?? 0);
+        }
     }
 
     public static HangarState Read(NetDataReader reader)
@@ -165,6 +178,18 @@ public sealed class HangarState
         }
         int ammo = reader.GetByte();
         for (var i = 0; i < ammo; i++) state.Ammo[(AmmoType)reader.GetByte()] = reader.GetInt();
+        if (!reader.GetBool()) return state;
+        int saved = reader.GetByte();
+        state.SavedLayout = new List<ItemPlacement>(saved);
+        for (var i = 0; i < saved; i++)
+            state.SavedLayout.Add(new ItemPlacement
+            {
+                Id = reader.GetInt(),
+                Ships1 = GetShips(reader),
+                Ships2 = GetShips(reader),
+                Drone1 = Drone(reader.GetInt()),
+                Drone2 = Drone(reader.GetInt()),
+            });
         return state;
     }
 

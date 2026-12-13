@@ -659,8 +659,9 @@ public sealed class ZoneServer
     // ---- Hangar ----
 
     /// <summary>
-    /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), choosing ammunition and
-    /// changing the configuration work anywhere; fitting, upgrading and changing ships need the ship at the station; the configuration changes at most every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
+    /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), selling drones, choosing
+    /// ammunition, saving the layout and changing the configuration work anywhere; fitting (also emptying a
+    /// configuration and restoring the saved layout), upgrading and changing ships need the ship at the station; the configuration changes at most every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
     private void HandleHangarAction(Session session, HangarActionPacket action)
@@ -689,6 +690,10 @@ public sealed class ZoneServer
             result = HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.BuyDrone)
             result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg);
+        else if (action.Action == HangarActionType.SellDrone)
+            result = HangarRules.SellDrone(hangar, action.Arg);
+        else if (action.Action == HangarActionType.SaveLayout)
+            result = HangarRules.SaveLayout(hangar);
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
         else
@@ -699,6 +704,7 @@ public sealed class ZoneServer
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count),
                 HangarActionType.Upgrade => HangarRules.Upgrade(hangar, action.Arg),
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count),
+                HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count),
                 _ => HangarError.UnknownItem,
             };
@@ -707,8 +713,9 @@ public sealed class ZoneServer
         {
             session.HangarDirty = true;
             if (result.CreditsSpent != 0)
-                session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.Purchase, -result.CreditsSpent,
-                    result.Reference));
+                session.UnsavedLedger.Add(new CreditEntry(
+                    result.CreditsSpent > 0 ? CreditTransactionKinds.Purchase : CreditTransactionKinds.Sale,
+                    -result.CreditsSpent, result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig))
                 Save(session, now); // purchases are kept at once

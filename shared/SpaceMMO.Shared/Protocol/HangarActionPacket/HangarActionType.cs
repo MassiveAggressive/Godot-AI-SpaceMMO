@@ -27,6 +27,12 @@ public enum HangarActionType : byte
     BuyDrone = 11,
     /// <summary>Arg: item id, Count: configuration (1 or 2), Target: drone id.</summary>
     EquipDrone = 12,
-    /// <summary>Count: configuration (1 or 2); takes every item off the active ship in that configuration.</summary>
+    /// <summary>Count: configuration (1 or 2); takes every item off the active ship and the drones in that configuration.</summary>
     UnequipAll = 13,
+    /// <summary>Arg: drone id. Its items go to the inventory; works anywhere.</summary>
+    SellDrone = 14,
+    /// <summary>Keeps where every item is fitted (all ships and drones, both configurations). Works anywhere.</summary>
+    SaveLayout = 15,
+    /// <summary>Puts every item back where <see cref="SaveLayout"/> kept it.</summary>
+    RestoreLayout = 16,
 }
