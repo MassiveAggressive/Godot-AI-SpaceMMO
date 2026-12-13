@@ -29,6 +29,8 @@ public partial class ItemCell : Control
             QueueRedraw();
         }
     }
+    /// <summary>A short mark in the top left corner (the inventory shows "K1" on an item in the other configuration).</summary>
+    public string Note { get; set; } = "";
     /// <summary>Whether the item may be dragged out (the hangar works only at the station).</summary>
     public bool DragEnabled { get; set; }
 
@@ -91,6 +93,8 @@ public partial class ItemCell : Control
         var font = GetThemeDefaultFont();
         var code = stats.Name.Split(' ')[0];
         DrawString(font, new Vector2(4, Size.Y - 5), code, HorizontalAlignment.Center, Size.X - 8, 11, UiStyle.Text);
+        if (Note.Length > 0)
+            DrawString(font, new Vector2(4, 13), Note, HorizontalAlignment.Left, -1, 10, UiStyle.Accent);
         if (Item.Level > 0)
             DrawString(font, new Vector2(4, 13), $"+{Item.Level}", HorizontalAlignment.Right, Size.X - 8, 11, UiStyle.Amber);
     }

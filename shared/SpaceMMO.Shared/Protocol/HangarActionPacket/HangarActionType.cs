@@ -9,9 +9,9 @@ public enum HangarActionType : byte
     ActivateShip = 2,
     /// <summary>Arg: item type.</summary>
     BuyItem = 3,
-    /// <summary>Arg: item id; fits it to the active ship.</summary>
+    /// <summary>Arg: item id, Count: configuration (1 or 2); fits it to the active ship in that configuration.</summary>
     Equip = 4,
-    /// <summary>Arg: item id.</summary>
+    /// <summary>Arg: item id, Count: configuration (1 or 2) of the active ship to take it out of.</summary>
     Unequip = 5,
     /// <summary>Arg: item id.</summary>
     Upgrade = 6,
@@ -21,4 +21,6 @@ public enum HangarActionType : byte
     SelectAmmo = 8,
     /// <summary>Development servers only: free credits for testing.</summary>
     DevGrantCredits = 9,
+    /// <summary>Arg: configuration (1 or 2) to use. Works anywhere, not only at the station.</summary>
+    SwitchConfig = 10,
 }

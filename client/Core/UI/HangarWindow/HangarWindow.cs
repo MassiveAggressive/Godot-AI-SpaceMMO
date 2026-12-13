@@ -15,9 +15,11 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item><b>Gemiler</b>: the ships the player owns as cards; the selected one's values with its own equipment, and
 /// a button to fly it.</item>
-/// <item><b>Donanım</b>: on the left one foldable section per slot kind of the active ship (lasers, generators),
-/// each a grid of its slots; on the right the inventory, a grid of the items on no ship. Drag an item between
-/// them, double press it, or select it and use the buttons below the inventory (also its upgrade).</item>
+/// <item><b>Donanım</b>: the configuration buttons (1, 2) choose which configuration of the active ship is shown and
+/// changed (C or the ship window switches the one in use). On the left one foldable section per slot kind (lasers,
+/// generators), each a grid of its slots; on the right the inventory, a tab per item kind, with the items not in the
+/// shown configuration (those in the other one marked). Drag an item between them, double press it, or select it
+/// and use the buttons below the inventory (also its upgrade).</item>
 /// </list>
 /// </summary>
 [GlobalClass]
@@ -51,6 +53,12 @@ public partial class HangarWindow : HudWindow
     private Control _inventoryColumn = null!;
 
     private Label _loadout = null!;
+    /// <summary>The configuration shown and changed in the equipment tab (not necessarily the one in use).</summary>
+    private int _editConfig;
+    private readonly Button[] _configButtons = new Button[HangarState.ConfigCount];
+    private Label _configNote = null!;
+    private TabBar _inventoryTabs = null!;
+    private static readonly ItemCategory[] InventoryCategories = [ItemCategory.Laser, ItemCategory.Shield, ItemCategory.Engine];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
     private Label _inventoryTitle = null!;
@@ -114,6 +122,7 @@ public partial class HangarWindow : HudWindow
     protected override void OnOpened()
     {
         _message.Text = "";
+        _editConfig = 0; // show the configuration in use first
         Refresh();
     }
 
@@ -222,7 +231,7 @@ public partial class HangarWindow : HudWindow
         }
 
         var shown = ShipCatalog.Get(selected);
-        var equipped = state.ItemsOn(selected).ToList();
+        var equipped = state.ItemsIn(selected, state.ActiveConfig).ToList();
         var stats = LoadoutMath.Compute(selected, equipped);
         var lasers = equipped.Count(i => ItemCatalog.Get(i.Type).UsesLaserSlot);
         _shipName.Text = shown.Name;
@@ -234,6 +243,7 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Menzil", $"{stats.LaserRange:F0} m");
         UiKit.AddStat(_shipStats, "Lazer slotu", $"{lasers} / {shown.LaserSlots}");
         UiKit.AddStat(_shipStats, "Jeneratör slotu", $"{equipped.Count - lasers} / {shown.GeneratorSlots}");
+        UiKit.AddStat(_shipStats, "Konfigürasyon", state.ActiveConfig.ToString());
 
         var isActive = state.ActiveShip == selected;
         _activeLabel.Visible = isActive;
@@ -266,7 +276,23 @@ public partial class HangarWindow : HudWindow
 
         var left = UiKit.Column(6);
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        left.AddChild(UiKit.Label("Ekipman", 16, UiStyle.Heading));
+        var top = UiKit.Row(4);
+        var title = UiKit.Label("Ekipman", 16, UiStyle.Heading);
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        top.AddChild(title);
+        _configNote = UiKit.Label("", 13, UiStyle.TextDim);
+        top.AddChild(_configNote);
+        for (var i = 0; i < HangarState.ConfigCount; i++)
+        {
+            var config = i + 1;
+            var button = UiKit.Button(config.ToString(), () => ShowConfig(config), 30);
+            button.ToggleMode = true;
+            button.CustomMinimumSize = new Vector2(38, 30);
+            button.TooltipText = $"Konfigürasyon {config}";
+            top.AddChild(button);
+            _configButtons[i] = button;
+        }
+        left.AddChild(top);
         _loadout = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
         left.AddChild(_loadout);
         _sections = UiKit.Column(6);
@@ -278,6 +304,10 @@ public partial class HangarWindow : HudWindow
         right.CustomMinimumSize = new Vector2(_inventoryColumns * CellStep + 26, 0);
         _inventoryTitle = UiKit.Label("Envanter", 16, UiStyle.Heading);
         right.AddChild(_inventoryTitle);
+        _inventoryTabs = new TabBar { FocusMode = FocusModeEnum.None, ClipTabs = false };
+        foreach (var category in InventoryCategories) _inventoryTabs.AddTab(CategoryName(category));
+        _inventoryTabs.TabChanged += _ => Refresh();
+        right.AddChild(_inventoryTabs);
         _inventoryGrid = new GridContainer { Columns = _inventoryColumns };
         _inventoryGrid.AddThemeConstantOverride("h_separation", 4);
         _inventoryGrid.AddThemeConstantOverride("v_separation", 4);
@@ -306,30 +336,66 @@ public partial class HangarWindow : HudWindow
 
     private void FillEquipment(HangarState state)
     {
+        if (!HangarState.IsValidConfig(_editConfig)) _editConfig = state.ActiveConfig;
+        for (var i = 0; i < _configButtons.Length; i++) _configButtons[i].SetPressedNoSignal(i + 1 == _editConfig);
+        _configNote.Text = $"Kullanımda: {state.ActiveConfig}   ";
+
         var ship = ShipCatalog.Get(state.ActiveShip);
-        var stats = LoadoutMath.Compute(state);
-        _loadout.Text = $"{ship.Name}: hasar {stats.LaserDamageMin}-{stats.LaserDamageMax}, kalkan {stats.MaxShield:N0}, " +
-                        $"hız {stats.Speed:F1} m/s. Eşyayı sürükleyip bırak, çift tıkla ya da seçip alttaki düğmeleri kullan.";
+        var onShip = state.ItemsIn(state.ActiveShip, _editConfig).OrderBy(i => i.Type).ThenByDescending(i => i.Level).ToList();
+        var stats = LoadoutMath.Compute(state.ActiveShip, onShip);
+        _loadout.Text = $"{ship.Name}, konfigürasyon {_editConfig}: hasar {stats.LaserDamageMin}-{stats.LaserDamageMax}, " +
+                        $"kalkan {stats.MaxShield:N0}, hız {stats.Speed:F1} m/s. Eşyayı sürükleyip bırak, çift tıkla ya da " +
+                        "seçip alttaki düğmeleri kullan.";
         if (_selectedItem is { } id && state.FindItem(id) is null) _selectedItem = null;
 
         UiKit.Clear(_sections);
-        var onShip = state.ItemsOn(state.ActiveShip).OrderBy(i => i.Type).ThenByDescending(i => i.Level).ToList();
         AddSection("Silahlar: Lazerler", CellZone.Lasers, ship.LaserSlots,
             onShip.Where(i => ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
         AddSection("Jeneratörler: Kalkan ve Motor", CellZone.Generators, ship.GeneratorSlots,
             onShip.Where(i => !ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
 
+        // Items in storage and those of this ship that are only in the other configuration, by kind.
+        var free = state.Items
+            .Where(i => i.EquippedOn is null || (i.EquippedOn == state.ActiveShip && !i.IsIn(state.ActiveShip, _editConfig)))
+            .OrderBy(i => i.Type).ThenByDescending(i => i.Level).ToList();
+        for (var t = 0; t < InventoryCategories.Length; t++)
+            _inventoryTabs.SetTabTitle(t, $"{CategoryName(InventoryCategories[t])} ({free.Count(i => ItemCatalog.Get(i.Type).Category == InventoryCategories[t])})");
+        var category = InventoryCategories[Math.Clamp(_inventoryTabs.CurrentTab, 0, InventoryCategories.Length - 1)];
+        var shown = free.Where(i => ItemCatalog.Get(i.Type).Category == category).ToList();
         UiKit.Clear(_inventoryGrid);
-        var free = state.Items.Where(i => i.EquippedOn is null).OrderBy(i => i.Type).ThenByDescending(i => i.Level).ToList();
-        _inventoryTitle.Text = $"Envanter ({free.Count})   ·   toplam eşya {state.Items.Count}/{HangarRules.MaxItems}";
+        _inventoryTitle.Text = $"Envanter   ·   toplam eşya {state.Items.Count}/{HangarRules.MaxItems}";
         var columns = _inventoryColumns;
-        var cells = Math.Max(MinInventoryCells, free.Count);
+        var cells = Math.Max(MinInventoryCells, shown.Count);
         cells = (cells + columns - 1) / columns * columns;
         for (var i = 0; i < cells; i++)
-            _inventoryGrid.AddChild(MakeCell(CellZone.Inventory, i < free.Count ? free[i] : null));
+        {
+            var cell = MakeCell(CellZone.Inventory, i < shown.Count ? shown[i] : null);
+            if (i < shown.Count && shown[i].EquippedOn is not null) // only in the other configuration
+            {
+                cell.Note = $"K{3 - _editConfig}";
+                cell.TooltipText += $" (konfigürasyon {3 - _editConfig}'de takılı)";
+            }
+            _inventoryGrid.AddChild(cell);
+        }
 
         FillItemDetail(state);
     }
+
+    /// <summary>Shows configuration <paramref name="config"/> (to change it; the one in use stays).</summary>
+    private void ShowConfig(int config)
+    {
+        _editConfig = config;
+        _message.Text = "";
+        Refresh();
+    }
+
+    private static string CategoryName(ItemCategory category) => category switch
+    {
+        ItemCategory.Laser => "Lazerler",
+        ItemCategory.Shield => "Kalkanlar",
+        ItemCategory.Engine => "Motorlar",
+        _ => category.ToString(),
+    };
 
     private void AddSection(string title, CellZone zone, int slots, List<OwnedItem> items)
     {
@@ -377,16 +443,18 @@ public partial class HangarWindow : HudWindow
     private bool CanDrop(ItemCell target, int itemId)
     {
         if (!_shownDocked || _hangar.State is not { } state || state.FindItem(itemId) is not { } item) return false;
-        if (target.Zone == CellZone.Inventory) return item.EquippedOn == state.ActiveShip;
+        var inShown = item.IsIn(state.ActiveShip, _editConfig);
+        if (target.Zone == CellZone.Inventory) return inShown;
         var stats = ItemCatalog.Get(item.Type);
-        return item.EquippedOn != state.ActiveShip && ZoneOf(stats) == target.Zone && HasFreeSlot(state, stats);
+        return !inShown && ZoneOf(stats) == target.Zone && HasFreeSlot(state, stats);
     }
 
     private void OnDropped(ItemCell target, int itemId)
     {
         _selectedItem = itemId;
         _message.Text = "";
-        _hangar.Send(target.Zone == CellZone.Inventory ? HangarActionType.Unequip : HangarActionType.Equip, itemId);
+        _hangar.Send(target.Zone == CellZone.Inventory ? HangarActionType.Unequip : HangarActionType.Equip, itemId,
+            _editConfig);
     }
 
     private void FillItemDetail(HangarState state)
@@ -401,9 +469,12 @@ public partial class HangarWindow : HudWindow
         }
 
         var stats = ItemCatalog.Get(item.Type);
-        var onActive = item.EquippedOn == state.ActiveShip;
+        var onActive = item.IsIn(state.ActiveShip, _editConfig);
         _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
-        var where = item.EquippedOn is { } on ? $"{ShipCatalog.Get(on).Name} gemisinde takılı" : "Envanterde";
+        var where = item.EquippedOn is not { } on ? "Envanterde"
+            : on != state.ActiveShip ? $"{ShipCatalog.Get(on).Name} gemisinde takılı"
+            : item.Configs == 3 ? "Konfigürasyon 1 ve 2'de takılı"
+            : $"Konfigürasyon {(item.IsIn(on, 1) ? 1 : 2)}'de takılı";
         _itemInfo.Text = $"{ItemEffect(stats, item.Level)}\n{where} · seviye {item.Level}/{HangarRules.MaxLevel}";
 
         _fitButton.Visible = true;
@@ -446,10 +517,10 @@ public partial class HangarWindow : HudWindow
             return;
         }
         _message.Text = "";
-        if (item.EquippedOn == state.ActiveShip)
-            _hangar.Send(HangarActionType.Unequip, item.Id);
+        if (item.IsIn(state.ActiveShip, _editConfig))
+            _hangar.Send(HangarActionType.Unequip, item.Id, _editConfig);
         else if (HasFreeSlot(state, ItemCatalog.Get(item.Type)))
-            _hangar.Send(HangarActionType.Equip, item.Id);
+            _hangar.Send(HangarActionType.Equip, item.Id, _editConfig);
         else
             _message.Text = "Bu eşya için boş slot yok; önce gemiden bir eşya çıkar.";
     }
@@ -460,8 +531,8 @@ public partial class HangarWindow : HudWindow
 
     private static CellZone ZoneOf(ItemStats item) => item.UsesLaserSlot ? CellZone.Lasers : CellZone.Generators;
 
-    private static bool HasFreeSlot(HangarState state, ItemStats item) =>
-        HangarRules.UsedSlots(state, state.ActiveShip, item) < HangarRules.SlotsFor(state.ActiveShip, item);
+    private bool HasFreeSlot(HangarState state, ItemStats item) =>
+        HangarRules.UsedSlots(state, state.ActiveShip, _editConfig, item) < HangarRules.SlotsFor(state.ActiveShip, item);
 
     /// <summary>What an item adds, at <paramref name="level"/>.</summary>
     public static string ItemEffect(ItemStats item, int level)

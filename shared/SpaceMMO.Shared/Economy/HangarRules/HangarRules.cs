@@ -3,7 +3,7 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Every change to a <see cref="HangarState"/>: buying, fitting, upgrading, ammunition. The server applies them;
+/// Every change to a <see cref="HangarState"/>: buying, fitting, upgrading, configurations, ammunition. The server applies them;
 /// the client uses the same checks to enable its buttons. Whether the pilot is at the station is the server's
 /// check, not part of these rules.
 /// </summary>
@@ -15,6 +15,8 @@ public static class HangarRules
     public const float LevelBonus = 0.06f;
     public const int MaxAmmoPerPurchase = 10_000;
     public const int MaxAmmo = 1_000_000;
+    /// <summary>The server takes a configuration change at most this often.</summary>
+    public const long ConfigSwitchCooldownMs = 3000;
 
     /// <summary>Cost of raising <paramref name="item"/> to the next level.</summary>
     public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
@@ -26,9 +28,9 @@ public static class HangarRules
         return item.UsesLaserSlot ? stats.LaserSlots : stats.GeneratorSlots;
     }
 
-    /// <summary>Items in slots of the same kind as <paramref name="item"/> on <paramref name="ship"/>.</summary>
-    public static int UsedSlots(HangarState state, ShipType ship, ItemStats item) =>
-        state.ItemsOn(ship).Count(other => ItemCatalog.Get(other.Type).UsesLaserSlot == item.UsesLaserSlot);
+    /// <summary>Items in slots of the same kind as <paramref name="item"/> in configuration <paramref name="config"/> of <paramref name="ship"/>.</summary>
+    public static int UsedSlots(HangarState state, ShipType ship, int config, ItemStats item) =>
+        state.ItemsIn(ship, config).Count(other => ItemCatalog.Get(other.Type).UsesLaserSlot == item.UsesLaserSlot);
 
     public static HangarResult BuyShip(HangarState state, ShipType ship)
     {
@@ -62,25 +64,54 @@ public static class HangarRules
         return new HangarResult(HangarError.None, price, $"item:{type}");
     }
 
-    /// <summary>Fits an item to the active ship (from storage or from another ship), in a free slot of its kind.</summary>
-    public static HangarResult Equip(HangarState state, int itemId)
+    /// <summary>
+    /// Fits an item to configuration <paramref name="config"/> of the active ship, in a free slot of its kind. An item
+    /// already in the ship's other configuration is then in both; one on another ship (or in storage) moves over.
+    /// </summary>
+    public static HangarResult Equip(HangarState state, int itemId, int config)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         var ship = state.ActiveShip;
-        if (item.EquippedOn == ship) return HangarError.AlreadyEquipped;
+        if (item.IsIn(ship, config)) return HangarError.AlreadyEquipped;
         var stats = ItemCatalog.Get(item.Type);
-        if (UsedSlots(state, ship, stats) >= SlotsFor(ship, stats)) return HangarError.NoFreeSlot;
-        item.EquippedOn = ship;
-        return new HangarResult(HangarError.None, LoadoutChanged: true);
+        if (UsedSlots(state, ship, config, stats) >= SlotsFor(ship, stats)) return HangarError.NoFreeSlot;
+        if (item.EquippedOn == ship) item.Configs |= HangarState.ConfigBit(config);
+        else
+        {
+            item.EquippedOn = ship;
+            item.Configs = HangarState.ConfigBit(config);
+        }
+        return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
     }
 
-    /// <summary>Takes an item off whatever ship it is on, into storage.</summary>
-    public static HangarResult Unequip(HangarState state, int itemId)
+    /// <summary>
+    /// Takes an item out of configuration <paramref name="config"/> of the active ship; once it is in neither, it goes
+    /// to storage. An item on another ship goes straight to storage.
+    /// </summary>
+    public static HangarResult Unequip(HangarState state, int itemId, int config)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (item.EquippedOn is not { } ship) return HangarError.NotEquipped;
-        item.EquippedOn = null;
-        return new HangarResult(HangarError.None, LoadoutChanged: ship == state.ActiveShip);
+        if (ship != state.ActiveShip)
+        {
+            item.EquippedOn = null;
+            return HangarError.None;
+        }
+        if (!item.IsIn(ship, config)) return HangarError.NotEquipped;
+        item.Configs = (byte)(item.Configs & ~HangarState.ConfigBit(config));
+        if (item.Configs == 0) item.EquippedOn = null;
+        return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
+    }
+
+    /// <summary>Uses configuration <paramref name="config"/> from now on (how often is the server's check).</summary>
+    public static HangarResult SwitchConfig(HangarState state, int config)
+    {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
+        if (state.ActiveConfig == config) return HangarError.None;
+        state.ActiveConfig = config;
+        return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
 
     public static HangarResult Upgrade(HangarState state, int itemId)
@@ -92,7 +123,7 @@ public static class HangarRules
         state.Credits -= cost;
         item.Level++;
         return new HangarResult(HangarError.None, cost, $"upgrade:{item.Type}:{item.Level}",
-            LoadoutChanged: item.EquippedOn == state.ActiveShip);
+            LoadoutChanged: item.IsIn(state.ActiveShip, state.ActiveConfig));
     }
 
     public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
@@ -155,6 +186,7 @@ public static class HangarRules
         HangarError.NotDocked => "Bunun için üs istasyonunda olmalısın.",
         HangarError.NotAllowed => "Bu sunucuda izin verilmiyor.",
         HangarError.ShipDestroyed => "Gemin yok edilmişken olmaz.",
+        HangarError.TooSoon => "Konfigürasyonu az önce değiştirdin; biraz bekle.",
         _ => "İşlem yapılamadı.",
     };
 }

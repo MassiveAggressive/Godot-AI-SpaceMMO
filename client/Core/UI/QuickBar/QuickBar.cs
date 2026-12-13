@@ -56,13 +56,17 @@ public partial class QuickBar : VBoxContainer
 
     public override void _Ready()
     {
-        MouseFilter = MouseFilterEnum.Ignore; // as wide as the bar (the scene gives it less), the palette too
+        MouseFilter = MouseFilterEnum.Ignore;
+        // Always as wide as the open palette, so the bar does not move when it opens (the scene centres it).
+        CustomMinimumSize = new Vector2(2 * ArrowWidth + SlotCount * WindowBar.ButtonSize + 2, 0);
         AddThemeConstantOverride("separation", 2);
         Alignment = AlignmentMode.End;
 
         _palette = Panel();
         _palette.Visible = false;
-        _palette.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        // Bar and palette meet on the right: the palette's right arrows over the bar's toggle, its columns over the
+        // slots, its left arrows sticking out on the left.
+        _palette.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         var paletteRows = new VBoxContainer();
         paletteRows.AddThemeConstantOverride("separation", 2);
         _palette.AddChild(paletteRows);
@@ -99,7 +103,7 @@ public partial class QuickBar : VBoxContainer
                 IconAlignment = HorizontalAlignment.Center,
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
-            button.AddThemeConstantOverride("icon_max_width", 16);
+            button.AddThemeConstantOverride("icon_max_width", 18);
             button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
             button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Amber);
             foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
@@ -113,11 +117,9 @@ public partial class QuickBar : VBoxContainer
         AddChild(_palette);
 
         var barPanel = Panel();
-        barPanel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
+        barPanel.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         var row = Row();
         barPanel.AddChild(row);
-        // As wide as the palette's left arrows, so the slots line up with the palette's columns above them.
-        row.AddChild(new Control { CustomMinimumSize = new Vector2(ArrowWidth, 0), MouseFilter = MouseFilterEnum.Ignore });
         for (var i = 0; i < SlotCount; i++)
         {
             var slot = QuickSlot.Create(i, KeyText(i));

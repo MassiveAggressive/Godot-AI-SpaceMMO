@@ -18,10 +18,11 @@ namespace SpaceMMO.Client.UI;
 /// and no target panel either (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
-/// with its key: hangar (H), shop (B), chat (C), social (O), map (M), ship (G), pilot (P) and settings (F10); the
+/// with its key: hangar (H), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (P) and settings (F10); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
 /// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
-/// 1-0 do; Space, Esc and J have no buttons for now (touch screens will need them).
+/// 1-0 do; C changes the ship's configuration (a press on it in the ship window too). Space, Esc and J have no
+/// buttons for now (touch screens will need them).
 /// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
@@ -138,7 +139,7 @@ public partial class Hud : Control
                 MapWindow.Toggle();
                 break;
             case Key.C:
-                Chat.Toggle();
+                Hangar.ToggleConfig();
                 break;
             case Key.G:
                 ShipStatsWindow.Toggle();

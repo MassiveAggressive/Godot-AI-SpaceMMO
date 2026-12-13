@@ -298,3 +298,11 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Sol üstteki ve hızlı erişim çubuğundaki ikonlar küçültüldü.
 - Hedef paneli (ad, can, mesafe, Saldır/Bırak) ve kapı yanındaki Atla düğmesi kalktı. Atlama J ile yapılır, ateş hızlı erişim çubuğu veya Space ile açılır, hedef Esc ile bırakılır. Dokunmatik ekran için bunlara ileride düğme gerekecek.
 - Kapıdan atlayan gemi öbür taraftaki kapının tam ortasında çıkar (sunucu değişikliği).
+
+### Konfigürasyonlar ve sekmeli envanter (aynı dal)
+- Her geminin iki konfigürasyonu var; her biri ayrı bir ekipman dizilimi. Aynı eşya iki konfigürasyona birden takılabilir.
+- C tuşu ya da Gemi penceresindeki konfigürasyon numarası/ikonu kullanılan konfigürasyonu değiştirir. Her yerde çalışır; sunucu en fazla 3 sn'de bir kabul eder.
+- Hangarın Donanım sekmesinde 1 ve 2 düğmeleri düzenlenecek konfigürasyonu seçer. Envanter Lazerler, Kalkanlar ve Motorlar sekmelerine ayrıldı.
+- Sohbetin kısayolu artık yalnızca Enter (C konfigürasyona geçti).
+- Hızlı erişim çubuğunun solundaki boşluk kalktı; palet sağdan hizalanır. Düğmeler 32 piksele küçüldü, ikonlar eski oranlarına döndü.
+- Protokol 9 (hangar durumu konfigürasyonları taşır).

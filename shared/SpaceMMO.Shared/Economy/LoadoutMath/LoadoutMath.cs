@@ -8,8 +8,8 @@ namespace SpaceMMO.Shared.Economy;
 /// </summary>
 public static class LoadoutMath
 {
-    /// <summary>Values of the active ship in <paramref name="state"/>.</summary>
-    public static ShipStats Compute(HangarState state) => Compute(state.ActiveShip, state.ItemsOn(state.ActiveShip));
+    /// <summary>Values of the active ship in <paramref name="state"/>, with its active configuration.</summary>
+    public static ShipStats Compute(HangarState state) => Compute(state.ActiveShip, state.ActiveItems);
 
     public static ShipStats Compute(ShipType ship, IEnumerable<OwnedItem> equipped)
     {
@@ -34,9 +34,9 @@ public static class LoadoutMath
         };
     }
 
-    /// <summary>Lasers fitted to the active ship: each shot uses one round of ammunition per laser.</summary>
+    /// <summary>Lasers in use (active configuration): each shot uses one round of ammunition per laser.</summary>
     public static int LaserCount(HangarState state) =>
-        state.ItemsOn(state.ActiveShip).Count(item => ItemCatalog.Get(item.Type).UsesLaserSlot);
+        state.ActiveItems.Count(item => ItemCatalog.Get(item.Type).UsesLaserSlot);
 
     public static float LevelFactor(int level) => 1f + HangarRules.LevelBonus * level;
 

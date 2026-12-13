@@ -13,7 +13,7 @@ namespace SpaceMMO.Client.UI;
 public partial class WindowBar : PanelContainer
 {
     /// <summary>Side of every button (the quick bar's slots are the same size).</summary>
-    public const float ButtonSize = 36f;
+    public const float ButtonSize = 32f;
 
     private readonly Dictionary<HudWindow, Button> _buttons = new();
     private HBoxContainer _row = null!;
@@ -69,7 +69,7 @@ public partial class WindowBar : PanelContainer
             TooltipText = tooltip,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        button.AddThemeConstantOverride("icon_max_width", 17);
+        button.AddThemeConstantOverride("icon_max_width", 20);
         button.AddThemeColorOverride("icon_normal_color", UiStyle.Text);
         button.AddThemeColorOverride("icon_hover_color", Colors.White);
         button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);

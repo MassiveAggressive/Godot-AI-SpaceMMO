@@ -141,6 +141,8 @@ public class ProtocolTests
     {
         var action = new HangarActionPacket(HangarActionType.BuyAmmo, (int)AmmoType.Plasma, 500);
         Assert.Equal(action, HangarActionPacket.Read(RoundTrip(action, PacketType.HangarAction)));
+        var switchConfig = new HangarActionPacket(HangarActionType.SwitchConfig, 2);
+        Assert.Equal(switchConfig, HangarActionPacket.Read(RoundTrip(switchConfig, PacketType.HangarAction)));
 
         var state = HangarState.CreateStarter(123_456_789_012L);
         HangarRules.BuyShip(state, ShipType.Lancer);
@@ -148,9 +150,13 @@ public class ProtocolTests
         state.Items[2].EquippedOn = null;
         state.Ammo[AmmoType.Dense] = 777;
         state.SelectedAmmo = AmmoType.Dense;
+        state.ActiveConfig = 2;
+        state.Items[0].Configs = 3;
         var sent = new HangarPacket(HangarError.NoFreeSlot, state);
         var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
+        Assert.Equal(2, read.State.ActiveConfig);
+        Assert.Equal(3, read.State.Items[0].Configs);
         Assert.Equal(Bytes(sent), Bytes(read));
         Assert.Equal(state.NextItemId, read.State.NextItemId);
 

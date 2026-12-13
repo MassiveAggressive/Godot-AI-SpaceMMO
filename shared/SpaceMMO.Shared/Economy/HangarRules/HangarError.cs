@@ -22,4 +22,6 @@ public enum HangarError : byte
     NotAllowed = 14,
     /// <summary>Not while the ship is destroyed.</summary>
     ShipDestroyed = 15,
+    /// <summary>The configuration was changed a moment ago.</summary>
+    TooSoon = 16,
 }

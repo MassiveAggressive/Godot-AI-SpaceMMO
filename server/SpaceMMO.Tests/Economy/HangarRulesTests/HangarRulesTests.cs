@@ -38,21 +38,21 @@ public class HangarRulesTests
         var state = HangarState.CreateStarter(credits: 100_000);
         HangarRules.BuyItem(state, ItemType.Laser2);
         var laser = state.Items[^1];
-        Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, laser.Id).Error); // 2 of 2 laser slots used
+        Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, laser.Id, 1).Error); // 2 of 2 laser slots used
 
         HangarRules.BuyItem(state, ItemType.Engine1);
         var engine = state.Items[^1];
-        var equipped = HangarRules.Equip(state, engine.Id); // 1 of 2 generator slots used
+        var equipped = HangarRules.Equip(state, engine.Id, 1); // 1 of 2 generator slots used
         Assert.True(equipped.LoadoutChanged);
         Assert.Equal(32f, LoadoutMath.Compute(state).Speed);
 
         var oldLaser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
-        Assert.True(HangarRules.Unequip(state, oldLaser.Id).Ok);
-        Assert.True(HangarRules.Equip(state, laser.Id).Ok);
+        Assert.True(HangarRules.Unequip(state, oldLaser.Id, 1).Ok);
+        Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
         Assert.Equal(45 + 60, LoadoutMath.Compute(state).LaserDamageMin);
-        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id).Error);
-        Assert.Equal(HangarError.NotEquipped, HangarRules.Unequip(state, oldLaser.Id).Error);
-        Assert.Equal(HangarError.NotOwned, HangarRules.Equip(state, 999).Error);
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 1).Error);
+        Assert.Equal(HangarError.NotEquipped, HangarRules.Unequip(state, oldLaser.Id, 1).Error);
+        Assert.Equal(HangarError.NotOwned, HangarRules.Equip(state, 999, 1).Error);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public class HangarRulesTests
 
         // Moving a laser from the starter to the active Lancer.
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
-        Assert.True(HangarRules.Equip(state, laser.Id).Ok);
+        Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
         Assert.Equal(ShipType.Lancer, laser.EquippedOn);
         Assert.Single(state.ItemsOn(ShipType.Starter), i => i.Type == ItemType.Laser1);
     }
@@ -114,5 +114,43 @@ public class HangarRulesTests
         Assert.Equal(AmmoType.Standard, state.SelectedAmmo);
         Assert.Equal(1f, HangarRules.ConsumeAmmo(state, lasers));
         Assert.Equal(int.MaxValue, state.AmmoCount(AmmoType.Standard));
+    }
+
+    [Fact]
+    public void Each_configuration_has_its_own_items_and_slots()
+    {
+        var state = HangarState.CreateStarter(credits: 100_000);
+        var laser = state.Items[0];
+        var shield = state.ItemsOn(ShipType.Starter).Single(i => i.Type == ItemType.Shield1);
+        Assert.Empty(state.ItemsIn(ShipType.Starter, 2)); // a new pilot's kit is in configuration 1
+
+        // The same laser in both configurations.
+        var both = HangarRules.Equip(state, laser.Id, 2);
+        Assert.True(both.Ok);
+        Assert.False(both.LoadoutChanged); // configuration 1 is in use
+        Assert.Equal(3, laser.Configs);
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 2).Error);
+
+        // An engine only in configuration 2: no shield there, more speed.
+        HangarRules.BuyItem(state, ItemType.Engine1);
+        var engine = state.Items[^1];
+        Assert.True(HangarRules.Equip(state, engine.Id, 2).Ok);
+        var first = LoadoutMath.Compute(state);
+        Assert.True(HangarRules.SwitchConfig(state, 2).LoadoutChanged);
+        var second = LoadoutMath.Compute(state);
+        Assert.True(second.Speed > first.Speed);
+        Assert.True(second.MaxShield < first.MaxShield);
+        Assert.Equal(1, LoadoutMath.LaserCount(state));
+
+        // Out of configuration 2 the laser stays in 1; out of both it goes to storage.
+        Assert.True(HangarRules.Unequip(state, laser.Id, 2).Ok);
+        Assert.Equal(ShipType.Starter, laser.EquippedOn);
+        Assert.Equal(1, laser.Configs);
+        Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok);
+        Assert.Null(laser.EquippedOn);
+        Assert.Equal(HangarError.NotEquipped, HangarRules.Unequip(state, shield.Id, 2).Error);
+
+        Assert.Equal(HangarError.InvalidCount, HangarRules.SwitchConfig(state, 3).Error);
+        Assert.Equal(HangarError.InvalidCount, HangarRules.Equip(state, laser.Id, 0).Error);
     }
 }

@@ -659,7 +659,8 @@ public sealed class ZoneServer
     // ---- Hangar ----
 
     /// <summary>
-    /// A shop, hangar or ammunition command. Everything but choosing ammunition needs the ship at the station.
+    /// A shop, hangar or ammunition command. Everything but choosing ammunition and changing the configuration needs
+    /// the ship at the station; the configuration changes at most every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
     private void HandleHangarAction(Session session, HangarActionPacket action)
@@ -678,6 +679,8 @@ public sealed class ZoneServer
             result = DevGrant(session, action.Arg);
         else if (ship.IsDead)
             result = HangarError.ShipDestroyed;
+        else if (action.Action == HangarActionType.SwitchConfig)
+            result = SwitchConfig(session, action.Arg, now);
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
         else
@@ -686,8 +689,8 @@ public sealed class ZoneServer
                 HangarActionType.BuyShip => HangarRules.BuyShip(hangar, (ShipType)action.Arg),
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
                 HangarActionType.BuyItem => HangarRules.BuyItem(hangar, (ItemType)action.Arg),
-                HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg),
-                HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg),
+                HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Count),
+                HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count),
                 HangarActionType.Upgrade => HangarRules.Upgrade(hangar, action.Arg),
                 HangarActionType.BuyAmmo => HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count),
                 _ => HangarError.UnknownItem,
@@ -700,9 +703,19 @@ public sealed class ZoneServer
                 session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.Purchase, -result.CreditsSpent,
                     result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
-            if (action.Action != HangarActionType.SelectAmmo) Save(session, now); // purchases are kept at once
+            if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig))
+                Save(session, now); // purchases are kept at once
         }
         Send(session, new HangarPacket(result.Error, hangar));
+    }
+
+    private static HangarResult SwitchConfig(Session session, int config, long now)
+    {
+        if (config == session.Hangar.ActiveConfig) return HangarError.None;
+        if (now - session.LastConfigSwitchMs < HangarRules.ConfigSwitchCooldownMs) return HangarError.TooSoon;
+        var result = HangarRules.SwitchConfig(session.Hangar, config);
+        if (result.Ok) session.LastConfigSwitchMs = now;
+        return result;
     }
 
     private HangarResult DevGrant(Session session, int credits)
