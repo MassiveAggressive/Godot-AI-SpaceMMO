@@ -5,7 +5,8 @@ using SpaceMMO.Client.Settings;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Display settings: full screen or window, and the window size (the game's resolution). F11 switches full screen
+/// Display settings: full screen or window, the window size (the game's resolution), edge smoothing (MSAA) and the
+/// 3D render scale (supersampling). F11 switches full screen
 /// anywhere in the game; the settings button and F10 open this window.
 /// </summary>
 [GlobalClass]
@@ -14,6 +15,8 @@ public partial class SettingsWindow : PanelContainer
     [Export] public Button CloseButton { get; set; } = null!;
     [Export] public OptionButton ModePicker { get; set; } = null!;
     [Export] public OptionButton SizePicker { get; set; } = null!;
+    [Export] public OptionButton MsaaPicker { get; set; } = null!;
+    [Export] public OptionButton ScalePicker { get; set; } = null!;
     [Export] public Label NoteLabel { get; set; } = null!;
 
     private const int WindowedItem = 0;
@@ -33,6 +36,14 @@ public partial class SettingsWindow : PanelContainer
         {
             if (index >= 0 && index < _sizes.Count) GameWindow.SetWindowSize(_sizes[(int)index]);
         };
+        MsaaPicker.AddItem("Kapalı", (int)Viewport.Msaa.Disabled);
+        MsaaPicker.AddItem("2x", (int)Viewport.Msaa.Msaa2X);
+        MsaaPicker.AddItem("4x (önerilen)", (int)Viewport.Msaa.Msaa4X);
+        MsaaPicker.AddItem("8x", (int)Viewport.Msaa.Msaa8X);
+        MsaaPicker.ItemSelected += index => GameWindow.Msaa = (Viewport.Msaa)MsaaPicker.GetItemId((int)index);
+        foreach (var percent in GameWindow.RenderScaleChoices)
+            ScalePicker.AddItem(percent == 100 ? "%100 (pencere)" : $"%{percent} (daha net, daha ağır)", percent);
+        ScalePicker.ItemSelected += index => GameWindow.RenderScalePercent = ScalePicker.GetItemId((int)index);
         Visible = false;
     }
 
@@ -61,6 +72,8 @@ public partial class SettingsWindow : PanelContainer
         _shownFullscreen = GameWindow.IsFullscreen;
         _shownSize = GameWindow.Size;
         ModePicker.Selected = _shownFullscreen ? FullscreenItem : WindowedItem;
+        MsaaPicker.Selected = MsaaPicker.GetItemIndex((int)GameWindow.Msaa);
+        ScalePicker.Selected = ScalePicker.GetItemIndex(GameWindow.RenderScalePercent);
 
         _sizes = GameWindow.SizeChoices();
         SizePicker.Clear();

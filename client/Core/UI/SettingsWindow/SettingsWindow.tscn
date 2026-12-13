@@ -18,14 +18,14 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
-[node name="SettingsWindow" type="PanelContainer" node_paths=PackedStringArray("CloseButton", "ModePicker", "SizePicker", "NoteLabel")]
+[node name="SettingsWindow" type="PanelContainer" node_paths=PackedStringArray("CloseButton", "ModePicker", "SizePicker", "MsaaPicker", "ScalePicker", "NoteLabel")]
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -230.0
-offset_top = -120.0
+offset_top = -160.0
 offset_right = 230.0
 offset_bottom = 100.0
 grow_horizontal = 2
@@ -35,6 +35,8 @@ script = ExtResource("1_settings")
 CloseButton = NodePath("Box/Header/Close")
 ModePicker = NodePath("Box/Grid/Mode")
 SizePicker = NodePath("Box/Grid/Size")
+MsaaPicker = NodePath("Box/Grid/Msaa")
+ScalePicker = NodePath("Box/Grid/Scale")
 NoteLabel = NodePath("Box/Note")
 metadata/_custom_type_script = "uid://1vatbnoomurp"
 
@@ -85,6 +87,28 @@ layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 tooltip_text = "Pencerenin boyutu. Tam ekranda ekranın kendi çözünürlüğü kullanılır."
+
+[node name="MsaaLabel" type="Label" parent="Box/Grid"]
+layout_mode = 2
+text = "Kenar yumuşatma"
+
+[node name="Msaa" type="OptionButton" parent="Box/Grid"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+tooltip_text = "Gemi kenarlarındaki tırtıkları yumuşatır (MSAA). Yüksek değer daha net ama daha ağır."
+
+[node name="ScaleLabel" type="Label" parent="Box/Grid"]
+layout_mode = 2
+text = "3D çözünürlük"
+
+[node name="Scale" type="OptionButton" parent="Box/Grid"]
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+size_flags_horizontal = 3
+focus_mode = 0
+tooltip_text = "Uzay görüntüsünü pencereden büyük çizip küçültür: ince detaylar ve kenarlar daha net olur, ekran kartını daha çok yorar."
 
 [node name="Note" type="Label" parent="Box"]
 custom_minimum_size = Vector2(420, 0)

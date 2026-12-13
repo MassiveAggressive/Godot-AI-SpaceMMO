@@ -249,3 +249,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Can çubukları önceden 60°'lik kameraya göre sabit eğikti; artık her karede kameraya dönüyor. Çubuklar ve isim ekranda her zoom'da aynı boyutta (yakınlaşınca isim devleşiyor, çubuklar ekrandan çıkıyordu) ve geminin ekrandaki gövdesinin hemen üstünde/altında duruyor.
 - Boşta yalpalama: duran gemi hafifçe iniş çıkış yapıyor (±0,15 m), yalpalıyor (±2,5°) ve başını sallıyor (±1,7°). Her gemi kendi ritminde; uçarken yaklaşık yarım saniyede sönüyor, durunca geri geliyor. Yalnızca görsel.
 - Ekran görüntüleriyle kontrol edildi: uzak, orta, yakın zoom, showroom modeli ve otomatik pilotla savaş.
+
+## Görüntü netliği (`kamera-ve-yalpalama` dalında)
+- Sebepler: Projede hiç kenar yumuşatma yoktu (tırtıklı kenarlar). Dokular yalnızca 2x anizotropik filtreyle çiziliyordu; kamera yandan baktığı için dokular eğik duruyor ve bulanıklaşıyordu. Dokular düşük kaliteli sıkıştırmayla (BC1) içe alınıyordu.
+- Düzeltme: MSAA 4x, 16x anizotropik filtre, dokular yüksek kaliteli sıkıştırmayla (BC7; Cyborg ve yeni gelecek dokular için varsayılan, yerel showroom dokuları da).
+- Ayarlar penceresine "Kenar yumuşatma" (Kapalı/2x/4x/8x) ve "3D çözünürlük" (%100/150/200; %100'ün üstü süper örnekleme: ince detay daha net, ekran kartı daha çok çalışır) eklendi. Seçimler kaydedilir.
+- Düzeltilen hata: Godot kendi komut satırı seçeneklerini `OS.GetCmdlineArgs`'tan çıkardığı için `--resolution` ile açılan test pencereleri tanınmıyordu (kayıtlı pencere boyutunu uyguluyorlardı). Artık açılıştaki boyuttan ve Movie Maker modundan anlaşılıyor.
+- 1920x1080 birebir karelerle karşılaştırıldı: kenarlar belirgin şekilde yumuşadı; %150'de ince çizgiler ve doku detayı biraz daha net.

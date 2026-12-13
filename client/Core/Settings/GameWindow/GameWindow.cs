@@ -23,9 +23,6 @@ public static class GameWindow
         new(3840, 2160),
     };
 
-    private static readonly string[] WindowFlags =
-        { "--resolution", "--fullscreen", "-f", "--windowed", "-w", "--maximized", "-m", "--write-movie", "--headless" };
-
     /// <summary>False when the command line, the editor or a test sets the window (see the class summary).</summary>
     public static bool UsesSavedSettings { get; } = ComputeUsesSavedSettings();
 
@@ -59,6 +56,41 @@ public static class GameWindow
         var usable = UsableScreenSize();
         var fitting = StandardSizes.Where(s => s.X <= usable.X && s.Y <= usable.Y).ToList();
         return fitting.Count > 0 ? fitting[^1] : DefaultSize;
+    }
+
+    /// <summary>Anti-aliasing of the 3D view (MSAA), as <see cref="Viewport.Msaa"/>.</summary>
+    public static Viewport.Msaa Msaa
+    {
+        get => ((SceneTree)Engine.GetMainLoop()).Root.Msaa3D;
+        set
+        {
+            ((SceneTree)Engine.GetMainLoop()).Root.Msaa3D = value;
+            ClientSettings.Msaa = (int)value; // a quality choice, not a window one: saved even for test windows
+        }
+    }
+
+    /// <summary>The render scale choices, in percent: above 100 the 3D view is drawn larger and scaled down
+    /// (supersampling: finer detail and smoother edges, at a cost).</summary>
+    public static readonly int[] RenderScaleChoices = { 100, 150, 200 };
+
+    /// <summary>3D render scale in percent of the window's resolution.</summary>
+    public static int RenderScalePercent
+    {
+        get => Mathf.RoundToInt(((SceneTree)Engine.GetMainLoop()).Root.Scaling3DScale * 100f);
+        set
+        {
+            ((SceneTree)Engine.GetMainLoop()).Root.Scaling3DScale = value / 100f;
+            ClientSettings.RenderScalePercent = value;
+        }
+    }
+
+    /// <summary>Applies the saved anti-aliasing and render scale choices (the project's defaults otherwise).</summary>
+    public static void ApplySavedQuality()
+    {
+        var root = ((SceneTree)Engine.GetMainLoop()).Root;
+        if (ClientSettings.Msaa is { } msaa && msaa is >= 0 and <= 3) root.Msaa3D = (Viewport.Msaa)msaa;
+        if (ClientSettings.RenderScalePercent is { } percent && RenderScaleChoices.Contains(percent))
+            root.Scaling3DScale = percent / 100f;
     }
 
     public static void ToggleFullscreen() => SetFullscreen(!IsFullscreen);
@@ -116,11 +148,18 @@ public static class GameWindow
             - new Vector2I(Mathf.Max(frame.X, 0), Mathf.Max(frame.Y, 0));
     }
 
+    /// <summary>
+    /// Godot takes its own options (<c>--resolution</c>, <c>--fullscreen</c>, ...) out of
+    /// <see cref="OS.GetCmdlineArgs"/>, so a window set on the command line is recognised by its start: not the
+    /// project's size, or not windowed. Read before <see cref="ApplySaved"/> changes anything.
+    /// </summary>
     private static bool ComputeUsesSavedSettings()
     {
-        if (DisplayServer.GetName() == "headless" || Engine.IsEmbeddedInEditor()) return false;
-        var args = OS.GetCmdlineArgs();
-        if (args.Any(a => WindowFlags.Any(f => a == f || a.StartsWith(f + "=")))) return false;
-        return !OS.GetCmdlineUserArgs().Contains("--default-window");
+        if (DisplayServer.GetName() == "headless" || Engine.IsEmbeddedInEditor() || OS.HasFeature("movie")) return false;
+        if (OS.GetCmdlineUserArgs().Contains("--default-window")) return false;
+        var projectSize = new Vector2I(
+            ProjectSettings.GetSetting("display/window/size/viewport_width").AsInt32(),
+            ProjectSettings.GetSetting("display/window/size/viewport_height").AsInt32());
+        return DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Windowed && DisplayServer.WindowGetSize() == projectSize;
     }
 }

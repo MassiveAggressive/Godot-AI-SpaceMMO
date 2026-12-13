@@ -29,6 +29,29 @@ public static class ClientSettings
         }
     }
 
+    /// <summary>
+    /// Anti-aliasing of the 3D view (MSAA): 0 off, 1 2x, 2 4x, 3 8x (<see cref="Viewport.Msaa"/>). Null: the
+    /// project's default (4x).
+    /// </summary>
+    public static int? Msaa
+    {
+        get => File.HasSectionKey("display", "msaa") ? File.GetValue("display", "msaa").AsInt32() : null;
+        set
+        {
+            if (value is { } msaa) Set("display", "msaa", msaa);
+        }
+    }
+
+    /// <summary>3D render scale in percent (100 = window resolution; above it supersamples). Null: 100.</summary>
+    public static int? RenderScalePercent
+    {
+        get => File.HasSectionKey("display", "render_scale") ? File.GetValue("display", "render_scale").AsInt32() : null;
+        set
+        {
+            if (value is { } percent) Set("display", "render_scale", percent);
+        }
+    }
+
     public static bool MinimapShown
     {
         get => Get("hud", "minimap", true);
