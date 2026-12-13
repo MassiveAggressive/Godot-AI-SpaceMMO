@@ -15,8 +15,9 @@ namespace SpaceMMO.Client.Space;
 /// swings after the ship on a critically damped spring (<see cref="FollowFrequency"/>), easing in and out, all
 /// drones together so the shape holds. The further the formation is turned from its places, the closer its groups
 /// draw to the ship (<see cref="TurnedAroundPull"/> at 180°, linearly), each group keeping its own shape, so the
-/// drones swing round in a tighter circle and spread out again as they settle. Each drone always points exactly where
-/// the ship points, even while the formation is still swinging round. Distances are in metres for a ship of
+/// drones swing round in a tighter circle and spread out again as they settle. Each drone turns its nose to where the ship
+/// points on a quick spring of its own (<see cref="NoseFrequency"/>), so it keeps the ship's heading closely but
+/// eases into each turn instead of snapping. Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan, heavy ones amber and larger.
 /// </summary>
@@ -27,6 +28,11 @@ public partial class DroneFormation : Node3D
     private const float BobHeight = 0.25f;
     /// <summary>Stiffness (rad/s) of the spring that swings the formation after the ship; it settles in about 4 / this s.</summary>
     private const float FollowFrequency = 8f;
+    /// <summary>
+    /// Stiffness (rad/s) of the spring that turns each drone's nose to the ship's heading: well ahead of the
+    /// formation's swing, so the noses stay close to the ship's heading, but soft enough not to snap.
+    /// </summary>
+    private const float NoseFrequency = 16f;
     /// <summary>
     /// How far out the groups sit (share of their distance) while the formation lags the ship by 180°; at smaller
     /// angles it scales linearly up to 1 when the formation is in place.
@@ -58,6 +64,8 @@ public partial class DroneFormation : Node3D
     private float _phase;
     private float _yaw;          // the formation's
     private float _yawSpeed;     // rad/s
+    private float _noseYaw;      // where the drones point
+    private float _noseYawSpeed;
     private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
@@ -84,16 +92,17 @@ public partial class DroneFormation : Node3D
     public void Place(float yaw, float radius, double timeSeconds)
     {
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
-        if (_lastTime < 0) _yaw = yaw; // first frame: start in place
+        if (_lastTime < 0) _yaw = _noseYaw = yaw; // first frame: start in place
         _lastTime = timeSeconds;
         Spring(ref _yaw, ref _yawSpeed, yaw, FollowFrequency, dt);
+        Spring(ref _noseYaw, ref _noseYawSpeed, yaw, NoseFrequency, dt);
         Rotation = new Vector3(0f, _yaw, 0f);
 
         var count = _drones.Count;
         if (count == 0) return;
         var slots = Slots(count);
-        // The formation is turned by _yaw; this turns each drone the rest of the way to the ship's own heading.
-        var heading = Mathf.AngleDifference(_yaw, yaw);
+        // The formation is turned by _yaw; this turns each drone the rest of the way to where its nose points.
+        var heading = Mathf.AngleDifference(_yaw, _noseYaw);
         var size = radius / ReferenceRadius;
         // The further the formation still has to turn, the closer the groups draw in.
         var behind = Mathf.Abs(Mathf.AngleDifference(_yaw, yaw)) / Mathf.Pi;
