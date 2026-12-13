@@ -7,4 +7,6 @@ public enum CellZone
     Lasers,
     Generators,
     Drone,
+    RocketLauncher,
+    MultiLauncher,
 }

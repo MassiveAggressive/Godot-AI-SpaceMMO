@@ -50,6 +50,8 @@ public partial class NetworkClient : Node
     public event Action<EntityMovePacket>? EntityMoved;
     public event Action<int>? EntityDespawned;
     public event Action<ShotPacket>? ShotFired;
+    public event Action<RocketPacket>? RocketsFired;
+    public event Action<RocketHitPacket>? RocketHit;
     public event Action<HealthPacket>? HealthChanged;
     public event Action<DeathPacket>? EntityDied;
     public event Action<RewardPacket>? Rewarded;
@@ -331,6 +333,12 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.Shot:
                 ShotFired?.Invoke(ShotPacket.Read(reader));
+                break;
+            case PacketType.Rocket:
+                RocketsFired?.Invoke(RocketPacket.Read(reader));
+                break;
+            case PacketType.RocketHit:
+                RocketHit?.Invoke(RocketHitPacket.Read(reader));
                 break;
             case PacketType.Health:
                 HealthChanged?.Invoke(HealthPacket.Read(reader));

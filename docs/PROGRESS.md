@@ -340,3 +340,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Dronlar gemiyle birlikte gider (geride kalmaz). Gemi dönünce dizilim şeklini koruyarak yay fiziğiyle yumuşakça yeni yerine döner; dronların burunları da yumuşakça geminin yönüne döner.
 - Dönüşte dronlar yerlerinden ne kadar büyük açıyla uzaktaysa gemiye o kadar yaklaşır (180°'de yarı uzaklık), yerlerine oturdukça açılır.
 - Protokol 12.
+
+### Roketatarlar ve yeni mağaza (dal `faz-roketler`, `dron-dizilim` üzerinde)
+- İki yeni silah: roketatar (RA-1, RA-2; saldırırken sürekli tek roket) ve çoklu roketatar (ÇR-1, ÇR-2; roketleri tek tek doldurup 4/6'lı salvo atar). Oyuncu gemilerinde birer yuva.
+- Roketler (R-1, R-2, R-3) cephanede; hızlı erişim çubuğunda "Roketler" kategorisinden seçilir. Roketler hedefe güdümlü uçar, sunucu isabeti ve hasarı hesaplar.
+- Hangarda Roketatar ve Çoklu Roketatar bölümleri; motorlar artık "Hız Jeneratörü".
+- Mağaza yeniden tasarlandı: Gemiler, Dronlar, Silahlar ▾, Jeneratörler ▾, Cephane ▾ menüleri; altta eşya kartları, üstte bilgi paneli, miktar kutusu ve Satın Al.
+- Protokol 13.

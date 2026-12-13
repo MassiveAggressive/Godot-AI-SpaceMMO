@@ -200,7 +200,7 @@ public partial class QuickBar : VBoxContainer
             return;
         }
         var ammo = AmmoCatalog.Get(type);
-        var loaded = state.SelectedAmmo == type;
+        var loaded = (ammo.IsRocket ? state.SelectedRocket : state.SelectedAmmo) == type;
         slot.SetState(ammo.IsUnlimited ? "∞" : Short(state.AmmoCount(type)), loaded, loaded && _combat.Attacking);
     }
 
@@ -210,7 +210,17 @@ public partial class QuickBar : VBoxContainer
         var ammo = AmmoCatalog.Get(type);
         if (!ammo.IsUnlimited && state.AmmoCount(type) == 0)
         {
-            _notify($"{ammo.Name} cephanen yok. Üs istasyonundan alabilirsin.");
+            _notify(ammo.IsRocket
+                ? $"{ammo.Name} kalmadı. Mağazanın Cephane bölümünden alabilirsin."
+                : $"{ammo.Name} cephanen yok. Mağazanın Cephane bölümünden alabilirsin.");
+            return;
+        }
+        if (ammo.IsRocket)
+        {
+            // Rockets: the launchers fire them while attacking; choosing them opens fire on a locked target.
+            _hangar.SelectAmmo(type);
+            if (_combat.Target is not null && !_combat.Attacking) _combat.SetAttack(true);
+            _untilRefresh = 0;
             return;
         }
         if (_combat.Attacking && state.SelectedAmmo == type)

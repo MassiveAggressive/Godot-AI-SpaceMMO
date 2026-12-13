@@ -49,10 +49,14 @@ public partial class PlayerHangar : Node
     public void Send(HangarActionType action, int arg, int count = 0, int target = 0) =>
         NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target));
 
+    /// <summary>Chooses the laser ammunition, or the rockets the launchers fire.</summary>
     public void SelectAmmo(AmmoType type)
     {
-        if (State is null || State.SelectedAmmo == type) return;
-        State.SelectedAmmo = type;
+        if (State is null) return;
+        var rocket = AmmoCatalog.IsRocket(type);
+        if ((rocket ? State.SelectedRocket : State.SelectedAmmo) == type) return;
+        if (rocket) State.SelectedRocket = type;
+        else State.SelectedAmmo = type;
         Send(HangarActionType.SelectAmmo, (int)type);
         Changed?.Invoke();
     }
