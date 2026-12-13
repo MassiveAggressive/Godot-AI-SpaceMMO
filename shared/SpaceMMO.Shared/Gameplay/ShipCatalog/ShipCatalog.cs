@@ -11,17 +11,17 @@ public static class ShipCatalog
     private static readonly ShipStats Starter = new(
         Name: "Çaylak", MaxHull: 4000, MaxShield: 0, Speed: 30f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 2, GeneratorSlots: 2, Price: 0);
+        LaserSlots: 2, GeneratorSlots: 2, Price: 0, RocketLauncherSlots: 1, MultiLauncherSlots: 1);
 
     private static readonly ShipStats Lancer = new(
         Name: "Mızrak", MaxHull: 8000, MaxShield: 0, Speed: 32f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 4, GeneratorSlots: 3, Price: 10_000);
+        LaserSlots: 4, GeneratorSlots: 3, Price: 10_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1);
 
     private static readonly ShipStats Bastion = new(
         Name: "Kale", MaxHull: 16_000, MaxShield: 0, Speed: 28f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 6, GeneratorSlots: 5, Price: 50_000);
+        LaserSlots: 6, GeneratorSlots: 5, Price: 50_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1);
 
     private static readonly ShipStats Drifter = new(
         Name: "Drifter", MaxHull: 600, MaxShield: 300, Speed: 22f,

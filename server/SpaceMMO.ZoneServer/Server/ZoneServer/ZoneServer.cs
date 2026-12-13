@@ -685,11 +685,11 @@ public sealed class ZoneServer
         else if (action.Action == HangarActionType.BuyShip)
             result = HangarRules.BuyShip(hangar, (ShipType)action.Arg);
         else if (action.Action == HangarActionType.BuyItem)
-            result = HangarRules.BuyItem(hangar, (ItemType)action.Arg);
+            result = HangarRules.BuyItem(hangar, (ItemType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.BuyAmmo)
             result = HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.BuyDrone)
-            result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg);
+            result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.SellDrone)
             result = HangarRules.SellDrone(hangar, action.Arg);
         else if (action.Action == HangarActionType.SaveLayout)
@@ -804,12 +804,12 @@ public sealed class ZoneServer
         Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits));
     }
 
-    internal void OnAmmoChanged(ShipEntity ship)
+    internal void OnAmmoChanged(ShipEntity ship, AmmoType type)
     {
         if (SessionOf(ship) is not { } owner) return;
         owner.HangarDirty = true;
         var hangar = owner.Hangar;
-        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo)));
+        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, type, hangar.AmmoCount(type)));
     }
 
     // ---- Sending ----

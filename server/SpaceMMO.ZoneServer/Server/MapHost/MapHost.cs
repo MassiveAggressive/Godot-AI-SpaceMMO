@@ -1,3 +1,4 @@
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 
@@ -43,6 +44,12 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     void IMapEvents.ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit) =>
         _server.SendToObservers(attacker, new ShotPacket(attacker.Id, target.Id, damage, hit));
 
+    void IMapEvents.RocketsFired(ShipEntity attacker, ShipEntity target, int count) =>
+        _server.SendToObservers(attacker, new RocketPacket(attacker.Id, target.Id, count));
+
+    void IMapEvents.RocketHit(int attackerId, ShipEntity target, int damage) =>
+        _server.SendToObservers(target, new RocketHitPacket(attackerId, target.Id, damage));
+
     void IMapEvents.HealthChanged(ShipEntity ship) =>
         _server.SendToObservers(ship, new HealthPacket(ship.Id, ship.Hull, ship.Shield));
 
@@ -72,7 +79,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
         _server.SendToObservers(ship, new ShipChangedPacket(ship.Id, ship.Type, ship.Stats.MaxHull,
             ship.Stats.MaxShield, ship.Hull, ship.Shield, ship.Drones));
 
-    void IMapEvents.AmmoChanged(ShipEntity ship) => _server.OnAmmoChanged(ship);
+    void IMapEvents.AmmoChanged(ShipEntity ship, AmmoType type) => _server.OnAmmoChanged(ship, type);
 
     void IMapEvents.RespawnDue(ShipEntity ship) => _server.OnRespawnDue(this, ship);
 

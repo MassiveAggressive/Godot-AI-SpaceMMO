@@ -1,3 +1,5 @@
+using SpaceMMO.Shared.Economy;
+
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
@@ -13,6 +15,12 @@ public interface IMapEvents
     void ShipMoved(ShipEntity ship);
 
     void ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit);
+
+    /// <summary><paramref name="count"/> guided rockets left <paramref name="attacker"/> for <paramref name="target"/>.</summary>
+    void RocketsFired(ShipEntity attacker, ShipEntity target, int count);
+
+    /// <summary>A rocket reached <paramref name="target"/> (its attacker may have left the map since).</summary>
+    void RocketHit(int attackerId, ShipEntity target, int damage);
 
     /// <summary>Hull or shield changed; at most once per ship per tick.</summary>
     void HealthChanged(ShipEntity ship);
@@ -31,8 +39,11 @@ public interface IMapEvents
     /// <summary>A player's ship type or maximums changed (other ship, other equipment).</summary>
     void ShipChanged(ShipEntity ship);
 
-    /// <summary>Shots used some of a player's ammunition, or it ran out and the selection fell back to standard.</summary>
-    void AmmoChanged(ShipEntity ship);
+    /// <summary>
+    /// Shots used some of a player's ammunition of <paramref name="type"/> (laser ammunition or rockets), or the
+    /// laser ammunition ran out and the selection fell back to standard.
+    /// </summary>
+    void AmmoChanged(ShipEntity ship, AmmoType type);
 
     /// <summary>
     /// A destroyed player's wait is over on a map without a station. The map does not bring it back: the listener

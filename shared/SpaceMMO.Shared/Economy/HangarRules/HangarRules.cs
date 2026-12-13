@@ -27,15 +27,11 @@ public static class HangarRules
     public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
 
     /// <summary>Slots of the item's kind on <paramref name="ship"/>.</summary>
-    public static int SlotsFor(ShipType ship, ItemStats item)
-    {
-        var stats = ShipCatalog.Get(ship);
-        return item.UsesLaserSlot ? stats.LaserSlots : stats.GeneratorSlots;
-    }
+    public static int SlotsFor(ShipType ship, ItemStats item) => ShipCatalog.Get(ship).SlotsOf(item.Slot);
 
     /// <summary>Items in slots of the same kind as <paramref name="item"/> in configuration <paramref name="config"/> of <paramref name="ship"/>.</summary>
     public static int UsedSlots(HangarState state, ShipType ship, int config, ItemStats item) =>
-        state.ItemsIn(ship, config).Count(other => ItemCatalog.Get(other.Type).UsesLaserSlot == item.UsesLaserSlot);
+        state.ItemsIn(ship, config).Count(other => ItemCatalog.Get(other.Type).Slot == item.Slot);
 
     public static HangarResult BuyShip(HangarState state, ShipType ship)
     {
@@ -57,16 +53,18 @@ public static class HangarRules
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
 
-    /// <summary>Buys an item into storage.</summary>
-    public static HangarResult BuyItem(HangarState state, ItemType type)
+    /// <summary>Buys <paramref name="count"/> of an item into storage (0 counts as one).</summary>
+    public static HangarResult BuyItem(HangarState state, ItemType type, int count = 1)
     {
         if (!ItemCatalog.IsKnown(type)) return HangarError.UnknownItem;
-        if (state.Items.Count >= MaxItems) return HangarError.InventoryFull;
-        var price = ItemCatalog.Get(type).Price;
+        if (count == 0) count = 1;
+        if (count < 1 || count > MaxItems) return HangarError.InvalidCount;
+        if (state.Items.Count + count > MaxItems) return HangarError.InventoryFull;
+        var price = ItemCatalog.Get(type).Price * count;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
-        state.AddItem(type);
-        return new HangarResult(HangarError.None, price, $"item:{type}");
+        for (var i = 0; i < count; i++) state.AddItem(type);
+        return new HangarResult(HangarError.None, price, count == 1 ? $"item:{type}" : $"item:{type}:{count}");
     }
 
     /// <summary>
@@ -178,16 +176,19 @@ public static class HangarRules
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
 
-    /// <summary>Buys a drone; it joins the active ship's formation at once.</summary>
-    public static HangarResult BuyDrone(HangarState state, DroneType type)
+    /// <summary>Buys <paramref name="count"/> drones (0 counts as one); they join the active ship's formation at once.</summary>
+    public static HangarResult BuyDrone(HangarState state, DroneType type, int count = 1)
     {
         if (!DroneCatalog.IsKnown(type)) return HangarError.UnknownItem;
-        if (state.Drones.Count >= MaxDrones) return HangarError.TooManyDrones;
-        var price = DroneCatalog.Get(type).Price;
+        if (count == 0) count = 1;
+        if (count < 1 || count > MaxDrones) return HangarError.InvalidCount;
+        if (state.Drones.Count + count > MaxDrones) return HangarError.TooManyDrones;
+        var price = DroneCatalog.Get(type).Price * count;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
-        state.AddDrone(type);
-        return new HangarResult(HangarError.None, price, $"drone:{type}", LoadoutChanged: true);
+        for (var i = 0; i < count; i++) state.AddDrone(type);
+        return new HangarResult(HangarError.None, price, count == 1 ? $"drone:{type}" : $"drone:{type}:{count}",
+            LoadoutChanged: true);
     }
 
     /// <summary>Uses configuration <paramref name="config"/> from now on (how often is the server's check).</summary>
@@ -223,12 +224,28 @@ public static class HangarRules
         return new HangarResult(HangarError.None, price, $"ammo:{type}:{count}");
     }
 
-    /// <summary>Chooses the ammunition for the next shots. Allowed with none left; firing falls back to standard.</summary>
+    /// <summary>
+    /// Chooses the laser ammunition for the next shots, or the rockets for the launchers. Allowed with none left:
+    /// lasers then fall back to standard, launchers wait.
+    /// </summary>
     public static HangarResult SelectAmmo(HangarState state, AmmoType type)
     {
         if (!AmmoCatalog.IsKnown(type)) return HangarError.UnknownAmmo;
-        state.SelectedAmmo = type;
+        if (AmmoCatalog.IsRocket(type)) state.SelectedRocket = type;
+        else state.SelectedAmmo = type;
         return HangarError.None;
+    }
+
+    /// <summary>Takes up to <paramref name="wanted"/> of the selected rockets; returns how many there were.</summary>
+    public static int ConsumeRockets(HangarState state, int wanted)
+    {
+        var type = state.SelectedRocket;
+        if (!AmmoCatalog.IsRocket(type) || wanted <= 0) return 0;
+        var left = state.AmmoCount(type);
+        var taken = Math.Min(left, wanted);
+        if (taken == left) state.Ammo.Remove(type);
+        else state.Ammo[type] = left - taken;
+        return taken;
     }
 
     /// <summary>
@@ -238,6 +255,7 @@ public static class HangarRules
     public static float ConsumeAmmo(HangarState state, int rounds)
     {
         var type = state.SelectedAmmo;
+        if (AmmoCatalog.IsRocket(type)) type = state.SelectedAmmo = AmmoType.Standard; // only from a tampered save
         var stats = AmmoCatalog.Get(type);
         if (stats.IsUnlimited || rounds <= 0) return stats.DamageMultiplier;
 
@@ -266,7 +284,7 @@ public static class HangarRules
         HangarError.AlreadyEquipped => "Bu eşya zaten takılı.",
         HangarError.NotEquipped => "Bu eşya takılı değil.",
         HangarError.MaxLevel => "Bu eşya en yüksek seviyede.",
-        HangarError.InventoryFull => $"Envanter dolu (en fazla {MaxItems} eşya).",
+        HangarError.InventoryFull => $"Envanterde yer yok (en fazla {MaxItems} eşya).",
         HangarError.InvalidCount => "Geçersiz miktar.",
         HangarError.NotDocked => "Bunun için üs istasyonunda olmalısın.",
         HangarError.NotAllowed => "Bu sunucuda izin verilmiyor.",

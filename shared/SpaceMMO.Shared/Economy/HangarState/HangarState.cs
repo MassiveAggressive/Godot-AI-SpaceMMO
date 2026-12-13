@@ -24,9 +24,11 @@ public sealed class HangarState
     public List<ShipType> Ships { get; set; } = [];
     public List<OwnedItem> Items { get; set; } = [];
     public List<OwnedDrone> Drones { get; set; } = [];
-    /// <summary>Rounds of each paid ammunition type (standard ammunition is unlimited and not listed).</summary>
+    /// <summary>Rounds of each paid ammunition type and rockets (standard ammunition is unlimited and not listed).</summary>
     public Dictionary<AmmoType, int> Ammo { get; set; } = new();
     public AmmoType SelectedAmmo { get; set; } = AmmoType.Standard;
+    /// <summary>The rockets the launchers fire.</summary>
+    public AmmoType SelectedRocket { get; set; } = AmmoType.Rocket1;
     /// <summary>The next id for an item or a drone.</summary>
     public int NextItemId { get; set; } = 1;
     /// <summary>The configuration in use, 1 or 2.</summary>
@@ -79,6 +81,7 @@ public sealed class HangarState
     {
         foreach (var item in Items) item.MigrateLegacy();
         if (!IsValidConfig(ActiveConfig)) ActiveConfig = 1;
+        if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
     }
 
@@ -104,6 +107,7 @@ public sealed class HangarState
         writer.Put((byte)ActiveShip);
         writer.Put((byte)SelectedAmmo);
         writer.Put((byte)ActiveConfig);
+        writer.Put((byte)SelectedRocket);
         writer.Put((byte)Ships.Count);
         foreach (var ship in Ships) writer.Put((byte)ship);
         writer.Put((byte)Drones.Count);
@@ -150,6 +154,7 @@ public sealed class HangarState
             ActiveShip = (ShipType)reader.GetByte(),
             SelectedAmmo = (AmmoType)reader.GetByte(),
             ActiveConfig = reader.GetByte(),
+            SelectedRocket = (AmmoType)reader.GetByte(),
         };
         int ships = reader.GetByte();
         for (var i = 0; i < ships; i++) state.Ships.Add((ShipType)reader.GetByte());

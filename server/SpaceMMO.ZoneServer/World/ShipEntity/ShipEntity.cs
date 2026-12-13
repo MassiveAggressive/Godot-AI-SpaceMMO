@@ -53,6 +53,11 @@ public sealed class ShipEntity
     public int TargetId { get; internal set; }
     public bool Attacking { get; internal set; }
     internal long NextFireMs { get; set; }
+    /// <summary>When the rocket launcher may fire again.</summary>
+    internal long NextRocketMs { get; set; }
+    /// <summary>Rockets loaded in the multi rocket launcher, and when the next one is loaded.</summary>
+    internal int RocketsLoaded { get; set; }
+    internal long NextLoadMs { get; set; }
 
     internal long LastDamagedMs { get; set; } = long.MinValue / 2;
     internal long NextRegenMs { get; set; }

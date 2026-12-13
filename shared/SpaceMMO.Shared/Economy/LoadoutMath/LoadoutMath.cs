@@ -39,6 +39,10 @@ public static class LoadoutMath
     public static int LaserCount(HangarState state) =>
         state.ActiveItems.Count(item => ItemCatalog.Get(item.Type).UsesLaserSlot);
 
+    /// <summary>The rocket launchers and multi rocket launchers in use (active configuration of the active ship).</summary>
+    public static IEnumerable<OwnedItem> Launchers(HangarState state) =>
+        state.ItemsIn(state.ActiveShip, state.ActiveConfig).Where(item => ItemCatalog.Get(item.Type).IsLauncher);
+
     public static float LevelFactor(int level) => 1f + HangarRules.LevelBonus * level;
 
     private static int Scale(int value, float factor) => (int)MathF.Round(value * factor);

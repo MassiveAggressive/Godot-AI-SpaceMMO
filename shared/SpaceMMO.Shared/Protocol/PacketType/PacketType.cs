@@ -40,4 +40,6 @@ public enum PacketType : byte
     SocialState = 118,
     Invite = 119,
     PilotTag = 120,
+    Rocket = 121,
+    RocketHit = 122,
 }
