@@ -13,7 +13,9 @@ namespace SpaceMMO.Client.Space;
 /// the ship's centre in the ship's own frame, so the formation moves with the ship and keeps its shape. When the
 /// ship turns, the places turn about its centre by the same angle, but the drones do not jump there: the formation
 /// swings after the ship on a critically damped spring (<see cref="FollowFrequency"/>), easing in and out, all
-/// drones together so the shape holds. Each drone turns its nose to the ship's heading on a spring too. Distances are in metres for a ship of
+/// drones together so the shape holds. The further the formation is turned from its places, the closer its groups
+/// draw to the ship (<see cref="TurnedAroundPull"/> at 180°, linearly), each group keeping its own shape, so the
+/// drones swing round in a tighter circle and spread out again as they settle. Each drone turns its nose to the ship's heading on a spring too. Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan, heavy ones amber and larger.
 /// </summary>
@@ -26,6 +28,11 @@ public partial class DroneFormation : Node3D
     private const float FollowFrequency = 8f;
     /// <summary>Stiffness (rad/s) of the spring that turns each drone's nose to the ship's heading.</summary>
     private const float NoseFrequency = 12f;
+    /// <summary>
+    /// How far out the groups sit (share of their distance) while the formation lags the ship by 180°; at smaller
+    /// angles it scales linearly up to 1 when the formation is in place.
+    /// </summary>
+    private const float TurnedAroundPull = 0.5f;
     /// <summary>The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for.</summary>
     private const float ReferenceRadius = 4.5f;
 
@@ -91,10 +98,13 @@ public partial class DroneFormation : Node3D
         var slots = Slots(count);
         var heading = Mathf.AngleDifference(_yaw, _droneYaw);
         var size = radius / ReferenceRadius;
+        // The further the formation still has to turn, the closer the groups draw in.
+        var behind = Mathf.Abs(Mathf.AngleDifference(_yaw, yaw)) / Mathf.Pi;
+        var pull = Mathf.Lerp(1f, TurnedAroundPull, behind);
         for (var i = 0; i < count; i++)
         {
             var (group, offset) = slots[i];
-            var place = (group + offset) * size;
+            var place = (group * pull + offset) * size;
             var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
             // The ship's nose is -Z, its right +X; the drone mesh points -Z too.
             _drones[i].Position = new Vector3(place.X, Height + bob, -place.Y);
