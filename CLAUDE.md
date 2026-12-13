@@ -4,7 +4,7 @@
 
 ## Her oturumda
 - Mimari, kararlar ve yol haritası: `docs/PLAN.md`. Nerede kaldık: `docs/PROGRESS.md` (faz bitince veya önemli bir şey eklenince güncelle).
-- Her kod veya planlama adımından sonra (derleme ve testler geçince) sormadan commit'le. Push ancak istenince yapılır. Her faz kendi dalında ilerler (`faz-N-...`); kullanıcı fazı onaylayınca `main`'e birleştirilir.
+- Her kod veya planlama adımından sonra (derleme ve testler geçince) sormadan commit'le. Push ancak istenince yapılır. Büyük işler (yeni bir sistem, özellik ya da faz) kendi dalında ilerler; kullanıcı onaylayınca `main`'e birleştirilir. Küçük düzeltme ve ayarlar doğrudan `main`'e commit'lenir. Yeni dal, onay bekleyen başka bir dalın üstüne açılmaz; gerekiyorsa önce kullanıcıya sorulur.
 - Kullanıcı testleri terminal açmadan, editördeki "Sunucu" panelinden yapar (`client/addons/DevLauncher`). Test etmesi gereken yeni bir şey çıkınca panelden yapılabilir hâle getir; terminal komutu yazmasını isteme.
 
 ## Yapı
