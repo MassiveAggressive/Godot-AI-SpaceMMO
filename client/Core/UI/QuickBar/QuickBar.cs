@@ -99,7 +99,7 @@ public partial class QuickBar : VBoxContainer
                 IconAlignment = HorizontalAlignment.Center,
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
-            button.AddThemeConstantOverride("icon_max_width", 18);
+            button.AddThemeConstantOverride("icon_max_width", 16);
             button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
             button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Amber);
             foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
@@ -116,6 +116,8 @@ public partial class QuickBar : VBoxContainer
         barPanel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         var row = Row();
         barPanel.AddChild(row);
+        // As wide as the palette's left arrows, so the slots line up with the palette's columns above them.
+        row.AddChild(new Control { CustomMinimumSize = new Vector2(ArrowWidth, 0), MouseFilter = MouseFilterEnum.Ignore });
         for (var i = 0; i < SlotCount; i++)
         {
             var slot = QuickSlot.Create(i, KeyText(i));

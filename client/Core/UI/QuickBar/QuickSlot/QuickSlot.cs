@@ -98,7 +98,7 @@ public partial class QuickSlot : Control
         {
             if (UiStyle.Icon(Action.IconName) is { } icon)
             {
-                var side = Size.X * 0.4f;
+                var side = Size.X * 0.42f;
                 DrawTextureRect(icon, new Rect2((Size - new Vector2(side, side)) / 2f - new Vector2(0, 2), new Vector2(side, side)),
                     false, Action.Tint);
             }

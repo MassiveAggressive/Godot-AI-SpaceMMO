@@ -43,7 +43,7 @@ metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 [node name="Status" type="Label" parent="."]
 layout_mode = 0
 offset_left = 8.0
-offset_top = 48.0
+offset_top = 42.0
 offset_right = 608.0
 offset_bottom = 94.0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
@@ -54,8 +54,8 @@ metadata/_custom_type_script = "uid://dk74pd4dtpi23"
 
 [node name="WindowBar" type="PanelContainer" parent="."]
 layout_mode = 0
-offset_right = 42.0
-offset_bottom = 42.0
+offset_right = 36.0
+offset_bottom = 36.0
 script = ExtResource("4_bar")
 metadata/_custom_type_script = "uid://bm5bqr1vy65ie"
 
