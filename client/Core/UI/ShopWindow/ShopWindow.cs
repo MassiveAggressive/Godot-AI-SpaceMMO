@@ -556,7 +556,7 @@ public partial class ShopWindow : HudWindow
                     ItemCategory.Shield => "Jeneratör · Kalkan",
                     _ => "Jeneratör · Hız",
                 };
-                return (kind, HangarRules.MaxItems - state.Items.Count, 1);
+                return (kind, HangarRules.MaxItemsPerPurchase, 1);
             }
         }
     }

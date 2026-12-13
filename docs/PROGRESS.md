@@ -347,3 +347,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Hangarda Roketatar ve Çoklu Roketatar bölümleri; motorlar artık "Hız Jeneratörü".
 - Mağaza yeniden tasarlandı: Gemiler, Dronlar, Silahlar ▾, Jeneratörler ▾, Cephane ▾ menüleri; altta eşya kartları, üstte bilgi paneli, miktar kutusu ve Satın Al.
 - Protokol 13.
+- Envanterde eşya sınırı kalktı (eskiden 60); tek alışverişte en fazla 100 adet.

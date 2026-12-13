@@ -402,7 +402,7 @@ public partial class HangarWindow : HudWindow
         // those used in the other configuration are marked. Items on other ships are here too: the pool is shared.
         UiKit.Clear(_inventorySections);
         var free = state.Items.Where(i => !i.IsUsedBy(state.ActiveShip, _editConfig)).ToList();
-        _inventoryTitle.Text = $"Envanter ({free.Count})   ·   toplam eşya {state.Items.Count}/{HangarRules.MaxItems}";
+        _inventoryTitle.Text = $"Envanter ({free.Count})   ·   toplam eşya {state.Items.Count}";
         foreach (var category in InventoryCategories)
             AddInventorySection(category, Strongest(free.Where(i => ItemCatalog.Get(i.Type).Category == category)).ToList());
 

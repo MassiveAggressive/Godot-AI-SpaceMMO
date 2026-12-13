@@ -45,7 +45,17 @@ public class LauncherRulesTests
         Assert.Equal(4, state.Drones.Count);
         Assert.Equal(HangarError.TooManyDrones, HangarRules.BuyDrone(state, DroneType.Spark, HangarRules.MaxDrones).Error);
         Assert.Equal(HangarError.InvalidCount, HangarRules.BuyItem(state, ItemType.Shield1, -1).Error);
-        Assert.Equal(HangarError.InventoryFull, HangarRules.BuyItem(state, ItemType.Shield1, HangarRules.MaxItems).Error);
+        Assert.Equal(HangarError.InvalidCount,
+            HangarRules.BuyItem(state, ItemType.Shield1, HangarRules.MaxItemsPerPurchase + 1).Error);
+    }
+
+    [Fact]
+    public void The_inventory_has_no_item_limit()
+    {
+        var state = HangarState.CreateStarter(credits: 10_000_000);
+        for (var i = 0; i < 3; i++)
+            Assert.True(HangarRules.BuyItem(state, ItemType.Laser1, HangarRules.MaxItemsPerPurchase).Ok);
+        Assert.True(state.Items.Count > 3 * HangarRules.MaxItemsPerPurchase);
     }
 
     [Fact]

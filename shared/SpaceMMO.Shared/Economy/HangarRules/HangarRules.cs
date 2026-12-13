@@ -11,7 +11,8 @@ namespace SpaceMMO.Shared.Economy;
 /// </summary>
 public static class HangarRules
 {
-    public const int MaxItems = 60;
+    /// <summary>Most items one purchase can buy; the inventory itself has no limit.</summary>
+    public const int MaxItemsPerPurchase = 100;
     public const int MaxLevel = 5;
     /// <summary>Each upgrade level adds this share of the item's level-0 value.</summary>
     public const float LevelBonus = 0.06f;
@@ -58,8 +59,7 @@ public static class HangarRules
     {
         if (!ItemCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (count == 0) count = 1;
-        if (count < 1 || count > MaxItems) return HangarError.InvalidCount;
-        if (state.Items.Count + count > MaxItems) return HangarError.InventoryFull;
+        if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
         var price = ItemCatalog.Get(type).Price * count;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
@@ -284,7 +284,7 @@ public static class HangarRules
         HangarError.AlreadyEquipped => "Bu eşya zaten takılı.",
         HangarError.NotEquipped => "Bu eşya takılı değil.",
         HangarError.MaxLevel => "Bu eşya en yüksek seviyede.",
-        HangarError.InventoryFull => $"Envanterde yer yok (en fazla {MaxItems} eşya).",
+        HangarError.InventoryFull => "Envanterde yer yok.",
         HangarError.InvalidCount => "Geçersiz miktar.",
         HangarError.NotDocked => "Bunun için üs istasyonunda olmalısın.",
         HangarError.NotAllowed => "Bu sunucuda izin verilmiyor.",
