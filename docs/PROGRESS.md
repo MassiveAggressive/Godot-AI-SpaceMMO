@@ -220,7 +220,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Arka plan: Izgara kaldırıldı; yerine kamerayla sarmalanan yaklaşık 9.000 parlak toz tanesi var (`Core/Space/SpaceDust`).
 - Kullanıcı denedi: sorun yok.
 
-## Pencereler ve ekran ayarları (`pencere-ve-ekran-ayarlari` dalı)
+## Pencereler, ekran ayarları ve uçuş düzeltmeleri (`pencere-ve-ekran-ayarlari` dalı, main'e birleştirildi)
 - Kamera daha çok yaklaşıyor: en yakın 12 m (önceden 30 m). Gemi ekran yüksekliğinin büyük kısmını kaplıyor, can çubukları ekranda kalıyor.
 - Mini harita ve sohbet kapatılıp açılabiliyor: sağ üstteki "Harita (M)" ve "Sohbet (C)" düğmeleri ya da panellerin köşesindeki X. Enter kapalı sohbeti açar. Hangar ve Sosyal pencereleri zaten açılıp kapanıyordu.
 - Ayarlar penceresi ("Ayarlar (F10)"): pencere veya tam ekran, pencere boyutu (1280x720'den ekrana sığan en büyük standart boyuta kadar). F11 her ekranda tam ekranı açar/kapatır. Tam ekran kenarlıksızdır ve ekranın kendi çözünürlüğünü kullanır. 3D görüntü pencerenin gerçek çözünürlüğünde çizilir; arayüz pencereyle birlikte ölçeklenir.
@@ -233,3 +233,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Ekran görüntüsüyle denendi: Ayarlar penceresi, düğme çubuğu, X'ler ve en yakın zoom düzgün. Testler: 122.
 - Basılı tutarak uçuşta imleç gemiye çok yakınken gemi kendi etrafında dönüyordu. Sebep: kamera hareket eden gemiyi biraz geriden izliyor (30 m/s'de yaklaşık 3 m), gemiye göre ölçülen yön imleci geminin arkasında bulup gemiyi çeviriyordu; kamera da arkasından dönünce döngü oluşuyordu. Artık yön kameranın baktığı noktadan (ekranın ortasından) ölçülüyor. Kullanıcı isteğiyle: kendi geminin üstüne basmak gemiyi hareket ettirmez; basılı tutarken imleç geminin üstündeyse yeni rota verilmez, gemi kısa basılı tutma rotasını (en çok 0,4 sn) bitirip durur. "Üstünde" diğer gemileri seçerken kullanılan kuralla, geminin ekrandaki boyutuna göre ölçülür (`EntityManager.IsOnPlayerShip`). Basılı tutmayı taklit eden denemede eski kod çapraz imleçte 741° dönüp durup kalktı, yenisi düz gitti.
 - Düz uçarken gemi titriyordu (yakın zoom'da belli oluyordu). Sebep: gemi konumu her karede o anki gerçek saatle hesaplanıyordu; karenin işlendiği an birkaç ms oynadığı için gemi kameraya göre sarsılıyordu. Artık `NetworkClient.FrameServerMs` kullanılıyor: kare süresiyle ilerleyen, gerçek saate yavaşça çekilen (100 ms'den büyük farkta atlayan) saat. Ölçüm (1280x720, 12 m zoom, kareler arası ekran konumu sarsıntısı): eski ortalama 0,67 px, %95'lik 5,4 px, en çok 20 px; yeni 0,01 px, %95'lik 0,05 px.
+- Kullanıcı denedi: sorun yok.
