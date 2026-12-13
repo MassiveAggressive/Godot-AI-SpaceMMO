@@ -235,7 +235,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Düz uçarken gemi titriyordu (yakın zoom'da belli oluyordu). Sebep: gemi konumu her karede o anki gerçek saatle hesaplanıyordu; karenin işlendiği an birkaç ms oynadığı için gemi kameraya göre sarsılıyordu. Artık `NetworkClient.FrameServerMs` kullanılıyor: kare süresiyle ilerleyen, gerçek saate yavaşça çekilen (100 ms'den büyük farkta atlayan) saat. Ölçüm (1280x720, 12 m zoom, kareler arası ekran konumu sarsıntısı): eski ortalama 0,67 px, %95'lik 5,4 px, en çok 20 px; yeni 0,01 px, %95'lik 0,05 px.
 - Kullanıcı denedi: sorun yok.
 
-## Gemi ışıklandırması (`gemi-isiklandirma` dalı)
+## Gemi ışıklandırması (`gemi-isiklandirma` dalı, main'e birleştirildi)
 - Hata: Sahnedeki tek ışık (Güneş) yukarı doğru parlıyordu; gemilerin kameranın gördüğü üst yüzeyi yalnızca zayıf ortam ışığı alıyordu. Güneş artık yukarıdan, kameranın arkasından ve hafif yandan vuruyor, hafif sıcak renkte, gücü 1,8.
 - Kenar ışığı: kameraya doğru alçaktan gelen mavimsi ikinci ışık; gemilerin kenarlarını siyah arka plandan ayırıyor.
 - Glow açık ("screen" karışımı): motorlar, lazerler ve parlayan detaylar ışık saçıyor. Varsayılan "soft light" karışımı renkleri donuklaştırıyordu.
@@ -243,7 +243,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Ortam ışığı 0,6'dan 0,5'e indi (gölgeli taraflar biraz daha derin).
 - Ekran görüntüleriyle karşılaştırıldı: Cyborg, showroom'daki koyu bir model, uzak zoom ve otomatik pilotla savaş.
 
-## Kamera açısı ve boşta yalpalama (`kamera-ve-yalpalama` dalı, `gemi-isiklandirma` üstüne)
+## Kamera açısı ve boşta yalpalama (`kamera-ve-yalpalama` dalı, main'e birleştirildi)
 - Kamera daha yandan bakıyor: en uzak zoom'da 45° (önceden her zoom'da 60°). Yaklaştıkça açı 30°'ye kadar yataya iniyor; yakından gemi arkadan ve üstten görünüyor. Açı zoom'un logaritmik payına göre yumuşak geçişle değişiyor; zoom her tekerlek adımına kısa bir geçişle gidiyor.
 - 45°'de ekranın uzak köşeleri gemiden yaklaşık 140 m uzakta, sunucunun 260 m görüş yarıçapının içinde. 30°'de ekranın üstü ufkun 5° altında kalıyor.
 - Can çubukları önceden 60°'lik kameraya göre sabit eğikti; artık her karede kameraya dönüyor. Çubuklar ve isim ekranda her zoom'da aynı boyutta (yakınlaşınca isim devleşiyor, çubuklar ekrandan çıkıyordu) ve geminin ekrandaki gövdesinin hemen üstünde/altında duruyor.
@@ -256,3 +256,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Ayarlar penceresine "Kenar yumuşatma" (Kapalı/2x/4x/8x) ve "3D çözünürlük" (%100/150/200; %100'ün üstü süper örnekleme: ince detay daha net, ekran kartı daha çok çalışır) eklendi. Seçimler kaydedilir.
 - Düzeltilen hata: Godot kendi komut satırı seçeneklerini `OS.GetCmdlineArgs`'tan çıkardığı için `--resolution` ile açılan test pencereleri tanınmıyordu (kayıtlı pencere boyutunu uyguluyorlardı). Artık açılıştaki boyuttan ve Movie Maker modundan anlaşılıyor.
 - 1920x1080 birebir karelerle karşılaştırıldı: kenarlar belirgin şekilde yumuşadı; %150'de ince çizgiler ve doku detayı biraz daha net.
+- Showroom modellerinin (ör. Pusat) bulanıklığı incelendi: dokuları 256x256 (54 modelin 38'i 256, 16'sı 512). Yakın zoom'da her doku pikseli ekranda birkaç piksele yayılıyor; asset değişmeden çözülmez. Oyunun kendi gemileri için en az 1024, yakın zoom için 2048 doku önerildi.
