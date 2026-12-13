@@ -336,5 +336,5 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - "Kaydet" bütün eşyaların iki konfigürasyondaki yerini (bütün gemiler ve dronlar) kaydeder, "Geri Yükle" geri takar. Kayıttan sonra alınan eşyalar envantere, satılan dronların yerleri boş kalır. Geri yükleme istasyonda yapılır.
 - Dronlar gemiyi daha hızlı izler (saniyede 300°).
 - Dronların varsayılan formasyonu: arkada baklava, iki yanda üçlü gruplar; her dron sayısında en simetrik dizilim.
-- Dron dizilimi referans videoya göre yeniden ayarlandı: gruplar gemiye daha yakın ve daha toplu. Gemi dönerken gruplar gövdeye çekilir, dönüş bitince açılır; dronlar ok biçiminde ve burunları geminin yönüne döner.
+- Dron dizilimi referans fotoğrafa göre yeniden ayarlandı (gemiye ve birbirlerine uzaklıklar). Dronlar ok biçiminde, burunları geminin yönüne döner; dönüşte gövdeye çekilme yok.
 - Protokol 12.

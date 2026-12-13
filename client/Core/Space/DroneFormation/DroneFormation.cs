@@ -11,9 +11,9 @@ namespace SpaceMMO.Client.Space;
 /// 3: both, 4: the whole diamond), then the sides in pairs (one each: the outer places, two each: the inner ones,
 /// three each: all). An odd count over 2 keeps three behind, an even one four. The formation is not fixed to the
 /// hull: when the ship turns, it swings after it at a limited angular speed (<see cref="FollowDegreesPerSecond"/>),
-/// and while it swings the groups draw in towards the hull, keeping their shape, then spread out again once it
-/// stops (<see cref="TurningSpread"/>). Each drone points its nose the way the ship points. Only a look; what they
-/// carry counts on the server. Light drones are cyan, heavy ones amber and larger.
+/// keeping its size. Each drone points its nose the way the ship points. Distances are in metres for a ship of
+/// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
+/// Light drones are cyan, heavy ones amber and larger.
 /// </summary>
 [GlobalClass]
 public partial class DroneFormation : Node3D
@@ -25,24 +25,20 @@ public partial class DroneFormation : Node3D
     private const float EaseDegrees = 30f;
     /// <summary>How fast each drone turns its nose after the ship's.</summary>
     private const float DroneTurnDegreesPerSecond = 720f;
-    /// <summary>How far out the groups sit while the formation swings at <see cref="FullTurnDegreesPerSecond"/> or faster.</summary>
-    private const float TurningSpread = 0.5f;
-    private const float FullTurnDegreesPerSecond = 180f;
-    /// <summary>How quickly (1/s) the groups draw in when a turn starts and spread out again after it.</summary>
-    private const float DrawInSharpness = 12f;
-    private const float SpreadOutSharpness = 6f;
+    /// <summary>The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for.</summary>
+    private const float ReferenceRadius = 4.5f;
 
-    // Group centres in ship radii (x: to the right, y: forward from the ship's centre).
-    private static readonly Vector2 RearGroup = new(0f, -2.05f);
-    private static readonly Vector2 RightGroup = new(2.35f, 0f);
-    // Places within a group in metres, the same for every ship. The right group's "&gt;"; the left one mirrors it.
-    private static readonly Vector2 RearFront = new(0f, 1.5f);
-    private static readonly Vector2 RearLeft = new(-1.5f, 0f);
-    private static readonly Vector2 RearRight = new(1.5f, 0f);
-    private static readonly Vector2 RearBack = new(0f, -1.5f);
-    private static readonly Vector2 SideFront = new(-0.55f, 1.2f);
-    private static readonly Vector2 SideOuter = new(1.1f, 0f);
-    private static readonly Vector2 SideBack = new(-0.55f, -1.2f);
+    // Group centres (x: to the right, y: forward from the ship's centre).
+    private static readonly Vector2 RearGroup = new(0f, -11f);
+    private static readonly Vector2 RightGroup = new(9.5f, 0f);
+    // Places within a group. The right group's "&gt;"; the left one mirrors it.
+    private static readonly Vector2 RearFront = new(0f, 1.8f);
+    private static readonly Vector2 RearLeft = new(-2.3f, 0f);
+    private static readonly Vector2 RearRight = new(2.3f, 0f);
+    private static readonly Vector2 RearBack = new(0f, -1.8f);
+    private static readonly Vector2 SideFront = new(-0.8f, 1.9f);
+    private static readonly Vector2 SideOuter = new(1.5f, 0f);
+    private static readonly Vector2 SideBack = new(-0.8f, -1.9f);
     private static readonly Dictionary<int, (Vector2 Group, Vector2 Offset)[]> SlotCache = new();
 
     private static readonly Color SparkColor = new(0.35f, 0.9f, 1f);
@@ -55,7 +51,6 @@ public partial class DroneFormation : Node3D
     private float _phase;
     private float _yaw;          // the formation's
     private float _droneYaw;     // where the drones point their noses
-    private float _spread = 1f;  // 1: groups in their places .. TurningSpread: drawn in
     private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
@@ -84,27 +79,19 @@ public partial class DroneFormation : Node3D
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
         if (_lastTime < 0) _yaw = _droneYaw = yaw; // first frame: start in place
         _lastTime = timeSeconds;
-        var turn = Follow(ref _yaw, yaw, FollowDegreesPerSecond, dt);
+        Follow(ref _yaw, yaw, FollowDegreesPerSecond, dt);
         Follow(ref _droneYaw, yaw, DroneTurnDegreesPerSecond, dt);
         Rotation = new Vector3(0f, _yaw, 0f);
-
-        // Swinging fast, the groups draw in; they spread out again when the formation settles.
-        if (dt > 0f)
-        {
-            var swing = Mathf.Clamp(Mathf.Abs(turn) / dt / Mathf.DegToRad(FullTurnDegreesPerSecond), 0f, 1f);
-            var target = Mathf.Lerp(1f, TurningSpread, swing);
-            var sharpness = target < _spread ? DrawInSharpness : SpreadOutSharpness;
-            _spread = Mathf.Lerp(_spread, target, 1f - Mathf.Exp(-sharpness * dt));
-        }
 
         var count = _drones.Count;
         if (count == 0) return;
         var slots = Slots(count);
         var heading = Mathf.AngleDifference(_yaw, _droneYaw);
+        var size = radius / ReferenceRadius;
         for (var i = 0; i < count; i++)
         {
             var (group, offset) = slots[i];
-            var place = group * radius * _spread + offset;
+            var place = (group + offset) * size;
             var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
             // The ship's nose is -Z, its right +X; the drone mesh points -Z too.
             _drones[i].Position = new Vector3(place.X, Height + bob, -place.Y);
@@ -112,20 +99,19 @@ public partial class DroneFormation : Node3D
         }
     }
 
-    /// <summary>Turns <paramref name="angle"/> towards <paramref name="goal"/>, easing in at the end; returns the turn.</summary>
-    private static float Follow(ref float angle, float goal, float degreesPerSecond, float dt)
+    /// <summary>Turns <paramref name="angle"/> towards <paramref name="goal"/>, easing in at the end.</summary>
+    private static void Follow(ref float angle, float goal, float degreesPerSecond, float dt)
     {
         var remaining = Mathf.AngleDifference(angle, goal);
         var maxRate = Mathf.DegToRad(degreesPerSecond);
         var rate = Mathf.Min(maxRate, Mathf.Abs(remaining) / Mathf.DegToRad(EaseDegrees) * maxRate);
         var turn = Mathf.Sign(remaining) * Mathf.Min(Mathf.Abs(remaining), rate * dt);
         angle = Mathf.Wrap(angle + turn, -Mathf.Pi, Mathf.Pi);
-        return turn;
     }
 
     /// <summary>
     /// The places of <paramref name="count"/> drones, behind first, then the sides left and right in turn: each a
-    /// group centre (in ship radii) and a place within the group (in metres).
+    /// group centre and a place within the group, in metres for a ship of <see cref="ReferenceRadius"/>.
     /// </summary>
     public static (Vector2 Group, Vector2 Offset)[] Slots(int count)
     {
@@ -155,7 +141,7 @@ public partial class DroneFormation : Node3D
             slots.Add((RightGroup, place));
         }
         // More than ten (not sold today): the rest stack further back.
-        for (var extra = 0; slots.Count < count; extra++) slots.Add((RearGroup, new Vector2(0f, -3f - 1.5f * extra)));
+        for (var extra = 0; slots.Count < count; extra++) slots.Add((RearGroup, new Vector2(0f, -3.6f - 1.8f * extra)));
         return SlotCache[count] = slots.ToArray();
     }
 
@@ -163,19 +149,19 @@ public partial class DroneFormation : Node3D
     {
         var heavy = type == DroneType.Sentinel;
         drone.MaterialOverride = heavy ? _sentinelMaterial ??= Material(SentinelColor) : _sparkMaterial ??= Material(SparkColor);
-        drone.Scale = Vector3.One * (heavy ? 1.3f : 1f);
+        drone.Scale = Vector3.One * (heavy ? 1.9f : 1.55f); // about 2.3 m and 2.9 m long
     }
 
-    /// <summary>A small flat dart with its nose to -Z, about 1.3 m long and 1.1 m across.</summary>
+    /// <summary>A slim flat dart with its nose to -Z and a notched tail, 1.5 m long and 0.85 m across.</summary>
     private static Mesh Mesh()
     {
         if (_mesh is not null) return _mesh;
-        var nose = new Vector3(0f, 0f, -0.85f);
-        var left = new Vector3(-0.55f, 0f, 0.45f);
-        var right = new Vector3(0.55f, 0f, 0.45f);
-        var tail = new Vector3(0f, 0f, 0.2f);
-        var top = new Vector3(0f, 0.2f, 0.05f);
-        var bottom = new Vector3(0f, -0.14f, 0.05f);
+        var nose = new Vector3(0f, 0f, -1f);
+        var left = new Vector3(-0.42f, 0f, 0.5f);
+        var right = new Vector3(0.42f, 0f, 0.5f);
+        var tail = new Vector3(0f, 0f, 0.1f);
+        var top = new Vector3(0f, 0.2f, -0.05f);
+        var bottom = new Vector3(0f, -0.14f, -0.05f);
         var st = new SurfaceTool();
         st.Begin(Godot.Mesh.PrimitiveType.Triangles);
         st.SetSmoothGroup(uint.MaxValue); // flat faces
