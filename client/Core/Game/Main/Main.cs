@@ -19,6 +19,7 @@ public partial class Main : Node
     public override void _Ready()
     {
         GameWindow.ApplySaved();
+        GameWindow.ApplySavedQuality();
         Login.LoggedIn += OnLoggedIn;
         Hud.LogoutRequested += OnLogoutRequested;
         NetworkClient.Instance.Left += OnLeft;

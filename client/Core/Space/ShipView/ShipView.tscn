@@ -39,7 +39,7 @@ no_depth_test = true
 shading_mode = 0
 albedo_color = Color(0.3, 0.65, 1, 1)
 
-[node name="ShipView" type="Node3D" node_paths=PackedStringArray("Model", "Hull", "NameLabel", "SelectionRing", "HullBarFill", "ShieldBarFill")]
+[node name="ShipView" type="Node3D" node_paths=PackedStringArray("Model", "Hull", "NameLabel", "SelectionRing", "HullBarFill", "ShieldBarFill", "Bars")]
 script = ExtResource("1_ship")
 Model = NodePath("Model")
 Hull = NodePath("Model/Hull")
@@ -47,6 +47,7 @@ NameLabel = NodePath("NameLabel")
 SelectionRing = NodePath("SelectionRing")
 HullBarFill = NodePath("Bars/HullFill")
 ShieldBarFill = NodePath("Bars/ShieldFill")
+Bars = NodePath("Bars")
 StarterModel = ExtResource("2_cyborg")
 metadata/_custom_type_script = "uid://dtrl8p1klcdqq"
 

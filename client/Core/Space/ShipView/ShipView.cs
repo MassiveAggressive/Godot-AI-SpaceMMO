@@ -44,6 +44,20 @@ public partial class ShipView : Node3D
     private const float BankDamping = 0.85f;     // just under critical: settles without visible sway
     private const float MaxStep = 1f / 60f;      // integrate in small steps so a slow frame stays stable
     private const float SameTargetTolerance = 0.5f;
+    // Idle sway: a ship standing still bobs and rocks gently (each ship on its own beat), and settles while it flies.
+    private const float IdleBobHeight = 0.15f;       // m
+    private const float IdleRollAmplitude = 0.045f;  // rad, ~2.5°
+    private const float IdlePitchAmplitude = 0.03f;  // rad, ~1.7°
+    private const float IdleBlendSharpness = 2.5f;   // how fast the sway comes and goes
+    /// <summary>
+    /// Bars and name have their designed size seen from this far; closer they shrink so they keep their size on
+    /// screen (otherwise zooming in made the name huge and pushed the bars off the screen).
+    /// </summary>
+    private const float LabelReferenceDistance = 69f;
+    /// <summary>Gap between the hull's edge and the bars above it / the name below it, at the reference distance.</summary>
+    private const float BarsGap = 1.2f;
+    private const float NameGap = 0.5f;
+    private const float HullHalfHeight = 1f;
     /// <summary>Full width of a bar fill, in meters (matches the fill quads in the scene).</summary>
     private const float BarWidth = 6f;
 
@@ -62,6 +76,8 @@ public partial class ShipView : Node3D
     [Export] public Node3D Model { get; set; } = null!;
     [Export] public MeshInstance3D Hull { get; set; } = null!;
     [Export] public Label3D NameLabel { get; set; } = null!;
+    /// <summary>The hull and shield bars: kept facing the camera, above the ship on screen.</summary>
+    [Export] public Node3D Bars { get; set; } = null!;
     [Export] public MeshInstance3D SelectionRing { get; set; } = null!;
     [Export] public Node3D HullBarFill { get; set; } = null!;
     [Export] public Node3D ShieldBarFill { get; set; } = null!;
@@ -105,6 +121,8 @@ public partial class ShipView : Node3D
     private float _yawRate;      // rad/s, positive = turning left (counter-clockwise seen from above)
     private float _bank;         // rad, roll about the ship's forward axis; positive = right wing up
     private float _bankVelocity;
+    private float _idle;          // 0 flying .. 1 standing: how much of the idle sway shows
+    private float _idlePhase;     // seconds; spreads the ships' sway apart
     private GameVector? _predictedTarget;
     private double _predictionExpiresLocalMs;
     private StandardMaterial3D? _ringMaterial;
@@ -131,6 +149,7 @@ public partial class ShipView : Node3D
         ShipName = spawn.Name;
         IsPlayer = isPlayer;
         Name = $"Ship{spawn.EntityId}";
+        _idlePhase = (float)((uint)spawn.EntityId * 2654435761u % 10_000u) / 10_000f * 30f;
         SetLook(spawn.ShipType, spawn.MaxHull, spawn.MaxShield);
 
         ClanTag = spawn.ClanTag;
@@ -298,8 +317,33 @@ public partial class ShipView : Node3D
         GameVector? travel = facing ? (moving ? _move.Direction : GameVector.Zero) : null;
         for (var left = (float)delta; left > 0f; left -= MaxStep)
             StepTurn(Mathf.Min(left, MaxStep), heading, travel);
-        // Euler order YXZ: yaw first, then roll about the ship's own forward axis.
-        Model.Rotation = new Vector3(0f, _yaw, _bank);
+        _idle = Mathf.Lerp(_idle, moving ? 0f : 1f, 1f - Mathf.Exp(-IdleBlendSharpness * (float)delta));
+        var t = (float)(NetworkClient.LocalNowMs / 1000.0) + _idlePhase;
+        var bob = Mathf.Sin(t * Mathf.Tau / 3.6f) * IdleBobHeight * _idle;
+        var rock = Mathf.Sin(t * Mathf.Tau / 4.7f + 1.3f) * IdleRollAmplitude * _idle;
+        var nod = Mathf.Sin(t * Mathf.Tau / 5.9f + 0.4f) * IdlePitchAmplitude * _idle;
+        Model.Position = new Vector3(0f, bob, 0f);
+        // Euler order YXZ: yaw first, then pitch and roll about the ship's own axes.
+        Model.Rotation = new Vector3(nod, _yaw, _bank + rock);
+        FaceCamera();
+    }
+
+    /// <summary>
+    /// The camera's angle and distance change with the zoom: turn the bars to it, keep bars and name the same size on
+    /// screen, and keep them just off the hull (above and below it on screen).
+    /// </summary>
+    private void FaceCamera()
+    {
+        if (GetViewport().GetCamera3D() is not { } camera) return;
+        var view = camera.GlobalBasis;
+        var size = Mathf.Min(1f, camera.GlobalPosition.DistanceTo(GlobalPosition) / LabelReferenceDistance);
+        // How far the hull reaches up the screen: its length is foreshortened by the tilt, its height is not.
+        var up = view.Y;
+        var hullReach = Radius * Mathf.Abs(up.Z) + HullHalfHeight * Mathf.Abs(up.Y);
+        Bars.Basis = view.Scaled(Vector3.One * size);
+        Bars.Position = up * (hullReach + BarsGap * size);
+        NameLabel.Scale = Vector3.One * size;
+        NameLabel.Position = -up * (hullReach + NameGap * size);
     }
 
     /// <summary>This ship fired on <paramref name="target"/>: it turns to face it for a while.</summary>
