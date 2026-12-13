@@ -38,7 +38,10 @@ public partial class HudWindow : PanelContainer
     [Export] public bool OpenByDefault { get; set; }
     [Export(PropertyHint.Range, "0,1")] public float BackgroundAlpha { get; set; } = 0.95f;
     [Export] public bool Resizable { get; set; }
-    /// <summary>Resizing keeps the window's first width to height ratio.</summary>
+    /// <summary>
+    /// Resizing keeps the proportions: those of <see cref="AspectContent"/> if the window names one (the map keeps
+    /// the map's, so it fills the window without gaps), otherwise the window's first width to height ratio.
+    /// </summary>
     [Export] public bool KeepAspect { get; set; }
     [Export] public bool Maximizable { get; set; }
     [Export] public bool Compact { get; set; }
@@ -63,7 +66,12 @@ public partial class HudWindow : PanelContainer
     public bool IsOpen => Visible;
     public bool IsMaximized => _maximized;
 
-    private float TitleHeight => Compact ? 24f : 30f;
+    private float TitleHeight => Compact ? 19f : 23f;
+
+    /// <summary>With <see cref="KeepAspect"/>: the part of the window that keeps <see cref="ContentAspect"/>.</summary>
+    protected virtual Control? AspectContent => null;
+    /// <summary>Width to height ratio of <see cref="AspectContent"/>.</summary>
+    protected virtual float ContentAspect => 0f;
 
     /// <summary>Title and shortcut, as tooltips show them ("Hangar (H)").</summary>
     public string TitleWithShortcut => ShortcutText.Length > 0 ? $"{Title} ({ShortcutText})" : Title;
@@ -100,6 +108,7 @@ public partial class HudWindow : PanelContainer
     {
         if (Size.Y > 0) _aspect = Size.X / Size.Y;
         if (Resizable && ClientSettings.PanelSize(Name) is { } size) ApplySize(size);
+        else if (KeepAspect) ApplySize(Size);
         KeepOnScreen();
     }
 
@@ -204,7 +213,7 @@ public partial class HudWindow : PanelContainer
         row.AddThemeConstantOverride("separation", Compact ? 4 : 6);
         bar.AddChild(row);
 
-        var iconSize = Compact ? 16f : 20f;
+        var iconSize = Compact ? 14f : 17f;
         if (UiStyle.Icon(IconName) is { } icon)
         {
             var iconButton = TitleButton(icon, $"Kapat{(ShortcutText.Length > 0 ? $" ({ShortcutText})" : "")}", iconSize);
@@ -222,7 +231,7 @@ public partial class HudWindow : PanelContainer
             MouseFilter = MouseFilterEnum.Ignore,
         };
         _titleLabel.AddThemeColorOverride("font_color", UiStyle.Heading);
-        _titleLabel.AddThemeFontSizeOverride("font_size", Compact ? 13 : 15);
+        _titleLabel.AddThemeFontSizeOverride("font_size", Compact ? 12 : 14);
         row.AddChild(_titleLabel);
 
         if (Maximizable && UiStyle.Icon("Maximize") is { } maximize)
@@ -237,11 +246,13 @@ public partial class HudWindow : PanelContainer
             Text = "✕",
             FocusMode = FocusModeEnum.None,
             Flat = true,
-            CustomMinimumSize = new Vector2(TitleHeight - 4, TitleHeight - 6),
+            CustomMinimumSize = new Vector2(TitleHeight, TitleHeight - 2),
             TooltipText = ShortcutText.Length > 0 ? $"Kapat ({ShortcutText})" : "Kapat",
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        close.AddThemeFontSizeOverride("font_size", Compact ? 12 : 14);
+        close.AddThemeFontSizeOverride("font_size", Compact ? 11 : 13);
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
+            close.AddThemeStyleboxOverride(state, new StyleBoxEmpty()); // the theme's margins would make the bar taller
         close.AddThemeColorOverride("font_hover_color", UiStyle.Bad);
         close.Pressed += Close;
         row.AddChild(close);
@@ -257,7 +268,7 @@ public partial class HudWindow : PanelContainer
             ExpandIcon = true,
             FocusMode = FocusModeEnum.None,
             IconAlignment = HorizontalAlignment.Center,
-            CustomMinimumSize = new Vector2(iconSize + 6, TitleHeight - 6),
+            CustomMinimumSize = new Vector2(iconSize + 6, TitleHeight - 2),
             TooltipText = tooltip,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
@@ -349,7 +360,15 @@ public partial class HudWindow : PanelContainer
         var max = new Vector2(Mathf.Max(min.X, area.X - Position.X), Mathf.Max(min.Y, area.Y - Position.Y));
         var width = Mathf.Clamp(wanted.X, min.X, max.X);
         var height = Mathf.Clamp(wanted.Y, min.Y, max.Y);
-        if (KeepAspect && _aspect > 0)
+        if (KeepAspect && AspectContent is { } content && ContentAspect > 0)
+        {
+            // Everything around the content (frame, title bar) has a fixed size; only the content grows.
+            var chrome = min - content.GetCombinedMinimumSize();
+            height = (width - chrome.X) / ContentAspect + chrome.Y;
+            if (height > max.Y) (height, width) = (max.Y, (max.Y - chrome.Y) * ContentAspect + chrome.X);
+            if (height < min.Y) (height, width) = (min.Y, (min.Y - chrome.Y) * ContentAspect + chrome.X);
+        }
+        else if (KeepAspect && _aspect > 0)
         {
             height = width / _aspect;
             if (height > max.Y) (height, width) = (max.Y, max.Y * _aspect);

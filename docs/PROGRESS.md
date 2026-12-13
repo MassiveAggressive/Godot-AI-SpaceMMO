@@ -282,3 +282,13 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Pencerenin başlığındaki ikona basmak pencereyi kapatır.
 - Pencerede bir liste sonuna kadar kaydırıldıktan sonra tekerlek kamerayı yakınlaştırıyordu; artık imleç arayüzün üstündeyken tekerlek kameraya gitmiyor.
 - Ekran görüntüleriyle kontrol edildi: yeni sağ üst paneller, köşedeki çubuk, harita köşesindeki üçgen, tam ekran hangar ve mağaza. Tam ekran hangarın içerik yerleşirken bir an ekrandan uzun kalması bulundu ve düzeltildi.
+
+### Hızlı erişim çubuğu ve sade paneller (aynı dal)
+- Gemi penceresi yalnızca gövde, kalkan ve hızı; Pilot penceresi XP, seviye ve krediyi gösterir. İkisinde de ilerleme çubuğu yok.
+- Pencere başlık çubukları inceltildi.
+- Harita penceresi haritanın oranını korur; harita pencerenin içini kenar boşluğu olmadan doldurur.
+- Sağ alttaki cephane paneli kalktı. Yerine altta ortada 10 slotlu hızlı erişim çubuğu geldi (`QuickBar`):
+  - 1-9 ve 0 tuşları slotları kullanır. Hedef kilitliyken cephane slotu o cephaneyle ateş açar; aynı tuş tekrar ateşi keser.
+  - Sondaki ok paleti açar. Cephaneler paletten slotlara sürüklenir. Slotlar yer değiştirir, dışarı bırakılınca boşalır.
+  - Çubuk her pilot için bu bilgisayarda saklanır.
+  - Şimdilik yalnızca lazer cephanesi var; roket, mayın ve özellikler oyuna eklenince palete yeni kategori olarak girer.

@@ -14,13 +14,14 @@ using GameVector = System.Numerics.Vector2;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// In-game HUD: the locked target with an attack button; ammunition buttons; the jump button (next to a gate);
-/// invitations; the death notice, reward pop-ups and short notices (the server's too).
+/// In-game HUD: the locked target with an attack button; the <see cref="QuickBar"/> at the bottom (keys 1-9, 0);
+/// the jump button (next to a gate); invitations; the death notice, reward pop-ups and short notices (the server's
+/// too).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
 /// with its key: hangar (H), shop (B), chat (C), social (O), map (M), ship (G), pilot (P) and settings (F10); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
-/// last button of the bar logs out. The buttons do what the keyboard shortcuts (also Space, Esc, J, Enter, 1-3) do,
+/// last button of the bar logs out. The buttons do what the keyboard shortcuts (also Space, Esc, J, Enter, 1-0) do,
 /// so touch screens need no keys.
 /// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
@@ -51,7 +52,7 @@ public partial class Hud : Control
     [Export] public Label RewardLabel { get; set; } = null!;
     [Export] public Label NoticeLabel { get; set; } = null!;
 
-    [Export] public Container AmmoBar { get; set; } = null!;
+    [Export] public QuickBar QuickBar { get; set; } = null!;
     [Export] public Button JumpButton { get; set; } = null!;
     [Export] public PlayerSocial Social { get; set; } = null!;
     [Export] public InvitePanel Invites { get; set; } = null!;
@@ -81,7 +82,8 @@ public partial class Hud : Control
     private int _openSocialTab = -1;
     /// <summary>Debug builds with <c>--open-settings</c> open the settings window once in game (screenshot tests).</summary>
     private bool _openSettings;
-    private readonly System.Collections.Generic.Dictionary<AmmoType, Button> _ammoButtons = new();
+    /// <summary>Debug builds with <c>--open-quickbar</c> open the quick bar's palette once in game (screenshot tests).</summary>
+    private bool _openQuickBar;
 
     public override void _Ready()
     {
@@ -90,7 +92,6 @@ public partial class Hud : Control
         JumpButton.Pressed += Jump;
         NetworkClient.Instance.Noticed += ShowNotice;
         Combat.Rewarded += OnRewarded;
-        Hangar.Changed += UpdateAmmo;
         Hangar.Refused += OnHangarRefused;
         Hangar.AmmoRanOut += OnAmmoRanOut;
         Theme = UiStyle.CreateTheme();
@@ -99,8 +100,9 @@ public partial class Hud : Control
         MapWindow.Minimap.Setup(Entities, Combat);
         Chat.Setup(Social);
         SocialWindow.Setup(Social, Chat);
-        ShipStatsWindow.Setup(Entities, Hangar, Combat);
-        PlayerStatsWindow.Setup(Combat, Hangar, Social);
+        QuickBar.Setup(Hangar, Combat, ShowNotice);
+        ShipStatsWindow.Setup(Entities, Hangar);
+        PlayerStatsWindow.Setup(Combat, Hangar);
         Invites.Setup(Social);
         Bar.Setup(HangarWindow, ShopWindow, Chat, SocialWindow, MapWindow, ShipStatsWindow, PlayerStatsWindow,
             SettingsWindow);
@@ -108,21 +110,6 @@ public partial class Hud : Control
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
-
-        foreach (var type in AmmoCatalog.All)
-        {
-            var button = new Button
-            {
-                ToggleMode = true,
-                FocusMode = FocusModeEnum.None,
-                CustomMinimumSize = new Vector2(104, 40),
-                TooltipText = $"{AmmoCatalog.Get(type).Name} cephane (x{AmmoCatalog.Get(type).DamageMultiplier:0} hasar)",
-            };
-            button.Pressed += () => SelectAmmo(type);
-            AmmoBar.AddChild(button);
-            _ammoButtons[type] = button;
-        }
-        UpdateAmmo();
 
         if (OS.IsDebugBuild() && (CommandLine.Has("open-hangar") || CommandLine.Value("open-hangar") is not null))
             _openHangarTab = int.TryParse(CommandLine.Value("open-hangar"), out var tab) ? tab : 0;
@@ -132,12 +119,12 @@ public partial class Hud : Control
         if (OS.IsDebugBuild() && (CommandLine.Has("open-social") || CommandLine.Value("open-social") is not null))
             _openSocialTab = int.TryParse(CommandLine.Value("open-social"), out var socialTab) ? socialTab : 0;
         _openSettings = OS.IsDebugBuild() && CommandLine.Has("open-settings");
+        _openQuickBar = OS.IsDebugBuild() && CommandLine.Has("open-quickbar");
     }
 
     public override void _ExitTree()
     {
         Combat.Rewarded -= OnRewarded;
-        Hangar.Changed -= UpdateAmmo;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
         NetworkClient.Instance.Noticed -= ShowNotice;
@@ -175,14 +162,11 @@ public partial class Hud : Control
             case Key.F10:
                 SettingsWindow.Toggle();
                 break;
-            case Key.Key1:
-                SelectAmmo(AmmoType.Standard);
+            case >= Key.Key1 and <= Key.Key9:
+                QuickBar.Activate((int)(key.Keycode - Key.Key1));
                 break;
-            case Key.Key2:
-                SelectAmmo(AmmoType.Dense);
-                break;
-            case Key.Key3:
-                SelectAmmo(AmmoType.Plasma);
+            case Key.Key0:
+                QuickBar.Activate(9);
                 break;
             default:
                 return;
@@ -250,7 +234,7 @@ public partial class Hud : Control
     /// <summary>The window bar and the windows show only in game; debug flags open some once the ship is there.</summary>
     private void UpdateWindows(bool inGame)
     {
-        AmmoBar.Visible = inGame && Hangar.State is not null;
+        QuickBar.Visible = inGame && Hangar.State is not null;
         Bar.Visible = inGame;
         Windows.Visible = inGame;
         if (!inGame || Entities.PlayerShip is null || Hangar.State is null) return;
@@ -276,6 +260,11 @@ public partial class Hud : Control
             ShipStatsWindow.Open();
             PlayerStatsWindow.Open();
             _openStats = false;
+        }
+        if (_openQuickBar)
+        {
+            if (!QuickBar.PaletteOpen) QuickBar.TogglePalette();
+            _openQuickBar = false;
         }
         if (_openSettings)
         {
@@ -315,30 +304,6 @@ public partial class Hud : Control
         _jumpAllowedAtMs = NetworkClient.LocalNowMs + JumpRetryMs;
         NetworkClient.Instance.Send(new JumpPacket(gate.Id));
         GD.Print($"[Hud] Jumping through gate {gate.Id} to {MapCatalog.Get(gate.TargetMapId).Name}.");
-    }
-
-    private void SelectAmmo(AmmoType type)
-    {
-        if (Hangar.State is not { } state) return;
-        if (!AmmoCatalog.Get(type).IsUnlimited && state.AmmoCount(type) == 0)
-        {
-            ShowNotice($"{AmmoCatalog.Get(type).Name} cephanen yok. Üs istasyonundan alabilirsin.");
-            UpdateAmmo();
-            return;
-        }
-        Hangar.SelectAmmo(type);
-    }
-
-    private void UpdateAmmo()
-    {
-        var state = Hangar.State;
-        foreach (var (type, button) in _ammoButtons)
-        {
-            var ammo = AmmoCatalog.Get(type);
-            var count = state is null ? 0 : state.AmmoCount(type);
-            button.Text = $"{ammo.Key} {ammo.Name}\n{(ammo.IsUnlimited ? "∞" : count.ToString("N0"))}";
-            button.SetPressedNoSignal(state?.SelectedAmmo == type);
-        }
     }
 
     private void OnHangarRefused(string message)

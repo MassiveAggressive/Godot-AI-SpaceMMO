@@ -4,6 +4,7 @@
 [ext_resource type="Script" uid="uid://dk74pd4dtpi23" path="res://Core/UI/ConnectionStatus/ConnectionStatus.cs" id="2_status"]
 [ext_resource type="PackedScene" path="res://Core/UI/HangarWindow/HangarWindow.tscn" id="3_hangar"]
 [ext_resource type="Script" uid="uid://bm5bqr1vy65ie" path="res://Core/UI/WindowBar/WindowBar.cs" id="4_bar"]
+[ext_resource type="Script" uid="uid://iwiqg8u2mumb" path="res://Core/UI/QuickBar/QuickBar.cs" id="13_quick"]
 [ext_resource type="PackedScene" path="res://Core/UI/ShopWindow/ShopWindow.tscn" id="9_shop"]
 [ext_resource type="PackedScene" path="res://Core/UI/MapWindow/MapWindow.tscn" id="10_map"]
 [ext_resource type="PackedScene" path="res://Core/UI/ShipStatsWindow/ShipStatsWindow.tscn" id="11_ship"]
@@ -38,7 +39,7 @@ bg_color = Color(0.3, 0.8, 0.3, 1)
 [sub_resource type="StyleBoxFlat" id="Style_shield_fill"]
 bg_color = Color(0.25, 0.55, 1, 1)
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "AmmoBar", "JumpButton", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "QuickBar", "JumpButton", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -57,7 +58,7 @@ ClearTargetButton = NodePath("TargetPanel/Box/Buttons/Clear")
 DeathLabel = NodePath("DeathLabel")
 RewardLabel = NodePath("RewardLabel")
 NoticeLabel = NodePath("NoticeLabel")
-AmmoBar = NodePath("ActionPanel/Box/Ammo")
+QuickBar = NodePath("QuickBar")
 JumpButton = NodePath("JumpButton")
 Invites = NodePath("InvitePanel")
 Bar = NodePath("WindowBar")
@@ -196,29 +197,22 @@ text = "+0 XP"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ActionPanel" type="PanelContainer" parent="."]
+[node name="QuickBar" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
+anchors_preset = 7
+anchor_left = 0.5
 anchor_top = 1.0
-anchor_right = 1.0
+anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -360.0
-offset_top = -72.0
-offset_right = -16.0
-offset_bottom = -16.0
-grow_horizontal = 0
+offset_left = -100.0
+offset_top = -48.0
+offset_right = 100.0
+offset_bottom = -4.0
+grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("Style_panel")
-
-[node name="Box" type="HBoxContainer" parent="ActionPanel"]
-layout_mode = 2
-alignment = 2
-theme_override_constants/separation = 8
-
-[node name="Ammo" type="HBoxContainer" parent="ActionPanel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 6
+mouse_filter = 2
+script = ExtResource("13_quick")
+metadata/_custom_type_script = "uid://iwiqg8u2mumb"
 
 [node name="NoticeLabel" type="Label" parent="."]
 visible = false
@@ -284,7 +278,7 @@ anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 8.0
 offset_top = -268.0
-offset_right = 448.0
+offset_right = 408.0
 offset_bottom = -8.0
 grow_vertical = 0
 
@@ -307,7 +301,7 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -258.0
+offset_left = -208.0
 offset_top = 8.0
 offset_right = -8.0
 offset_bottom = 8.0
@@ -318,10 +312,10 @@ layout_mode = 1
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -258.0
-offset_top = 196.0
+offset_left = -208.0
+offset_top = 112.0
 offset_right = -8.0
-offset_bottom = 196.0
+offset_bottom = 112.0
 grow_horizontal = 0
 
 [node name="SocialWindow" parent="Windows" instance=ExtResource("6_social")]

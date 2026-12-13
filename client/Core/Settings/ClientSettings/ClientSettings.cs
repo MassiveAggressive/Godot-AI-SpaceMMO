@@ -4,7 +4,8 @@ namespace SpaceMMO.Client.Settings;
 
 /// <summary>
 /// The player's local preferences, kept in <c>user://settings.cfg</c>: the window (full screen or its size), the
-/// picture quality, and the HUD windows (which are open, where they were dragged). Every change is saved at once.
+/// picture quality, the HUD windows (which are open, where they were dragged) and each pilot's quick bar. Every
+/// change is saved at once.
 /// </summary>
 public static class ClientSettings
 {
@@ -68,6 +69,12 @@ public static class ClientSettings
         File.HasSectionKey("windows", $"{name}_size") ? File.GetValue("windows", $"{name}_size").AsVector2() : null;
 
     public static void SetPanelSize(string name, Vector2 size) => Set("windows", $"{name}_size", size);
+
+    /// <summary>The quick bar of pilot <paramref name="pilot"/>: an action id per slot ("" when empty), or null if never set.</summary>
+    public static string[]? QuickBar(string pilot) =>
+        File.HasSectionKey("quickbar", pilot) ? File.GetValue("quickbar", pilot).AsStringArray() : null;
+
+    public static void SetQuickBar(string pilot, string[] slots) => Set("quickbar", pilot, slots);
 
     private static bool Get(string section, string key, bool fallback) =>
         File.GetValue(section, key, fallback).AsBool();

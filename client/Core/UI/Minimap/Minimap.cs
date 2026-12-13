@@ -24,7 +24,7 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class Minimap : Control
 {
-    private const float Padding = 6f;
+    private const float Padding = 0f;
     private const double RedrawIntervalMs = 100;
     private const double DragResendIntervalMs = 100;
     /// <summary>The server's view radius (<c>InterestSettings.ViewRadius</c>), drawn around the player.</summary>
@@ -85,7 +85,7 @@ public partial class Minimap : Control
         QueueRedraw();
     }
 
-    /// <summary>The part of the control the map is drawn in (5:3 like the map).</summary>
+    /// <summary>The part of the control the map is drawn in (5:3 like the map; the window keeps that shape, so all of it).</summary>
     private Rect2 MapRect
     {
         get

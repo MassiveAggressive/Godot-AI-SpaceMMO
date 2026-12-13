@@ -12,7 +12,8 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class WindowBar : PanelContainer
 {
-    private const float ButtonSize = 42f;
+    /// <summary>Side of every button (the quick bar's slots are the same size).</summary>
+    public const float ButtonSize = 42f;
 
     private readonly Dictionary<HudWindow, Button> _buttons = new();
     private HBoxContainer _row = null!;

@@ -93,8 +93,8 @@ public static class UiStyle
             CornerRadiusTopRight = 4,
             ContentMarginLeft = 8,
             ContentMarginRight = 4,
-            ContentMarginTop = 3,
-            ContentMarginBottom = 3,
+            ContentMarginTop = 1,
+            ContentMarginBottom = 1,
         };
 
     /// <summary>A sunken area inside a window (lists, grids, details).</summary>
