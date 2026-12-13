@@ -349,3 +349,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Protokol 13.
 - Envanterde eşya sınırı kalktı (eskiden 60); tek alışverişte en fazla 100 adet.
 - Seçili roketten hiç yoksa (ör. yalnızca R-3 alınmışken varsayılan R-1 seçili kalınca) roketatarlar elde olan rokete kendiliğinden geçer; hızlı erişim çubuğu da bunu gösterir. Protokol 14.
+- Dronların burnu artık dizilim dönerken bile her an geminin baktığı yönde (ayrı yayla gecikmeli dönmüyor).
