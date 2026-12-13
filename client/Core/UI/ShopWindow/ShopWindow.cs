@@ -1,4 +1,3 @@
-using System;
 using Godot;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
@@ -8,8 +7,8 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The shop (B): ships, items, ammunition and drones as cards with their values and price. Opens anywhere to look; buying
-/// works only at the station. Buttons the shared <see cref="HangarRules"/> would refuse are disabled; the server
+/// The shop (B): ships, items, ammunition and drones as cards with their values and price. Buying works anywhere
+/// (fitting what was bought is the hangar's job, at the station). Buttons the shared <see cref="HangarRules"/> would refuse are disabled; the server
 /// checks again and the window shows its refusals. Debug builds have a test-credits button.
 /// </summary>
 [GlobalClass]
@@ -24,9 +23,6 @@ public partial class ShopWindow : HudWindow
     private const float CardStep = 258;
 
     private PlayerHangar _hangar = null!;
-    private Func<bool> _isDocked = () => false;
-    private bool _shownDocked;
-
     private Label _stationNote = null!;
     private Label _credits = null!;
     private Label _message = null!;
@@ -66,10 +62,9 @@ public partial class ShopWindow : HudWindow
         main.AddChild(_message);
     }
 
-    public void Setup(PlayerHangar hangar, Func<bool> isDocked)
+    public void Setup(PlayerHangar hangar)
     {
         _hangar = hangar;
-        _isDocked = isDocked;
         _hangar.Changed += Refresh;
         _hangar.Refused += ShowMessage;
     }
@@ -92,11 +87,6 @@ public partial class ShopWindow : HudWindow
     {
         _message.Text = "";
         Refresh();
-    }
-
-    public override void _Process(double delta)
-    {
-        if (Visible && _isDocked() != _shownDocked) Refresh();
     }
 
     public override void _Notification(int what)
@@ -127,17 +117,14 @@ public partial class ShopWindow : HudWindow
     private void Refresh()
     {
         if (!Visible) return;
-        _shownDocked = _isDocked();
         if (_hangar?.State is not { } state)
         {
             _stationNote.Text = "Mağaza bilgisi bekleniyor...";
             return;
         }
         _credits.Text = $"Kredi: {state.Credits:N0}";
-        _stationNote.Text = _shownDocked
-            ? "Üs istasyonundasın: alışveriş yapabilirsin."
-            : "Alışveriş yalnızca üs istasyonunda yapılır.";
-        _stationNote.AddThemeColorOverride("font_color", _shownDocked ? UiStyle.Good : UiStyle.Amber);
+        _stationNote.Text = "Aldıkların hemen hangarına gelir; takmak için üs istasyonuna dön.";
+        _stationNote.AddThemeColorOverride("font_color", UiStyle.TextDim);
         FillShips(state);
         FillItems(state);
         FillAmmo(state);
@@ -264,9 +251,8 @@ public partial class ShopWindow : HudWindow
             _message.Text = "";
             _hangar.Send(action, arg, count);
         });
-        button.Disabled = !_shownDocked || !affordable;
-        if (!_shownDocked) button.TooltipText = "Yalnızca üs istasyonunda.";
-        else if (!affordable) button.TooltipText = "Kredin yetmiyor.";
+        button.Disabled = !affordable;
+        if (!affordable) button.TooltipText = "Kredin yetmiyor.";
         return button;
     }
 

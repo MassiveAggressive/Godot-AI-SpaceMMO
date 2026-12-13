@@ -84,7 +84,7 @@ public partial class Hud : Control
         Hangar.AmmoRanOut += OnAmmoRanOut;
         Theme = UiStyle.CreateTheme();
         HangarWindow.Setup(Hangar, IsDocked);
-        ShopWindow.Setup(Hangar, IsDocked);
+        ShopWindow.Setup(Hangar);
         MapWindow.Minimap.Setup(Entities, Combat);
         Chat.Setup(Social);
         SocialWindow.Setup(Social, Chat);

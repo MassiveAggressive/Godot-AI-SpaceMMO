@@ -6,7 +6,8 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// A player's drones around its ship (<see cref="ShipView"/>): small glowing craft in an arc behind and beside the
-/// hull, turning with the ship and bobbing a little each. Only a look; what they carry counts on the server. Light
+/// hull, bobbing a little each. The formation is not fixed to the hull: when the ship turns, it swings after it at a
+/// limited angular speed (<see cref="FollowDegreesPerSecond"/>), so the drones fly towards their places. Only a look; what they carry counts on the server. Light
 /// drones are cyan, heavy ones amber and larger.
 /// </summary>
 [GlobalClass]
@@ -17,6 +18,9 @@ public partial class DroneFormation : Node3D
     private const float MaxArcDegrees = 230f;
     private const float Height = 1.1f;
     private const float BobHeight = 0.25f;
+    /// <summary>Fastest the formation turns after the ship; it slows down over the last <see cref="EaseDegrees"/>.</summary>
+    private const float FollowDegreesPerSecond = 110f;
+    private const float EaseDegrees = 25f;
 
     private static readonly Color SparkColor = new(0.35f, 0.9f, 1f);
     private static readonly Color SentinelColor = new(1f, 0.72f, 0.3f);
@@ -26,6 +30,8 @@ public partial class DroneFormation : Node3D
 
     private readonly List<MeshInstance3D> _drones = new();
     private float _phase;
+    private float _yaw;
+    private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
     public void SetDrones(IReadOnlyList<DroneType> drones, float phase)
@@ -50,7 +56,15 @@ public partial class DroneFormation : Node3D
     /// <summary>Places the drones for this frame: <paramref name="yaw"/> is the ship's, <paramref name="radius"/> its size.</summary>
     public void Place(float yaw, float radius, double timeSeconds)
     {
-        Rotation = new Vector3(0f, yaw, 0f);
+        var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
+        if (_lastTime < 0) _yaw = yaw; // first frame: start in place
+        _lastTime = timeSeconds;
+        var remaining = Mathf.AngleDifference(_yaw, yaw);
+        var maxRate = Mathf.DegToRad(FollowDegreesPerSecond);
+        var rate = Mathf.Min(maxRate, Mathf.Abs(remaining) / Mathf.DegToRad(EaseDegrees) * maxRate);
+        var turn = Mathf.Sign(remaining) * Mathf.Min(Mathf.Abs(remaining), rate * dt);
+        _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
+        Rotation = new Vector3(0f, _yaw, 0f);
         var count = _drones.Count;
         if (count == 0) return;
         var distance = radius * 1.1f + 2.5f;

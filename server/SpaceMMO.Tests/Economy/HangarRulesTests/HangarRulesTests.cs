@@ -74,7 +74,7 @@ public class HangarRulesTests
     }
 
     [Fact]
-    public void Ships_are_bought_once_and_keep_their_own_equipment()
+    public void Ships_are_bought_once_and_share_the_item_pool()
     {
         var state = HangarState.CreateStarter(credits: 15_000);
         Assert.Equal(HangarError.NotOwned, HangarRules.ActivateShip(state, ShipType.Lancer).Error);
@@ -88,11 +88,22 @@ public class HangarRulesTests
         Assert.Equal(8000, bare.MaxHull);
         Assert.Equal(0, bare.LaserDamageMax);
 
-        // Moving a laser from the starter to the active Lancer.
+        // The starter's laser fits the Lancer too and stays on the starter.
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
-        Assert.Equal(ShipType.Lancer, laser.Ship1);
-        Assert.Single(state.ItemsOn(ShipType.Starter), i => i.Type == ItemType.Laser1);
+        Assert.Equal([ShipType.Starter, ShipType.Lancer], laser.Ships1);
+        Assert.Equal(2, state.ItemsIn(ShipType.Starter, 1).Count(i => i.Type == ItemType.Laser1));
+        Assert.True(LoadoutMath.Compute(state).LaserDamageMax > 0);
+
+        // Taking it off the Lancer leaves it on the starter; taking all off empties only the active ship.
+        Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok);
+        Assert.Equal([ShipType.Starter], laser.Ships1);
+        HangarRules.Equip(state, laser.Id, 1);
+        HangarRules.Equip(state, state.Items[2].Id, 1);
+        Assert.True(HangarRules.UnequipAll(state, 1).LoadoutChanged);
+        Assert.Empty(state.ItemsIn(ShipType.Lancer, 1));
+        Assert.Equal(3, state.ItemsIn(ShipType.Starter, 1).Count());
+        Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipAll(state, 1).Error);
     }
 
     [Fact]

@@ -319,3 +319,13 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Dronlar hasar almaz ve yok edilmez; şimdilik yalnızca taşıdıkları eşyalar etkili.
 
 - Donanım sekmesinde ekipman "Gemi" ve "Dronlar" sekmelerine ayrıldı; her dron kendi katlanır panelinde. Envanter sağda kaldı.
+
+### Her yerden alışveriş, ortak eşya havuzu (aynı dal)
+- Gemi, eşya, dron ve cephane her yerden satın alınır. Takma, çıkarma, yükseltme ve gemi değiştirme hâlâ istasyonda.
+- Eşyalar ortak havuzda: bir eşya aynı konfigürasyonda birden çok gemiye takılı olabilir. Gemiden gemiye geçince yeniden düzenlemek gerekmez. Drona takılan eşya o konfigürasyonda gemilerden çıkar (dronlar her gemiyle uçar).
+- Donanımda "Tümünü Çıkar" düğmesi etkin gemideki bütün eşyaları gösterilen konfigürasyondan çıkarır.
+- Hedef tek vuruşta ölse de verilen hasar görünür (lazer, gemi silinse de son konumuna iner).
+- Konfigürasyon en fazla 5 sn'de bir değişir. En fazla 10 dron.
+- Dronlar gemiye kemik gibi bağlı değil: gemi dönünce dizilim sınırlı açısal hızla arkasından döner.
+- Dronların dizilim kuralı henüz yay; kullanıcının örneğiyle değişecek.
+- Protokol 11 (bir eşya konfigürasyon başına birden çok gemide).

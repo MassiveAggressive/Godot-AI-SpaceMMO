@@ -7,7 +7,7 @@ namespace SpaceMMO.Shared.Economy;
 /// <summary>
 /// What a pilot owns: credits, ships (one of them active), drones, items and ammunition. There are
 /// <see cref="ConfigCount"/> configurations, each its own layout of fitted items on the ships and drones (see
-/// <see cref="OwnedItem"/>); <see cref="ActiveConfig"/> is the one in use, on whichever ship is active. Drones follow
+/// <see cref="OwnedItem"/>: items are a shared pool, one item can be fitted to several ships); <see cref="ActiveConfig"/> is the one in use, on whichever ship is active. Drones follow
 /// the active ship. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
 /// <c>HangarPacket</c>.
 /// <para>
@@ -36,9 +36,9 @@ public sealed class HangarState
     public static HangarState CreateStarter(long credits = 0)
     {
         var state = new HangarState { Credits = credits, Ships = [ShipType.Starter] };
-        state.AddItem(ItemType.Laser1).Ship1 = ShipType.Starter;
-        state.AddItem(ItemType.Laser1).Ship1 = ShipType.Starter;
-        state.AddItem(ItemType.Shield1).Ship1 = ShipType.Starter;
+        state.AddItem(ItemType.Laser1).Ships1.Add(ShipType.Starter);
+        state.AddItem(ItemType.Laser1).Ships1.Add(ShipType.Starter);
+        state.AddItem(ItemType.Shield1).Ships1.Add(ShipType.Starter);
         return state;
     }
 
@@ -49,7 +49,7 @@ public sealed class HangarState
     public OwnedDrone? FindDrone(int id) => Drones.Find(drone => drone.Id == id);
 
     /// <summary>Items fitted to <paramref name="ship"/> in any configuration.</summary>
-    public IEnumerable<OwnedItem> ItemsOn(ShipType ship) => Items.Where(item => item.Ship1 == ship || item.Ship2 == ship);
+    public IEnumerable<OwnedItem> ItemsOn(ShipType ship) => Items.Where(item => item.IsIn(ship, 1) || item.IsIn(ship, 2));
 
     /// <summary>Items in configuration <paramref name="config"/> of <paramref name="ship"/>.</summary>
     public IEnumerable<OwnedItem> ItemsIn(ShipType ship, int config) => Items.Where(item => item.IsIn(ship, config));
@@ -116,8 +116,8 @@ public sealed class HangarState
             writer.Put(item.Id);
             writer.Put((byte)item.Type);
             writer.Put((byte)item.Level);
-            writer.Put((byte)(item.Ship1 ?? 0));
-            writer.Put((byte)(item.Ship2 ?? 0));
+            PutShips(writer, item.Ships1);
+            PutShips(writer, item.Ships2);
             writer.Put(item.Drone1 ?? 0);
             writer.Put(item.Drone2 ?? 0);
         }
@@ -155,8 +155,8 @@ public sealed class HangarState
                 Id = reader.GetInt(),
                 Type = (ItemType)reader.GetByte(),
                 Level = reader.GetByte(),
-                Ship1 = Ship(reader.GetByte()),
-                Ship2 = Ship(reader.GetByte()),
+                Ships1 = GetShips(reader),
+                Ships2 = GetShips(reader),
                 Drone1 = Drone(reader.GetInt()),
                 Drone2 = Drone(reader.GetInt()),
             };
@@ -168,7 +168,19 @@ public sealed class HangarState
         return state;
     }
 
-    private static ShipType? Ship(byte value) => value == 0 ? null : (ShipType)value;
+    private static void PutShips(NetDataWriter writer, List<ShipType> ships)
+    {
+        writer.Put((byte)ships.Count);
+        foreach (var ship in ships) writer.Put((byte)ship);
+    }
+
+    private static List<ShipType> GetShips(NetDataReader reader)
+    {
+        int count = reader.GetByte();
+        var ships = new List<ShipType>(count);
+        for (var i = 0; i < count; i++) ships.Add((ShipType)reader.GetByte());
+        return ships;
+    }
 
     private static int? Drone(int id) => id == 0 ? null : id;
 }

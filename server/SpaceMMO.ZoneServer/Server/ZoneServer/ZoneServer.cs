@@ -659,8 +659,8 @@ public sealed class ZoneServer
     // ---- Hangar ----
 
     /// <summary>
-    /// A shop, hangar or ammunition command. Everything but choosing ammunition and changing the configuration needs
-    /// the ship at the station; the configuration changes at most every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
+    /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), choosing ammunition and
+    /// changing the configuration work anywhere; fitting, upgrading and changing ships need the ship at the station; the configuration changes at most every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
     private void HandleHangarAction(Session session, HangarActionPacket action)
@@ -681,19 +681,24 @@ public sealed class ZoneServer
             result = HangarError.ShipDestroyed;
         else if (action.Action == HangarActionType.SwitchConfig)
             result = SwitchConfig(session, action.Arg, now);
+        else if (action.Action == HangarActionType.BuyShip)
+            result = HangarRules.BuyShip(hangar, (ShipType)action.Arg);
+        else if (action.Action == HangarActionType.BuyItem)
+            result = HangarRules.BuyItem(hangar, (ItemType)action.Arg);
+        else if (action.Action == HangarActionType.BuyAmmo)
+            result = HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count);
+        else if (action.Action == HangarActionType.BuyDrone)
+            result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg);
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
         else
             result = action.Action switch
             {
-                HangarActionType.BuyShip => HangarRules.BuyShip(hangar, (ShipType)action.Arg),
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
-                HangarActionType.BuyItem => HangarRules.BuyItem(hangar, (ItemType)action.Arg),
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Count),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count),
                 HangarActionType.Upgrade => HangarRules.Upgrade(hangar, action.Arg),
-                HangarActionType.BuyAmmo => HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count),
-                HangarActionType.BuyDrone => HangarRules.BuyDrone(hangar, (DroneType)action.Arg),
+                HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count),
                 _ => HangarError.UnknownItem,
             };

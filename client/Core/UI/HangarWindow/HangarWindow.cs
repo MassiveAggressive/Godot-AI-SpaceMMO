@@ -18,9 +18,10 @@ namespace SpaceMMO.Client.UI;
 /// <item><b>Donanım</b>: the configuration buttons (1, 2) choose which configuration of the active ship is shown and
 /// changed (C or the ship window switches the one in use). On the left the equipment in two tabs: "Gemi", one
 /// foldable section per slot kind of the active ship (lasers, generators), and "Dronlar", one foldable section per
-/// drone with its slots (lasers and shield generators); on the right the
-/// inventory, a foldable section per item kind with the items not used in the shown configuration (those used in
-/// the other one marked), strongest first. Drag an item between them, double press it, or select it and use the
+/// drone with its slots (lasers and shield generators), and a button that takes everything off the ship; on the right
+/// the inventory, a foldable section per item kind with the items the active ship does not use in the shown
+/// configuration (those used in the other one marked), strongest first. Items are a shared pool: an item fitted to
+/// another ship can be fitted to this one too. Drag an item between them, double press it, or select it and use the
 /// buttons below the inventory (also its upgrade).</item>
 /// </list>
 /// </summary>
@@ -361,6 +362,12 @@ public partial class HangarWindow : HudWindow
         _equipmentTabs.SetTabTitle(1, $"Dronlar ({state.Drones.Count}/{HangarRules.MaxDrones})");
         if (_equipmentTabs.CurrentTab == ShipEquipmentTab)
         {
+            var clear = UiKit.Button("Tümünü Çıkar", OnUnequipAllPressed);
+            clear.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+            clear.Disabled = !_shownDocked || onShip.Count == 0;
+            clear.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda."
+                : $"{ship.Name} gemisindeki bütün eşyaları konfigürasyon {_editConfig}'den çıkarır (dronlarınki kalır).";
+            _sections.AddChild(clear);
             AddSection("Silahlar: Lazerler", CellZone.Lasers, ship.LaserSlots,
                 onShip.Where(i => ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
             AddSection("Jeneratörler: Kalkan ve Motor", CellZone.Generators, ship.GeneratorSlots,
@@ -369,9 +376,10 @@ public partial class HangarWindow : HudWindow
         else
             AddDroneSections(state);
 
-        // Items not used in this configuration, by kind, strongest first; those used in the other one are marked.
+        // Items the active ship does not use in this configuration (on it or on a drone), by kind, strongest first;
+        // those used in the other configuration are marked. Items on other ships are here too: the pool is shared.
         UiKit.Clear(_inventorySections);
-        var free = state.Items.Where(i => !i.IsUsedIn(_editConfig)).ToList();
+        var free = state.Items.Where(i => !i.IsUsedBy(state.ActiveShip, _editConfig)).ToList();
         _inventoryTitle.Text = $"Envanter ({free.Count})   ·   toplam eşya {state.Items.Count}/{HangarRules.MaxItems}";
         foreach (var category in InventoryCategories)
             AddInventorySection(category, Strongest(free.Where(i => ItemCatalog.Get(i.Type).Category == category)).ToList());
@@ -519,7 +527,7 @@ public partial class HangarWindow : HudWindow
         var stats = ItemCatalog.Get(item.Type);
         return target.Zone switch
         {
-            CellZone.Inventory => item.IsUsedIn(_editConfig),
+            CellZone.Inventory => item.IsUsedBy(state.ActiveShip, _editConfig),
             CellZone.Drone => !item.IsOnDrone(target.DroneId, _editConfig) && DroneCatalog.Carries(stats.Category)
                               && DroneHasFreeSlot(state, target.DroneId),
             _ => !item.IsIn(state.ActiveShip, _editConfig) && ZoneOf(stats) == target.Zone && HasFreeSlot(state, stats),
@@ -556,7 +564,7 @@ public partial class HangarWindow : HudWindow
         }
 
         var stats = ItemCatalog.Get(item.Type);
-        var onActive = item.IsUsedIn(_editConfig);
+        var onActive = item.IsUsedBy(state.ActiveShip, _editConfig);
         _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
         var where = item.IsStored ? "Envanterde" : $"K1: {PlaceName(state, item, 1)} · K2: {PlaceName(state, item, 2)}";
         _itemInfo.Text = $"{ItemEffect(stats, item.Level)}\n{where} · seviye {item.Level}/{HangarRules.MaxLevel}";
@@ -586,6 +594,12 @@ public partial class HangarWindow : HudWindow
         if (_hangar.State?.FindItem(_selectedItem ?? -1) is { } item) FitOrRemove(item);
     }
 
+    private void OnUnequipAllPressed()
+    {
+        _message.Text = "";
+        _hangar.Send(HangarActionType.UnequipAll, 0, _editConfig);
+    }
+
     private void OnUpgradePressed()
     {
         if (_selectedItem is not { } id) return;
@@ -603,7 +617,7 @@ public partial class HangarWindow : HudWindow
         }
         _message.Text = "";
         var stats = ItemCatalog.Get(item.Type);
-        if (item.IsUsedIn(_editConfig))
+        if (item.IsUsedBy(state.ActiveShip, _editConfig))
             _hangar.Send(HangarActionType.Unequip, item.Id, _editConfig);
         else if (HasFreeSlot(state, stats))
             _hangar.Send(HangarActionType.Equip, item.Id, _editConfig);
@@ -618,10 +632,11 @@ public partial class HangarWindow : HudWindow
     private static IEnumerable<ItemCell> Cells(Node node) =>
         node.GetChildren().SelectMany(child => child is ItemCell cell ? [cell] : Cells(child));
 
-    /// <summary>Where the item is in a configuration: the ship's name, the drone's, or "-".</summary>
+    /// <summary>Where the item is in a configuration: the ships' names, the drone's, or "-".</summary>
     private static string PlaceName(HangarState state, OwnedItem item, int config)
     {
-        if (item.ShipIn(config) is { } ship) return ShipCatalog.Get(ship).Name;
+        var ships = item.ShipsIn(config);
+        if (ships.Count > 0) return string.Join(", ", ships.Select(ship => ShipCatalog.Get(ship).Name));
         if (item.DroneIn(config) is { } id && state.FindDrone(id) is { } drone)
             return $"{state.Drones.IndexOf(drone) + 1}. {DroneCatalog.Get(drone.Type).Name}";
         return "-";

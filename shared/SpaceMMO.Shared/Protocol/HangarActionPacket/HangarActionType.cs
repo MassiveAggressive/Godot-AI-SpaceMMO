@@ -3,7 +3,7 @@ namespace SpaceMMO.Shared.Protocol;
 /// <summary>What a <see cref="HangarActionPacket"/> asks for. Values are part of the protocol.</summary>
 public enum HangarActionType : byte
 {
-    /// <summary>Arg: ship type.</summary>
+    /// <summary>Arg: ship type. Buying works anywhere, not only at the station.</summary>
     BuyShip = 1,
     /// <summary>Arg: ship type.</summary>
     ActivateShip = 2,
@@ -11,7 +11,7 @@ public enum HangarActionType : byte
     BuyItem = 3,
     /// <summary>Arg: item id, Count: configuration (1 or 2); fits it to the active ship in that configuration.</summary>
     Equip = 4,
-    /// <summary>Arg: item id, Count: configuration (1 or 2) of the active ship to take it out of.</summary>
+    /// <summary>Arg: item id, Count: configuration (1 or 2); takes it off the active ship or off its drone there.</summary>
     Unequip = 5,
     /// <summary>Arg: item id.</summary>
     Upgrade = 6,
@@ -27,4 +27,6 @@ public enum HangarActionType : byte
     BuyDrone = 11,
     /// <summary>Arg: item id, Count: configuration (1 or 2), Target: drone id.</summary>
     EquipDrone = 12,
+    /// <summary>Count: configuration (1 or 2); takes every item off the active ship in that configuration.</summary>
+    UnequipAll = 13,
 }

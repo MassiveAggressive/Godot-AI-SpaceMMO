@@ -20,10 +20,13 @@ public partial class LaserBolt : MeshInstance3D
     private Vector3 _lastTargetPosition;
     private float _duration;
     private float _elapsed;
-    private Action? _onArrive;
+    private Action<Vector3>? _onArrive;
 
-    /// <summary>Starts the bolt. <paramref name="onArrive"/> runs when it reaches the target (e.g. damage text).</summary>
-    public void Launch(Vector3 origin, Node3D target, Color color, Action? onArrive)
+    /// <summary>
+    /// Starts the bolt. <paramref name="onArrive"/> runs where it lands (e.g. damage text), also when the target was
+    /// destroyed (and removed) on the way: then it lands where the target was last seen.
+    /// </summary>
+    public void Launch(Vector3 origin, Node3D target, Color color, Action<Vector3>? onArrive)
     {
         _from = origin with { Y = Height };
         _target = target;
@@ -46,7 +49,7 @@ public partial class LaserBolt : MeshInstance3D
 
         if (_elapsed >= _duration)
         {
-            _onArrive?.Invoke();
+            _onArrive?.Invoke(_lastTargetPosition);
             QueueFree();
             return;
         }

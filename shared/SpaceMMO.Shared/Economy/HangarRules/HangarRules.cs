@@ -4,9 +4,10 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// Every change to a <see cref="HangarState"/>: buying, fitting (to ships and drones), upgrading, configurations,
-/// ammunition. Each configuration is a separate layout: fitting or removing an item in one leaves the other alone. The server applies them;
-/// the client uses the same checks to enable its buttons. Whether the pilot is at the station is the server's
-/// check, not part of these rules.
+/// ammunition. Each configuration is a separate layout: fitting or removing an item in one leaves the other alone.
+/// Items are a shared pool: fitting one to a ship does not take it off the other ships. The server applies them;
+/// the client uses the same checks to enable its buttons. Whether the pilot is at the station (needed for all but
+/// buying, ammunition and configurations) is the server's check, not part of these rules.
 /// </summary>
 public static class HangarRules
 {
@@ -17,8 +18,8 @@ public static class HangarRules
     public const int MaxAmmoPerPurchase = 10_000;
     public const int MaxAmmo = 1_000_000;
     /// <summary>The server takes a configuration change at most this often.</summary>
-    public const long ConfigSwitchCooldownMs = 3000;
-    public const int MaxDrones = 8;
+    public const long ConfigSwitchCooldownMs = 5000;
+    public const int MaxDrones = 10;
 
     /// <summary>Cost of raising <paramref name="item"/> to the next level.</summary>
     public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
@@ -67,8 +68,9 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Fits an item to configuration <paramref name="config"/> of the active ship, in a free slot of its kind. If it
-    /// was elsewhere in that configuration (another ship, a drone) it moves; the other configuration is not touched.
+    /// Fits an item to configuration <paramref name="config"/> of the active ship, in a free slot of its kind. It
+    /// stays on the other ships it is fitted to; if it was on a drone in that configuration it comes off. The other
+    /// configuration is not touched.
     /// </summary>
     public static HangarResult Equip(HangarState state, int itemId, int config)
     {
@@ -78,13 +80,13 @@ public static class HangarRules
         if (item.IsIn(ship, config)) return HangarError.AlreadyEquipped;
         var stats = ItemCatalog.Get(item.Type);
         if (UsedSlots(state, ship, config, stats) >= SlotsFor(ship, stats)) return HangarError.NoFreeSlot;
-        item.Place(config, ship, null);
+        item.AddShip(config, ship);
         return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
     }
 
     /// <summary>
     /// Fits a laser or shield generator to drone <paramref name="droneId"/> in configuration <paramref name="config"/>.
-    /// If it was elsewhere in that configuration it moves.
+    /// If it was elsewhere in that configuration (ships, another drone) it moves: drones fly with every ship.
     /// </summary>
     public static HangarResult EquipDrone(HangarState state, int itemId, int droneId, int config)
     {
@@ -95,17 +97,31 @@ public static class HangarRules
         if (item.IsOnDrone(droneId, config)) return HangarError.AlreadyEquipped;
         if (state.ItemsOnDrone(droneId, config).Count() >= DroneCatalog.Get(drone.Type).Slots)
             return HangarError.NoFreeSlot;
-        item.Place(config, null, droneId);
+        item.PutOnDrone(config, droneId);
         return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
     }
 
-    /// <summary>Takes an item off whatever it is fitted to in configuration <paramref name="config"/>.</summary>
+    /// <summary>
+    /// Takes an item off its drone in configuration <paramref name="config"/>, or else off the active ship there
+    /// (other ships keep it).
+    /// </summary>
     public static HangarResult Unequip(HangarState state, int itemId, int config)
     {
         if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
-        if (!item.IsUsedIn(config)) return HangarError.NotEquipped;
-        item.Place(config, null, null);
+        if (item.DroneIn(config) is not null) item.SetDrone(config, null);
+        else if (item.IsIn(state.ActiveShip, config)) item.RemoveShip(config, state.ActiveShip);
+        else return HangarError.NotEquipped;
+        return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
+    }
+
+    /// <summary>Takes every item off the active ship in configuration <paramref name="config"/> (drones keep theirs).</summary>
+    public static HangarResult UnequipAll(HangarState state, int config)
+    {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
+        var items = state.ItemsIn(state.ActiveShip, config).ToList();
+        if (items.Count == 0) return HangarError.NotEquipped;
+        foreach (var item in items) item.RemoveShip(config, state.ActiveShip);
         return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
     }
 
