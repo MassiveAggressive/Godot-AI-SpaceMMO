@@ -242,3 +242,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Tonemap: Filmic ve AgX denendi; ikisi de 3D sahnedeki can çubuklarını, istasyon ve seçim halkalarını, isimleri soldurdu (mavi çubuk griye/açık maviye döndü). Bu yüzden Linear bırakıldı; canlılık ışık ve glow ile sağlandı. İleride bu göstergeler 2D katmana taşınırsa tonemap yeniden denenebilir.
 - Ortam ışığı 0,6'dan 0,5'e indi (gölgeli taraflar biraz daha derin).
 - Ekran görüntüleriyle karşılaştırıldı: Cyborg, showroom'daki koyu bir model, uzak zoom ve otomatik pilotla savaş.
+
+## Kamera açısı ve boşta yalpalama (`kamera-ve-yalpalama` dalı, `gemi-isiklandirma` üstüne)
+- Kamera daha yandan bakıyor: en uzak zoom'da 45° (önceden her zoom'da 60°). Yaklaştıkça açı 30°'ye kadar yataya iniyor; yakından gemi arkadan ve üstten görünüyor. Açı zoom'un logaritmik payına göre yumuşak geçişle değişiyor; zoom her tekerlek adımına kısa bir geçişle gidiyor.
+- 45°'de ekranın uzak köşeleri gemiden yaklaşık 140 m uzakta, sunucunun 260 m görüş yarıçapının içinde. 30°'de ekranın üstü ufkun 5° altında kalıyor.
+- Can çubukları önceden 60°'lik kameraya göre sabit eğikti; artık her karede kameraya dönüyor. Çubuklar ve isim ekranda her zoom'da aynı boyutta (yakınlaşınca isim devleşiyor, çubuklar ekrandan çıkıyordu) ve geminin ekrandaki gövdesinin hemen üstünde/altında duruyor.
+- Boşta yalpalama: duran gemi hafifçe iniş çıkış yapıyor (±0,15 m), yalpalıyor (±2,5°) ve başını sallıyor (±1,7°). Her gemi kendi ritminde; uçarken yaklaşık yarım saniyede sönüyor, durunca geri geliyor. Yalnızca görsel.
+- Ekran görüntüleriyle kontrol edildi: uzak, orta, yakın zoom, showroom modeli ve otomatik pilotla savaş.
