@@ -3,8 +3,9 @@ using Godot;
 namespace SpaceMMO.Client.Settings;
 
 /// <summary>
-/// The player's local preferences, kept in <c>user://settings.cfg</c>: the window (full screen or its size) and
-/// which HUD panels are shown. Every change is saved at once.
+/// The player's local preferences, kept in <c>user://settings.cfg</c>: the window (full screen or its size), the
+/// picture quality, the HUD windows (which are open, where they were dragged) and each pilot's quick bar. Every
+/// change is saved at once.
 /// </summary>
 public static class ClientSettings
 {
@@ -52,17 +53,28 @@ public static class ClientSettings
         }
     }
 
-    public static bool MinimapShown
-    {
-        get => Get("hud", "minimap", true);
-        set => Set("hud", "minimap", value);
-    }
+    /// <summary>Whether the HUD window <paramref name="name"/> was left open (for windows that remember it).</summary>
+    public static bool WindowOpen(string name, bool fallback) => Get("windows", $"{name}_open", fallback);
 
-    public static bool ChatShown
-    {
-        get => Get("hud", "chat", true);
-        set => Set("hud", "chat", value);
-    }
+    public static void SetWindowOpen(string name, bool open) => Set("windows", $"{name}_open", open);
+
+    /// <summary>Where the player dragged the HUD window <paramref name="name"/>, or null if never.</summary>
+    public static Vector2? WindowPosition(string name) =>
+        File.HasSectionKey("windows", $"{name}_position") ? File.GetValue("windows", $"{name}_position").AsVector2() : null;
+
+    public static void SetWindowPosition(string name, Vector2 position) => Set("windows", $"{name}_position", position);
+
+    /// <summary>The size the player gave the resizable HUD window <paramref name="name"/>, or null if never.</summary>
+    public static Vector2? PanelSize(string name) =>
+        File.HasSectionKey("windows", $"{name}_size") ? File.GetValue("windows", $"{name}_size").AsVector2() : null;
+
+    public static void SetPanelSize(string name, Vector2 size) => Set("windows", $"{name}_size", size);
+
+    /// <summary>The quick bar of pilot <paramref name="pilot"/>: an action id per slot ("" when empty), or null if never set.</summary>
+    public static string[]? QuickBar(string pilot) =>
+        File.HasSectionKey("quickbar", pilot) ? File.GetValue("quickbar", pilot).AsStringArray() : null;
+
+    public static void SetQuickBar(string pilot, string[] slots) => Set("quickbar", pilot, slots);
 
     private static bool Get(string section, string key, bool fallback) =>
         File.GetValue(section, key, fallback).AsBool();

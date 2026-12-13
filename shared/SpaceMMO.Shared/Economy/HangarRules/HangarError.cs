@@ -22,4 +22,11 @@ public enum HangarError : byte
     NotAllowed = 14,
     /// <summary>Not while the ship is destroyed.</summary>
     ShipDestroyed = 15,
+    /// <summary>The configuration was changed a moment ago.</summary>
+    TooSoon = 16,
+    /// <summary>Drones carry only lasers and shield generators.</summary>
+    NotForDrone = 17,
+    TooManyDrones = 18,
+    /// <summary>No layout was saved to restore.</summary>
+    NothingSaved = 19,
 }

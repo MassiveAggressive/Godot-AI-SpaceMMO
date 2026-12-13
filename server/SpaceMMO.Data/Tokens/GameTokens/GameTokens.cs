@@ -1,15 +1,20 @@
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Tokens;
 
 namespace SpaceMMO.Data;
 
 /// <summary>
-/// Signs and checks the two kinds of token (HMAC-SHA256 JWTs):
+/// Signs and checks the three kinds of token (HMAC-SHA256 JWTs):
 /// <list type="bullet">
 /// <item><b>Session token</b> (12 hours, audience <see cref="ApiAudience"/>): returned by login, authorizes API calls.</item>
 /// <item><b>Game ticket</b> (60 seconds, audience <see cref="ZoneAudience"/>): shown to a zone server in Hello. The zone
 /// server checks it on its own, without asking the API, and accepts each ticket only once.</item>
+/// <item><b>Remember token</b> (30 days, audience <see cref="RememberAudience"/>): returned by a login that asked to
+/// be remembered; the device logs in with it instead of the password. It carries a stamp of the account's password
+/// hash (<see cref="RememberStamp"/>), so a new password makes every remembered device log in again.</item>
 /// </list>
 /// </summary>
 public sealed class GameTokens
@@ -17,14 +22,17 @@ public sealed class GameTokens
     public const string Issuer = "spacemmo-account";
     public const string ApiAudience = "spacemmo-api";
     public const string ZoneAudience = "spacemmo-zone";
+    public const string RememberAudience = "spacemmo-remember";
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
     public static readonly TimeSpan TicketLifetime = TimeSpan.FromSeconds(60);
+    public static readonly TimeSpan RememberLifetime = TimeSpan.FromDays(30);
 
     private const string PilotIdClaim = "pid";
     private const string PilotNameClaim = "pname";
     private const string HullClaim = "hull";
     private const string ShieldClaim = "shield";
     private const string HandoverClaim = "handover";
+    private const string StampClaim = "stamp";
 
     private readonly JsonWebTokenHandler _handler = new();
     private readonly SigningCredentials _credentials;
@@ -89,6 +97,36 @@ public sealed class GameTokens
         return new GameTicket(accountId, pilotId, pilotName, token.Id, new DateTimeOffset(token.ValidTo, TimeSpan.Zero),
             hull, shield, token.TryGetPayloadValue<string>(HandoverClaim, out var handover) && handover == "1");
     }
+
+    /// <summary>A remember token for <paramref name="accountId"/>; <paramref name="stamp"/> is <see cref="RememberStamp"/>.</summary>
+    public string CreateRemember(long accountId, string stamp, DateTimeOffset? now = null)
+    {
+        var issued = now ?? DateTimeOffset.UtcNow;
+        return Create(RememberAudience, issued, issued + RememberLifetime, new Dictionary<string, object>
+        {
+            [JwtRegisteredClaimNames.Sub] = accountId.ToString(),
+            [JwtRegisteredClaimNames.Jti] = Guid.NewGuid().ToString("N"),
+            [StampClaim] = stamp,
+        });
+    }
+
+    /// <summary>Checks a remember token's signature, issuer, audience and expiry. Null if anything is wrong.</summary>
+    public (long AccountId, string Stamp)? ValidateRemember(string token)
+    {
+        if (string.IsNullOrEmpty(token)) return null;
+        var result = _handler.ValidateTokenAsync(token, Parameters(RememberAudience)).GetAwaiter().GetResult();
+        if (!result.IsValid || result.SecurityToken is not JsonWebToken jwt) return null;
+        if (!long.TryParse(jwt.Subject, out var accountId) || !jwt.TryGetPayloadValue<string>(StampClaim, out var stamp))
+            return null;
+        return (accountId, stamp);
+    }
+
+    /// <summary>
+    /// Short fingerprint of an account's password hash, put into its remember tokens: when the password changes,
+    /// the tokens stop matching. The hash itself never leaves the server.
+    /// </summary>
+    public static string RememberStamp(string passwordHash) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(passwordHash)))[..16];
 
     /// <summary>Validation settings for session tokens (used by the API's Bearer authentication).</summary>
     public TokenValidationParameters SessionParameters() => Parameters(ApiAudience);

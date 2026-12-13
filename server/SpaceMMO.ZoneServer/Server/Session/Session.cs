@@ -64,6 +64,7 @@ public sealed class Session : Observer
 
     /// <summary>Server time of the last hangar action, for rate limiting.</summary>
     internal long LastHangarActionMs { get; set; } = long.MinValue / 2;
+    internal long LastConfigSwitchMs { get; set; } = long.MinValue / 2;
 
     /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
     internal long LastJumpMs { get; set; } = long.MinValue / 2;

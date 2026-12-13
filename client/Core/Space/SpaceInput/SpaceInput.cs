@@ -9,8 +9,10 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// Turns pointer input in the space view into commands: press (or hold) on empty space to fly, click a ship to
-/// lock onto it and click it again to open fire (flying into laser range if it is out of it), wheel to zoom. Keys: Space toggles firing, Escape drops the
-/// target (both also have HUD buttons).
+/// lock onto it and click it again to open fire, wheel to zoom. Opening fire never moves the ship: the player keeps
+/// flying it, and the ship turns its nose to the target (<see cref="ShipView"/>). Keys: Space toggles firing,
+/// Escape drops the target (both also have HUD buttons). The wheel zooms only over open space, never over a window
+/// (a list scrolled to its end must not zoom the camera behind it).
 /// <para>
 /// While the button is held, the player's ship is steered toward the pointer every frame (a smooth curve), but the
 /// server gets the target only every <see cref="HoldResendIntervalMs"/>; on release the last target is sent so both
@@ -37,10 +39,6 @@ public partial class SpaceInput : Node
     /// <summary>A held pointer closer than this to the middle of the view gives no direction.</summary>
     private const float MinHoldOffset = 0.5f;
     private const float ZoomStep = 1.15f;
-    /// <summary>Opening fire on a ship out of laser range flies the ship to this share of the range from it.</summary>
-    private const float ApproachToRangeShare = 0.7f;
-    /// <summary>...unless it is already within this share of the range.</summary>
-    private const float ApproachAboveRangeShare = 0.95f;
 
     [Export] public SpaceCamera Camera { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
@@ -51,23 +49,6 @@ public partial class SpaceInput : Node
     private double _lastSendLocalMs;
     private GameVector _lastSentTarget;
     private GameVector? _steerTarget; // latest target the ship was steered to while held
-
-    public override void _Ready() => Combat.AttackStarted += ApproachIfOutOfRange;
-
-    public override void _ExitTree() => Combat.AttackStarted -= ApproachIfOutOfRange;
-
-    /// <summary>Opening fire on a ship that is out of laser range: fly into range of it.</summary>
-    private void ApproachIfOutOfRange(ShipView target)
-    {
-        if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is not { } me)
-            return;
-        var range = me.Stats.LaserRange;
-        var offset = target.GamePosition - me.GamePosition;
-        var distance = offset.Length();
-        if (distance <= range * ApproachAboveRangeShare) return;
-        EndHold();
-        Send(WorldConfig.ClampToMap(target.GamePosition - offset / distance * range * ApproachToRangeShare));
-    }
 
     public override void _UnhandledInput(InputEvent @event)
     {
@@ -96,6 +77,10 @@ public partial class SpaceInput : Node
             case InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false }:
                 Combat.ClearTarget();
                 GetViewport().SetInputAsHandled();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown }
+                when GetViewport().GuiGetHoveredControl() is not null:
+                GetViewport().SetInputAsHandled(); // over the interface: a window's list, not the camera
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true }:
                 Camera.Zoom(1f / ZoomStep);

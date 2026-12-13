@@ -201,12 +201,12 @@ public partial class EntityManager : Node3D
 
         var bolt = LaserScene.Instantiate<LaserBolt>();
         AddChild(bolt);
-        bolt.Launch(attacker.GlobalPosition, target, color, () =>
+        // Shown even when the shot destroyed the target (its ship is gone by the time the bolt lands).
+        bolt.Launch(attacker.GlobalPosition, target, color, landed =>
         {
-            if (!IsInstanceValid(target)) return;
             var number = DamageNumberScene.Instantiate<DamageNumber>();
             AddChild(number);
-            number.Pop(target.GlobalPosition, text, textColor);
+            number.Pop(landed with { Y = 0f }, text, textColor); // ships fly on the Y = 0 plane
         });
     }
 

@@ -70,7 +70,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.ShipChanged(ShipEntity ship) =>
         _server.SendToObservers(ship, new ShipChangedPacket(ship.Id, ship.Type, ship.Stats.MaxHull,
-            ship.Stats.MaxShield, ship.Hull, ship.Shield));
+            ship.Stats.MaxShield, ship.Hull, ship.Shield, ship.Drones));
 
     void IMapEvents.AmmoChanged(ShipEntity ship) => _server.OnAmmoChanged(ship);
 

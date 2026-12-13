@@ -257,3 +257,83 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Düzeltilen hata: Godot kendi komut satırı seçeneklerini `OS.GetCmdlineArgs`'tan çıkardığı için `--resolution` ile açılan test pencereleri tanınmıyordu (kayıtlı pencere boyutunu uyguluyorlardı). Artık açılıştaki boyuttan ve Movie Maker modundan anlaşılıyor.
 - 1920x1080 birebir karelerle karşılaştırıldı: kenarlar belirgin şekilde yumuşadı; %150'de ince çizgiler ve doku detayı biraz daha net.
 - Showroom modellerinin (ör. Pusat) bulanıklığı incelendi: dokuları 256x256 (54 modelin 38'i 256, 16'sı 512). Yakın zoom'da her doku pikseli ekranda birkaç piksele yayılıyor; asset değişmeden çözülmez. Oyunun kendi gemileri için en az 1024, yakın zoom için 2048 doku önerildi.
+
+## Kayıtlı giriş ve pencereli arayüz (`arayuz-pencereler` dalı)
+- Kayıtlı giriş ("Beni hatırla", varsayılan açık):
+  - API giriş isteğinde istenirse 30 günlük bir hatırlama jetonu verir; `/auth/resume` bu jetonla şifresiz giriş yapar ve her seferinde yenisini verir. Jeton şifre hash'inin damgasını taşır, şifre değişirse geçersiz olur.
+  - İstemci jetonu kullanıcı adıyla `user://account.cfg`'de tutar; şifre hiçbir yerde saklanmaz. Oyun açılınca kendiliğinden giriş yapar. 12 saatlik oturum bitince bilet isterken kendisi yeniler.
+  - Çıkış yapınca jeton kalır: şifre alanı boş bırakılıp "Giriş Yap"a basılabilir. Kutunun işareti kaldırılınca kayıtlı giriş silinir. Panelin test oyuncuları (`--name`) jetona dokunmaz.
+  - Ayrı portta açılan test API'siyle denendi: hatırlamalı girişte jeton geldi, normal girişte gelmedi; `resume` yeni oturum ve yeni jeton verdi; oturum jetonu hatırlama jetonu yerine geçmedi (401).
+- Pencereler: Bütün menüler masaüstü penceresi gibi: üstte bilgi çubuğu (solda ikon ve ad, sağda kapatma), başlıktan sürüklenir, tıklanınca öne gelir, ekranın dışına çıkmaz, yeri hatırlanır. Sol üstte ikon düğmeleri: Hangar (H), Mağaza (B), Sohbet (C), Sosyal (O), Harita (M), Gemi istatistikleri (G), Pilot (P), Ayarlar (F10).
+  - Hangar: Gemiler sekmesinde sahip olunan gemiler kart olarak, seçilenin değerleri ve "Bu Gemiyi Kullan". Donanım sekmesinde solda geminin slotlarına göre katlanır bölümler (Silahlar: Lazerler, Jeneratörler: Kalkan ve Motor), her biri slot sayısı kadar kareli ızgara; sağda envanter ızgarası ve seçilen eşyanın bilgisi, "Tak/Çıkar" ve "Yükselt". Eşyalar sürükle-bırak, çift tıklama ya da düğmeyle takılır ve çıkarılır.
+  - Mağaza: gemiler, eşyalar ve cephane kartlarla. Hangar ve mağaza her yerde açılır; değişiklik yalnızca üs istasyonunda yapılır (düğmeler kapanır, üstte uyarı çıkar).
+  - Gemi istatistikleri: anlık gövde ve kalkan çubukları, durum, hız, hasar, menzil, atış aralığı, isabet, slotlar, cephane, konum.
+  - Pilot: ad, fraksiyon, seviye (XP'den, `PilotLevels`: 100, 300, 700, ... XP), sonraki seviyeye XP çubuğu, kredi, klan, harita, gemi ve eşya sayısı.
+  - Sohbet ve mini harita da pencere oldu; açık olup olmadıklarını hatırlarlar. Harita penceresinin başlığında harita adı ve koordinatlar.
+  - Görünüş tek yerde (`UiStyle`): koyu çelik paneller, mavi kenarlar, seçili sekme ve etkin şeyler amber. İkonlar `Assets/Icons` altında SVG.
+- Testler: 134 (hatırlama jetonu, pilot seviyesi).
+- Ekran görüntüleriyle kontrol edildi: hangarın iki sekmesi, mağaza, gemi ve pilot pencereleri, ayarlar, giriş ekranı.
+
+### Pencere düzeltmeleri ve savaş kontrolü (aynı dal)
+- Saldırınca gemi artık kendiliğinden hedefin menziline uçmuyor: kontrol oyuncuda kalıyor, gemi burnunu hedefe çeviriyor.
+- Sol alttaki gövde/kalkan paneli ve sağ üstteki pilot paneli kaldırıldı. Yerlerine sağ üstte küçük "Gemi" (gövde ve kalkan çubukları; hasar, menzil, hız, atış aralığı, isabet, cephane, slotlar, durum) ve "Pilot" (seviye, XP, kredi, fraksiyon, klan, harita, seviye çubuğu) pencereleri geldi: iki sütun ikon ve değer, ikonların ipucu ne olduğunu söylüyor. İkisi de ilk açılışta açık.
+- Çıkış Yap düğmesi pencere çubuğunun sonunda (güç ikonu). Pencere çubuğu sol üst köşeye boşluksuz yaslandı, düğmeler bitişik.
+- Boyutlandırma: harita (oran korunur), sohbet, sosyal, hangar ve mağaza sağ alttaki üçgenden boyutlandırılır, boyut hatırlanır. Hangar ve mağaza başlıktaki düğmeyle ya da başlığa çift basınca tam ekran olur, tekrar basınca eski boyutuna döner. Hangar ve mağaza ızgaraları sütun sayısını pencere genişliğine göre ayarlar. Ayarlar, Gemi ve Pilot sabit boyutlu.
+- Pencerenin başlığındaki ikona basmak pencereyi kapatır.
+- Pencerede bir liste sonuna kadar kaydırıldıktan sonra tekerlek kamerayı yakınlaştırıyordu; artık imleç arayüzün üstündeyken tekerlek kameraya gitmiyor.
+- Ekran görüntüleriyle kontrol edildi: yeni sağ üst paneller, köşedeki çubuk, harita köşesindeki üçgen, tam ekran hangar ve mağaza. Tam ekran hangarın içerik yerleşirken bir an ekrandan uzun kalması bulundu ve düzeltildi.
+
+### Hızlı erişim çubuğu ve sade paneller (aynı dal)
+- Gemi penceresi yalnızca gövde, kalkan ve hızı; Pilot penceresi XP, seviye ve krediyi gösterir. İkisinde de ilerleme çubuğu yok.
+- Pencere başlık çubukları inceltildi.
+- Harita penceresi haritanın oranını korur; harita pencerenin içini kenar boşluğu olmadan doldurur.
+- Sağ alttaki cephane paneli kalktı. Yerine altta ortada 10 slotlu hızlı erişim çubuğu geldi (`QuickBar`):
+  - 1-9 ve 0 tuşları slotları kullanır. Hedef kilitliyken cephane slotu o cephaneyle ateş açar; aynı tuş tekrar ateşi keser.
+  - Sondaki ok paleti açar. Cephaneler paletten slotlara sürüklenir. Slotlar yer değiştirir, dışarı bırakılınca boşalır.
+  - Çubuk her pilot için bu bilgisayarda saklanır.
+  - Şimdilik yalnızca lazer cephanesi var; roket, mayın ve özellikler oyuna eklenince palete yeni kategori olarak girer.
+
+### Palet düzeni, hedef paneli ve kapıdan çıkış (aynı dal)
+- Hızlı erişim paletinde kategoriler çubuğun hemen üstünde, eylemler onların üstünde. İki sıra da 10'ar gösterir; fazlası uçlardaki oklarla kaydırılır.
+- Sol üstteki ve hızlı erişim çubuğundaki ikonlar küçültüldü.
+- Hedef paneli (ad, can, mesafe, Saldır/Bırak) ve kapı yanındaki Atla düğmesi kalktı. Atlama J ile yapılır, ateş hızlı erişim çubuğu veya Space ile açılır, hedef Esc ile bırakılır. Dokunmatik ekran için bunlara ileride düğme gerekecek.
+- Kapıdan atlayan gemi öbür taraftaki kapının tam ortasında çıkar (sunucu değişikliği).
+
+### Konfigürasyonlar ve sekmeli envanter (aynı dal)
+- Her geminin iki konfigürasyonu var; her biri ayrı bir ekipman dizilimi. Aynı eşya iki konfigürasyona birden takılabilir.
+- C tuşu ya da Gemi penceresindeki konfigürasyon numarası/ikonu kullanılan konfigürasyonu değiştirir. Her yerde çalışır; sunucu en fazla 3 sn'de bir kabul eder.
+- Hangarın Donanım sekmesinde 1 ve 2 düğmeleri düzenlenecek konfigürasyonu seçer. Envanter Lazerler, Kalkanlar ve Motorlar sekmelerine ayrıldı.
+- Sohbetin kısayolu artık yalnızca Enter (C konfigürasyona geçti).
+- Hızlı erişim çubuğunun solundaki boşluk kalktı; palet sağdan hizalanır. Düğmeler 32 piksele küçüldü, ikonlar eski oranlarına döndü.
+- Protokol 9 (hangar durumu konfigürasyonları taşır).
+
+### Dronlar ve katlanır envanter (aynı dal)
+- Envanter, ekipman gibi alt alta katlanır bölümlerde (Lazerler, Kalkanlar, Motorlar). Her bölümde eşyalar en güçlüden zayıfa sıralı.
+- Dronlar: Kıvılcım (1 slot, 20.000 kredi) ve Nöbetçi (2 slot, 75.000 kredi). Bir pilotun en fazla 8 dronu olur.
+  - Lazer ya da kalkan jeneratörü taşırlar; takılanlar geminin hasarına ve kalkanına eklenir, dron lazerleri de cephane harcar.
+  - Pilota aittirler; hangi gemiye geçilirse onu izlerler. Geminin arkasında yay biçiminde uçarlar; herkes görür.
+  - Mağazada Dronlar sekmesi, hangarın Donanım sekmesinde Dronlar bölümü var.
+- Konfigürasyonlar artık tamamen bağımsız: bir eşya 1'de gemide, 2'de bir dronda olabilir.
+- Hangar kaydına yanlışlıkla yazılan hesaplanmış alanlar (`ActiveItems`, `IsStored`) çıkarıldı.
+- Protokol 10.
+- Dronlar hasar almaz ve yok edilmez; şimdilik yalnızca taşıdıkları eşyalar etkili.
+
+- Donanım sekmesinde ekipman "Gemi" ve "Dronlar" sekmelerine ayrıldı; her dron kendi katlanır panelinde. Envanter sağda kaldı.
+
+### Her yerden alışveriş, ortak eşya havuzu (aynı dal)
+- Gemi, eşya, dron ve cephane her yerden satın alınır. Takma, çıkarma, yükseltme ve gemi değiştirme hâlâ istasyonda.
+- Eşyalar ortak havuzda: bir eşya aynı konfigürasyonda birden çok gemiye takılı olabilir. Gemiden gemiye geçince yeniden düzenlemek gerekmez. Drona takılan eşya o konfigürasyonda gemilerden çıkar (dronlar her gemiyle uçar).
+- Donanımda "Tümünü Çıkar" düğmesi etkin gemideki bütün eşyaları gösterilen konfigürasyondan çıkarır.
+- Hedef tek vuruşta ölse de verilen hasar görünür (lazer, gemi silinse de son konumuna iner).
+- Konfigürasyon en fazla 5 sn'de bir değişir. En fazla 10 dron.
+- Dronlar gemiye kemik gibi bağlı değil: gemi dönünce dizilim sınırlı açısal hızla arkasından döner.
+- Dronların dizilim kuralı henüz yay; kullanıcının örneğiyle değişecek.
+- Protokol 11 (bir eşya konfigürasyon başına birden çok gemide).
+
+### Dron satışı, dizilim kaydı, dron formasyonu (aynı dal)
+- Dronlar hangarın Dronlar sekmesinden fiyatlarının yarısına satılır (onay sorulur); üstlerindeki eşyalar envantere döner. Her yerde çalışır.
+- "Tümünü Çıkar" artık gösterilen konfigürasyonda etkin gemi ile birlikte dronlardaki eşyaları da çıkarır.
+- "Kaydet" bütün eşyaların iki konfigürasyondaki yerini (bütün gemiler ve dronlar) kaydeder, "Geri Yükle" geri takar. Kayıttan sonra alınan eşyalar envantere, satılan dronların yerleri boş kalır. Geri yükleme istasyonda yapılır.
+- Dronlar gemiyi daha hızlı izler (saniyede 300°).
+- Dronların varsayılan formasyonu: arkada baklava, iki yanda üçlü gruplar; her dron sayısında en simetrik dizilim.
+- Protokol 12.

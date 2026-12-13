@@ -4,9 +4,9 @@ namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
 /// Client -> server: a shop, hangar or ammunition command. The server answers with a <see cref="HangarPacket"/>.
-/// The meaning of <see cref="Arg"/> and <see cref="Count"/> depends on <see cref="Action"/>.
+/// The meaning of <see cref="Arg"/>, <see cref="Count"/> and <see cref="Target"/> depends on <see cref="Action"/>.
 /// </summary>
-public readonly record struct HangarActionPacket(HangarActionType Action, int Arg, int Count = 0) : IPacket
+public readonly record struct HangarActionPacket(HangarActionType Action, int Arg, int Count = 0, int Target = 0) : IPacket
 {
     public PacketType Type => PacketType.HangarAction;
 
@@ -15,8 +15,9 @@ public readonly record struct HangarActionPacket(HangarActionType Action, int Ar
         writer.Put((byte)Action);
         writer.Put(Arg);
         writer.Put(Count);
+        writer.Put(Target);
     }
 
     public static HangarActionPacket Read(NetDataReader reader) =>
-        new((HangarActionType)reader.GetByte(), reader.GetInt(), reader.GetInt());
+        new((HangarActionType)reader.GetByte(), reader.GetInt(), reader.GetInt(), reader.GetInt());
 }

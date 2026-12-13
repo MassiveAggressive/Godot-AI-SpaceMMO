@@ -99,7 +99,7 @@ public class MapEconomyTests
         player.Hull = 1000;
 
         HangarRules.BuyItem(hangar, ItemType.Shield2);
-        HangarRules.Equip(hangar, hangar.Items[^1].Id);
+        HangarRules.Equip(hangar, hangar.Items[^1].Id, 1);
         map.ApplyLoadout(player, 100);
         Assert.Equal(5000, player.Stats.MaxShield);
         Assert.Equal(1000, player.Hull); // same ship: damage stays

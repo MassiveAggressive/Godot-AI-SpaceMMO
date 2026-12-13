@@ -7,12 +7,11 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// Display settings: full screen or window, the window size (the game's resolution), edge smoothing (MSAA) and the
 /// 3D render scale (supersampling). F11 switches full screen
-/// anywhere in the game; the settings button and F10 open this window.
+/// anywhere in the game; its icon in the window bar and F10 open this window.
 /// </summary>
 [GlobalClass]
-public partial class SettingsWindow : PanelContainer
+public partial class SettingsWindow : HudWindow
 {
-    [Export] public Button CloseButton { get; set; } = null!;
     [Export] public OptionButton ModePicker { get; set; } = null!;
     [Export] public OptionButton SizePicker { get; set; } = null!;
     [Export] public OptionButton MsaaPicker { get; set; } = null!;
@@ -28,7 +27,7 @@ public partial class SettingsWindow : PanelContainer
 
     public override void _Ready()
     {
-        CloseButton.Pressed += Close;
+        base._Ready();
         ModePicker.AddItem("Pencere", WindowedItem);
         ModePicker.AddItem("Tam ekran (F11)", FullscreenItem);
         ModePicker.ItemSelected += index => GameWindow.SetFullscreen(index == FullscreenItem);
@@ -44,22 +43,9 @@ public partial class SettingsWindow : PanelContainer
         foreach (var percent in GameWindow.RenderScaleChoices)
             ScalePicker.AddItem(percent == 100 ? "%100 (pencere)" : $"%{percent} (daha net, daha ağır)", percent);
         ScalePicker.ItemSelected += index => GameWindow.RenderScalePercent = ScalePicker.GetItemId((int)index);
-        Visible = false;
     }
 
-    public void Toggle()
-    {
-        if (Visible) Close();
-        else Open();
-    }
-
-    public void Open()
-    {
-        Visible = true;
-        Refresh();
-    }
-
-    public void Close() => Visible = false;
+    protected override void OnOpened() => Refresh();
 
     public override void _Process(double delta)
     {

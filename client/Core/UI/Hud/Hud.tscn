@@ -3,38 +3,18 @@
 [ext_resource type="Script" uid="uid://4ad4e1ryj1wo" path="res://Core/UI/Hud/Hud.cs" id="1_hud"]
 [ext_resource type="Script" uid="uid://dk74pd4dtpi23" path="res://Core/UI/ConnectionStatus/ConnectionStatus.cs" id="2_status"]
 [ext_resource type="PackedScene" path="res://Core/UI/HangarWindow/HangarWindow.tscn" id="3_hangar"]
-[ext_resource type="Script" uid="uid://b71y1s266nbib" path="res://Core/UI/Minimap/Minimap.cs" id="4_minimap"]
+[ext_resource type="Script" uid="uid://bm5bqr1vy65ie" path="res://Core/UI/WindowBar/WindowBar.cs" id="4_bar"]
+[ext_resource type="Script" uid="uid://iwiqg8u2mumb" path="res://Core/UI/QuickBar/QuickBar.cs" id="13_quick"]
+[ext_resource type="PackedScene" path="res://Core/UI/ShopWindow/ShopWindow.tscn" id="9_shop"]
+[ext_resource type="PackedScene" path="res://Core/UI/MapWindow/MapWindow.tscn" id="10_map"]
+[ext_resource type="PackedScene" path="res://Core/UI/ShipStatsWindow/ShipStatsWindow.tscn" id="11_ship"]
+[ext_resource type="PackedScene" path="res://Core/UI/PlayerStatsWindow/PlayerStatsWindow.tscn" id="12_pilot"]
 [ext_resource type="PackedScene" path="res://Core/UI/ChatPanel/ChatPanel.tscn" id="5_chat"]
 [ext_resource type="PackedScene" path="res://Core/UI/SocialWindow/SocialWindow.tscn" id="6_social"]
 [ext_resource type="PackedScene" path="res://Core/UI/InvitePanel/InvitePanel.tscn" id="7_invites"]
 [ext_resource type="PackedScene" path="res://Core/UI/SettingsWindow/SettingsWindow.tscn" id="8_settings"]
 
-[sub_resource type="StyleBoxFlat" id="Style_panel"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.03, 0.05, 0.1, 0.78)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.3, 0.5, 0.75, 0.6)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="Style_bar_back"]
-bg_color = Color(0, 0, 0, 0.6)
-
-[sub_resource type="StyleBoxFlat" id="Style_hull_fill"]
-bg_color = Color(0.3, 0.8, 0.3, 1)
-
-[sub_resource type="StyleBoxFlat" id="Style_shield_fill"]
-bg_color = Color(0.25, 0.55, 1, 1)
-
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "PilotPanel", "PilotLabel", "LogoutButton", "PlayerPanel", "PlayerHullBar", "PlayerHullText", "PlayerShieldBar", "PlayerShieldText", "PlayerStatsLabel", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "AmmoBar", "HangarButton", "HangarWindow", "JumpButton", "Minimap", "Chat", "SocialButton", "SocialWindow", "Invites", "WindowBar", "MinimapButton", "ChatButton", "SettingsButton", "SettingsWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "RewardLabel", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -43,249 +23,41 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_hud")
-PilotPanel = NodePath("PilotPanel")
-PilotLabel = NodePath("PilotPanel/Box/Name")
-LogoutButton = NodePath("PilotPanel/Box/Logout")
-PlayerPanel = NodePath("PlayerPanel")
-PlayerHullBar = NodePath("PlayerPanel/Box/HullBar")
-PlayerHullText = NodePath("PlayerPanel/Box/HullBar/Text")
-PlayerShieldBar = NodePath("PlayerPanel/Box/ShieldBar")
-PlayerShieldText = NodePath("PlayerPanel/Box/ShieldBar/Text")
-PlayerStatsLabel = NodePath("PlayerPanel/Box/Stats")
-TargetPanel = NodePath("TargetPanel")
-TargetNameLabel = NodePath("TargetPanel/Box/Name")
-TargetHullBar = NodePath("TargetPanel/Box/HullBar")
-TargetShieldBar = NodePath("TargetPanel/Box/ShieldBar")
-TargetInfoLabel = NodePath("TargetPanel/Box/Info")
-AttackButton = NodePath("TargetPanel/Box/Buttons/Attack")
-ClearTargetButton = NodePath("TargetPanel/Box/Buttons/Clear")
 DeathLabel = NodePath("DeathLabel")
 RewardLabel = NodePath("RewardLabel")
 NoticeLabel = NodePath("NoticeLabel")
-AmmoBar = NodePath("ActionPanel/Box/Ammo")
-HangarButton = NodePath("ActionPanel/Box/Hangar")
-JumpButton = NodePath("JumpButton")
-Minimap = NodePath("Minimap")
-HangarWindow = NodePath("HangarWindow")
-Chat = NodePath("ChatPanel")
-SocialButton = NodePath("ActionPanel/Box/Social")
-SocialWindow = NodePath("SocialWindow")
+QuickBar = NodePath("QuickBar")
 Invites = NodePath("InvitePanel")
-WindowBar = NodePath("WindowBar")
-MinimapButton = NodePath("WindowBar/Box/Minimap")
-ChatButton = NodePath("WindowBar/Box/Chat")
-SettingsButton = NodePath("WindowBar/Box/Settings")
-SettingsWindow = NodePath("SettingsWindow")
+Bar = NodePath("WindowBar")
+Windows = NodePath("Windows")
+HangarWindow = NodePath("Windows/HangarWindow")
+ShopWindow = NodePath("Windows/ShopWindow")
+Chat = NodePath("Windows/ChatPanel")
+SocialWindow = NodePath("Windows/SocialWindow")
+MapWindow = NodePath("Windows/MapWindow")
+ShipStatsWindow = NodePath("Windows/ShipStatsWindow")
+PlayerStatsWindow = NodePath("Windows/PlayerStatsWindow")
+SettingsWindow = NodePath("Windows/SettingsWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
 [node name="Status" type="Label" parent="."]
 layout_mode = 0
-offset_left = 16.0
-offset_top = 12.0
-offset_right = 616.0
-offset_bottom = 72.0
-theme_override_font_sizes/font_size = 18
+offset_left = 8.0
+offset_top = 38.0
+offset_right = 608.0
+offset_bottom = 94.0
+theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
+theme_override_constants/outline_size = 4
+theme_override_font_sizes/font_size = 14
 script = ExtResource("2_status")
 metadata/_custom_type_script = "uid://dk74pd4dtpi23"
 
-[node name="PilotPanel" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -256.0
-offset_top = 12.0
-offset_right = -16.0
-offset_bottom = 60.0
-grow_horizontal = 0
-theme_override_styles/panel = SubResource("Style_panel")
-
-[node name="Box" type="HBoxContainer" parent="PilotPanel"]
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Name" type="Label" parent="PilotPanel/Box"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 15
-text = "Pilot"
-vertical_alignment = 1
-
-[node name="Logout" type="Button" parent="PilotPanel/Box"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-focus_mode = 0
-text = "Çıkış Yap"
-
 [node name="WindowBar" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -376.0
-offset_top = 100.0
-offset_right = -16.0
-offset_bottom = 148.0
-grow_horizontal = 0
-theme_override_styles/panel = SubResource("Style_panel")
-
-[node name="Box" type="HBoxContainer" parent="WindowBar"]
-layout_mode = 2
-alignment = 2
-theme_override_constants/separation = 8
-
-[node name="Minimap" type="Button" parent="WindowBar/Box"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-tooltip_text = "Mini haritayı aç veya kapat"
-toggle_mode = true
-text = "Harita (M)"
-
-[node name="Chat" type="Button" parent="WindowBar/Box"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-tooltip_text = "Sohbeti aç veya kapat"
-toggle_mode = true
-text = "Sohbet (C)"
-
-[node name="Settings" type="Button" parent="WindowBar/Box"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-tooltip_text = "Görüntü ayarları: tam ekran ve çözünürlük"
-toggle_mode = true
-text = "Ayarlar (F10)"
-
-[node name="PlayerPanel" type="PanelContainer" parent="."]
-layout_mode = 1
-anchors_preset = 2
-anchor_top = 1.0
-anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -124.0
-offset_right = 336.0
-offset_bottom = -16.0
-grow_vertical = 0
-theme_override_styles/panel = SubResource("Style_panel")
-
-[node name="Box" type="VBoxContainer" parent="PlayerPanel"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="HullBar" type="ProgressBar" parent="PlayerPanel/Box"]
-custom_minimum_size = Vector2(0, 24)
-layout_mode = 2
-theme_override_styles/background = SubResource("Style_bar_back")
-theme_override_styles/fill = SubResource("Style_hull_fill")
-value = 100.0
-show_percentage = false
-
-[node name="Text" type="Label" parent="PlayerPanel/Box/HullBar"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 15
-text = "Gövde"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="ShieldBar" type="ProgressBar" parent="PlayerPanel/Box"]
-custom_minimum_size = Vector2(0, 24)
-layout_mode = 2
-theme_override_styles/background = SubResource("Style_bar_back")
-theme_override_styles/fill = SubResource("Style_shield_fill")
-value = 100.0
-show_percentage = false
-
-[node name="Text" type="Label" parent="PlayerPanel/Box/ShieldBar"]
-layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 4
-theme_override_font_sizes/font_size = 15
-text = "Kalkan"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="Stats" type="Label" parent="PlayerPanel/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 16
-text = "XP 0    Kredi 0"
-
-[node name="TargetPanel" type="PanelContainer" parent="."]
-visible = false
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -180.0
-offset_top = 12.0
-offset_right = 180.0
-offset_bottom = 152.0
-grow_horizontal = 2
-theme_override_styles/panel = SubResource("Style_panel")
-
-[node name="Box" type="VBoxContainer" parent="TargetPanel"]
-layout_mode = 2
-theme_override_constants/separation = 5
-
-[node name="Name" type="Label" parent="TargetPanel/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "Hedef"
-horizontal_alignment = 1
-
-[node name="HullBar" type="ProgressBar" parent="TargetPanel/Box"]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-theme_override_styles/background = SubResource("Style_bar_back")
-theme_override_styles/fill = SubResource("Style_hull_fill")
-value = 100.0
-show_percentage = false
-
-[node name="ShieldBar" type="ProgressBar" parent="TargetPanel/Box"]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-theme_override_styles/background = SubResource("Style_bar_back")
-theme_override_styles/fill = SubResource("Style_shield_fill")
-value = 100.0
-show_percentage = false
-
-[node name="Info" type="Label" parent="TargetPanel/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
-
-[node name="Buttons" type="HBoxContainer" parent="TargetPanel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Attack" type="Button" parent="TargetPanel/Box/Buttons"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-text = "Saldır (Space)"
-
-[node name="Clear" type="Button" parent="TargetPanel/Box/Buttons"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-focus_mode = 0
-text = "Bırak (Esc)"
+layout_mode = 0
+offset_right = 32.0
+offset_bottom = 32.0
+script = ExtResource("4_bar")
+metadata/_custom_type_script = "uid://bm5bqr1vy65ie"
 
 [node name="DeathLabel" type="Label" parent="."]
 visible = false
@@ -331,58 +103,22 @@ text = "+0 XP"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="ActionPanel" type="PanelContainer" parent="."]
+[node name="QuickBar" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
+anchors_preset = 7
+anchor_left = 0.5
 anchor_top = 1.0
-anchor_right = 1.0
+anchor_right = 0.5
 anchor_bottom = 1.0
-offset_left = -600.0
-offset_top = -72.0
-offset_right = -16.0
-offset_bottom = -16.0
-grow_horizontal = 0
+offset_left = -100.0
+offset_top = -48.0
+offset_right = 100.0
+offset_bottom = -4.0
+grow_horizontal = 2
 grow_vertical = 0
-theme_override_styles/panel = SubResource("Style_panel")
-
-[node name="Box" type="HBoxContainer" parent="ActionPanel"]
-layout_mode = 2
-alignment = 2
-theme_override_constants/separation = 8
-
-[node name="Ammo" type="HBoxContainer" parent="ActionPanel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="Hangar" type="Button" parent="ActionPanel/Box"]
-custom_minimum_size = Vector2(110, 40)
-layout_mode = 2
-focus_mode = 0
-text = "Hangar (H)"
-
-[node name="Social" type="Button" parent="ActionPanel/Box"]
-custom_minimum_size = Vector2(110, 40)
-layout_mode = 2
-focus_mode = 0
-text = "Sosyal (O)"
-
-[node name="Minimap" type="Control" parent="."]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -336.0
-offset_top = -286.0
-offset_right = -16.0
-offset_bottom = -80.0
-grow_horizontal = 0
-grow_vertical = 0
-tooltip_text = "Mini harita: tıkladığın yere gemin gider."
-script = ExtResource("4_minimap")
-metadata/_custom_type_script = "uid://b71y1s266nbib"
+mouse_filter = 2
+script = ExtResource("13_quick")
+metadata/_custom_type_script = "uid://iwiqg8u2mumb"
 
 [node name="NoticeLabel" type="Label" parent="."]
 visible = false
@@ -406,48 +142,88 @@ text = "Bildirim"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="JumpButton" type="Button" parent="."]
-visible = false
-custom_minimum_size = Vector2(300, 48)
+[node name="InvitePanel" parent="." instance=ExtResource("7_invites")]
+layout_mode = 0
+offset_left = 8.0
+offset_top = 96.0
+offset_right = 348.0
+offset_bottom = 156.0
+
+[node name="Windows" type="Control" parent="."]
 layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
+anchors_preset = 15
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -150.0
-offset_top = -196.0
-offset_right = 150.0
-offset_bottom = -148.0
 grow_horizontal = 2
-grow_vertical = 0
-focus_mode = 0
-theme_override_font_sizes/font_size = 18
-text = "Atla (J)"
+grow_vertical = 2
+mouse_filter = 2
 
-[node name="HangarWindow" parent="." instance=ExtResource("3_hangar")]
-layout_mode = 1
-
-[node name="ChatPanel" parent="." instance=ExtResource("5_chat")]
+[node name="ChatPanel" parent="Windows" instance=ExtResource("5_chat")]
 layout_mode = 1
 anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
-offset_left = 16.0
-offset_top = -360.0
-offset_right = 456.0
-offset_bottom = -132.0
+offset_left = 8.0
+offset_top = -268.0
+offset_right = 408.0
+offset_bottom = -8.0
 grow_vertical = 0
 
-[node name="InvitePanel" parent="." instance=ExtResource("7_invites")]
-layout_mode = 0
-offset_left = 16.0
-offset_top = 80.0
-offset_right = 356.0
-offset_bottom = 140.0
+[node name="MapWindow" parent="Windows" instance=ExtResource("10_map")]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -338.0
+offset_top = -310.0
+offset_right = -8.0
+offset_bottom = -80.0
+grow_horizontal = 0
+grow_vertical = 0
 
-[node name="SocialWindow" parent="." instance=ExtResource("6_social")]
+[node name="ShipStatsWindow" parent="Windows" instance=ExtResource("11_ship")]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -208.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = 8.0
+grow_horizontal = 0
+
+[node name="PlayerStatsWindow" parent="Windows" instance=ExtResource("12_pilot")]
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -208.0
+offset_top = 112.0
+offset_right = -8.0
+offset_bottom = 112.0
+grow_horizontal = 0
+
+[node name="SocialWindow" parent="Windows" instance=ExtResource("6_social")]
 layout_mode = 1
 
-[node name="SettingsWindow" parent="." instance=ExtResource("8_settings")]
+[node name="ShopWindow" parent="Windows" instance=ExtResource("9_shop")]
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -420.0
+offset_top = -260.0
+offset_right = 420.0
+offset_bottom = 240.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="HangarWindow" parent="Windows" instance=ExtResource("3_hangar")]
+layout_mode = 1
+
+[node name="SettingsWindow" parent="Windows" instance=ExtResource("8_settings")]
 layout_mode = 1

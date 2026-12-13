@@ -1,0 +1,28 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://vs8u5k8g4xax" path="res://Core/UI/ShipStatsWindow/ShipStatsWindow.cs" id="1_window"]
+
+[node name="ShipStatsWindow" type="PanelContainer"]
+custom_minimum_size = Vector2(200, 0)
+offset_right = 200.0
+offset_bottom = 0.0
+script = ExtResource("1_window")
+Title = "Gemi"
+IconName = "ShipStats"
+ShortcutText = "G"
+RememberOpen = true
+OpenByDefault = true
+BackgroundAlpha = 0.85
+Compact = true
+metadata/_custom_type_script = "uid://vs8u5k8g4xax"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8

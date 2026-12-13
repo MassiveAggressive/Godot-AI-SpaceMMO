@@ -20,6 +20,7 @@ public partial class Main : Node
     {
         GameWindow.ApplySaved();
         GameWindow.ApplySavedQuality();
+        Login.Theme = UiStyle.CreateTheme();
         Login.LoggedIn += OnLoggedIn;
         Hud.LogoutRequested += OnLogoutRequested;
         NetworkClient.Instance.Left += OnLeft;

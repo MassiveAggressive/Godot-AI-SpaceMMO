@@ -3,15 +3,15 @@ namespace SpaceMMO.Shared.Protocol;
 /// <summary>What a <see cref="HangarActionPacket"/> asks for. Values are part of the protocol.</summary>
 public enum HangarActionType : byte
 {
-    /// <summary>Arg: ship type.</summary>
+    /// <summary>Arg: ship type. Buying works anywhere, not only at the station.</summary>
     BuyShip = 1,
     /// <summary>Arg: ship type.</summary>
     ActivateShip = 2,
     /// <summary>Arg: item type.</summary>
     BuyItem = 3,
-    /// <summary>Arg: item id; fits it to the active ship.</summary>
+    /// <summary>Arg: item id, Count: configuration (1 or 2); fits it to the active ship in that configuration.</summary>
     Equip = 4,
-    /// <summary>Arg: item id.</summary>
+    /// <summary>Arg: item id, Count: configuration (1 or 2); takes it off the active ship or off its drone there.</summary>
     Unequip = 5,
     /// <summary>Arg: item id.</summary>
     Upgrade = 6,
@@ -21,4 +21,18 @@ public enum HangarActionType : byte
     SelectAmmo = 8,
     /// <summary>Development servers only: free credits for testing.</summary>
     DevGrantCredits = 9,
+    /// <summary>Arg: configuration (1 or 2) to use. Works anywhere, not only at the station.</summary>
+    SwitchConfig = 10,
+    /// <summary>Arg: drone type.</summary>
+    BuyDrone = 11,
+    /// <summary>Arg: item id, Count: configuration (1 or 2), Target: drone id.</summary>
+    EquipDrone = 12,
+    /// <summary>Count: configuration (1 or 2); takes every item off the active ship and the drones in that configuration.</summary>
+    UnequipAll = 13,
+    /// <summary>Arg: drone id. Its items go to the inventory; works anywhere.</summary>
+    SellDrone = 14,
+    /// <summary>Keeps where every item is fitted (all ships and drones, both configurations). Works anywhere.</summary>
+    SaveLayout = 15,
+    /// <summary>Puts every item back where <see cref="SaveLayout"/> kept it.</summary>
+    RestoreLayout = 16,
 }

@@ -2,161 +2,34 @@
 
 [ext_resource type="Script" uid="uid://bvpgu1w4kiknl" path="res://Core/UI/HangarWindow/HangarWindow.cs" id="1_window"]
 
-[sub_resource type="StyleBoxFlat" id="Style_window"]
-content_margin_left = 16.0
-content_margin_top = 12.0
-content_margin_right = 16.0
-content_margin_bottom = 12.0
-bg_color = Color(0.03, 0.05, 0.1, 0.95)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.3, 0.5, 0.75, 0.8)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[node name="HangarWindow" type="PanelContainer" node_paths=PackedStringArray("CreditsLabel", "StatsLabel", "CloseButton", "DevGrantButton", "ShipsList", "SlotsLabel", "EquippedList", "StorageList", "ShopList", "AmmoList", "MessageLabel", "Tabs")]
+[node name="HangarWindow" type="PanelContainer"]
+custom_minimum_size = Vector2(640, 440)
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -400.0
+offset_left = -440.0
 offset_top = -280.0
-offset_right = 400.0
-offset_bottom = 280.0
+offset_right = 440.0
+offset_bottom = 260.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("Style_window")
 script = ExtResource("1_window")
-CreditsLabel = NodePath("Box/Header/Credits")
-StatsLabel = NodePath("Box/Stats")
-CloseButton = NodePath("Box/Header/Close")
-DevGrantButton = NodePath("Box/Header/DevGrant")
-ShipsList = NodePath("Box/Tabs/Gemiler/List")
-SlotsLabel = NodePath("Box/Tabs/Donanım/Box/Slots")
-EquippedList = NodePath("Box/Tabs/Donanım/Box/Equipped")
-StorageList = NodePath("Box/Tabs/Donanım/Box/Storage")
-ShopList = NodePath("Box/Tabs/Mağaza/List")
-AmmoList = NodePath("Box/Tabs/Cephane/List")
-MessageLabel = NodePath("Box/Message")
-Tabs = NodePath("Box/Tabs")
+Title = "Hangar"
+IconName = "Hangar"
+ShortcutText = "H"
+Resizable = true
+Maximizable = true
 metadata/_custom_type_script = "uid://bvpgu1w4kiknl"
 
-[node name="Box" type="VBoxContainer" parent="."]
+[node name="Frame" type="VBoxContainer" parent="."]
 layout_mode = 2
-theme_override_constants/separation = 8
 
-[node name="Header" type="HBoxContainer" parent="Box"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Title" type="Label" parent="Box/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.6, 0.85, 1, 1)
-theme_override_font_sizes/font_size = 22
-text = "Üs İstasyonu"
-
-[node name="Credits" type="Label" parent="Box/Header"]
-layout_mode = 2
-theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
-theme_override_font_sizes/font_size = 18
-text = "Kredi: 0"
-
-[node name="DevGrant" type="Button" parent="Box/Header"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-focus_mode = 0
-text = "Test kredisi"
-
-[node name="Close" type="Button" parent="Box/Header"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-focus_mode = 0
-text = "Kapat (H)"
-
-[node name="Stats" type="Label" parent="Box"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.8, 0.88, 1, 1)
-theme_override_font_sizes/font_size = 15
-text = "Gemi"
-
-[node name="Tabs" type="TabContainer" parent="Box"]
+[node name="Body" type="MarginContainer" parent="Frame"]
 layout_mode = 2
 size_flags_vertical = 3
-current_tab = 0
-
-[node name="Gemiler" type="ScrollContainer" parent="Box/Tabs"]
-layout_mode = 2
-horizontal_scroll_mode = 0
-metadata/_tab_index = 0
-
-[node name="List" type="VBoxContainer" parent="Box/Tabs/Gemiler"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="Donanım" type="ScrollContainer" parent="Box/Tabs"]
-visible = false
-layout_mode = 2
-horizontal_scroll_mode = 0
-metadata/_tab_index = 1
-
-[node name="Box" type="VBoxContainer" parent="Box/Tabs/Donanım"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="Slots" type="Label" parent="Box/Tabs/Donanım/Box"]
-layout_mode = 2
-theme_override_colors/font_color = Color(0.6, 0.85, 1, 1)
-text = "Slotlar"
-
-[node name="EquippedTitle" type="Label" parent="Box/Tabs/Donanım/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Takılı"
-
-[node name="Equipped" type="VBoxContainer" parent="Box/Tabs/Donanım/Box"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="StorageTitle" type="Label" parent="Box/Tabs/Donanım/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 17
-text = "Depo ve diğer gemiler"
-
-[node name="Storage" type="VBoxContainer" parent="Box/Tabs/Donanım/Box"]
-layout_mode = 2
-theme_override_constants/separation = 6
-
-[node name="Mağaza" type="ScrollContainer" parent="Box/Tabs"]
-visible = false
-layout_mode = 2
-horizontal_scroll_mode = 0
-metadata/_tab_index = 2
-
-[node name="List" type="VBoxContainer" parent="Box/Tabs/Mağaza"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
-
-[node name="Cephane" type="ScrollContainer" parent="Box/Tabs"]
-visible = false
-layout_mode = 2
-horizontal_scroll_mode = 0
-metadata/_tab_index = 3
-
-[node name="List" type="VBoxContainer" parent="Box/Tabs/Cephane"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 8
-
-[node name="Message" type="Label" parent="Box"]
-custom_minimum_size = Vector2(0, 22)
-layout_mode = 2
-horizontal_alignment = 1
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8

@@ -1,0 +1,30 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://civpscpqatjh1" path="res://Core/UI/MapWindow/MapWindow.cs" id="1_window"]
+[ext_resource type="Script" uid="uid://b71y1s266nbib" path="res://Core/UI/Minimap/Minimap.cs" id="2_minimap"]
+
+[node name="MapWindow" type="PanelContainer" node_paths=PackedStringArray("Minimap")]
+offset_right = 330.0
+offset_bottom = 230.0
+script = ExtResource("1_window")
+Minimap = NodePath("Frame/Minimap")
+Title = "Harita"
+IconName = "Map"
+ShortcutText = "M"
+RememberOpen = true
+OpenByDefault = true
+BackgroundAlpha = 0.85
+Resizable = true
+KeepAspect = true
+metadata/_custom_type_script = "uid://civpscpqatjh1"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Minimap" type="Control" parent="Frame"]
+custom_minimum_size = Vector2(200, 120)
+layout_mode = 2
+size_flags_vertical = 3
+tooltip_text = "Harita: tıkladığın yere gemin gider."
+script = ExtResource("2_minimap")
+metadata/_custom_type_script = "uid://b71y1s266nbib"

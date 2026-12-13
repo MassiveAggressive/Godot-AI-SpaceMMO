@@ -46,8 +46,8 @@ public partial class PlayerHangar : Node
         net.ConnectionLost -= OnConnectionLost;
     }
 
-    public void Send(HangarActionType action, int arg, int count = 0) =>
-        NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count));
+    public void Send(HangarActionType action, int arg, int count = 0, int target = 0) =>
+        NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target));
 
     public void SelectAmmo(AmmoType type)
     {
@@ -55,6 +55,13 @@ public partial class PlayerHangar : Node
         State.SelectedAmmo = type;
         Send(HangarActionType.SelectAmmo, (int)type);
         Changed?.Invoke();
+    }
+
+    /// <summary>Asks the server to use the other configuration (anywhere; the server limits how often).</summary>
+    public void ToggleConfig()
+    {
+        if (State is null) return;
+        Send(HangarActionType.SwitchConfig, State.ActiveConfig == 1 ? 2 : 1);
     }
 
     private void OnHangar(HangarPacket packet)

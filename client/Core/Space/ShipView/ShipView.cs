@@ -1,5 +1,6 @@
 using Godot;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
@@ -128,6 +129,7 @@ public partial class ShipView : Node3D
     private StandardMaterial3D? _ringMaterial;
     private Node3D? _model;
     private PackedScene? _modelOverride;
+    private DroneFormation? _drones;
     private ShipView? _shotTarget;            // the ship this one last fired on...
     private double _faceShotTargetUntilLocalMs; // ...and until when it keeps facing it
     /// <summary>How long a ship keeps facing the ship it fired on (they fire about once a second).</summary>
@@ -165,6 +167,7 @@ public partial class ShipView : Node3D
         SelectionRing.Visible = false;
 
         SetHealth(spawn.Hull, spawn.Shield);
+        SetDrones(spawn.Drones);
 
         _move = _serverMove = spawn.Move;
         _errorOffset = GameVector.Zero;
@@ -178,6 +181,20 @@ public partial class ShipView : Node3D
     {
         SetLook(change.ShipType, change.MaxHull, change.MaxShield);
         SetHealth(change.Hull, change.Shield);
+        SetDrones(change.Drones);
+    }
+
+    /// <summary>The ship's drones (<see cref="DroneLook"/>), flying in formation around it.</summary>
+    private void SetDrones(int look)
+    {
+        var drones = DroneLook.Unpack(look);
+        if (drones.Count == 0 && _drones is null) return;
+        if (_drones is null)
+        {
+            _drones = new DroneFormation { Name = "Drones" };
+            AddChild(_drones);
+        }
+        _drones.SetDrones(drones, _idlePhase);
     }
 
     /// <summary>The player's own ship: all its values, worked out from its hangar.</summary>
@@ -325,6 +342,7 @@ public partial class ShipView : Node3D
         Model.Position = new Vector3(0f, bob, 0f);
         // Euler order YXZ: yaw first, then pitch and roll about the ship's own axes.
         Model.Rotation = new Vector3(nod, _yaw, _bank + rock);
+        _drones?.Place(_yaw, Radius, t);
         FaceCamera();
     }
 
