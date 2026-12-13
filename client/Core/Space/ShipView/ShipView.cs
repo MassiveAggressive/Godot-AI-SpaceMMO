@@ -115,10 +115,13 @@ public partial class ShipView : Node3D
     /// <summary>How long a ship keeps facing the ship it fired on (they fire about once a second).</summary>
     private const double FaceShotTargetMs = 1500;
 
-    private static double ServerNow => NetworkClient.Instance.ServerNowMs;
+    private static double ServerNow => NetworkClient.Instance.FrameServerMs;
 
     /// <summary>Where the ship is shown right now, on the game plane.</summary>
     public GameVector GamePosition => ShownPosition(ServerNow);
+
+    /// <summary>The direction the ship is flying in, or null when it stands.</summary>
+    public GameVector? CourseDirection => _move.IsMovingAt(ServerNow) ? _move.Direction : null;
 
     /// <summary>Where the ship is heading (its own position when it stands still).</summary>
     public GameVector Destination => _move.To;

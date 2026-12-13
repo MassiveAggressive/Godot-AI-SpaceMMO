@@ -35,6 +35,9 @@ public partial class SpaceCamera : Camera3D
             Distance = Mathf.Clamp(zoom, MinDistance, MaxDistance);
     }
 
+    /// <summary>The point on the game plane the camera looks at (it trails a moving target a little).</summary>
+    public Vector3 Focus => _focus;
+
     public void Follow(Node3D? target)
     {
         _target = target;
