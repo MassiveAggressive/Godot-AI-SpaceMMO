@@ -7,6 +7,8 @@ public static class ApiErrorCodes
     public const string InvalidPassword = "invalid_password";
     public const string UsernameTaken = "username_taken";
     public const string InvalidCredentials = "invalid_credentials";
+    /// <summary>The remember token expired or no longer fits the account; log in with the password.</summary>
+    public const string RememberInvalid = "remember_invalid";
     public const string Banned = "banned";
     public const string InvalidPilotName = "invalid_pilot_name";
     public const string InvalidFaction = "invalid_faction";

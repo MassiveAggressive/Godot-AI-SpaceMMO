@@ -81,6 +81,42 @@ public class GameTokensTests
     }
 
     [Fact]
+    public void Remember_token_round_trips()
+    {
+        var stamp = GameTokens.RememberStamp("hash-of-the-password");
+        var parsed = _tokens.ValidateRemember(_tokens.CreateRemember(7, stamp));
+        Assert.Equal((7L, stamp), parsed);
+    }
+
+    [Fact]
+    public void Remember_token_is_neither_session_nor_ticket()
+    {
+        var remember = _tokens.CreateRemember(7, "stamp");
+        var (session, _) = _tokens.CreateSession(7);
+        Assert.Null(_tokens.ValidateTicket(remember));
+        Assert.Null(_tokens.ValidateRemember(session));
+        Assert.Null(_tokens.ValidateRemember(_tokens.CreateTicket(7, 1, "Abc")));
+        Assert.Null(_tokens.ValidateRemember("not a token"));
+    }
+
+    [Fact]
+    public void Expired_or_foreign_remember_token_is_rejected()
+    {
+        var old = _tokens.CreateRemember(7, "stamp", DateTimeOffset.UtcNow - GameTokens.RememberLifetime - TimeSpan.FromMinutes(1));
+        Assert.Null(_tokens.ValidateRemember(old));
+        var other = new GameTokens(RandomNumberGenerator.GetBytes(64));
+        Assert.Null(_tokens.ValidateRemember(other.CreateRemember(7, "stamp")));
+    }
+
+    [Fact]
+    public void Remember_stamp_follows_the_password_hash()
+    {
+        Assert.Equal(GameTokens.RememberStamp("a"), GameTokens.RememberStamp("a"));
+        Assert.NotEqual(GameTokens.RememberStamp("a"), GameTokens.RememberStamp("b"));
+        Assert.Equal(16, GameTokens.RememberStamp("a").Length);
+    }
+
+    [Fact]
     public void Short_key_is_refused() =>
         Assert.Throws<ArgumentException>(() => new GameTokens(new byte[16]));
 }

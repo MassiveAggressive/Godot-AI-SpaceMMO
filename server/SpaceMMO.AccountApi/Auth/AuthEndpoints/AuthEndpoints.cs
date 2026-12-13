@@ -6,7 +6,10 @@ using SpaceMMO.Shared.Account;
 
 namespace SpaceMMO.AccountApi;
 
-/// <summary><c>/auth/register</c> and <c>/auth/login</c>.</summary>
+/// <summary>
+/// <c>/auth/register</c>, <c>/auth/login</c> and <c>/auth/resume</c> (logging in again with a remember token from an
+/// earlier login, see <see cref="GameTokens.CreateRemember"/>).
+/// </summary>
 public static class AuthEndpoints
 {
     /// <summary>Marks accounts that cannot log in with a password (load-test bots).</summary>
@@ -17,6 +20,7 @@ public static class AuthEndpoints
         var auth = app.MapGroup("/auth").RequireRateLimiting(Program.AuthRateLimit);
         auth.MapPost("/register", Register);
         auth.MapPost("/login", Login);
+        auth.MapPost("/resume", Resume);
     }
 
     private static async Task<IResult> Register(RegisterRequest request, SpaceMmoDbContext db,
@@ -77,12 +81,38 @@ public static class AuthEndpoints
         if (account.IsBanned)
             return ApiResults.Error(403, ApiErrorCodes.Banned, "Bu hesap kapatılmış.");
 
+        log.LogInformation("Account '{Username}' logged in{Remember}.", account.Username,
+            request.Remember ? " (remembered on the device)" : "");
+        return await LoggedIn(account, request.Remember, db, tokens);
+    }
+
+    private static async Task<IResult> Resume(ResumeRequest request, SpaceMmoDbContext db, GameTokens tokens,
+        ILogger<Program> log)
+    {
+        if (tokens.ValidateRemember(request.RememberToken ?? "") is not { } remembered)
+            return RememberInvalid();
+        var (accountId, stamp) = remembered;
+        var account = await db.Accounts.Include(a => a.Pilot).FirstOrDefaultAsync(a => a.Id == accountId);
+        if (account is null || account.PasswordHash == NoPassword
+            || GameTokens.RememberStamp(account.PasswordHash) != stamp)
+            return RememberInvalid();
+        if (account.IsBanned)
+            return ApiResults.Error(403, ApiErrorCodes.Banned, "Bu hesap kapatılmış.");
+
+        log.LogInformation("Account '{Username}' logged in with a remember token.", account.Username);
+        return await LoggedIn(account, remember: true, db, tokens);
+    }
+
+    /// <summary>A session token, and with <paramref name="remember"/> a fresh remember token.</summary>
+    private static async Task<IResult> LoggedIn(Account account, bool remember, SpaceMmoDbContext db, GameTokens tokens)
+    {
         account.LastLoginAt = DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
 
         var (token, expires) = tokens.CreateSession(account.Id);
-        log.LogInformation("Account '{Username}' logged in.", account.Username);
-        return Results.Ok(new LoginResponse(token, expires, PilotEndpoints.ToInfo(account.Pilot)));
+        var rememberToken = remember ? tokens.CreateRemember(account.Id, GameTokens.RememberStamp(account.PasswordHash)) : null;
+        return Results.Ok(new LoginResponse(token, expires, PilotEndpoints.ToInfo(account.Pilot), rememberToken,
+            account.Username));
     }
 
     private static readonly Account DummyAccount = new() { Username = "", UsernameNormalized = "", PasswordHash = "" };
@@ -90,6 +120,9 @@ public static class AuthEndpoints
 
     private static IResult UsernameTaken() =>
         ApiResults.Error(409, ApiErrorCodes.UsernameTaken, "Bu kullanıcı adı alınmış.");
+
+    private static IResult RememberInvalid() =>
+        ApiResults.Error(401, ApiErrorCodes.RememberInvalid, "Kayıtlı girişin süresi doldu; şifrenle giriş yap.");
 
     private static IResult InvalidCredentials() =>
         ApiResults.Error(401, ApiErrorCodes.InvalidCredentials, "Kullanıcı adı veya şifre yanlış.");

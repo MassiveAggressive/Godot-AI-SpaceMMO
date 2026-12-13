@@ -12,6 +12,11 @@ namespace SpaceMMO.Client.UI;
 /// Login and registration, then pilot creation for a new account (name and faction). Emits
 /// <see cref="SignalName.LoggedIn"/> once the account has a pilot. The last username is remembered on this device.
 /// <para>
+/// "Beni hatırla" (on by default) keeps the login on this device (<see cref="AccountClient.Resume"/>): the game then
+/// logs in by itself when it starts, and after logging out the password can stay empty. Unticking it forgets the
+/// login at once.
+/// </para>
+/// <para>
 /// Debug builds started with <c>--name=X</c> log in as X on their own (see <see cref="AccountClient.DevLogin"/>),
 /// so test clients started from the editor panel need no typing.
 /// </para>
@@ -19,8 +24,6 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class LoginScreen : Control
 {
-    private const string SettingsPath = "user://account.cfg";
-
     [Signal] public delegate void LoggedInEventHandler();
 
     [Export] public Control AccountBox { get; set; } = null!;
@@ -28,6 +31,7 @@ public partial class LoginScreen : Control
     [Export] public LineEdit PasswordEdit { get; set; } = null!;
     [Export] public Button LoginButton { get; set; } = null!;
     [Export] public Button RegisterButton { get; set; } = null!;
+    [Export] public CheckBox RememberCheck { get; set; } = null!;
 
     [Export] public Control PilotBox { get; set; } = null!;
     [Export] public LineEdit PilotNameEdit { get; set; } = null!;
@@ -41,6 +45,7 @@ public partial class LoginScreen : Control
     private Faction _faction = Faction.Helion;
     private bool _busy;
     private static bool _devLoginTried;
+    private static bool _autoLoginTried;
 
     public override void _Ready()
     {
@@ -50,6 +55,8 @@ public partial class LoginScreen : Control
         CreatePilotButton.Pressed += OnCreatePilotPressed;
         PilotNameEdit.TextSubmitted += OnPilotNameSubmitted;
         BackButton.Pressed += OnBackPressed;
+        RememberCheck.Toggled += OnRememberToggled;
+        UsernameEdit.TextChanged += _ => ShowRemembered();
 
         var group = new ButtonGroup();
         foreach (var faction in Factions.All)
@@ -71,15 +78,19 @@ public partial class LoginScreen : Control
         group.Pressed += OnFactionPressed;
         ShowFaction();
 
-        var settings = new ConfigFile();
-        if (settings.Load(SettingsPath) == Error.Ok)
-            UsernameEdit.Text = (string)settings.GetValue("account", "username", "");
+        UsernameEdit.Text = AccountClient.Instance.SavedUsername;
 
         ShowAccount("");
-        if (OS.IsDebugBuild() && !_devLoginTried && CommandLine.Value("name") is { } devName)
+        if (OS.IsDebugBuild() && CommandLine.Value("name") is { } devName)
         {
+            if (_devLoginTried) return;
             _devLoginTried = true; // once per run: after a kick the player decides
             DevLogin(devName);
+        }
+        else if (!_autoLoginTried && AccountClient.Instance.HasRememberedLogin)
+        {
+            _autoLoginTried = true; // only when the game starts, not after logging out or a kick
+            ResumeLogin();
         }
     }
 
@@ -91,8 +102,44 @@ public partial class LoginScreen : Control
         PasswordEdit.Text = "";
         SetBusy(false);
         SetStatus(message);
+        ShowRemembered();
         if (IsVisibleInTree())
             (UsernameEdit.Text.Length == 0 ? UsernameEdit : PasswordEdit).GrabFocus();
+    }
+
+    /// <summary>Whether the typed username is the one whose login this device remembers.</summary>
+    private bool UsesRememberedLogin =>
+        AccountClient.Instance.HasRememberedLogin &&
+        AccountRules.Normalize(UsernameEdit.Text) == AccountRules.Normalize(AccountClient.Instance.SavedUsername);
+
+    private void ShowRemembered()
+    {
+        RememberCheck.SetPressedNoSignal(RememberCheck.ButtonPressed || AccountClient.Instance.HasRememberedLogin);
+        PasswordEdit.PlaceholderText = UsesRememberedLogin ? "Kayıtlı: boş bırakıp Giriş Yap'a bas" : "";
+    }
+
+    private void OnRememberToggled(bool on)
+    {
+        if (on || !AccountClient.Instance.HasRememberedLogin) return;
+        AccountClient.Instance.ForgetLogin();
+        ShowRemembered();
+        SetStatus("Kayıtlı giriş bu cihazdan silindi.");
+    }
+
+    private async void ResumeLogin()
+    {
+        SetBusy(true);
+        SetStatus($"{AccountClient.Instance.SavedUsername} olarak giriş yapılıyor...");
+        var result = await AccountClient.Instance.Resume();
+        SetBusy(false);
+        ShowRemembered();
+        if (!result.Ok)
+        {
+            SetStatus(result.Error!.Message, true);
+            return;
+        }
+        UsernameEdit.Text = AccountClient.Instance.Username;
+        AfterLogin();
     }
 
     private async void DevLogin(string name)
@@ -109,17 +156,22 @@ public partial class LoginScreen : Control
 
     private async void OnLoginPressed()
     {
-        if (_busy || !ReadAccount(out var username, out var password)) return;
+        if (_busy) return;
+        if (PasswordEdit.Text.Length == 0 && UsesRememberedLogin && RememberCheck.ButtonPressed)
+        {
+            ResumeLogin();
+            return;
+        }
+        if (!ReadAccount(out var username, out var password)) return;
         SetBusy(true);
         SetStatus("Giriş yapılıyor...");
-        var result = await AccountClient.Instance.Login(username, password);
+        var result = await AccountClient.Instance.LoginAndSave(username, password, RememberCheck.ButtonPressed);
         SetBusy(false);
         if (!result.Ok)
         {
             SetStatus(result.Error!.Message, true);
             return;
         }
-        RememberUsername(username);
         AfterLogin();
     }
 
@@ -135,14 +187,13 @@ public partial class LoginScreen : Control
             SetStatus(register.Error!.Message, true);
             return;
         }
-        var login = await AccountClient.Instance.Login(username, password);
+        var login = await AccountClient.Instance.LoginAndSave(username, password, RememberCheck.ButtonPressed);
         SetBusy(false);
         if (!login.Ok)
         {
             SetStatus(login.Error!.Message, true);
             return;
         }
-        RememberUsername(username);
         AfterLogin();
     }
 
@@ -212,19 +263,12 @@ public partial class LoginScreen : Control
         return true;
     }
 
-    private static void RememberUsername(string username)
-    {
-        var settings = new ConfigFile();
-        settings.Load(SettingsPath);
-        settings.SetValue("account", "username", username);
-        settings.Save(SettingsPath);
-    }
-
     private void SetBusy(bool busy)
     {
         _busy = busy;
         LoginButton.Disabled = busy;
         RegisterButton.Disabled = busy;
+        RememberCheck.Disabled = busy;
         CreatePilotButton.Disabled = busy;
         BackButton.Disabled = busy;
     }

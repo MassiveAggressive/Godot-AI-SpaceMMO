@@ -18,7 +18,7 @@ corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
-[node name="LoginScreen" type="Control" node_paths=PackedStringArray("AccountBox", "UsernameEdit", "PasswordEdit", "LoginButton", "RegisterButton", "PilotBox", "PilotNameEdit", "FactionButtons", "FactionInfoLabel", "CreatePilotButton", "BackButton", "StatusLabel")]
+[node name="LoginScreen" type="Control" node_paths=PackedStringArray("AccountBox", "UsernameEdit", "PasswordEdit", "LoginButton", "RegisterButton", "RememberCheck", "PilotBox", "PilotNameEdit", "FactionButtons", "FactionInfoLabel", "CreatePilotButton", "BackButton", "StatusLabel")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -31,6 +31,7 @@ UsernameEdit = NodePath("Center/Panel/Box/Account/Username")
 PasswordEdit = NodePath("Center/Panel/Box/Account/Password")
 LoginButton = NodePath("Center/Panel/Box/Account/Buttons/Login")
 RegisterButton = NodePath("Center/Panel/Box/Account/Buttons/Register")
+RememberCheck = NodePath("Center/Panel/Box/Account/Remember")
 PilotBox = NodePath("Center/Panel/Box/Pilot")
 PilotNameEdit = NodePath("Center/Panel/Box/Pilot/PilotName")
 FactionButtons = NodePath("Center/Panel/Box/Pilot/Factions")
@@ -95,6 +96,13 @@ custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
 max_length = 128
 secret = true
+
+[node name="Remember" type="CheckBox" parent="Center/Panel/Box/Account"]
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Bu cihaz girişini hatırlar (şifren değil, 30 gün geçerli bir anahtar saklanır). Oyun açılınca kendiliğinden giriş yapar. İşareti kaldırınca kayıtlı giriş silinir."
+button_pressed = true
+text = "Beni hatırla"
 
 [node name="Buttons" type="HBoxContainer" parent="Center/Panel/Box/Account"]
 layout_mode = 2
