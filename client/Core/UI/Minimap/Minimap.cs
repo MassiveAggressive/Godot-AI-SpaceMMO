@@ -1,6 +1,7 @@
 using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Client.Settings;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
@@ -18,7 +19,8 @@ namespace SpaceMMO.Client.UI;
 /// <item>the locked target with a ring, wherever it is. The server keeps the locked target in view at any
 /// distance, so it is always among the known ships.</item>
 /// </list>
-/// Pressing (or dragging) on it flies the ship there, like a press in the space view.
+/// Pressing (or dragging) on it flies the ship there, like a press in the space view. The X in its corner, the
+/// HUD's map button and M hide and show it (remembered in <see cref="ClientSettings"/>).
 /// </summary>
 [GlobalClass]
 public partial class Minimap : Control
@@ -58,11 +60,34 @@ public partial class Minimap : Control
         _combat = combat;
     }
 
-    public override void _Ready() => MouseFilter = MouseFilterEnum.Stop;
+    /// <summary>Whether the player wants the minimap; it shows only in game.</summary>
+    public bool Shown
+    {
+        get => ClientSettings.MinimapShown;
+        set => ClientSettings.MinimapShown = value;
+    }
+
+    public override void _Ready()
+    {
+        MouseFilter = MouseFilterEnum.Stop;
+        var close = new Button
+        {
+            Text = "X",
+            Flat = true,
+            FocusMode = FocusModeEnum.None,
+            TooltipText = "Mini haritayı kapat (M)",
+            CustomMinimumSize = new Vector2(TitleHeight + 4f, TitleHeight + 2f),
+        };
+        close.AddThemeFontSizeOverride("font_size", 12);
+        close.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        close.GrowHorizontal = GrowDirection.Begin;
+        close.Pressed += () => Shown = false;
+        AddChild(close);
+    }
 
     public override void _Process(double delta)
     {
-        Visible = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
+        Visible = Shown && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
         if (!Visible)
         {
             _dragging = false;

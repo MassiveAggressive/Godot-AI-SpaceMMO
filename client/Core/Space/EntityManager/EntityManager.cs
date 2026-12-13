@@ -95,23 +95,35 @@ public partial class EntityManager : Node3D
     /// <summary>The ship (other than the player's own) under a screen point, or null.</summary>
     public ShipView? PickAt(Vector2 screenPoint)
     {
-        var minRadius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
-        var right = Camera.GlobalBasis.X;
         ShipView? best = null;
         var bestScore = float.MaxValue;
         foreach (var ship in _ships.Values)
         {
-            if (ship == PlayerShip || Camera.IsPositionBehind(ship.GlobalPosition)) continue;
-            var center = Camera.UnprojectPosition(ship.GlobalPosition);
-            // The ship's size on screen, so a click anywhere on a close-up ship hits it.
-            var radius = Mathf.Max(minRadius,
-                Camera.UnprojectPosition(ship.GlobalPosition + right * ship.Radius).DistanceTo(center));
-            var score = center.DistanceTo(screenPoint) / radius; // nearest relative to size wins
+            if (ship == PlayerShip) continue;
+            var score = PickScore(ship, screenPoint); // nearest relative to size wins
             if (score > 1f || score >= bestScore) continue;
             best = ship;
             bestScore = score;
         }
         return best;
+    }
+
+    /// <summary>True if the screen point is on the player's own ship (by the same rule as <see cref="PickAt"/>).</summary>
+    public bool IsOnPlayerShip(Vector2 screenPoint) =>
+        PlayerShip is { } me && PickScore(me, screenPoint) <= 1f;
+
+    /// <summary>
+    /// Distance from the ship's middle on screen relative to its size on screen (at least
+    /// <see cref="PickRadiusPixels"/>, so a click anywhere on a close-up ship hits it); 1 or less is on the ship.
+    /// </summary>
+    private float PickScore(ShipView ship, Vector2 screenPoint)
+    {
+        if (Camera.IsPositionBehind(ship.GlobalPosition)) return float.MaxValue;
+        var minRadius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        var center = Camera.UnprojectPosition(ship.GlobalPosition);
+        var radius = Mathf.Max(minRadius,
+            Camera.UnprojectPosition(ship.GlobalPosition + Camera.GlobalBasis.X * ship.Radius).DistanceTo(center));
+        return center.DistanceTo(screenPoint) / radius;
     }
 
     /// <summary>Shows the ring under the locked target (red while firing).</summary>

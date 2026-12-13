@@ -219,3 +219,18 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Kamera yaklaştı: en uzak 65 m, varsayılan 60 m, en yakın 30 m. Gemi en uzak zoom'da ekran genişliğinin yaklaşık %7'sini kaplar.
 - Arka plan: Izgara kaldırıldı; yerine kamerayla sarmalanan yaklaşık 9.000 parlak toz tanesi var (`Core/Space/SpaceDust`).
 - Kullanıcı denedi: sorun yok.
+
+## Pencereler, ekran ayarları ve uçuş düzeltmeleri (`pencere-ve-ekran-ayarlari` dalı, main'e birleştirildi)
+- Kamera daha çok yaklaşıyor: en yakın 12 m (önceden 30 m). Gemi ekran yüksekliğinin büyük kısmını kaplıyor, can çubukları ekranda kalıyor.
+- Mini harita ve sohbet kapatılıp açılabiliyor: sağ üstteki "Harita (M)" ve "Sohbet (C)" düğmeleri ya da panellerin köşesindeki X. Enter kapalı sohbeti açar. Hangar ve Sosyal pencereleri zaten açılıp kapanıyordu.
+- Ayarlar penceresi ("Ayarlar (F10)"): pencere veya tam ekran, pencere boyutu (1280x720'den ekrana sığan en büyük standart boyuta kadar). F11 her ekranda tam ekranı açar/kapatır. Tam ekran kenarlıksızdır ve ekranın kendi çözünürlüğünü kullanır. 3D görüntü pencerenin gerçek çözünürlüğünde çizilir; arayüz pencereyle birlikte ölçeklenir.
+- Seçimler `user://settings.cfg`'de saklanır, oyun bir dahaki açılışta da öyle başlar. Editöre gömülü çalışırken, komut satırı pencereyi ayarlarken veya panelin ek oyuncu pencerelerinde (`--default-window`) kayıtlı pencere uygulanmaz ve kaydedilmez.
+- Kullanıcı denedi: F5'te oyun editörün Oyun sekmesine gömülü açıldığı için boyut ve tam ekran işlemedi (Godot gömülü pencerede yalnızca pencere modunu destekliyor). Düzeltme:
+  - Panel eklentisi projede bir kez "embed on play"i kapatır; editör yeniden başlayınca F5 oyunu kendi penceresinde açar. Oyun sekmesinin menüsünden geri açılabilir, o seçim korunur.
+  - Hiç seçim yoksa pencere ekrana sığan en büyük standart boyutta açılır (2560x1440 ekranda 1920x1080).
+  - Oyun yine gömülüyse Ayarlar penceresi seçenekleri kapatır ve ne yapılacağını yazar.
+  - Editör dışında denendi: kayıt yokken 1920x1080 pencere, tam ekran kayıtlıyken 2560x1440 tam ekran açıldı.
+- Ekran görüntüsüyle denendi: Ayarlar penceresi, düğme çubuğu, X'ler ve en yakın zoom düzgün. Testler: 122.
+- Basılı tutarak uçuşta imleç gemiye çok yakınken gemi kendi etrafında dönüyordu. Sebep: kamera hareket eden gemiyi biraz geriden izliyor (30 m/s'de yaklaşık 3 m), gemiye göre ölçülen yön imleci geminin arkasında bulup gemiyi çeviriyordu; kamera da arkasından dönünce döngü oluşuyordu. Artık yön kameranın baktığı noktadan (ekranın ortasından) ölçülüyor. Kullanıcı isteğiyle: kendi geminin üstüne basmak gemiyi hareket ettirmez; basılı tutarken imleç geminin üstündeyse yeni rota verilmez, gemi kısa basılı tutma rotasını (en çok 0,4 sn) bitirip durur. "Üstünde" diğer gemileri seçerken kullanılan kuralla, geminin ekrandaki boyutuna göre ölçülür (`EntityManager.IsOnPlayerShip`). Basılı tutmayı taklit eden denemede eski kod çapraz imleçte 741° dönüp durup kalktı, yenisi düz gitti.
+- Düz uçarken gemi titriyordu (yakın zoom'da belli oluyordu). Sebep: gemi konumu her karede o anki gerçek saatle hesaplanıyordu; karenin işlendiği an birkaç ms oynadığı için gemi kameraya göre sarsılıyordu. Artık `NetworkClient.FrameServerMs` kullanılıyor: kare süresiyle ilerleyen, gerçek saate yavaşça çekilen (100 ms'den büyük farkta atlayan) saat. Ölçüm (1280x720, 12 m zoom, kareler arası ekran konumu sarsıntısı): eski ortalama 0,67 px, %95'lik 5,4 px, en çok 20 px; yeni 0,01 px, %95'lik 0,05 px.
+- Kullanıcı denedi: sorun yok.

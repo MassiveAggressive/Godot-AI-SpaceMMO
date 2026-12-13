@@ -14,7 +14,8 @@ namespace SpaceMMO.Client.Space;
 /// <para>
 /// While the button is held, the player's ship is steered toward the pointer every frame (a smooth curve), but the
 /// server gets the target only every <see cref="HoldResendIntervalMs"/>; on release the last target is sent so both
-/// end up at the same place.
+/// end up at the same place. The direction is measured from the middle of the view, not from the ship. A press or
+/// a held pointer on the player's own ship gives no course (see <see cref="PointerTarget"/>).
 /// </para>
 /// Touch arrives as mouse events (Godot's "emulate mouse from touch"), so one finger works the same way;
 /// pinch zoom comes with the mobile phase. Uses unhandled input, so clicks on the HUD never move the ship.
@@ -33,8 +34,8 @@ public partial class SpaceInput : Node
     /// reaches it and stops when the pointer is close to it.
     /// </summary>
     private const float HoldLeadSeconds = 0.4f;
-    /// <summary>A held pointer this close to the ship gives no direction: the ship keeps its course.</summary>
-    private const float HoldDeadZone = 1.5f;
+    /// <summary>A held pointer closer than this to the middle of the view gives no direction.</summary>
+    private const float MinHoldOffset = 0.5f;
     private const float ZoomStep = 1.15f;
     /// <summary>Opening fire on a ship out of laser range flies the ship to this share of the range from it.</summary>
     private const float ApproachToRangeShare = 0.7f;
@@ -143,24 +144,26 @@ public partial class SpaceInput : Node
     }
 
     /// <summary>
-    /// Where the pointer sends the ship, or null when it cannot (not in game, pointer off the plane, or held right
-    /// on the ship).
+    /// Where the pointer sends the ship, or null when it cannot (not in game, pointer off the plane, or on the
+    /// player's own ship: there it never moves the ship, so a held course runs out and the ship stops).
     /// </summary>
     private GameVector? PointerTarget(bool holding)
     {
         if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is not { } ship)
             return null;
-        if (Camera.ScreenToGround(_pointer) is not { } ground) return null;
+        if (Camera.ScreenToGround(_pointer) is not { } ground || Entities.IsOnPlayerShip(_pointer)) return null;
 
         var target = WorldCoords.ToGame(ground);
         if (holding)
         {
-            var from = ship.GamePosition;
-            var offset = target - from;
+            // Measured from the camera's focus rather than the ship: the camera trails a moving ship a little, so
+            // a pointer near the ship lands behind it, the ship turns around, the camera swings after it, and the
+            // ship spun on the spot. From the focus the direction stays put while the pointer does.
+            var offset = target - WorldCoords.ToGame(Camera.Focus);
             var distance = offset.Length();
-            if (distance < HoldDeadZone) return null;
+            if (distance < MinHoldOffset) return null;
             var lead = ship.Stats.Speed * HoldLeadSeconds;
-            if (distance < lead) target = from + offset / distance * lead;
+            target = ship.GamePosition + offset / distance * Mathf.Max(distance, lead);
         }
         return WorldConfig.ClampToMap(target);
     }

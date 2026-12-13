@@ -17,8 +17,9 @@ namespace SpaceMMO.Client.UI;
 /// In-game HUD: the pilot's name, faction and map with a logout button; the player's hull, shield, XP and credits;
 /// the locked target with an attack button; ammunition buttons and the hangar button (open at the station); the jump
 /// button (next to a gate); the minimap (press on it to fly there); chat, the social window and invitations; the
-/// death notice, reward pop-ups and short notices (the server's too). The buttons do what the keyboard shortcuts
-/// (Space, Esc, H, J, O, Enter, 1-3) do, so touch screens need no keys.
+/// death notice, reward pop-ups and short notices (the server's too); buttons that show and hide the minimap and
+/// the chat, and the settings window. The buttons do what the keyboard shortcuts (Space, Esc, H, J, O, M, C, F10,
+/// Enter, 1-3) do, so touch screens need no keys.
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
 [GlobalClass]
@@ -68,6 +69,11 @@ public partial class Hud : Control
     [Export] public Button SocialButton { get; set; } = null!;
     [Export] public SocialWindow SocialWindow { get; set; } = null!;
     [Export] public InvitePanel Invites { get; set; } = null!;
+    [Export] public Control WindowBar { get; set; } = null!;
+    [Export] public Button MinimapButton { get; set; } = null!;
+    [Export] public Button ChatButton { get; set; } = null!;
+    [Export] public Button SettingsButton { get; set; } = null!;
+    [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
 
     private float _rewardTimeLeft;
     private float _noticeTimeLeft;
@@ -76,6 +82,8 @@ public partial class Hud : Control
     private int _openHangarTab = -1;
     /// <summary>Debug builds with <c>--open-social[=tab]</c> open the social window once in game (screenshot tests).</summary>
     private int _openSocialTab = -1;
+    /// <summary>Debug builds with <c>--open-settings</c> open the settings window once in game (screenshot tests).</summary>
+    private bool _openSettings;
     private readonly System.Collections.Generic.Dictionary<AmmoType, Button> _ammoButtons = new();
 
     public override void _Ready()
@@ -96,6 +104,9 @@ public partial class Hud : Control
         SocialWindow.Setup(Social, Chat);
         Invites.Setup(Social);
         SocialButton.Pressed += SocialWindow.Toggle;
+        MinimapButton.Pressed += ToggleMinimap;
+        ChatButton.Pressed += ToggleChat;
+        SettingsButton.Pressed += SettingsWindow.Toggle;
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -119,6 +130,7 @@ public partial class Hud : Control
             _openHangarTab = int.TryParse(CommandLine.Value("open-hangar"), out var tab) ? tab : 0;
         if (OS.IsDebugBuild() && (CommandLine.Has("open-social") || CommandLine.Value("open-social") is not null))
             _openSocialTab = int.TryParse(CommandLine.Value("open-social"), out var socialTab) ? socialTab : 0;
+        _openSettings = OS.IsDebugBuild() && CommandLine.Has("open-settings");
     }
 
     public override void _ExitTree()
@@ -144,6 +156,15 @@ public partial class Hud : Control
             case Key.O:
                 SocialWindow.Toggle();
                 break;
+            case Key.M:
+                ToggleMinimap();
+                break;
+            case Key.C:
+                ToggleChat();
+                break;
+            case Key.F10:
+                SettingsWindow.Toggle();
+                break;
             case Key.Key1:
                 SelectAmmo(AmmoType.Standard);
                 break;
@@ -168,6 +189,7 @@ public partial class Hud : Control
         UpdateDeath(inGame);
         UpdateStation(inGame);
         UpdateJump(inGame);
+        UpdateWindowBar(inGame);
 
         if (_noticeTimeLeft > 0f)
         {
@@ -310,6 +332,23 @@ public partial class Hud : Control
         else if (IsDocked(NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)) HangarWindow.Open();
         else ShowNotice("Mağaza ve hangar için üs istasyonuna dön.");
     }
+
+    private void UpdateWindowBar(bool inGame)
+    {
+        WindowBar.Visible = inGame;
+        if (_openSettings && inGame && Entities.PlayerShip is not null)
+        {
+            SettingsWindow.Open();
+            _openSettings = false;
+        }
+        MinimapButton.SetPressedNoSignal(Minimap.Shown);
+        ChatButton.SetPressedNoSignal(Chat.Shown);
+        SettingsButton.SetPressedNoSignal(SettingsWindow.Visible);
+    }
+
+    private void ToggleMinimap() => Minimap.Shown = !Minimap.Shown;
+
+    private void ToggleChat() => Chat.Shown = !Chat.Shown;
 
     private void SelectAmmo(AmmoType type)
     {

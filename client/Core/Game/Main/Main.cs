@@ -1,12 +1,14 @@
 using Godot;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Client.Settings;
 using SpaceMMO.Client.UI;
 
 namespace SpaceMMO.Client.Game;
 
 /// <summary>
 /// Root of the main scene and its screen flow: the login screen until the account has a pilot, then the game
-/// (space view and HUD). Logging out, a kick or an ended session lead back to the login screen.
+/// (space view and HUD). Logging out, a kick or an ended session lead back to the login screen. Puts the window the
+/// way the player left it (<see cref="GameWindow"/>); F11 switches full screen on every screen.
 /// </summary>
 [GlobalClass]
 public partial class Main : Node
@@ -16,6 +18,7 @@ public partial class Main : Node
 
     public override void _Ready()
     {
+        GameWindow.ApplySaved();
         Login.LoggedIn += OnLoggedIn;
         Hud.LogoutRequested += OnLogoutRequested;
         NetworkClient.Instance.Left += OnLeft;
@@ -24,6 +27,13 @@ public partial class Main : Node
     }
 
     public override void _ExitTree() => NetworkClient.Instance.Left -= OnLeft;
+
+    public override void _UnhandledKeyInput(InputEvent @event)
+    {
+        if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.F11 }) return;
+        GameWindow.ToggleFullscreen();
+        GetViewport().SetInputAsHandled();
+    }
 
     private void OnLoggedIn()
     {

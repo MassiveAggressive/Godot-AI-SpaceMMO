@@ -55,7 +55,23 @@ public partial class DevLauncherPlugin : EditorPlugin
         _dock.AddChild(BuildPanel());
         AddDock(_dock);
         Refresh();
+        RunGameInOwnWindowOnce();
         GD.Print("[DevLauncher] Sunucu paneli hazır (alt panel: Sunucu).");
+    }
+
+    /// <summary>
+    /// The editor runs the game inside its Game tab by default, where the window cannot be resized or made full
+    /// screen. This project wants its own window, so the per-project "embed on play" option is turned off once.
+    /// The Game tab's menu can turn it back on; that choice is then kept. The Game tab reads the option at editor
+    /// start, so the first time this takes effect after an editor restart.
+    /// </summary>
+    private static void RunGameInOwnWindowOnce()
+    {
+        var settings = EditorInterface.Singleton.GetEditorSettings();
+        if (settings.GetProjectMetadata("spacemmo", "own_window_applied", false).AsBool()) return;
+        settings.SetProjectMetadata("game_view", "embed_on_play", false);
+        settings.SetProjectMetadata("spacemmo", "own_window_applied", true);
+        GD.Print("[DevLauncher] Oyun artık F5'te kendi penceresinde açılacak (editörü yeniden başlatınca).");
     }
 
     public override void _ExitTree()

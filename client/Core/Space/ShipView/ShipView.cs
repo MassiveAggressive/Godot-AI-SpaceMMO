@@ -109,12 +109,13 @@ public partial class ShipView : Node3D
     private double _predictionExpiresLocalMs;
     private StandardMaterial3D? _ringMaterial;
     private Node3D? _model;
+    private PackedScene? _modelOverride;
     private ShipView? _shotTarget;            // the ship this one last fired on...
     private double _faceShotTargetUntilLocalMs; // ...and until when it keeps facing it
     /// <summary>How long a ship keeps facing the ship it fired on (they fire about once a second).</summary>
     private const double FaceShotTargetMs = 1500;
 
-    private static double ServerNow => NetworkClient.Instance.ServerNowMs;
+    private static double ServerNow => NetworkClient.Instance.FrameServerMs;
 
     /// <summary>Where the ship is shown right now, on the game plane.</summary>
     public GameVector GamePosition => ShownPosition(ServerNow);
@@ -172,7 +173,12 @@ public partial class ShipView : Node3D
         Type = type;
         var catalog = ShipCatalog.IsKnown(type) ? ShipCatalog.Get(type) : ShipCatalog.Get(ShipType.Starter);
         Stats = catalog with { MaxHull = maxHull, MaxShield = maxShield };
+        ApplyModel();
+    }
 
+    private void ApplyModel()
+    {
+        var type = Type;
         _model?.QueueFree();
         _model = null;
         if (ModelFor(type) is { } scene)
@@ -394,11 +400,22 @@ public partial class ShipView : Node3D
         _ => OtherPlayerColor,
     };
 
-    private PackedScene? ModelFor(ShipType type) => type switch
+    private PackedScene? ModelFor(ShipType type) => _modelOverride ?? type switch
     {
         ShipType.Starter => StarterModel,
         _ => null,
     };
+
+    /// <summary>
+    /// Shows another model instead of the ship type's own (dev model showroom); null goes back to the type's model.
+    /// Only the look changes: stats, hitbox and everything the server knows stay the same.
+    /// </summary>
+    public void SetModelOverride(PackedScene? scene)
+    {
+        if (_modelOverride == scene) return;
+        _modelOverride = scene;
+        ApplyModel();
+    }
 
     private static float ScaleFor(ShipType type) => type switch
     {

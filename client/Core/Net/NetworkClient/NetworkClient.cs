@@ -86,6 +86,32 @@ public partial class NetworkClient : Node
     public double ServerNowMs => _clock.ServerTimeMs(LocalNowMs);
 
     /// <summary>
+    /// Server time to draw this frame at: advances by the frame's (smoothed) delta, so moving ships cover the same
+    /// distance in every frame of the same length. <see cref="ServerNowMs"/> reads the wall clock at the moment it
+    /// is called, which varies by a few milliseconds from frame to frame (more with a busy frame); ships drawn with it
+    /// shook against the camera, which moves by the frame delta. Pulled gently toward <see cref="ServerNowMs"/> so
+    /// it never drifts, and set to it after a jump (a new clock estimate after joining, a stall).
+    /// </summary>
+    public double FrameServerMs { get; private set; }
+
+    private const double FrameClockSnapMs = 100;
+    private const double FrameClockCorrectionPerSecond = 2;
+    private bool _frameClockSet;
+
+    private void AdvanceFrameClock(double delta)
+    {
+        var now = ServerNowMs;
+        var advanced = FrameServerMs + delta * 1000.0;
+        if (!_frameClockSet || System.Math.Abs(now - advanced) > FrameClockSnapMs)
+        {
+            FrameServerMs = now;
+            _frameClockSet = true;
+            return;
+        }
+        FrameServerMs = advanced + (now - advanced) * System.Math.Min(1.0, FrameClockCorrectionPerSecond * delta);
+    }
+
+    /// <summary>
     /// Round trip of a time sync, in milliseconds: network plus the time both programs take to get to the packet
     /// (the client reads packets once per frame). This is the delay that matters for prediction.
     /// </summary>
@@ -125,6 +151,7 @@ public partial class NetworkClient : Node
 
     public override void _Process(double delta)
     {
+        AdvanceFrameClock(delta); // first: the autoload runs before the scene, and packets below use it too
         _net.PollEvents();
 
         if (_playing && CurrentState == State.Disconnected && _reconnectAtMs >= 0 && LocalNowMs >= _reconnectAtMs)
