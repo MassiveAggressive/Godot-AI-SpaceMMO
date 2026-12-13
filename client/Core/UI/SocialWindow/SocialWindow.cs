@@ -7,17 +7,16 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The "Sosyal" window (O): the group (members, invite, kick, leave), the clan (create; members, invite, kick,
+/// The social window (O): the group (members, invite, kick, leave), the clan (create; members, invite, kick,
 /// leave, disband) and the friends list (online and where; message, remove, add). Every button sends a command; the
 /// server answers with the new state (the window redraws) or a notice saying why not.
 /// </summary>
 [GlobalClass]
-public partial class SocialWindow : PanelContainer
+public partial class SocialWindow : HudWindow
 {
     private static readonly Color OnlineColor = new(0.6f, 1f, 0.6f);
     private static readonly Color OfflineColor = new(0.6f, 0.62f, 0.7f);
 
-    [Export] public Button CloseButton { get; set; } = null!;
     [Export] public TabContainer Tabs { get; set; } = null!;
     [Export] public VBoxContainer GroupTab { get; set; } = null!;
     [Export] public VBoxContainer ClanTab { get; set; } = null!;
@@ -47,8 +46,7 @@ public partial class SocialWindow : PanelContainer
 
     public override void _Ready()
     {
-        CloseButton.Pressed += Close;
-        Visible = false;
+        base._Ready();
 
         _groupInfo = AddLabel(GroupTab);
         _groupMembers = AddList(GroupTab);
@@ -100,27 +98,20 @@ public partial class SocialWindow : PanelContainer
 
     public override void _ExitTree()
     {
+        base._ExitTree();
         if (_social is not null) _social.Changed -= Refresh;
     }
 
-    public void Toggle()
-    {
-        if (Visible) Close();
-        else Open();
-    }
-
-    public void Open(int tab = -1)
+    public void OpenTab(int tab)
     {
         if (tab >= 0 && tab < Tabs.GetTabCount()) Tabs.CurrentTab = tab;
-        Visible = true;
-        _disbandArmed = false;
-        Refresh();
+        Open();
     }
 
-    public void Close()
+    protected override void OnOpened()
     {
-        Visible = false;
-        GetViewport().GuiReleaseFocus();
+        _disbandArmed = false;
+        Refresh();
     }
 
     private void Refresh()

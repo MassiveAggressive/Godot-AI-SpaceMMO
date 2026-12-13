@@ -15,11 +15,13 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// In-game HUD: the pilot's name, faction and map with a logout button; the player's hull, shield, XP and credits;
-/// the locked target with an attack button; ammunition buttons and the hangar button (open at the station); the jump
-/// button (next to a gate); the minimap (press on it to fly there); chat, the social window and invitations; the
-/// death notice, reward pop-ups and short notices (the server's too); buttons that show and hide the minimap and
-/// the chat, and the settings window. The buttons do what the keyboard shortcuts (Space, Esc, H, J, O, M, C, F10,
-/// Enter, 1-3) do, so touch screens need no keys.
+/// the locked target with an attack button; ammunition buttons; the jump button (next to a gate); invitations; the
+/// death notice, reward pop-ups and short notices (the server's too).
+/// <para>
+/// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
+/// with its key: hangar (H), shop (B), chat (C), social (O), map (M), ship (G), pilot (P) and settings (F10). The
+/// buttons do what the keyboard shortcuts (also Space, Esc, J, Enter, 1-3) do, so touch screens need no keys.
+/// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
 [GlobalClass]
@@ -60,26 +62,31 @@ public partial class Hud : Control
     [Export] public Label NoticeLabel { get; set; } = null!;
 
     [Export] public Container AmmoBar { get; set; } = null!;
-    [Export] public Button HangarButton { get; set; } = null!;
-    [Export] public HangarWindow HangarWindow { get; set; } = null!;
     [Export] public Button JumpButton { get; set; } = null!;
-    [Export] public Minimap Minimap { get; set; } = null!;
     [Export] public PlayerSocial Social { get; set; } = null!;
-    [Export] public ChatPanel Chat { get; set; } = null!;
-    [Export] public Button SocialButton { get; set; } = null!;
-    [Export] public SocialWindow SocialWindow { get; set; } = null!;
     [Export] public InvitePanel Invites { get; set; } = null!;
-    [Export] public Control WindowBar { get; set; } = null!;
-    [Export] public Button MinimapButton { get; set; } = null!;
-    [Export] public Button ChatButton { get; set; } = null!;
-    [Export] public Button SettingsButton { get; set; } = null!;
+
+    [Export] public WindowBar Bar { get; set; } = null!;
+    /// <summary>Holds every window; shown only in game.</summary>
+    [Export] public Control Windows { get; set; } = null!;
+    [Export] public HangarWindow HangarWindow { get; set; } = null!;
+    [Export] public ShopWindow ShopWindow { get; set; } = null!;
+    [Export] public ChatPanel Chat { get; set; } = null!;
+    [Export] public SocialWindow SocialWindow { get; set; } = null!;
+    [Export] public MapWindow MapWindow { get; set; } = null!;
+    [Export] public ShipStatsWindow ShipStatsWindow { get; set; } = null!;
+    [Export] public PlayerStatsWindow PlayerStatsWindow { get; set; } = null!;
     [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
 
     private float _rewardTimeLeft;
     private float _noticeTimeLeft;
     private double _jumpAllowedAtMs;
-    /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once at the station (screenshot tests).</summary>
+    /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once in game (screenshot tests).</summary>
     private int _openHangarTab = -1;
+    /// <summary>Debug builds with <c>--open-shop[=tab]</c> open the shop once in game (screenshot tests).</summary>
+    private int _openShopTab = -1;
+    /// <summary>Debug builds with <c>--open-stats</c> open the ship and pilot windows once in game (screenshot tests).</summary>
+    private bool _openStats;
     /// <summary>Debug builds with <c>--open-social[=tab]</c> open the social window once in game (screenshot tests).</summary>
     private int _openSocialTab = -1;
     /// <summary>Debug builds with <c>--open-settings</c> open the settings window once in game (screenshot tests).</summary>
@@ -91,22 +98,23 @@ public partial class Hud : Control
         AttackButton.Pressed += OnAttackPressed;
         ClearTargetButton.Pressed += OnClearTargetPressed;
         LogoutButton.Pressed += OnLogoutPressed;
-        HangarButton.Pressed += ToggleHangar;
         JumpButton.Pressed += Jump;
         NetworkClient.Instance.Noticed += ShowNotice;
         Combat.Rewarded += OnRewarded;
         Hangar.Changed += UpdateAmmo;
         Hangar.Refused += OnHangarRefused;
         Hangar.AmmoRanOut += OnAmmoRanOut;
-        HangarWindow.Setup(Hangar);
-        Minimap.Setup(Entities, Combat);
+        Theme = UiStyle.CreateTheme();
+        HangarWindow.Setup(Hangar, IsDocked);
+        ShopWindow.Setup(Hangar, IsDocked);
+        MapWindow.Minimap.Setup(Entities, Combat);
         Chat.Setup(Social);
         SocialWindow.Setup(Social, Chat);
+        ShipStatsWindow.Setup(Entities, Hangar, Combat);
+        PlayerStatsWindow.Setup(Combat, Hangar, Social);
         Invites.Setup(Social);
-        SocialButton.Pressed += SocialWindow.Toggle;
-        MinimapButton.Pressed += ToggleMinimap;
-        ChatButton.Pressed += ToggleChat;
-        SettingsButton.Pressed += SettingsWindow.Toggle;
+        Bar.Setup(HangarWindow, ShopWindow, Chat, SocialWindow, MapWindow, ShipStatsWindow, PlayerStatsWindow,
+            SettingsWindow);
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -128,6 +136,9 @@ public partial class Hud : Control
 
         if (OS.IsDebugBuild() && (CommandLine.Has("open-hangar") || CommandLine.Value("open-hangar") is not null))
             _openHangarTab = int.TryParse(CommandLine.Value("open-hangar"), out var tab) ? tab : 0;
+        if (OS.IsDebugBuild() && (CommandLine.Has("open-shop") || CommandLine.Value("open-shop") is not null))
+            _openShopTab = int.TryParse(CommandLine.Value("open-shop"), out var shopTab) ? shopTab : 0;
+        _openStats = OS.IsDebugBuild() && CommandLine.Has("open-stats");
         if (OS.IsDebugBuild() && (CommandLine.Has("open-social") || CommandLine.Value("open-social") is not null))
             _openSocialTab = int.TryParse(CommandLine.Value("open-social"), out var socialTab) ? socialTab : 0;
         _openSettings = OS.IsDebugBuild() && CommandLine.Has("open-settings");
@@ -148,7 +159,10 @@ public partial class Hud : Control
         switch (key.Keycode)
         {
             case Key.H:
-                ToggleHangar();
+                HangarWindow.Toggle();
+                break;
+            case Key.B:
+                ShopWindow.Toggle();
                 break;
             case Key.J:
                 Jump();
@@ -157,10 +171,16 @@ public partial class Hud : Control
                 SocialWindow.Toggle();
                 break;
             case Key.M:
-                ToggleMinimap();
+                MapWindow.Toggle();
                 break;
             case Key.C:
-                ToggleChat();
+                Chat.Toggle();
+                break;
+            case Key.G:
+                ShipStatsWindow.Toggle();
+                break;
+            case Key.P:
+                PlayerStatsWindow.Toggle();
                 break;
             case Key.F10:
                 SettingsWindow.Toggle();
@@ -187,9 +207,8 @@ public partial class Hud : Control
         UpdatePlayer(inGame);
         UpdateTarget(inGame);
         UpdateDeath(inGame);
-        UpdateStation(inGame);
+        UpdateWindows(inGame);
         UpdateJump(inGame);
-        UpdateWindowBar(inGame);
 
         if (_noticeTimeLeft > 0f)
         {
@@ -270,32 +289,45 @@ public partial class Hud : Control
         DeathLabel.Text = $"Gemin yok edildi\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
     }
 
-    /// <summary>The hangar button works only at the station; the window closes when the ship leaves it.</summary>
-    private void UpdateStation(bool inGame)
+    /// <summary>The window bar and the windows show only in game; debug flags open some once the ship is there.</summary>
+    private void UpdateWindows(bool inGame)
     {
-        var docked = IsDocked(inGame);
-        HangarButton.Disabled = !docked;
-        HangarButton.TooltipText = docked ? "Mağaza ve hangar" : "Mağaza ve hangar yalnızca üs istasyonunda açılır.";
         AmmoBar.Visible = inGame && Hangar.State is not null;
-        HangarButton.Visible = inGame;
-        SocialButton.Visible = inGame;
-        if (!inGame && SocialWindow.Visible) SocialWindow.Close();
-        if (_openSocialTab >= 0 && inGame && Entities.PlayerShip is not null)
+        Bar.Visible = inGame;
+        Windows.Visible = inGame;
+        if (!inGame || Entities.PlayerShip is null || Hangar.State is null) return;
+        if (_openSocialTab >= 0)
         {
-            SocialWindow.Open(_openSocialTab);
+            SocialWindow.OpenTab(_openSocialTab);
             _openSocialTab = -1;
         }
-        if (HangarWindow.Visible && !docked) HangarWindow.Close();
-        if (_openHangarTab >= 0 && docked)
+        if (_openHangarTab >= 0)
         {
-            HangarWindow.Open(_openHangarTab);
+            HangarWindow.OpenTab(_openHangarTab);
             _openHangarTab = -1;
+        }
+        if (_openShopTab >= 0)
+        {
+            ShopWindow.OpenTab(_openShopTab);
+            _openShopTab = -1;
+        }
+        if (_openStats)
+        {
+            ShipStatsWindow.Open();
+            PlayerStatsWindow.Open();
+            _openStats = false;
+        }
+        if (_openSettings)
+        {
+            SettingsWindow.Open();
+            _openSettings = false;
         }
     }
 
-    private bool IsDocked(bool inGame) =>
-        inGame && !Combat.IsDead && Hangar.State is not null && Entities.PlayerShip is { } me
-        && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
+    /// <summary>At the station, where the hangar and the shop take changes (the server checks it too).</summary>
+    private bool IsDocked() =>
+        NetworkClient.Instance.CurrentState == NetworkClient.State.InGame && !Combat.IsDead && Hangar.State is not null
+        && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
 
     /// <summary>The gate the player's ship is next to, if any (the jump button shows only then).</summary>
     private GateDefinition? GateInRange(bool inGame) =>
@@ -321,34 +353,9 @@ public partial class Hud : Control
         }
         if (NetworkClient.LocalNowMs < _jumpAllowedAtMs) return;
         _jumpAllowedAtMs = NetworkClient.LocalNowMs + JumpRetryMs;
-        HangarWindow.Close();
         NetworkClient.Instance.Send(new JumpPacket(gate.Id));
         GD.Print($"[Hud] Jumping through gate {gate.Id} to {MapCatalog.Get(gate.TargetMapId).Name}.");
     }
-
-    private void ToggleHangar()
-    {
-        if (HangarWindow.Visible) HangarWindow.Close();
-        else if (IsDocked(NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)) HangarWindow.Open();
-        else ShowNotice("Mağaza ve hangar için üs istasyonuna dön.");
-    }
-
-    private void UpdateWindowBar(bool inGame)
-    {
-        WindowBar.Visible = inGame;
-        if (_openSettings && inGame && Entities.PlayerShip is not null)
-        {
-            SettingsWindow.Open();
-            _openSettings = false;
-        }
-        MinimapButton.SetPressedNoSignal(Minimap.Shown);
-        ChatButton.SetPressedNoSignal(Chat.Shown);
-        SettingsButton.SetPressedNoSignal(SettingsWindow.Visible);
-    }
-
-    private void ToggleMinimap() => Minimap.Shown = !Minimap.Shown;
-
-    private void ToggleChat() => Chat.Shown = !Chat.Shown;
 
     private void SelectAmmo(AmmoType type)
     {
@@ -376,7 +383,7 @@ public partial class Hud : Control
 
     private void OnHangarRefused(string message)
     {
-        if (!HangarWindow.Visible) ShowNotice(message); // the open window shows it itself
+        if (!HangarWindow.Visible && !ShopWindow.Visible) ShowNotice(message); // an open window shows it itself
     }
 
     private void OnAmmoRanOut(AmmoType type) =>

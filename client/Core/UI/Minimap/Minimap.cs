@@ -1,7 +1,6 @@
 using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
-using SpaceMMO.Client.Settings;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
@@ -19,13 +18,12 @@ namespace SpaceMMO.Client.UI;
 /// <item>the locked target with a ring, wherever it is. The server keeps the locked target in view at any
 /// distance, so it is always among the known ships.</item>
 /// </list>
-/// Pressing (or dragging) on it flies the ship there, like a press in the space view. The X in its corner, the
-/// HUD's map button and M hide and show it (remembered in <see cref="ClientSettings"/>).
+/// Pressing (or dragging) on it flies the ship there, like a press in the space view. It lives in the
+/// <see cref="MapWindow"/>, whose title shows <see cref="Caption"/> (the map and the ship's coordinates).
 /// </summary>
 [GlobalClass]
 public partial class Minimap : Control
 {
-    private const float TitleHeight = 20f;
     private const float Padding = 6f;
     private const double RedrawIntervalMs = 100;
     private const double DragResendIntervalMs = 100;
@@ -60,35 +58,23 @@ public partial class Minimap : Control
         _combat = combat;
     }
 
-    /// <summary>Whether the player wants the minimap; it shows only in game.</summary>
-    public bool Shown
+    /// <summary>The map's name and the ship's coordinates.</summary>
+    public string Caption
     {
-        get => ClientSettings.MinimapShown;
-        set => ClientSettings.MinimapShown = value;
+        get
+        {
+            var map = NetworkClient.Instance.CurrentMap ?? MapCatalog.Default;
+            return _entities?.PlayerShip is { } me
+                ? $"{map.Name}   {me.GamePosition.X:F0}, {me.GamePosition.Y:F0}"
+                : map.Name;
+        }
     }
 
-    public override void _Ready()
-    {
-        MouseFilter = MouseFilterEnum.Stop;
-        var close = new Button
-        {
-            Text = "X",
-            Flat = true,
-            FocusMode = FocusModeEnum.None,
-            TooltipText = "Mini haritayı kapat (M)",
-            CustomMinimumSize = new Vector2(TitleHeight + 4f, TitleHeight + 2f),
-        };
-        close.AddThemeFontSizeOverride("font_size", 12);
-        close.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
-        close.GrowHorizontal = GrowDirection.Begin;
-        close.Pressed += () => Shown = false;
-        AddChild(close);
-    }
+    public override void _Ready() => MouseFilter = MouseFilterEnum.Stop;
 
     public override void _Process(double delta)
     {
-        Visible = Shown && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
-        if (!Visible)
+        if (!IsVisibleInTree())
         {
             _dragging = false;
             return;
@@ -99,20 +85,20 @@ public partial class Minimap : Control
         QueueRedraw();
     }
 
-    /// <summary>The part of the control the map is drawn in (below the title, 5:3 like the map).</summary>
+    /// <summary>The part of the control the map is drawn in (5:3 like the map).</summary>
     private Rect2 MapRect
     {
         get
         {
-            var available = new Vector2(Size.X - 2 * Padding, Size.Y - TitleHeight - Padding);
+            var available = new Vector2(Size.X - 2 * Padding, Size.Y - 2 * Padding);
             var scale = Mathf.Min(available.X / WorldConfig.MapWidth, available.Y / WorldConfig.MapHeight);
             var size = new Vector2(WorldConfig.MapWidth * scale, WorldConfig.MapHeight * scale);
-            var origin = new Vector2((Size.X - size.X) / 2f, TitleHeight + (available.Y - size.Y) / 2f);
+            var origin = new Vector2((Size.X - size.X) / 2f, Padding + (available.Y - size.Y) / 2f);
             return new Rect2(origin, size);
         }
     }
 
-    private float Scale => MapRect.Size.X / WorldConfig.MapWidth;
+    private float MapScale => MapRect.Size.X / WorldConfig.MapWidth;
 
     private Vector2 ToMinimap(GameVector point)
     {
@@ -132,17 +118,10 @@ public partial class Minimap : Control
         var font = GetThemeDefaultFont();
         var map = NetworkClient.Instance.CurrentMap ?? MapCatalog.Default;
         var rect = MapRect;
-        var scale = Scale;
+        var scale = MapScale;
         var me = _entities?.PlayerShip;
 
-        DrawRect(new Rect2(Vector2.Zero, Size), BackgroundColor);
-        DrawRect(new Rect2(Vector2.Zero, Size), BorderColor, filled: false);
-
-        var title = me is null
-            ? map.Name
-            : $"{map.Name}   {me.GamePosition.X:F0}, {me.GamePosition.Y:F0}";
-        DrawString(font, new Vector2(Padding, 15), title, HorizontalAlignment.Left, Size.X - 2 * Padding, 12,
-            new Color(0.85f, 0.92f, 1f));
+        DrawRect(rect, BackgroundColor);
 
         for (var x = GridStep; x < WorldConfig.MapWidth; x += GridStep)
             DrawLine(ToMinimap(new GameVector(x, 0)), ToMinimap(new GameVector(x, WorldConfig.MapHeight)), GridColor);

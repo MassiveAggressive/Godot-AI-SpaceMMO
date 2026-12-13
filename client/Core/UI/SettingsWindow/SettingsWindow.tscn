@@ -2,23 +2,7 @@
 
 [ext_resource type="Script" uid="uid://1vatbnoomurp" path="res://Core/UI/SettingsWindow/SettingsWindow.cs" id="1_settings"]
 
-[sub_resource type="StyleBoxFlat" id="Style_window"]
-content_margin_left = 16.0
-content_margin_top = 12.0
-content_margin_right = 16.0
-content_margin_bottom = 12.0
-bg_color = Color(0.03, 0.05, 0.1, 0.95)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.3, 0.5, 0.75, 0.8)
-corner_radius_top_left = 6
-corner_radius_top_right = 6
-corner_radius_bottom_right = 6
-corner_radius_bottom_left = 6
-
-[node name="SettingsWindow" type="PanelContainer" node_paths=PackedStringArray("CloseButton", "ModePicker", "SizePicker", "MsaaPicker", "ScalePicker", "NoteLabel")]
+[node name="SettingsWindow" type="PanelContainer" node_paths=PackedStringArray("ModePicker", "SizePicker", "MsaaPicker", "ScalePicker", "NoteLabel")]
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -30,87 +14,81 @@ offset_right = 230.0
 offset_bottom = 100.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_styles/panel = SubResource("Style_window")
 script = ExtResource("1_settings")
-CloseButton = NodePath("Box/Header/Close")
-ModePicker = NodePath("Box/Grid/Mode")
-SizePicker = NodePath("Box/Grid/Size")
-MsaaPicker = NodePath("Box/Grid/Msaa")
-ScalePicker = NodePath("Box/Grid/Scale")
-NoteLabel = NodePath("Box/Note")
+Title = "Ayarlar"
+IconName = "Settings"
+ShortcutText = "F10"
+ModePicker = NodePath("Frame/Body/Box/Grid/Mode")
+SizePicker = NodePath("Frame/Body/Box/Grid/Size")
+MsaaPicker = NodePath("Frame/Body/Box/Grid/Msaa")
+ScalePicker = NodePath("Frame/Body/Box/Grid/Scale")
+NoteLabel = NodePath("Frame/Body/Box/Note")
 metadata/_custom_type_script = "uid://1vatbnoomurp"
 
-[node name="Box" type="VBoxContainer" parent="."]
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="Box" type="VBoxContainer" parent="Frame/Body"]
 layout_mode = 2
 theme_override_constants/separation = 12
 
-[node name="Header" type="HBoxContainer" parent="Box"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Title" type="Label" parent="Box/Header"]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_colors/font_color = Color(0.6, 0.85, 1, 1)
-theme_override_font_sizes/font_size = 22
-text = "Ayarlar"
-
-[node name="Close" type="Button" parent="Box/Header"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-focus_mode = 0
-text = "Kapat (F10)"
-
-[node name="Grid" type="GridContainer" parent="Box"]
+[node name="Grid" type="GridContainer" parent="Frame/Body/Box"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 8
 columns = 2
 
-[node name="ModeLabel" type="Label" parent="Box/Grid"]
+[node name="ModeLabel" type="Label" parent="Frame/Body/Box/Grid"]
 layout_mode = 2
 text = "Görüntü"
 
-[node name="Mode" type="OptionButton" parent="Box/Grid"]
+[node name="Mode" type="OptionButton" parent="Frame/Body/Box/Grid"]
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 
-[node name="SizeLabel" type="Label" parent="Box/Grid"]
+[node name="SizeLabel" type="Label" parent="Frame/Body/Box/Grid"]
 layout_mode = 2
 text = "Çözünürlük"
 
-[node name="Size" type="OptionButton" parent="Box/Grid"]
+[node name="Size" type="OptionButton" parent="Frame/Body/Box/Grid"]
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 tooltip_text = "Pencerenin boyutu. Tam ekranda ekranın kendi çözünürlüğü kullanılır."
 
-[node name="MsaaLabel" type="Label" parent="Box/Grid"]
+[node name="MsaaLabel" type="Label" parent="Frame/Body/Box/Grid"]
 layout_mode = 2
 text = "Kenar yumuşatma"
 
-[node name="Msaa" type="OptionButton" parent="Box/Grid"]
+[node name="Msaa" type="OptionButton" parent="Frame/Body/Box/Grid"]
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 tooltip_text = "Gemi kenarlarındaki tırtıkları yumuşatır (MSAA). Yüksek değer daha net ama daha ağır."
 
-[node name="ScaleLabel" type="Label" parent="Box/Grid"]
+[node name="ScaleLabel" type="Label" parent="Frame/Body/Box/Grid"]
 layout_mode = 2
 text = "3D çözünürlük"
 
-[node name="Scale" type="OptionButton" parent="Box/Grid"]
+[node name="Scale" type="OptionButton" parent="Frame/Body/Box/Grid"]
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 focus_mode = 0
 tooltip_text = "Uzay görüntüsünü pencereden büyük çizip küçültür: ince detaylar ve kenarlar daha net olur, ekran kartını daha çok yorar."
 
-[node name="Note" type="Label" parent="Box"]
+[node name="Note" type="Label" parent="Frame/Body/Box"]
 custom_minimum_size = Vector2(420, 0)
 layout_mode = 2
 theme_override_colors/font_color = Color(0.7, 0.75, 0.85, 1)

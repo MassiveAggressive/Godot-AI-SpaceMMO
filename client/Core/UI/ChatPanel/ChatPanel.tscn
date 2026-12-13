@@ -2,39 +2,38 @@
 
 [ext_resource type="Script" uid="uid://cc4cgjohtvgff" path="res://Core/UI/ChatPanel/ChatPanel.cs" id="1_chat"]
 
-[sub_resource type="StyleBoxFlat" id="Style_panel"]
-content_margin_left = 8.0
-content_margin_top = 6.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
-bg_color = Color(0.03, 0.05, 0.1, 0.62)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.3, 0.5, 0.75, 0.45)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[node name="ChatPanel" type="PanelContainer" node_paths=PackedStringArray("Log", "ChannelPicker", "Input", "SendButton", "CloseButton")]
+[node name="ChatPanel" type="PanelContainer" node_paths=PackedStringArray("Log", "ChannelPicker", "Input", "SendButton")]
 offset_right = 440.0
-offset_bottom = 220.0
-theme_override_styles/panel = SubResource("Style_panel")
+offset_bottom = 250.0
 script = ExtResource("1_chat")
-Log = NodePath("Box/Log")
-ChannelPicker = NodePath("Box/Bottom/Channel")
-Input = NodePath("Box/Bottom/Input")
-SendButton = NodePath("Box/Bottom/Send")
-CloseButton = NodePath("Box/Bottom/Close")
+Log = NodePath("Frame/Body/Box/Log")
+ChannelPicker = NodePath("Frame/Body/Box/Bottom/Channel")
+Input = NodePath("Frame/Body/Box/Bottom/Input")
+SendButton = NodePath("Frame/Body/Box/Bottom/Send")
+Title = "Sohbet"
+IconName = "Chat"
+ShortcutText = "C"
+RememberOpen = true
+OpenByDefault = true
+BackgroundAlpha = 0.7
 metadata/_custom_type_script = "uid://cc4cgjohtvgff"
 
-[node name="Box" type="VBoxContainer" parent="."]
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="Box" type="VBoxContainer" parent="Frame/Body"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Log" type="RichTextLabel" parent="Box"]
+[node name="Log" type="RichTextLabel" parent="Frame/Body/Box"]
 layout_mode = 2
 size_flags_vertical = 3
 focus_mode = 0
@@ -45,30 +44,23 @@ theme_override_font_sizes/bold_font_size = 14
 bbcode_enabled = true
 scroll_following = true
 
-[node name="Bottom" type="HBoxContainer" parent="Box"]
+[node name="Bottom" type="HBoxContainer" parent="Frame/Body/Box"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Channel" type="OptionButton" parent="Box/Bottom"]
+[node name="Channel" type="OptionButton" parent="Frame/Body/Box/Bottom"]
 custom_minimum_size = Vector2(96, 34)
 layout_mode = 2
 focus_mode = 0
 tooltip_text = "Kanal. Özel mesaj için: /w Ad mesaj, cevap için: /r mesaj"
 
-[node name="Input" type="LineEdit" parent="Box/Bottom"]
+[node name="Input" type="LineEdit" parent="Frame/Body/Box/Bottom"]
 custom_minimum_size = Vector2(0, 34)
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Send" type="Button" parent="Box/Bottom"]
+[node name="Send" type="Button" parent="Frame/Body/Box/Bottom"]
 custom_minimum_size = Vector2(70, 34)
 layout_mode = 2
 focus_mode = 0
 text = "Gönder"
-
-[node name="Close" type="Button" parent="Box/Bottom"]
-custom_minimum_size = Vector2(34, 34)
-layout_mode = 2
-focus_mode = 0
-tooltip_text = "Sohbeti kapat (C)"
-text = "X"

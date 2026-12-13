@@ -257,3 +257,19 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Düzeltilen hata: Godot kendi komut satırı seçeneklerini `OS.GetCmdlineArgs`'tan çıkardığı için `--resolution` ile açılan test pencereleri tanınmıyordu (kayıtlı pencere boyutunu uyguluyorlardı). Artık açılıştaki boyuttan ve Movie Maker modundan anlaşılıyor.
 - 1920x1080 birebir karelerle karşılaştırıldı: kenarlar belirgin şekilde yumuşadı; %150'de ince çizgiler ve doku detayı biraz daha net.
 - Showroom modellerinin (ör. Pusat) bulanıklığı incelendi: dokuları 256x256 (54 modelin 38'i 256, 16'sı 512). Yakın zoom'da her doku pikseli ekranda birkaç piksele yayılıyor; asset değişmeden çözülmez. Oyunun kendi gemileri için en az 1024, yakın zoom için 2048 doku önerildi.
+
+## Kayıtlı giriş ve pencereli arayüz (`arayuz-pencereler` dalı)
+- Kayıtlı giriş ("Beni hatırla", varsayılan açık):
+  - API giriş isteğinde istenirse 30 günlük bir hatırlama jetonu verir; `/auth/resume` bu jetonla şifresiz giriş yapar ve her seferinde yenisini verir. Jeton şifre hash'inin damgasını taşır, şifre değişirse geçersiz olur.
+  - İstemci jetonu kullanıcı adıyla `user://account.cfg`'de tutar; şifre hiçbir yerde saklanmaz. Oyun açılınca kendiliğinden giriş yapar. 12 saatlik oturum bitince bilet isterken kendisi yeniler.
+  - Çıkış yapınca jeton kalır: şifre alanı boş bırakılıp "Giriş Yap"a basılabilir. Kutunun işareti kaldırılınca kayıtlı giriş silinir. Panelin test oyuncuları (`--name`) jetona dokunmaz.
+  - Ayrı portta açılan test API'siyle denendi: hatırlamalı girişte jeton geldi, normal girişte gelmedi; `resume` yeni oturum ve yeni jeton verdi; oturum jetonu hatırlama jetonu yerine geçmedi (401).
+- Pencereler: Bütün menüler masaüstü penceresi gibi: üstte bilgi çubuğu (solda ikon ve ad, sağda kapatma), başlıktan sürüklenir, tıklanınca öne gelir, ekranın dışına çıkmaz, yeri hatırlanır. Sol üstte ikon düğmeleri: Hangar (H), Mağaza (B), Sohbet (C), Sosyal (O), Harita (M), Gemi istatistikleri (G), Pilot (P), Ayarlar (F10).
+  - Hangar: Gemiler sekmesinde sahip olunan gemiler kart olarak, seçilenin değerleri ve "Bu Gemiyi Kullan". Donanım sekmesinde solda geminin slotlarına göre katlanır bölümler (Silahlar: Lazerler, Jeneratörler: Kalkan ve Motor), her biri slot sayısı kadar kareli ızgara; sağda envanter ızgarası ve seçilen eşyanın bilgisi, "Tak/Çıkar" ve "Yükselt". Eşyalar sürükle-bırak, çift tıklama ya da düğmeyle takılır ve çıkarılır.
+  - Mağaza: gemiler, eşyalar ve cephane kartlarla. Hangar ve mağaza her yerde açılır; değişiklik yalnızca üs istasyonunda yapılır (düğmeler kapanır, üstte uyarı çıkar).
+  - Gemi istatistikleri: anlık gövde ve kalkan çubukları, durum, hız, hasar, menzil, atış aralığı, isabet, slotlar, cephane, konum.
+  - Pilot: ad, fraksiyon, seviye (XP'den, `PilotLevels`: 100, 300, 700, ... XP), sonraki seviyeye XP çubuğu, kredi, klan, harita, gemi ve eşya sayısı.
+  - Sohbet ve mini harita da pencere oldu; açık olup olmadıklarını hatırlarlar. Harita penceresinin başlığında harita adı ve koordinatlar.
+  - Görünüş tek yerde (`UiStyle`): koyu çelik paneller, mavi kenarlar, seçili sekme ve etkin şeyler amber. İkonlar `Assets/Icons` altında SVG.
+- Testler: 134 (hatırlama jetonu, pilot seviyesi).
+- Ekran görüntüleriyle kontrol edildi: hangarın iki sekmesi, mağaza, gemi ve pilot pencereleri, ayarlar, giriş ekranı.

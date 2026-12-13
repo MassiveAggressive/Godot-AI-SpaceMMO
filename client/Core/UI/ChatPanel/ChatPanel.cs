@@ -1,6 +1,5 @@
 using Godot;
 using SpaceMMO.Client.Net;
-using SpaceMMO.Client.Settings;
 using SpaceMMO.Client.Social;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.Social;
@@ -11,11 +10,11 @@ namespace SpaceMMO.Client.UI;
 /// Chat: the messages of every channel in one log (each in its own color), a channel picker and the input line.
 /// Enter starts typing and sends; Esc stops typing. While the input has focus it takes the keys, so the game's
 /// shortcuts do not fire. <c>/w Name message</c> writes privately, <c>/r message</c> answers the last private
-/// message. The send button does what Enter does, for touch screens. The X button, the HUD's chat button and C
-/// hide and show it (remembered in <see cref="ClientSettings"/>); Enter shows it again too.
+/// message. The send button does what Enter does, for touch screens. It is a <see cref="HudWindow"/>: its close
+/// button, its icon in the window bar and C hide and show it (remembered); Enter shows it again too.
 /// </summary>
 [GlobalClass]
-public partial class ChatPanel : PanelContainer
+public partial class ChatPanel : HudWindow
 {
     private const int MaxLines = 150;
 
@@ -26,13 +25,13 @@ public partial class ChatPanel : PanelContainer
     [Export] public OptionButton ChannelPicker { get; set; } = null!;
     [Export] public LineEdit Input { get; set; } = null!;
     [Export] public Button SendButton { get; set; } = null!;
-    [Export] public Button CloseButton { get; set; } = null!;
 
     private PlayerSocial _social = null!;
     private int _lines;
 
     public override void _Ready()
     {
+        base._Ready();
         foreach (var channel in PickerChannels) ChannelPicker.AddItem(ChannelName(channel));
         ChannelPicker.Selected = 0;
         Input.MaxLength = SocialRules.MaxChatLength + 40; // room for "/w Name "
@@ -40,27 +39,18 @@ public partial class ChatPanel : PanelContainer
         Input.TextSubmitted += Submit;
         Input.GuiInput += OnInputGui;
         SendButton.Pressed += () => Submit(Input.Text);
-        CloseButton.Pressed += () => Shown = false;
         NetworkClient.Instance.ChatReceived += OnChat;
     }
 
-    public override void _ExitTree() => NetworkClient.Instance.ChatReceived -= OnChat;
+    public override void _ExitTree()
+    {
+        base._ExitTree();
+        NetworkClient.Instance.ChatReceived -= OnChat;
+    }
 
     public void Setup(PlayerSocial social) => _social = social;
 
-    /// <summary>Whether the player wants the chat; it shows only in game.</summary>
-    public bool Shown
-    {
-        get => ClientSettings.ChatShown;
-        set
-        {
-            ClientSettings.ChatShown = value;
-            if (!value) Input.ReleaseFocus();
-        }
-    }
-
-    public override void _Process(double delta) =>
-        Visible = Shown && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
+    protected override void OnClosed() => Input.ReleaseFocus();
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
@@ -69,8 +59,7 @@ public partial class ChatPanel : PanelContainer
         // Enter also brings a hidden chat back (the HUD is hidden on the login screen, so it does nothing there).
         if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || GetParentControl()?.IsVisibleInTree() == false)
             return;
-        Shown = true;
-        Visible = true;
+        Open();
         Input.GrabFocus();
         GetViewport().SetInputAsHandled();
     }
@@ -78,6 +67,7 @@ public partial class ChatPanel : PanelContainer
     /// <summary>Starts a private message to <paramref name="name"/> (the friends list's message button).</summary>
     public void StartWhisper(string name)
     {
+        Open();
         Input.Text = $"/w {name} ";
         Input.GrabFocus();
         Input.CaretColumn = Input.Text.Length;
