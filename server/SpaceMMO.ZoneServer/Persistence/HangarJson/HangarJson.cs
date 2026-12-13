@@ -32,6 +32,7 @@ public static class HangarJson
             : JsonSerializer.Deserialize<HangarState>(json, Options) ?? HangarState.CreateStarter();
         state.Credits = credits;
         if (state.Ships.Count == 0) state.Ships.Add(state.ActiveShip);
+        state.Normalize(); // hangars saved by older versions
         return state;
     }
 }

@@ -23,4 +23,8 @@ public enum HangarActionType : byte
     DevGrantCredits = 9,
     /// <summary>Arg: configuration (1 or 2) to use. Works anywhere, not only at the station.</summary>
     SwitchConfig = 10,
+    /// <summary>Arg: drone type.</summary>
+    BuyDrone = 11,
+    /// <summary>Arg: item id, Count: configuration (1 or 2), Target: drone id.</summary>
+    EquipDrone = 12,
 }

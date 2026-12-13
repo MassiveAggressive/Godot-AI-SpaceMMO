@@ -24,4 +24,7 @@ public enum HangarError : byte
     ShipDestroyed = 15,
     /// <summary>The configuration was changed a moment ago.</summary>
     TooSoon = 16,
+    /// <summary>Drones carry only lasers and shield generators.</summary>
+    NotForDrone = 17,
+    TooManyDrones = 18,
 }

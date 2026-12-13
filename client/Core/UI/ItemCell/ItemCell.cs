@@ -20,6 +20,8 @@ public partial class ItemCell : Control
 
     public OwnedItem? Item { get; private set; }
     public CellZone Zone { get; private set; }
+    /// <summary>The drone whose slot this is (<see cref="CellZone.Drone"/>).</summary>
+    public int DroneId { get; set; }
     public bool Selected
     {
         get => _selected;

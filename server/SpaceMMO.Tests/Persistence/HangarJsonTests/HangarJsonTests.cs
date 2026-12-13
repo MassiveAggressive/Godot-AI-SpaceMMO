@@ -27,7 +27,10 @@ public class HangarJsonTests
         Assert.Equal(100, read.AmmoCount(AmmoType.Plasma));
         Assert.Equal(AmmoType.Plasma, read.SelectedAmmo);
         Assert.Equal(3, read.Items[0].Level);
-        Assert.Equal(ShipType.Starter, read.Items[0].EquippedOn);
+        Assert.Equal(ShipType.Starter, read.Items[0].Ship1);
+        Assert.DoesNotContain("EquippedOn", json);
+        Assert.DoesNotContain("ActiveItems", json); // worked out, not stored
+        Assert.DoesNotContain("IsStored", json);
         Assert.Equal(state.NextItemId, read.NextItemId);
     }
 
@@ -46,5 +49,8 @@ public class HangarJsonTests
         var state = HangarJson.Read(json, credits: 0);
         Assert.Equal(1, state.ActiveConfig);
         Assert.Single(state.ActiveItems);
+        Assert.Equal(ShipType.Starter, state.Items[0].Ship1);
+        Assert.Null(state.Items[0].Ship2);
+        Assert.Null(state.Items[0].EquippedOn);
     }
 }

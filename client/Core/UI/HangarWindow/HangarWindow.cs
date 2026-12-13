@@ -17,9 +17,10 @@ namespace SpaceMMO.Client.UI;
 /// a button to fly it.</item>
 /// <item><b>Donanım</b>: the configuration buttons (1, 2) choose which configuration of the active ship is shown and
 /// changed (C or the ship window switches the one in use). On the left one foldable section per slot kind (lasers,
-/// generators), each a grid of its slots; on the right the inventory, a tab per item kind, with the items not in the
-/// shown configuration (those in the other one marked). Drag an item between them, double press it, or select it
-/// and use the buttons below the inventory (also its upgrade).</item>
+/// generators) and one for the drones (a row of slots per drone, for lasers and shield generators); on the right the
+/// inventory, a foldable section per item kind with the items not used in the shown configuration (those used in
+/// the other one marked), strongest first. Drag an item between them, double press it, or select it and use the
+/// buttons below the inventory (also its upgrade).</item>
 /// </list>
 /// </summary>
 [GlobalClass]
@@ -28,7 +29,6 @@ public partial class HangarWindow : HudWindow
     public const int ShipsTab = 0;
     public const int EquipmentTab = 1;
 
-    private const int MinInventoryCells = 25;
     private const float CellStep = ItemCell.CellSize + 4;
 
     private PlayerHangar _hangar = null!;
@@ -57,12 +57,12 @@ public partial class HangarWindow : HudWindow
     private int _editConfig;
     private readonly Button[] _configButtons = new Button[HangarState.ConfigCount];
     private Label _configNote = null!;
-    private TabBar _inventoryTabs = null!;
+    private VBoxContainer _inventorySections = null!;
+    private readonly HashSet<ItemCategory> _foldedInventory = new();
     private static readonly ItemCategory[] InventoryCategories = [ItemCategory.Laser, ItemCategory.Shield, ItemCategory.Engine];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
     private Label _inventoryTitle = null!;
-    private GridContainer _inventoryGrid = null!;
     private int? _selectedItem;
     private Label _itemName = null!;
     private Label _itemInfo = null!;
@@ -134,7 +134,7 @@ public partial class HangarWindow : HudWindow
     public override void _Notification(int what)
     {
         base._Notification(what);
-        if (what == NotificationResized && _inventoryGrid is not null) FitColumns();
+        if (what == NotificationResized && _inventorySections is not null) FitColumns();
     }
 
     /// <summary>
@@ -151,11 +151,7 @@ public partial class HangarWindow : HudWindow
         if (inventory == _inventoryColumns && slots == _slotColumns) return;
         _inventoryColumns = inventory;
         _slotColumns = slots;
-        _inventoryGrid.Columns = inventory;
-        foreach (var section in _sections.GetChildren())
-        foreach (var grid in section.GetChildren())
-            if (grid is GridContainer g) g.Columns = slots;
-        Refresh(); // the inventory fills whole rows
+        Refresh(); // the grids are built with the new columns
     }
 
     private void ShowMessage(string message)
@@ -231,8 +227,10 @@ public partial class HangarWindow : HudWindow
         }
 
         var shown = ShipCatalog.Get(selected);
+        // The active ship flies with the drones; another one would get them when chosen.
         var equipped = state.ItemsIn(selected, state.ActiveConfig).ToList();
-        var stats = LoadoutMath.Compute(selected, equipped);
+        var droneItems = state.Items.Where(i => i.DroneIn(state.ActiveConfig) is { } d && state.FindDrone(d) is not null);
+        var stats = LoadoutMath.Compute(selected, equipped.Concat(droneItems));
         var lasers = equipped.Count(i => ItemCatalog.Get(i.Type).UsesLaserSlot);
         _shipName.Text = shown.Name;
         UiKit.Clear(_shipStats);
@@ -243,6 +241,7 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Menzil", $"{stats.LaserRange:F0} m");
         UiKit.AddStat(_shipStats, "Lazer slotu", $"{lasers} / {shown.LaserSlots}");
         UiKit.AddStat(_shipStats, "Jeneratör slotu", $"{equipped.Count - lasers} / {shown.GeneratorSlots}");
+        UiKit.AddStat(_shipStats, "Dron", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
         UiKit.AddStat(_shipStats, "Konfigürasyon", state.ActiveConfig.ToString());
 
         var isActive = state.ActiveShip == selected;
@@ -304,14 +303,8 @@ public partial class HangarWindow : HudWindow
         right.CustomMinimumSize = new Vector2(_inventoryColumns * CellStep + 26, 0);
         _inventoryTitle = UiKit.Label("Envanter", 16, UiStyle.Heading);
         right.AddChild(_inventoryTitle);
-        _inventoryTabs = new TabBar { FocusMode = FocusModeEnum.None, ClipTabs = false };
-        foreach (var category in InventoryCategories) _inventoryTabs.AddTab(CategoryName(category));
-        _inventoryTabs.TabChanged += _ => Refresh();
-        right.AddChild(_inventoryTabs);
-        _inventoryGrid = new GridContainer { Columns = _inventoryColumns };
-        _inventoryGrid.AddThemeConstantOverride("h_separation", 4);
-        _inventoryGrid.AddThemeConstantOverride("v_separation", 4);
-        var inventory = UiKit.Inset(UiKit.Scroll(_inventoryGrid), 6);
+        _inventorySections = UiKit.Column(6);
+        var inventory = UiKit.Scroll(_inventorySections);
         inventory.SizeFlagsVertical = SizeFlags.ExpandFill;
         right.AddChild(inventory);
 
@@ -341,9 +334,9 @@ public partial class HangarWindow : HudWindow
         _configNote.Text = $"Kullanımda: {state.ActiveConfig}   ";
 
         var ship = ShipCatalog.Get(state.ActiveShip);
-        var onShip = state.ItemsIn(state.ActiveShip, _editConfig).OrderBy(i => i.Type).ThenByDescending(i => i.Level).ToList();
-        var stats = LoadoutMath.Compute(state.ActiveShip, onShip);
-        _loadout.Text = $"{ship.Name}, konfigürasyon {_editConfig}: hasar {stats.LaserDamageMin}-{stats.LaserDamageMax}, " +
+        var onShip = Strongest(state.ItemsIn(state.ActiveShip, _editConfig)).ToList();
+        var stats = LoadoutMath.Compute(state.ActiveShip, state.ItemsInUse(_editConfig));
+        _loadout.Text = $"{ship.Name}, konfigürasyon {_editConfig} (dronlarla): hasar {stats.LaserDamageMin}-{stats.LaserDamageMax}, " +
                         $"kalkan {stats.MaxShield:N0}, hız {stats.Speed:F1} m/s. Eşyayı sürükleyip bırak, çift tıkla ya da " +
                         "seçip alttaki düğmeleri kullan.";
         if (_selectedItem is { } id && state.FindItem(id) is null) _selectedItem = null;
@@ -353,32 +346,95 @@ public partial class HangarWindow : HudWindow
             onShip.Where(i => ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
         AddSection("Jeneratörler: Kalkan ve Motor", CellZone.Generators, ship.GeneratorSlots,
             onShip.Where(i => !ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
+        AddDroneSection(state);
 
-        // Items in storage and those of this ship that are only in the other configuration, by kind.
-        var free = state.Items
-            .Where(i => i.EquippedOn is null || (i.EquippedOn == state.ActiveShip && !i.IsIn(state.ActiveShip, _editConfig)))
-            .OrderBy(i => i.Type).ThenByDescending(i => i.Level).ToList();
-        for (var t = 0; t < InventoryCategories.Length; t++)
-            _inventoryTabs.SetTabTitle(t, $"{CategoryName(InventoryCategories[t])} ({free.Count(i => ItemCatalog.Get(i.Type).Category == InventoryCategories[t])})");
-        var category = InventoryCategories[Math.Clamp(_inventoryTabs.CurrentTab, 0, InventoryCategories.Length - 1)];
-        var shown = free.Where(i => ItemCatalog.Get(i.Type).Category == category).ToList();
-        UiKit.Clear(_inventoryGrid);
-        _inventoryTitle.Text = $"Envanter   ·   toplam eşya {state.Items.Count}/{HangarRules.MaxItems}";
-        var columns = _inventoryColumns;
-        var cells = Math.Max(MinInventoryCells, shown.Count);
-        cells = (cells + columns - 1) / columns * columns;
+        // Items not used in this configuration, by kind, strongest first; those used in the other one are marked.
+        UiKit.Clear(_inventorySections);
+        var free = state.Items.Where(i => !i.IsUsedIn(_editConfig)).ToList();
+        _inventoryTitle.Text = $"Envanter ({free.Count})   ·   toplam eşya {state.Items.Count}/{HangarRules.MaxItems}";
+        foreach (var category in InventoryCategories)
+            AddInventorySection(category, Strongest(free.Where(i => ItemCatalog.Get(i.Type).Category == category)).ToList());
+
+        FillItemDetail(state);
+    }
+
+    /// <summary>The drones, a row of slots each (lasers and shield generators), in one foldable section.</summary>
+    private void AddDroneSection(HangarState state)
+    {
+        var section = Foldable($"Dronlar   ({state.Drones.Count}/{HangarRules.MaxDrones})", _folded.Contains(CellZone.Drone),
+            folded => Remember(_folded, CellZone.Drone, folded));
+        var rows = UiKit.Column(4);
+        if (state.Drones.Count == 0)
+            rows.AddChild(UiKit.Label("Dronun yok. Mağazanın Dronlar bölümünden alabilirsin; dronlara lazer ve kalkan " +
+                                      "jeneratörü takılır.", 13, UiStyle.TextDim, wrap: true));
+        for (var n = 0; n < state.Drones.Count; n++)
+        {
+            var drone = state.Drones[n];
+            var kind = DroneCatalog.Get(drone.Type);
+            var items = Strongest(state.ItemsOnDrone(drone.Id, _editConfig)).ToList();
+            var row = UiKit.Row(6);
+            var name = UiKit.Label($"{n + 1}. {kind.Name}", 13, UiStyle.Heading);
+            name.CustomMinimumSize = new Vector2(96, 0);
+            name.VerticalAlignment = VerticalAlignment.Center;
+            row.AddChild(name);
+            for (var i = 0; i < Math.Max(kind.Slots, items.Count); i++)
+            {
+                var cell = MakeCell(CellZone.Drone, i < items.Count ? items[i] : null);
+                cell.DroneId = drone.Id;
+                cell.TooltipText = cell.Item is null ? $"{kind.Name}: boş slot (lazer veya kalkan jeneratörü)" : cell.TooltipText;
+                row.AddChild(cell);
+            }
+            rows.AddChild(row);
+        }
+        section.AddChild(rows);
+        _sections.AddChild(section);
+    }
+
+    private void AddInventorySection(ItemCategory category, List<OwnedItem> items)
+    {
+        var section = Foldable($"{CategoryName(category)}   ({items.Count})", _foldedInventory.Contains(category),
+            folded => Remember(_foldedInventory, category, folded));
+        var grid = new GridContainer { Columns = _inventoryColumns };
+        grid.AddThemeConstantOverride("h_separation", 4);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        var cells = Math.Max(_inventoryColumns, (items.Count + _inventoryColumns - 1) / _inventoryColumns * _inventoryColumns);
         for (var i = 0; i < cells; i++)
         {
-            var cell = MakeCell(CellZone.Inventory, i < shown.Count ? shown[i] : null);
-            if (i < shown.Count && shown[i].EquippedOn is not null) // only in the other configuration
+            var item = i < items.Count ? items[i] : null;
+            var cell = MakeCell(CellZone.Inventory, item);
+            if (item is not null && item.IsUsedIn(3 - _editConfig))
             {
                 cell.Note = $"K{3 - _editConfig}";
                 cell.TooltipText += $" (konfigürasyon {3 - _editConfig}'de takılı)";
             }
-            _inventoryGrid.AddChild(cell);
+            grid.AddChild(cell);
         }
+        section.AddChild(grid);
+        _inventorySections.AddChild(section);
+    }
 
-        FillItemDetail(state);
+    private static FoldableContainer Foldable(string title, bool folded, Action<bool> changed)
+    {
+        var section = new FoldableContainer { Title = title, Folded = folded };
+        section.FoldingChanged += isFolded => changed(isFolded);
+        return section;
+    }
+
+    private static void Remember<T>(HashSet<T> folded, T key, bool isFolded)
+    {
+        if (isFolded) folded.Add(key);
+        else folded.Remove(key);
+    }
+
+    /// <summary>Strongest first: by what the item adds at its level (damage, shield, speed), then by level.</summary>
+    private static IEnumerable<OwnedItem> Strongest(IEnumerable<OwnedItem> items) =>
+        items.OrderBy(i => ItemCatalog.Get(i.Type).Category).ThenByDescending(Power).ThenByDescending(i => i.Level);
+
+    private static float Power(OwnedItem item)
+    {
+        var stats = ItemCatalog.Get(item.Type);
+        var factor = LoadoutMath.LevelFactor(item.Level);
+        return (stats.DamageMin + stats.DamageMax + stats.Shield + stats.Speed) * factor;
     }
 
     /// <summary>Shows configuration <paramref name="config"/> (to change it; the one in use stays).</summary>
@@ -399,12 +455,8 @@ public partial class HangarWindow : HudWindow
 
     private void AddSection(string title, CellZone zone, int slots, List<OwnedItem> items)
     {
-        var section = new FoldableContainer { Title = $"{title}   ({items.Count}/{slots})", Folded = _folded.Contains(zone) };
-        section.FoldingChanged += folded =>
-        {
-            if (folded) _folded.Add(zone);
-            else _folded.Remove(zone);
-        };
+        var section = Foldable($"{title}   ({items.Count}/{slots})", _folded.Contains(zone),
+            folded => Remember(_folded, zone, folded));
         var grid = new GridContainer { Columns = _slotColumns };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
@@ -443,18 +495,32 @@ public partial class HangarWindow : HudWindow
     private bool CanDrop(ItemCell target, int itemId)
     {
         if (!_shownDocked || _hangar.State is not { } state || state.FindItem(itemId) is not { } item) return false;
-        var inShown = item.IsIn(state.ActiveShip, _editConfig);
-        if (target.Zone == CellZone.Inventory) return inShown;
         var stats = ItemCatalog.Get(item.Type);
-        return !inShown && ZoneOf(stats) == target.Zone && HasFreeSlot(state, stats);
+        return target.Zone switch
+        {
+            CellZone.Inventory => item.IsUsedIn(_editConfig),
+            CellZone.Drone => !item.IsOnDrone(target.DroneId, _editConfig) && DroneCatalog.Carries(stats.Category)
+                              && DroneHasFreeSlot(state, target.DroneId),
+            _ => !item.IsIn(state.ActiveShip, _editConfig) && ZoneOf(stats) == target.Zone && HasFreeSlot(state, stats),
+        };
     }
 
     private void OnDropped(ItemCell target, int itemId)
     {
         _selectedItem = itemId;
         _message.Text = "";
-        _hangar.Send(target.Zone == CellZone.Inventory ? HangarActionType.Unequip : HangarActionType.Equip, itemId,
-            _editConfig);
+        switch (target.Zone)
+        {
+            case CellZone.Inventory:
+                _hangar.Send(HangarActionType.Unequip, itemId, _editConfig);
+                break;
+            case CellZone.Drone:
+                _hangar.Send(HangarActionType.EquipDrone, itemId, _editConfig, target.DroneId);
+                break;
+            default:
+                _hangar.Send(HangarActionType.Equip, itemId, _editConfig);
+                break;
+        }
     }
 
     private void FillItemDetail(HangarState state)
@@ -469,18 +535,16 @@ public partial class HangarWindow : HudWindow
         }
 
         var stats = ItemCatalog.Get(item.Type);
-        var onActive = item.IsIn(state.ActiveShip, _editConfig);
+        var onActive = item.IsUsedIn(_editConfig);
         _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
-        var where = item.EquippedOn is not { } on ? "Envanterde"
-            : on != state.ActiveShip ? $"{ShipCatalog.Get(on).Name} gemisinde takılı"
-            : item.Configs == 3 ? "Konfigürasyon 1 ve 2'de takılı"
-            : $"Konfigürasyon {(item.IsIn(on, 1) ? 1 : 2)}'de takılı";
+        var where = item.IsStored ? "Envanterde" : $"K1: {PlaceName(state, item, 1)} · K2: {PlaceName(state, item, 2)}";
         _itemInfo.Text = $"{ItemEffect(stats, item.Level)}\n{where} · seviye {item.Level}/{HangarRules.MaxLevel}";
 
         _fitButton.Visible = true;
         _fitButton.Text = onActive ? "Çıkar" : "Tak";
-        _fitButton.Disabled = !_shownDocked || (!onActive && !HasFreeSlot(state, stats));
-        _fitButton.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda." : !onActive && !HasFreeSlot(state, stats) ? "Boş slot yok." : "";
+        var canFit = onActive || HasFreeSlot(state, stats) || FreeDroneFor(state, stats) is not null;
+        _fitButton.Disabled = !_shownDocked || !canFit;
+        _fitButton.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda." : !canFit ? "Boş slot yok." : "";
 
         _upgradeButton.Visible = true;
         if (item.Level >= HangarRules.MaxLevel)
@@ -517,17 +581,38 @@ public partial class HangarWindow : HudWindow
             return;
         }
         _message.Text = "";
-        if (item.IsIn(state.ActiveShip, _editConfig))
+        var stats = ItemCatalog.Get(item.Type);
+        if (item.IsUsedIn(_editConfig))
             _hangar.Send(HangarActionType.Unequip, item.Id, _editConfig);
-        else if (HasFreeSlot(state, ItemCatalog.Get(item.Type)))
+        else if (HasFreeSlot(state, stats))
             _hangar.Send(HangarActionType.Equip, item.Id, _editConfig);
+        else if (FreeDroneFor(state, stats) is { } drone)
+            _hangar.Send(HangarActionType.EquipDrone, item.Id, _editConfig, drone.Id);
         else
             _message.Text = "Bu eşya için boş slot yok; önce gemiden bir eşya çıkar.";
     }
 
-    private IEnumerable<ItemCell> AllCells() =>
-        _inventoryGrid.GetChildren().OfType<ItemCell>()
-            .Concat(_sections.GetChildren().SelectMany(s => s.GetChildren()).SelectMany(g => g.GetChildren()).OfType<ItemCell>());
+    private IEnumerable<ItemCell> AllCells() => Cells(_inventorySections).Concat(Cells(_sections));
+
+    private static IEnumerable<ItemCell> Cells(Node node) =>
+        node.GetChildren().SelectMany(child => child is ItemCell cell ? [cell] : Cells(child));
+
+    /// <summary>Where the item is in a configuration: the ship's name, the drone's, or "-".</summary>
+    private static string PlaceName(HangarState state, OwnedItem item, int config)
+    {
+        if (item.ShipIn(config) is { } ship) return ShipCatalog.Get(ship).Name;
+        if (item.DroneIn(config) is { } id && state.FindDrone(id) is { } drone)
+            return $"{state.Drones.IndexOf(drone) + 1}. {DroneCatalog.Get(drone.Type).Name}";
+        return "-";
+    }
+
+    private bool DroneHasFreeSlot(HangarState state, int droneId) =>
+        state.FindDrone(droneId) is { } drone
+        && state.ItemsOnDrone(droneId, _editConfig).Count() < DroneCatalog.Get(drone.Type).Slots;
+
+    /// <summary>The first drone with a free slot for an item of this kind, if drones carry it.</summary>
+    private OwnedDrone? FreeDroneFor(HangarState state, ItemStats item) =>
+        DroneCatalog.Carries(item.Category) ? state.Drones.FirstOrDefault(d => DroneHasFreeSlot(state, d.Id)) : null;
 
     private static CellZone ZoneOf(ItemStats item) => item.UsesLaserSlot ? CellZone.Lasers : CellZone.Generators;
 

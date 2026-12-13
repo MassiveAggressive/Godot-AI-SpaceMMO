@@ -8,7 +8,7 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The shop (B): ships, items and ammunition as cards with their values and price. Opens anywhere to look; buying
+/// The shop (B): ships, items, ammunition and drones as cards with their values and price. Opens anywhere to look; buying
 /// works only at the station. Buttons the shared <see cref="HangarRules"/> would refuse are disabled; the server
 /// checks again and the window shows its refusals. Debug builds have a test-credits button.
 /// </summary>
@@ -18,6 +18,7 @@ public partial class ShopWindow : HudWindow
     public const int ShipsTab = 0;
     public const int ItemsTab = 1;
     public const int AmmoTab = 2;
+    public const int DronesTab = 3;
 
     private const int DevGrantCredits = 50_000;
     private const float CardStep = 258;
@@ -33,6 +34,7 @@ public partial class ShopWindow : HudWindow
     private GridContainer _ships = null!;
     private GridContainer _items = null!;
     private GridContainer _ammo = null!;
+    private GridContainer _drones = null!;
 
     public override void _Ready()
     {
@@ -56,6 +58,7 @@ public partial class ShopWindow : HudWindow
         _ships = AddTab("Gemiler");
         _items = AddTab("Eşyalar");
         _ammo = AddTab("Cephane");
+        _drones = AddTab("Dronlar");
 
         _message = UiKit.Label("", 14, UiStyle.Bad);
         _message.HorizontalAlignment = HorizontalAlignment.Center;
@@ -102,7 +105,7 @@ public partial class ShopWindow : HudWindow
         if (what != NotificationResized || _ships is null) return;
         // As many cards side by side as the window's width takes.
         var columns = Mathf.Clamp((int)((Size.X - 50) / CardStep), 1, 8);
-        _ships.Columns = _items.Columns = _ammo.Columns = columns;
+        _ships.Columns = _items.Columns = _ammo.Columns = _drones.Columns = columns;
     }
 
     private void ShowMessage(string message)
@@ -138,6 +141,7 @@ public partial class ShopWindow : HudWindow
         FillShips(state);
         FillItems(state);
         FillAmmo(state);
+        FillDrones(state);
     }
 
     private void FillShips(HangarState state)
@@ -198,6 +202,23 @@ public partial class ShopWindow : HudWindow
                 $"{ammo.Name} (x{ammo.DamageMultiplier:0})", info,
                 Buy("+100", HangarActionType.BuyAmmo, (int)type, 100, state.Credits >= ammo.PricePerRound * 100),
                 Buy("+1000", HangarActionType.BuyAmmo, (int)type, 1000, state.Credits >= ammo.PricePerRound * 1000)));
+        }
+    }
+
+    private void FillDrones(HangarState state)
+    {
+        UiKit.Clear(_drones);
+        var full = state.Drones.Count >= HangarRules.MaxDrones;
+        foreach (var type in DroneCatalog.All)
+        {
+            var drone = DroneCatalog.Get(type);
+            var info = $"{drone.Slots} slot: lazer veya kalkan jeneratörü\nGeminin etrafında uçar, hangi gemide olursan " +
+                       $"seninle gelir.\nDronların: {state.Drones.Count} / {HangarRules.MaxDrones}";
+            var button = Buy($"Satın Al ({drone.Price:N0})", HangarActionType.BuyDrone, (int)type, 0,
+                !full && state.Credits >= drone.Price);
+            if (full) button.TooltipText = $"En fazla {HangarRules.MaxDrones} dron.";
+            _drones.AddChild(Card("Drone", type == DroneType.Sentinel ? UiStyle.Amber : UiStyle.Accent, drone.Name, info,
+                button));
         }
     }
 

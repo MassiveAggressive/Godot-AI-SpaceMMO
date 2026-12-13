@@ -3,7 +3,8 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Every change to a <see cref="HangarState"/>: buying, fitting, upgrading, configurations, ammunition. The server applies them;
+/// Every change to a <see cref="HangarState"/>: buying, fitting (to ships and drones), upgrading, configurations,
+/// ammunition. Each configuration is a separate layout: fitting or removing an item in one leaves the other alone. The server applies them;
 /// the client uses the same checks to enable its buttons. Whether the pilot is at the station is the server's
 /// check, not part of these rules.
 /// </summary>
@@ -17,6 +18,7 @@ public static class HangarRules
     public const int MaxAmmo = 1_000_000;
     /// <summary>The server takes a configuration change at most this often.</summary>
     public const long ConfigSwitchCooldownMs = 3000;
+    public const int MaxDrones = 8;
 
     /// <summary>Cost of raising <paramref name="item"/> to the next level.</summary>
     public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
@@ -65,8 +67,8 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Fits an item to configuration <paramref name="config"/> of the active ship, in a free slot of its kind. An item
-    /// already in the ship's other configuration is then in both; one on another ship (or in storage) moves over.
+    /// Fits an item to configuration <paramref name="config"/> of the active ship, in a free slot of its kind. If it
+    /// was elsewhere in that configuration (another ship, a drone) it moves; the other configuration is not touched.
     /// </summary>
     public static HangarResult Equip(HangarState state, int itemId, int config)
     {
@@ -76,33 +78,47 @@ public static class HangarRules
         if (item.IsIn(ship, config)) return HangarError.AlreadyEquipped;
         var stats = ItemCatalog.Get(item.Type);
         if (UsedSlots(state, ship, config, stats) >= SlotsFor(ship, stats)) return HangarError.NoFreeSlot;
-        if (item.EquippedOn == ship) item.Configs |= HangarState.ConfigBit(config);
-        else
-        {
-            item.EquippedOn = ship;
-            item.Configs = HangarState.ConfigBit(config);
-        }
+        item.Place(config, ship, null);
         return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
     }
 
     /// <summary>
-    /// Takes an item out of configuration <paramref name="config"/> of the active ship; once it is in neither, it goes
-    /// to storage. An item on another ship goes straight to storage.
+    /// Fits a laser or shield generator to drone <paramref name="droneId"/> in configuration <paramref name="config"/>.
+    /// If it was elsewhere in that configuration it moves.
     /// </summary>
+    public static HangarResult EquipDrone(HangarState state, int itemId, int droneId, int config)
+    {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
+        if (state.FindItem(itemId) is not { } item || state.FindDrone(droneId) is not { } drone)
+            return HangarError.NotOwned;
+        if (!DroneCatalog.Carries(ItemCatalog.Get(item.Type).Category)) return HangarError.NotForDrone;
+        if (item.IsOnDrone(droneId, config)) return HangarError.AlreadyEquipped;
+        if (state.ItemsOnDrone(droneId, config).Count() >= DroneCatalog.Get(drone.Type).Slots)
+            return HangarError.NoFreeSlot;
+        item.Place(config, null, droneId);
+        return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
+    }
+
+    /// <summary>Takes an item off whatever it is fitted to in configuration <paramref name="config"/>.</summary>
     public static HangarResult Unequip(HangarState state, int itemId, int config)
     {
         if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
-        if (item.EquippedOn is not { } ship) return HangarError.NotEquipped;
-        if (ship != state.ActiveShip)
-        {
-            item.EquippedOn = null;
-            return HangarError.None;
-        }
-        if (!item.IsIn(ship, config)) return HangarError.NotEquipped;
-        item.Configs = (byte)(item.Configs & ~HangarState.ConfigBit(config));
-        if (item.Configs == 0) item.EquippedOn = null;
+        if (!item.IsUsedIn(config)) return HangarError.NotEquipped;
+        item.Place(config, null, null);
         return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
+    }
+
+    /// <summary>Buys a drone; it joins the active ship's formation at once.</summary>
+    public static HangarResult BuyDrone(HangarState state, DroneType type)
+    {
+        if (!DroneCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (state.Drones.Count >= MaxDrones) return HangarError.TooManyDrones;
+        var price = DroneCatalog.Get(type).Price;
+        if (state.Credits < price) return HangarError.NotEnoughCredits;
+        state.Credits -= price;
+        state.AddDrone(type);
+        return new HangarResult(HangarError.None, price, $"drone:{type}", LoadoutChanged: true);
     }
 
     /// <summary>Uses configuration <paramref name="config"/> from now on (how often is the server's check).</summary>
@@ -123,7 +139,7 @@ public static class HangarRules
         state.Credits -= cost;
         item.Level++;
         return new HangarResult(HangarError.None, cost, $"upgrade:{item.Type}:{item.Level}",
-            LoadoutChanged: item.IsIn(state.ActiveShip, state.ActiveConfig));
+            LoadoutChanged: state.ActiveItems.Contains(item));
     }
 
     public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
@@ -187,6 +203,8 @@ public static class HangarRules
         HangarError.NotAllowed => "Bu sunucuda izin verilmiyor.",
         HangarError.ShipDestroyed => "Gemin yok edilmişken olmaz.",
         HangarError.TooSoon => "Konfigürasyonu az önce değiştirdin; biraz bekle.",
+        HangarError.NotForDrone => "Dronlara yalnızca lazer ve kalkan jeneratörü takılır.",
+        HangarError.TooManyDrones => $"En fazla {MaxDrones} dronun olabilir.",
         _ => "İşlem yapılamadı.",
     };
 }

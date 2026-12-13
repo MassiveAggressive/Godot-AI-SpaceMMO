@@ -693,6 +693,8 @@ public sealed class ZoneServer
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count),
                 HangarActionType.Upgrade => HangarRules.Upgrade(hangar, action.Arg),
                 HangarActionType.BuyAmmo => HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count),
+                HangarActionType.BuyDrone => HangarRules.BuyDrone(hangar, (DroneType)action.Arg),
+                HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count),
                 _ => HangarError.UnknownItem,
             };
 

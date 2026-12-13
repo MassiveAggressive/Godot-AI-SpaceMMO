@@ -306,3 +306,14 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Sohbetin kısayolu artık yalnızca Enter (C konfigürasyona geçti).
 - Hızlı erişim çubuğunun solundaki boşluk kalktı; palet sağdan hizalanır. Düğmeler 32 piksele küçüldü, ikonlar eski oranlarına döndü.
 - Protokol 9 (hangar durumu konfigürasyonları taşır).
+
+### Dronlar ve katlanır envanter (aynı dal)
+- Envanter, ekipman gibi alt alta katlanır bölümlerde (Lazerler, Kalkanlar, Motorlar). Her bölümde eşyalar en güçlüden zayıfa sıralı.
+- Dronlar: Kıvılcım (1 slot, 20.000 kredi) ve Nöbetçi (2 slot, 75.000 kredi). Bir pilotun en fazla 8 dronu olur.
+  - Lazer ya da kalkan jeneratörü taşırlar; takılanlar geminin hasarına ve kalkanına eklenir, dron lazerleri de cephane harcar.
+  - Pilota aittirler; hangi gemiye geçilirse onu izlerler. Geminin arkasında yay biçiminde uçarlar; herkes görür.
+  - Mağazada Dronlar sekmesi, hangarın Donanım sekmesinde Dronlar bölümü var.
+- Konfigürasyonlar artık tamamen bağımsız: bir eşya 1'de gemide, 2'de bir dronda olabilir.
+- Hangar kaydına yanlışlıkla yazılan hesaplanmış alanlar (`ActiveItems`, `IsStored`) çıkarıldı.
+- Protokol 10.
+- Dronlar hasar almaz ve yok edilmez; şimdilik yalnızca taşıdıkları eşyalar etkili.

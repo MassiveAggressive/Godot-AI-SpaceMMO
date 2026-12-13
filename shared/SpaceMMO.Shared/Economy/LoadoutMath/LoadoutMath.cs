@@ -3,12 +3,13 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// A player ship's values with its equipment: laser damage is the sum of its lasers, shield the sum of its
-/// shield generators, and engines add speed. Upgrade levels raise each item's values.
+/// A player ship's values with its equipment and its drones' (the active configuration): laser damage is the sum of
+/// the lasers, shield the sum of the shield generators, and engines add speed. Upgrade levels raise each item's
+/// values.
 /// </summary>
 public static class LoadoutMath
 {
-    /// <summary>Values of the active ship in <paramref name="state"/>, with its active configuration.</summary>
+    /// <summary>Values of the active ship in <paramref name="state"/>, with the active configuration (drones included).</summary>
     public static ShipStats Compute(HangarState state) => Compute(state.ActiveShip, state.ActiveItems);
 
     public static ShipStats Compute(ShipType ship, IEnumerable<OwnedItem> equipped)
@@ -34,7 +35,7 @@ public static class LoadoutMath
         };
     }
 
-    /// <summary>Lasers in use (active configuration): each shot uses one round of ammunition per laser.</summary>
+    /// <summary>Lasers in use (active configuration, drones included): each shot uses one round of ammunition per laser.</summary>
     public static int LaserCount(HangarState state) =>
         state.ActiveItems.Count(item => ItemCatalog.Get(item.Type).UsesLaserSlot);
 

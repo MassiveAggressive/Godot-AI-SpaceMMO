@@ -28,7 +28,7 @@ public class HangarRulesTests
         Assert.True(result.Ok);
         Assert.Equal(2000, result.CreditsSpent);
         Assert.Equal(500, state.Credits);
-        Assert.Null(state.Items[^1].EquippedOn); // bought into storage
+        Assert.True(state.Items[^1].IsStored); // bought into storage
         Assert.Equal(HangarError.UnknownItem, HangarRules.BuyItem(state, (ItemType)99).Error);
     }
 
@@ -91,7 +91,7 @@ public class HangarRulesTests
         // Moving a laser from the starter to the active Lancer.
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
-        Assert.Equal(ShipType.Lancer, laser.EquippedOn);
+        Assert.Equal(ShipType.Lancer, laser.Ship1);
         Assert.Single(state.ItemsOn(ShipType.Starter), i => i.Type == ItemType.Laser1);
     }
 
@@ -128,7 +128,7 @@ public class HangarRulesTests
         var both = HangarRules.Equip(state, laser.Id, 2);
         Assert.True(both.Ok);
         Assert.False(both.LoadoutChanged); // configuration 1 is in use
-        Assert.Equal(3, laser.Configs);
+        Assert.True(laser.IsIn(ShipType.Starter, 1) && laser.IsIn(ShipType.Starter, 2));
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 2).Error);
 
         // An engine only in configuration 2: no shield there, more speed.
@@ -142,15 +142,57 @@ public class HangarRulesTests
         Assert.True(second.MaxShield < first.MaxShield);
         Assert.Equal(1, LoadoutMath.LaserCount(state));
 
-        // Out of configuration 2 the laser stays in 1; out of both it goes to storage.
+        // Out of configuration 2 the laser stays in 1; out of both it is in storage.
         Assert.True(HangarRules.Unequip(state, laser.Id, 2).Ok);
-        Assert.Equal(ShipType.Starter, laser.EquippedOn);
-        Assert.Equal(1, laser.Configs);
+        Assert.True(laser.IsIn(ShipType.Starter, 1));
         Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok);
-        Assert.Null(laser.EquippedOn);
+        Assert.True(laser.IsStored);
         Assert.Equal(HangarError.NotEquipped, HangarRules.Unequip(state, shield.Id, 2).Error);
 
         Assert.Equal(HangarError.InvalidCount, HangarRules.SwitchConfig(state, 3).Error);
         Assert.Equal(HangarError.InvalidCount, HangarRules.Equip(state, laser.Id, 0).Error);
+    }
+
+    [Fact]
+    public void Drones_carry_lasers_and_shields_and_count_for_the_ship()
+    {
+        var state = HangarState.CreateStarter(credits: 200_000);
+        var before = LoadoutMath.Compute(state);
+        Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).LoadoutChanged);
+        Assert.True(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
+        Assert.Equal(200_000 - 20_000 - 75_000, state.Credits);
+        var spark = state.Drones[0];
+        var sentinel = state.Drones[1];
+        Assert.NotEqual(spark.Id, sentinel.Id);
+
+        HangarRules.BuyItem(state, ItemType.Laser2);
+        var laser = state.Items[^1];
+        HangarRules.BuyItem(state, ItemType.Shield2);
+        var shield = state.Items[^1];
+        HangarRules.BuyItem(state, ItemType.Engine1);
+        var engine = state.Items[^1];
+
+        Assert.Equal(HangarError.NotForDrone, HangarRules.EquipDrone(state, engine.Id, spark.Id, 1).Error);
+        Assert.True(HangarRules.EquipDrone(state, laser.Id, spark.Id, 1).LoadoutChanged);
+        Assert.Equal(HangarError.NoFreeSlot, HangarRules.EquipDrone(state, shield.Id, spark.Id, 1).Error); // 1 slot
+        Assert.True(HangarRules.EquipDrone(state, shield.Id, sentinel.Id, 1).Ok);
+        Assert.Equal(HangarError.NotOwned, HangarRules.EquipDrone(state, shield.Id, 999, 1).Error);
+
+        var after = LoadoutMath.Compute(state);
+        Assert.Equal(before.LaserDamageMax + 85, after.LaserDamageMax);
+        Assert.Equal(before.MaxShield + 3000, after.MaxShield);
+        Assert.Equal(3, LoadoutMath.LaserCount(state)); // two on the ship, one on a drone
+
+        // Configuration 2 is its own layout: the laser goes on the ship there and stays on the drone in 1.
+        Assert.True(HangarRules.Equip(state, state.Items[0].Id, 2).Ok);
+        Assert.True(HangarRules.EquipDrone(state, laser.Id, sentinel.Id, 2).Ok);
+        Assert.True(laser.IsOnDrone(spark.Id, 1) && laser.IsOnDrone(sentinel.Id, 2));
+        // Moving it within a configuration takes it off the old place.
+        Assert.True(HangarRules.Equip(state, laser.Id, 1).Error == HangarError.NoFreeSlot); // ship's 2 laser slots are full
+        Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok);
+        Assert.Empty(state.ItemsOnDrone(spark.Id, 1));
+
+        for (var i = state.Drones.Count; i < HangarRules.MaxDrones; i++) state.Drones.Add(new OwnedDrone { Id = 1000 + i });
+        Assert.Equal(HangarError.TooManyDrones, HangarRules.BuyDrone(state, DroneType.Spark).Error);
     }
 }

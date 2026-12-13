@@ -46,8 +46,8 @@ public partial class PlayerHangar : Node
         net.ConnectionLost -= OnConnectionLost;
     }
 
-    public void Send(HangarActionType action, int arg, int count = 0) =>
-        NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count));
+    public void Send(HangarActionType action, int arg, int count = 0, int target = 0) =>
+        NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target));
 
     public void SelectAmmo(AmmoType type)
     {
