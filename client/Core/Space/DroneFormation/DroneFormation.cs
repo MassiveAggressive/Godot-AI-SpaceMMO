@@ -9,11 +9,11 @@ namespace SpaceMMO.Client.Space;
 /// three groups: a diamond of four places behind the ship and a "&lt;" / "&gt;" of three on each side (see
 /// <see cref="Slots"/>). Each count takes the most symmetric places: behind first (1: the back one, 2: its sides,
 /// 3: both, 4: the whole diamond), then the sides in pairs (one each: the outer places, two each: the inner ones,
-/// three each: all). An odd count over 2 keeps three behind, an even one four. The formation is not fixed to the
-/// hull: when the ship turns, it swings after it at a limited angular speed (<see cref="FollowDegreesPerSecond"/>),
-/// keeping its size. The drones do not sit on their places either: each flies after its own on a critically damped
-/// spring (<see cref="FollowFrequency"/>), so they trail the ship when it moves and swing round when it turns.
-/// Each drone points its nose the way the ship points. Distances are in metres for a ship of
+/// three each: all). An odd count over 2 keeps three behind, an even one four. Each place is a fixed offset from
+/// the ship's centre in the ship's own frame, so the formation moves with the ship and keeps its shape. When the
+/// ship turns, the places turn about its centre by the same angle, but the drones do not jump there: the formation
+/// swings after the ship on a critically damped spring (<see cref="FollowFrequency"/>), easing in and out, all
+/// drones together so the shape holds. Each drone turns its nose to the ship's heading on a spring too. Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan, heavy ones amber and larger.
 /// </summary>
@@ -22,16 +22,10 @@ public partial class DroneFormation : Node3D
 {
     private const float Height = 1.1f;
     private const float BobHeight = 0.25f;
-    /// <summary>Fastest the formation turns after the ship; it slows down over the last <see cref="EaseDegrees"/>.</summary>
-    private const float FollowDegreesPerSecond = 300f;
-    private const float EaseDegrees = 30f;
-    /// <summary>How fast each drone turns its nose after the ship's.</summary>
-    private const float DroneTurnDegreesPerSecond = 720f;
-    /// <summary>Stiffness of the spring that pulls a drone to its place (rad/s): at speed v it trails 2v / this.</summary>
-    private const float FollowFrequency = 10f;
-    /// <summary>Further than this from its place (a jump, a snap), a drone is put there straight away.</summary>
-    private const float SnapDistance = 60f;
-
+    /// <summary>Stiffness (rad/s) of the spring that swings the formation after the ship; it settles in about 4 / this s.</summary>
+    private const float FollowFrequency = 8f;
+    /// <summary>Stiffness (rad/s) of the spring that turns each drone's nose to the ship's heading.</summary>
+    private const float NoseFrequency = 12f;
     /// <summary>The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for.</summary>
     private const float ReferenceRadius = 4.5f;
 
@@ -55,11 +49,11 @@ public partial class DroneFormation : Node3D
     private static StandardMaterial3D? _sentinelMaterial;
 
     private readonly List<MeshInstance3D> _drones = new();
-    private readonly List<Vector3> _velocities = new(); // m/s, world
-    private bool _placed;                               // the drones stand somewhere already
     private float _phase;
     private float _yaw;          // the formation's
+    private float _yawSpeed;     // rad/s
     private float _droneYaw;     // where the drones point their noses
+    private float _droneYawSpeed;
     private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
@@ -73,16 +67,12 @@ public partial class DroneFormation : Node3D
         }
         foreach (var drone in _drones) drone.QueueFree();
         _drones.Clear();
-        _velocities.Clear();
-        _placed = false;
         foreach (var type in drones)
         {
-            // Placed in world space, so that they trail the ship instead of moving with it.
-            var drone = new MeshInstance3D { Mesh = Mesh(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true };
+            var drone = new MeshInstance3D { Mesh = Mesh(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
             Style(drone, type);
             AddChild(drone);
             _drones.Add(drone);
-            _velocities.Add(Vector3.Zero);
         }
     }
 
@@ -92,51 +82,38 @@ public partial class DroneFormation : Node3D
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
         if (_lastTime < 0) _yaw = _droneYaw = yaw; // first frame: start in place
         _lastTime = timeSeconds;
-        Follow(ref _yaw, yaw, FollowDegreesPerSecond, dt);
-        Follow(ref _droneYaw, yaw, DroneTurnDegreesPerSecond, dt);
+        Spring(ref _yaw, ref _yawSpeed, yaw, FollowFrequency, dt);
+        Spring(ref _droneYaw, ref _droneYawSpeed, yaw, NoseFrequency, dt);
         Rotation = new Vector3(0f, _yaw, 0f);
 
         var count = _drones.Count;
         if (count == 0) return;
         var slots = Slots(count);
+        var heading = Mathf.AngleDifference(_yaw, _droneYaw);
         var size = radius / ReferenceRadius;
-        var frame = GlobalTransform;
-        // Critically damped spring, integrated exactly over the frame (stable at any frame time).
-        var decay = Mathf.Exp(-FollowFrequency * dt);
         for (var i = 0; i < count; i++)
         {
             var (group, offset) = slots[i];
             var place = (group + offset) * size;
             var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
             // The ship's nose is -Z, its right +X; the drone mesh points -Z too.
-            var target = frame * new Vector3(place.X, Height + bob, -place.Y);
-            var drone = _drones[i];
-            var error = drone.GlobalPosition - target;
-            if (!_placed || error.Length() > SnapDistance)
-            {
-                drone.GlobalPosition = target;
-                _velocities[i] = Vector3.Zero;
-            }
-            else
-            {
-                var velocity = _velocities[i];
-                var push = velocity + FollowFrequency * error;
-                drone.GlobalPosition = target + (error + push * dt) * decay;
-                _velocities[i] = (velocity - FollowFrequency * push * dt) * decay;
-            }
-            drone.GlobalRotation = new Vector3(0f, _droneYaw, 0f);
+            _drones[i].Position = new Vector3(place.X, Height + bob, -place.Y);
+            _drones[i].Rotation = new Vector3(0f, heading, 0f);
         }
-        _placed = true;
     }
 
-    /// <summary>Turns <paramref name="angle"/> towards <paramref name="goal"/>, easing in at the end.</summary>
-    private static void Follow(ref float angle, float goal, float degreesPerSecond, float dt)
+    /// <summary>
+    /// Moves <paramref name="angle"/> towards <paramref name="goal"/> on a critically damped spring of
+    /// <paramref name="omega"/> rad/s (no overshoot), solved exactly over <paramref name="dt"/> so any frame time is stable.
+    /// </summary>
+    private static void Spring(ref float angle, ref float speed, float goal, float omega, float dt)
     {
-        var remaining = Mathf.AngleDifference(angle, goal);
-        var maxRate = Mathf.DegToRad(degreesPerSecond);
-        var rate = Mathf.Min(maxRate, Mathf.Abs(remaining) / Mathf.DegToRad(EaseDegrees) * maxRate);
-        var turn = Mathf.Sign(remaining) * Mathf.Min(Mathf.Abs(remaining), rate * dt);
-        angle = Mathf.Wrap(angle + turn, -Mathf.Pi, Mathf.Pi);
+        var error = Mathf.AngleDifference(goal, angle); // shortest way round
+        var decay = Mathf.Exp(-omega * dt);
+        var push = speed + omega * error;
+        error = (error + push * dt) * decay;
+        speed = (speed - omega * push * dt) * decay;
+        angle = Mathf.Wrap(goal + error, -Mathf.Pi, Mathf.Pi);
     }
 
     /// <summary>

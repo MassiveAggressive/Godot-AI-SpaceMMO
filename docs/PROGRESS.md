@@ -337,5 +337,5 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Dronlar gemiyi daha hızlı izler (saniyede 300°).
 - Dronların varsayılan formasyonu: arkada baklava, iki yanda üçlü gruplar; her dron sayısında en simetrik dizilim.
 - Dron dizilimi referans fotoğrafa göre yeniden ayarlandı (gemiye ve birbirlerine uzaklıklar). Dronlar ok biçiminde, burunları geminin yönüne döner; dönüşte gövdeye çekilme yok.
-- Dronlar olmaları gereken yerin gerisinden gelir: gemi hareket edince ya da dönünce yerlerine doğru uçarlar.
+- Dronlar gemiyle birlikte gider (geride kalmaz). Gemi dönünce dizilim şeklini koruyarak yay fiziğiyle yumuşakça yeni yerine döner; dronların burunları da yumuşakça geminin yönüne döner.
 - Protokol 12.
