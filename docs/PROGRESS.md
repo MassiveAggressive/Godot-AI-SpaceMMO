@@ -273,3 +273,12 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Görünüş tek yerde (`UiStyle`): koyu çelik paneller, mavi kenarlar, seçili sekme ve etkin şeyler amber. İkonlar `Assets/Icons` altında SVG.
 - Testler: 134 (hatırlama jetonu, pilot seviyesi).
 - Ekran görüntüleriyle kontrol edildi: hangarın iki sekmesi, mağaza, gemi ve pilot pencereleri, ayarlar, giriş ekranı.
+
+### Pencere düzeltmeleri ve savaş kontrolü (aynı dal)
+- Saldırınca gemi artık kendiliğinden hedefin menziline uçmuyor: kontrol oyuncuda kalıyor, gemi burnunu hedefe çeviriyor.
+- Sol alttaki gövde/kalkan paneli ve sağ üstteki pilot paneli kaldırıldı. Yerlerine sağ üstte küçük "Gemi" (gövde ve kalkan çubukları; hasar, menzil, hız, atış aralığı, isabet, cephane, slotlar, durum) ve "Pilot" (seviye, XP, kredi, fraksiyon, klan, harita, seviye çubuğu) pencereleri geldi: iki sütun ikon ve değer, ikonların ipucu ne olduğunu söylüyor. İkisi de ilk açılışta açık.
+- Çıkış Yap düğmesi pencere çubuğunun sonunda (güç ikonu). Pencere çubuğu sol üst köşeye boşluksuz yaslandı, düğmeler bitişik.
+- Boyutlandırma: harita (oran korunur), sohbet, sosyal, hangar ve mağaza sağ alttaki üçgenden boyutlandırılır, boyut hatırlanır. Hangar ve mağaza başlıktaki düğmeyle ya da başlığa çift basınca tam ekran olur, tekrar basınca eski boyutuna döner. Hangar ve mağaza ızgaraları sütun sayısını pencere genişliğine göre ayarlar. Ayarlar, Gemi ve Pilot sabit boyutlu.
+- Pencerenin başlığındaki ikona basmak pencereyi kapatır.
+- Pencerede bir liste sonuna kadar kaydırıldıktan sonra tekerlek kamerayı yakınlaştırıyordu; artık imleç arayüzün üstündeyken tekerlek kameraya gitmiyor.
+- Ekran görüntüleriyle kontrol edildi: yeni sağ üst paneller, köşedeki çubuk, harita köşesindeki üçgen, tam ekran hangar ve mağaza. Tam ekran hangarın içerik yerleşirken bir an ekrandan uzun kalması bulundu ve düzeltildi.

@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://bvpgu1w4kiknl" path="res://Core/UI/HangarWindow/HangarWindow.cs" id="1_window"]
 
 [node name="HangarWindow" type="PanelContainer"]
-custom_minimum_size = Vector2(880, 540)
+custom_minimum_size = Vector2(640, 440)
 anchors_preset = 8
 anchor_left = 0.5
 anchor_top = 0.5
@@ -19,6 +19,8 @@ script = ExtResource("1_window")
 Title = "Hangar"
 IconName = "Hangar"
 ShortcutText = "H"
+Resizable = true
+Maximizable = true
 metadata/_custom_type_script = "uid://bvpgu1w4kiknl"
 
 [node name="Frame" type="VBoxContainer" parent="."]

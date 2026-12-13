@@ -14,13 +14,15 @@ ShortcutText = "M"
 RememberOpen = true
 OpenByDefault = true
 BackgroundAlpha = 0.85
+Resizable = true
+KeepAspect = true
 metadata/_custom_type_script = "uid://civpscpqatjh1"
 
 [node name="Frame" type="VBoxContainer" parent="."]
 layout_mode = 2
 
 [node name="Minimap" type="Control" parent="Frame"]
-custom_minimum_size = Vector2(320, 196)
+custom_minimum_size = Vector2(200, 120)
 layout_mode = 2
 size_flags_vertical = 3
 tooltip_text = "Harita: tıkladığın yere gemin gider."

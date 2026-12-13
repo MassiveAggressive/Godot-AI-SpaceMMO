@@ -3,13 +3,15 @@
 [ext_resource type="Script" uid="uid://i0j2h2kadi6a" path="res://Core/UI/ShopWindow/ShopWindow.cs" id="1_window"]
 
 [node name="ShopWindow" type="PanelContainer"]
-custom_minimum_size = Vector2(840, 500)
+custom_minimum_size = Vector2(560, 400)
 offset_right = 840.0
 offset_bottom = 500.0
 script = ExtResource("1_window")
 Title = "Mağaza"
 IconName = "Shop"
 ShortcutText = "B"
+Resizable = true
+Maximizable = true
 metadata/_custom_type_script = "uid://i0j2h2kadi6a"
 
 [node name="Frame" type="VBoxContainer" parent="."]

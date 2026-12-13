@@ -20,7 +20,7 @@ public partial class ShopWindow : HudWindow
     public const int AmmoTab = 2;
 
     private const int DevGrantCredits = 50_000;
-    private const int Columns = 3;
+    private const float CardStep = 258;
 
     private PlayerHangar _hangar = null!;
     private Func<bool> _isDocked = () => false;
@@ -96,6 +96,15 @@ public partial class ShopWindow : HudWindow
         if (Visible && _isDocked() != _shownDocked) Refresh();
     }
 
+    public override void _Notification(int what)
+    {
+        base._Notification(what);
+        if (what != NotificationResized || _ships is null) return;
+        // As many cards side by side as the window's width takes.
+        var columns = Mathf.Clamp((int)((Size.X - 50) / CardStep), 1, 8);
+        _ships.Columns = _items.Columns = _ammo.Columns = columns;
+    }
+
     private void ShowMessage(string message)
     {
         if (Visible) _message.Text = message;
@@ -103,7 +112,7 @@ public partial class ShopWindow : HudWindow
 
     private GridContainer AddTab(string name)
     {
-        var grid = new GridContainer { Columns = Columns };
+        var grid = new GridContainer { Columns = 2 };
         grid.AddThemeConstantOverride("h_separation", 8);
         grid.AddThemeConstantOverride("v_separation", 8);
         var scroll = UiKit.Scroll(grid);

@@ -63,6 +63,12 @@ public static class ClientSettings
 
     public static void SetWindowPosition(string name, Vector2 position) => Set("windows", $"{name}_position", position);
 
+    /// <summary>The size the player gave the resizable HUD window <paramref name="name"/>, or null if never.</summary>
+    public static Vector2? PanelSize(string name) =>
+        File.HasSectionKey("windows", $"{name}_size") ? File.GetValue("windows", $"{name}_size").AsVector2() : null;
+
+    public static void SetPanelSize(string name, Vector2 size) => Set("windows", $"{name}_size", size);
+
     private static bool Get(string section, string key, bool fallback) =>
         File.GetValue(section, key, fallback).AsBool();
 

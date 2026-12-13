@@ -100,6 +100,15 @@ public static class UiStyle
     /// <summary>A sunken area inside a window (lists, grids, details).</summary>
     public static StyleBoxFlat InsetBox(float margin = 6) => Box(Inset with { A = 0.7f }, Edge with { A = 0.35f }, radius: 3, marginX: margin, marginY: margin);
 
+    /// <summary>A button's frame in one of its states (normal, hover, pressed, hover_pressed, disabled).</summary>
+    public static StyleBoxFlat ButtonBox(string state, int radius = 3) => state switch
+    {
+        "hover" => Box(new Color(0.15f, 0.21f, 0.3f), Accent with { A = 0.9f }, radius: radius, marginX: 10, marginY: 4),
+        "pressed" or "hover_pressed" => Box(new Color(0.16f, 0.28f, 0.42f), Accent, radius: radius, marginX: 10, marginY: 4),
+        "disabled" => Box(new Color(0.08f, 0.09f, 0.12f), new Color(0.2f, 0.23f, 0.28f), radius: radius, marginX: 10, marginY: 4),
+        _ => Box(new Color(0.11f, 0.15f, 0.21f), Edge, radius: radius, marginX: 10, marginY: 4),
+    };
+
     /// <summary>The theme of the HUD and the login screen; their controls inherit it.</summary>
     public static Theme CreateTheme()
     {
@@ -107,10 +116,10 @@ public static class UiStyle
 
         theme.SetColor("font_color", "Label", Text);
 
-        var buttonNormal = Box(new Color(0.11f, 0.15f, 0.21f), Edge, radius: 3, marginX: 10, marginY: 4);
-        var buttonHover = Box(new Color(0.15f, 0.21f, 0.3f), Accent with { A = 0.9f }, radius: 3, marginX: 10, marginY: 4);
-        var buttonPressed = Box(new Color(0.16f, 0.28f, 0.42f), Accent, radius: 3, marginX: 10, marginY: 4);
-        var buttonDisabled = Box(new Color(0.08f, 0.09f, 0.12f), new Color(0.2f, 0.23f, 0.28f), radius: 3, marginX: 10, marginY: 4);
+        var buttonNormal = ButtonBox("normal");
+        var buttonHover = ButtonBox("hover");
+        var buttonPressed = ButtonBox("pressed");
+        var buttonDisabled = ButtonBox("disabled");
         foreach (var type in new[] { "Button", "OptionButton" })
         {
             theme.SetStylebox("normal", type, buttonNormal);

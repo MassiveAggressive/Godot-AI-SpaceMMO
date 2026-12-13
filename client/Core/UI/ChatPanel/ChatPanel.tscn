@@ -16,6 +16,7 @@ ShortcutText = "C"
 RememberOpen = true
 OpenByDefault = true
 BackgroundAlpha = 0.7
+Resizable = true
 metadata/_custom_type_script = "uid://cc4cgjohtvgff"
 
 [node name="Frame" type="VBoxContainer" parent="."]

@@ -22,6 +22,7 @@ FriendsTab = NodePath("Frame/Body/Tabs/Arkadaşlar")
 Title = "Sosyal"
 IconName = "Social"
 ShortcutText = "O"
+Resizable = true
 metadata/_custom_type_script = "uid://c6leweho4k8ew"
 
 [node name="Frame" type="VBoxContainer" parent="."]

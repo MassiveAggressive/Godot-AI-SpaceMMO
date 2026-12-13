@@ -85,6 +85,54 @@ public static class UiKit
         return label;
     }
 
+    /// <summary>
+    /// A grid of small icon and value pairs, <paramref name="pairs"/> per row (see <see cref="AddIconStat"/>): the
+    /// compact panels' layout.
+    /// </summary>
+    public static GridContainer IconGrid(int pairs = 2)
+    {
+        var grid = new GridContainer { Columns = pairs * 2 };
+        grid.AddThemeConstantOverride("h_separation", 6);
+        grid.AddThemeConstantOverride("v_separation", 3);
+        return grid;
+    }
+
+    /// <summary>An icon and its value in an <see cref="IconGrid"/>; the tooltip says what it is. Returns the value label.</summary>
+    public static Label AddIconStat(GridContainer grid, string icon, Color tint, string tooltip)
+    {
+        grid.AddChild(new TextureRect
+        {
+            Texture = UiStyle.Icon(icon),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(16, 16),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
+            Modulate = tint,
+            TooltipText = tooltip,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+        });
+        var label = Label("", 13, UiStyle.Text);
+        label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        label.ClipText = true;
+        label.TooltipText = tooltip;
+        label.MouseFilter = Control.MouseFilterEnum.Pass;
+        grid.AddChild(label);
+        return label;
+    }
+
+    /// <summary>A thin bar with its value written on it (hull, shield, experience).</summary>
+    public static (ProgressBar Bar, Label Text) TextBar(Color fill, float height = 16, int fontSize = 12)
+    {
+        var bar = Bar(fill, height);
+        var text = Label("", fontSize);
+        text.HorizontalAlignment = HorizontalAlignment.Center;
+        text.AddThemeColorOverride("font_outline_color", Colors.Black);
+        text.AddThemeConstantOverride("outline_size", 4);
+        text.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        bar.AddChild(text);
+        return (bar, text);
+    }
+
     public static ProgressBar Bar(Color fill, float height = 18)
     {
         var bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, height), MaxValue = 1 };

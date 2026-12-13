@@ -4,9 +4,10 @@ using Godot;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The row of icon buttons in the top left corner: one per <see cref="HudWindow"/>, side by side. A button opens or
-/// closes its window and stays lit while the window is open; its tooltip names the window and its shortcut. The
-/// buttons do what the keyboard shortcuts do, so touch screens need no keys.
+/// The row of icon buttons flush in the top left corner: one per <see cref="HudWindow"/>, side by side without gaps,
+/// and action buttons after them (logging out). A window's button opens or closes it and stays lit while it is open;
+/// its tooltip names the window and its shortcut. The buttons do what the keyboard shortcuts do, so touch screens
+/// need no keys.
 /// </summary>
 [GlobalClass]
 public partial class WindowBar : PanelContainer
@@ -18,10 +19,16 @@ public partial class WindowBar : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.WindowBack with { A = 0.8f },
-            UiStyle.Edge with { A = 0.6f }, radius: 4, marginX: 5, marginY: 5));
+        AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = UiStyle.WindowBack with { A = 0.85f },
+            BorderColor = UiStyle.Edge with { A = 0.6f },
+            BorderWidthRight = 1,
+            BorderWidthBottom = 1,
+            CornerRadiusBottomRight = 4,
+        });
         _row = new HBoxContainer();
-        _row.AddThemeConstantOverride("separation", 4);
+        _row.AddThemeConstantOverride("separation", 0);
         AddChild(_row);
     }
 
@@ -30,28 +37,50 @@ public partial class WindowBar : PanelContainer
     {
         foreach (var window in windows)
         {
-            var button = new Button
-            {
-                ToggleMode = true,
-                FocusMode = FocusModeEnum.None,
-                CustomMinimumSize = new Vector2(ButtonSize, ButtonSize),
-                Icon = UiStyle.Icon(window.IconName),
-                ExpandIcon = true,
-                IconAlignment = HorizontalAlignment.Center,
-                TooltipText = window.TitleWithShortcut,
-                MouseDefaultCursorShape = CursorShape.PointingHand,
-            };
-            button.AddThemeConstantOverride("icon_max_width", 26);
-            button.AddThemeColorOverride("icon_normal_color", UiStyle.Text);
-            button.AddThemeColorOverride("icon_hover_color", Colors.White);
-            button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
-            button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Amber);
+            var button = MakeButton(window.IconName, window.TitleWithShortcut);
+            button.ToggleMode = true;
             button.SetPressedNoSignal(window.IsOpen);
             button.Pressed += window.Toggle;
             window.OpenChanged += open => button.SetPressedNoSignal(open);
             _row.AddChild(button);
             _buttons[window] = button;
         }
+    }
+
+    /// <summary>Adds a button that does <paramref name="action"/> (not a window), after the window buttons.</summary>
+    public Button AddAction(string iconName, string tooltip, System.Action action)
+    {
+        var button = MakeButton(iconName, tooltip);
+        button.Pressed += action;
+        _row.AddChild(button);
+        return button;
+    }
+
+    private static Button MakeButton(string iconName, string tooltip)
+    {
+        var button = new Button
+        {
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(ButtonSize, ButtonSize),
+            Icon = UiStyle.Icon(iconName),
+            ExpandIcon = true,
+            IconAlignment = HorizontalAlignment.Center,
+            TooltipText = tooltip,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        button.AddThemeConstantOverride("icon_max_width", 26);
+        button.AddThemeColorOverride("icon_normal_color", UiStyle.Text);
+        button.AddThemeColorOverride("icon_hover_color", Colors.White);
+        button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
+        button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Amber);
+        // Square, touching buttons: only the frame separates them.
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+        {
+            var box = UiStyle.ButtonBox(state, radius: 0);
+            box.ContentMarginLeft = box.ContentMarginRight = 4;
+            button.AddThemeStyleboxOverride(state, box);
+        }
+        return button;
     }
 
     /// <summary>The button of <paramref name="window"/> (e.g. to dim it).</summary>

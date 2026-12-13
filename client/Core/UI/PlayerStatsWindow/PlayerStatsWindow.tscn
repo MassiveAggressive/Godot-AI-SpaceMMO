@@ -3,13 +3,17 @@
 [ext_resource type="Script" uid="uid://mvj7ka5rlsl0" path="res://Core/UI/PlayerStatsWindow/PlayerStatsWindow.cs" id="1_window"]
 
 [node name="PlayerStatsWindow" type="PanelContainer"]
-custom_minimum_size = Vector2(380, 0)
-offset_right = 380.0
+custom_minimum_size = Vector2(250, 0)
+offset_right = 250.0
 offset_bottom = 0.0
 script = ExtResource("1_window")
 Title = "Pilot"
 IconName = "PlayerStats"
 ShortcutText = "P"
+RememberOpen = true
+OpenByDefault = true
+BackgroundAlpha = 0.85
+Compact = true
 metadata/_custom_type_script = "uid://mvj7ka5rlsl0"
 
 [node name="Frame" type="VBoxContainer" parent="."]
@@ -18,7 +22,7 @@ layout_mode = 2
 [node name="Body" type="MarginContainer" parent="Frame"]
 layout_mode = 2
 size_flags_vertical = 3
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_top = 10
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_bottom = 10
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8

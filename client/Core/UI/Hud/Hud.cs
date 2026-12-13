@@ -14,13 +14,14 @@ using GameVector = System.Numerics.Vector2;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// In-game HUD: the pilot's name, faction and map with a logout button; the player's hull, shield, XP and credits;
-/// the locked target with an attack button; ammunition buttons; the jump button (next to a gate); invitations; the
-/// death notice, reward pop-ups and short notices (the server's too).
+/// In-game HUD: the locked target with an attack button; ammunition buttons; the jump button (next to a gate);
+/// invitations; the death notice, reward pop-ups and short notices (the server's too).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
-/// with its key: hangar (H), shop (B), chat (C), social (O), map (M), ship (G), pilot (P) and settings (F10). The
-/// buttons do what the keyboard shortcuts (also Space, Esc, J, Enter, 1-3) do, so touch screens need no keys.
+/// with its key: hangar (H), shop (B), chat (C), social (O), map (M), ship (G), pilot (P) and settings (F10); the
+/// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
+/// last button of the bar logs out. The buttons do what the keyboard shortcuts (also Space, Esc, J, Enter, 1-3) do,
+/// so touch screens need no keys.
 /// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
@@ -37,17 +38,6 @@ public partial class Hud : Control
     [Export] public PlayerCombat Combat { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
     [Export] public PlayerHangar Hangar { get; set; } = null!;
-
-    [Export] public Control PilotPanel { get; set; } = null!;
-    [Export] public Label PilotLabel { get; set; } = null!;
-    [Export] public Button LogoutButton { get; set; } = null!;
-
-    [Export] public Control PlayerPanel { get; set; } = null!;
-    [Export] public ProgressBar PlayerHullBar { get; set; } = null!;
-    [Export] public Label PlayerHullText { get; set; } = null!;
-    [Export] public ProgressBar PlayerShieldBar { get; set; } = null!;
-    [Export] public Label PlayerShieldText { get; set; } = null!;
-    [Export] public Label PlayerStatsLabel { get; set; } = null!;
 
     [Export] public Control TargetPanel { get; set; } = null!;
     [Export] public Label TargetNameLabel { get; set; } = null!;
@@ -97,7 +87,6 @@ public partial class Hud : Control
     {
         AttackButton.Pressed += OnAttackPressed;
         ClearTargetButton.Pressed += OnClearTargetPressed;
-        LogoutButton.Pressed += OnLogoutPressed;
         JumpButton.Pressed += Jump;
         NetworkClient.Instance.Noticed += ShowNotice;
         Combat.Rewarded += OnRewarded;
@@ -115,6 +104,7 @@ public partial class Hud : Control
         Invites.Setup(Social);
         Bar.Setup(HangarWindow, ShopWindow, Chat, SocialWindow, MapWindow, ShipStatsWindow, PlayerStatsWindow,
             SettingsWindow);
+        Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -203,8 +193,6 @@ public partial class Hud : Control
     public override void _Process(double delta)
     {
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
-        UpdatePilot();
-        UpdatePlayer(inGame);
         UpdateTarget(inGame);
         UpdateDeath(inGame);
         UpdateWindows(inGame);
@@ -222,36 +210,6 @@ public partial class Hud : Control
             RewardLabel.Visible = _rewardTimeLeft > 0f;
             RewardLabel.Modulate = RewardLabel.Modulate with { A = Mathf.Clamp(_rewardTimeLeft / 0.5f, 0f, 1f) };
         }
-    }
-
-    private void UpdatePilot()
-    {
-        var net = NetworkClient.Instance;
-        PilotLabel.Text = net.Welcome is { } w
-            ? $"{w.PilotName}\n{Factions.Name(w.Faction)}\n{net.CurrentMap?.Name}"
-            : "";
-    }
-
-    private void UpdatePlayer(bool inGame)
-    {
-        PlayerPanel.Visible = inGame;
-        if (!inGame) return;
-
-        if (Entities.PlayerShip is { } me)
-        {
-            SetBar(PlayerHullBar, me.HullPoints, me.Stats.MaxHull);
-            SetBar(PlayerShieldBar, me.ShieldPoints, me.Stats.MaxShield);
-            PlayerHullText.Text = $"Gövde {me.HullPoints} / {me.Stats.MaxHull}";
-            PlayerShieldText.Text = $"Kalkan {me.ShieldPoints} / {me.Stats.MaxShield}";
-        }
-        else
-        {
-            SetBar(PlayerHullBar, 0, 1);
-            SetBar(PlayerShieldBar, 0, 1);
-            PlayerHullText.Text = "Gövde 0";
-            PlayerShieldText.Text = "Kalkan 0";
-        }
-        PlayerStatsLabel.Text = $"XP {Combat.Xp:N0}    Kredi {Hangar.Credits:N0}";
     }
 
     private void UpdateTarget(bool inGame)
@@ -304,11 +262,13 @@ public partial class Hud : Control
         if (_openHangarTab >= 0)
         {
             HangarWindow.OpenTab(_openHangarTab);
+            if (CommandLine.Has("maximize")) HangarWindow.ToggleMaximized();
             _openHangarTab = -1;
         }
         if (_openShopTab >= 0)
         {
             ShopWindow.OpenTab(_openShopTab);
+            if (CommandLine.Has("maximize")) ShopWindow.ToggleMaximized();
             _openShopTab = -1;
         }
         if (_openStats)

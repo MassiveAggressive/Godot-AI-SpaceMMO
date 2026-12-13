@@ -26,9 +26,8 @@ public partial class HangarWindow : HudWindow
     public const int ShipsTab = 0;
     public const int EquipmentTab = 1;
 
-    private const int SlotColumns = 8;
-    private const int InventoryColumns = 5;
     private const int MinInventoryCells = 25;
+    private const float CellStep = ItemCell.CellSize + 4;
 
     private PlayerHangar _hangar = null!;
     private Func<bool> _isDocked = () => false;
@@ -45,6 +44,11 @@ public partial class HangarWindow : HudWindow
     private GridContainer _shipStats = null!;
     private Button _useShip = null!;
     private Label _activeLabel = null!;
+
+    /// <summary>Columns of the slot and inventory grids, fitted to the window's width (see <see cref="FitColumns"/>).</summary>
+    private int _slotColumns = 6;
+    private int _inventoryColumns = 5;
+    private Control _inventoryColumn = null!;
 
     private Label _loadout = null!;
     private VBoxContainer _sections = null!;
@@ -116,6 +120,33 @@ public partial class HangarWindow : HudWindow
     public override void _Process(double delta)
     {
         if (Visible && _isDocked() != _shownDocked) Refresh();
+    }
+
+    public override void _Notification(int what)
+    {
+        base._Notification(what);
+        if (what == NotificationResized && _inventoryGrid is not null) FitColumns();
+    }
+
+    /// <summary>
+    /// Fits the grids to the window's width: the inventory gets about two fifths, the slot sections the rest. Grids
+    /// with fixed columns would keep the window from getting narrower and leave space unused when it is wider.
+    /// </summary>
+    private void FitColumns()
+    {
+        var usable = Size.X - 60;
+        var inventory = Mathf.Clamp((int)(usable * 0.4f / CellStep), 3, 14);
+        var slots = Mathf.Clamp((int)((usable - inventory * CellStep - 40) / CellStep), 2, 20);
+        _inventoryColumn.CustomMinimumSize = new Vector2(inventory * CellStep + 26, 0);
+        _shipGrid.Columns = Mathf.Clamp((int)((usable - 320) / 140), 1, 8);
+        if (inventory == _inventoryColumns && slots == _slotColumns) return;
+        _inventoryColumns = inventory;
+        _slotColumns = slots;
+        _inventoryGrid.Columns = inventory;
+        foreach (var section in _sections.GetChildren())
+        foreach (var grid in section.GetChildren())
+            if (grid is GridContainer g) g.Columns = slots;
+        Refresh(); // the inventory fills whole rows
     }
 
     private void ShowMessage(string message)
@@ -243,10 +274,11 @@ public partial class HangarWindow : HudWindow
         tab.AddChild(left);
 
         var right = UiKit.Column(6);
-        right.CustomMinimumSize = new Vector2(InventoryColumns * (ItemCell.CellSize + 4) + 30, 0);
+        _inventoryColumn = right;
+        right.CustomMinimumSize = new Vector2(_inventoryColumns * CellStep + 26, 0);
         _inventoryTitle = UiKit.Label("Envanter", 16, UiStyle.Heading);
         right.AddChild(_inventoryTitle);
-        _inventoryGrid = new GridContainer { Columns = InventoryColumns };
+        _inventoryGrid = new GridContainer { Columns = _inventoryColumns };
         _inventoryGrid.AddThemeConstantOverride("h_separation", 4);
         _inventoryGrid.AddThemeConstantOverride("v_separation", 4);
         var inventory = UiKit.Inset(UiKit.Scroll(_inventoryGrid), 6);
@@ -290,7 +322,9 @@ public partial class HangarWindow : HudWindow
         UiKit.Clear(_inventoryGrid);
         var free = state.Items.Where(i => i.EquippedOn is null).OrderBy(i => i.Type).ThenByDescending(i => i.Level).ToList();
         _inventoryTitle.Text = $"Envanter ({free.Count})   ·   toplam eşya {state.Items.Count}/{HangarRules.MaxItems}";
-        var cells = Math.Max(MinInventoryCells, (free.Count + InventoryColumns - 1) / InventoryColumns * InventoryColumns);
+        var columns = _inventoryColumns;
+        var cells = Math.Max(MinInventoryCells, free.Count);
+        cells = (cells + columns - 1) / columns * columns;
         for (var i = 0; i < cells; i++)
             _inventoryGrid.AddChild(MakeCell(CellZone.Inventory, i < free.Count ? free[i] : null));
 
@@ -305,7 +339,7 @@ public partial class HangarWindow : HudWindow
             if (folded) _folded.Add(zone);
             else _folded.Remove(zone);
         };
-        var grid = new GridContainer { Columns = SlotColumns };
+        var grid = new GridContainer { Columns = _slotColumns };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
         for (var i = 0; i < Math.Max(slots, items.Count); i++)
