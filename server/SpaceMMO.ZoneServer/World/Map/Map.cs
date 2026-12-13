@@ -269,6 +269,8 @@ public sealed class Map
             if (ItemCatalog.Get(item.Type).Category == ItemCategory.MultiLauncher) multi ??= item;
             else single ??= item;
         }
+        if ((single is not null || multi is not null) && hangar.PickRocketInStock())
+            _events.AmmoChanged(ship, hangar.SelectedRocket);
         var stock = hangar.AmmoCount(hangar.SelectedRocket);
         if (multi is null) ship.RocketsLoaded = 0;
         else if (nowMs >= ship.NextLoadMs)
@@ -304,6 +306,7 @@ public sealed class Map
         var type = hangar.SelectedRocket;
         count = HangarRules.ConsumeRockets(hangar, count);
         if (count == 0) return;
+        hangar.PickRocketInStock(); // the next shots take another kind if this one ran out
         _events.AmmoChanged(ship, type);
         var damage = (int)MathF.Round(AmmoCatalog.Get(type).Damage * LoadoutMath.LevelFactor(launcher.Level));
         var from = ship.PositionAt(nowMs);

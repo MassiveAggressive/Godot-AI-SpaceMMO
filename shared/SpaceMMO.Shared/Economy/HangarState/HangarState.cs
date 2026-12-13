@@ -82,7 +82,24 @@ public sealed class HangarState
         foreach (var item in Items) item.MigrateLegacy();
         if (!IsValidConfig(ActiveConfig)) ActiveConfig = 1;
         if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
+        PickRocketInStock();
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
+    }
+
+    /// <summary>
+    /// When none of the selected rocket is left but another kind is, selects that one (the weakest first), so the
+    /// launchers keep firing. Returns whether the selection changed.
+    /// </summary>
+    public bool PickRocketInStock()
+    {
+        if (AmmoCount(SelectedRocket) > 0) return false;
+        foreach (var type in AmmoCatalog.Rockets)
+        {
+            if (AmmoCount(type) <= 0) continue;
+            SelectedRocket = type;
+            return true;
+        }
+        return false;
     }
 
     internal OwnedItem AddItem(ItemType type)

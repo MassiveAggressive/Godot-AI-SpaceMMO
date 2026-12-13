@@ -179,7 +179,7 @@ public class ProtocolTests
         Assert.Equal(Bytes(sent), Bytes(read));
         Assert.Equal(state.NextItemId, read.State.NextItemId);
 
-        var ammo = new AmmoPacket(AmmoType.Standard, AmmoType.Plasma, 12);
+        var ammo = new AmmoPacket(AmmoType.Standard, AmmoType.Plasma, 12, AmmoType.Rocket3);
         Assert.Equal(ammo, AmmoPacket.Read(RoundTrip(ammo, PacketType.Ammo)));
 
         var changed = new ShipChangedPacket(9, ShipType.Bastion, 16000, 9000, 15000, 100, 0x53);

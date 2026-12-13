@@ -81,6 +81,7 @@ public partial class PlayerHangar : Node
         var ranOut = State.SelectedAmmo != ammo.Selected && ammo.Selected == AmmoType.Standard;
         var previous = State.SelectedAmmo;
         State.SelectedAmmo = ammo.Selected;
+        if (AmmoCatalog.IsRocket(ammo.SelectedRocket)) State.SelectedRocket = ammo.SelectedRocket;
         if (!AmmoCatalog.Get(ammo.Type).IsUnlimited)
         {
             if (ammo.Count > 0) State.Ammo[ammo.Type] = ammo.Count;

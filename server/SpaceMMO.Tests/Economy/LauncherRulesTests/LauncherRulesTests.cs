@@ -73,4 +73,15 @@ public class LauncherRulesTests
         Assert.Equal(0, HangarRules.ConsumeRockets(state, 1));
         Assert.Equal(0, state.AmmoCount(AmmoType.Rocket2));
     }
+
+    [Fact]
+    public void A_saved_hangar_selects_rockets_it_has()
+    {
+        var state = HangarState.CreateStarter(credits: 10_000);
+        HangarRules.BuyAmmo(state, AmmoType.Rocket3, 10);
+        Assert.Equal(AmmoType.Rocket1, state.SelectedRocket);
+        state.Normalize();
+        Assert.Equal(AmmoType.Rocket3, state.SelectedRocket);
+        Assert.False(state.PickRocketInStock());
+    }
 }

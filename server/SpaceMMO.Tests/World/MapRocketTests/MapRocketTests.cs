@@ -42,6 +42,24 @@ public class MapRocketTests
     }
 
     [Fact]
+    public void Launchers_fire_another_kind_of_rocket_when_the_selected_one_is_out()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 0);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket3, 1);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 1);
+        Assert.Equal(AmmoType.Rocket1, hangar.SelectedRocket);
+        var (map, player, _) = Setup(hangar);
+
+        Run(map, 0, 8000);
+
+        Assert.Equal(2, _events.Rockets.Count(r => r.attacker == player.Id));
+        Assert.Equal(
+            [AmmoCatalog.Get(AmmoType.Rocket2).Damage, AmmoCatalog.Get(AmmoType.Rocket3).Damage],
+            _events.RocketHits.Where(h => h.attacker == player.Id).Select(h => h.damage));
+        Assert.Equal(0, hangar.AmmoCount(AmmoType.Rocket2) + hangar.AmmoCount(AmmoType.Rocket3));
+    }
+
+    [Fact]
     public void Rocket_launcher_fires_one_guided_rocket_per_reload_and_it_hits()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 3);

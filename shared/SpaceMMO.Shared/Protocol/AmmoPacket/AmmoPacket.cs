@@ -4,10 +4,11 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
-/// Server -> client (owner only): the selected ammunition and the rounds left of it, after shots used some or
-/// it ran out (then <see cref="Selected"/> is standard again).
+/// Server -> client (owner only): the rounds left of <see cref="Type"/> after shots used some, with the selected
+/// laser ammunition (standard again when it ran out) and the selected rocket (another kind when it ran out).
 /// </summary>
-public readonly record struct AmmoPacket(AmmoType Selected, AmmoType Type, int Count) : IPacket
+public readonly record struct AmmoPacket(AmmoType Selected, AmmoType Type, int Count, AmmoType SelectedRocket)
+    : IPacket
 {
     PacketType IPacket.Type => PacketType.Ammo;
 
@@ -16,8 +17,9 @@ public readonly record struct AmmoPacket(AmmoType Selected, AmmoType Type, int C
         writer.Put((byte)Selected);
         writer.Put((byte)Type);
         writer.Put(Count);
+        writer.Put((byte)SelectedRocket);
     }
 
     public static AmmoPacket Read(NetDataReader reader) =>
-        new((AmmoType)reader.GetByte(), (AmmoType)reader.GetByte(), reader.GetInt());
+        new((AmmoType)reader.GetByte(), (AmmoType)reader.GetByte(), reader.GetInt(), (AmmoType)reader.GetByte());
 }

@@ -809,7 +809,7 @@ public sealed class ZoneServer
         if (SessionOf(ship) is not { } owner) return;
         owner.HangarDirty = true;
         var hangar = owner.Hangar;
-        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, type, hangar.AmmoCount(type)));
+        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, type, hangar.AmmoCount(type), hangar.SelectedRocket));
     }
 
     // ---- Sending ----
