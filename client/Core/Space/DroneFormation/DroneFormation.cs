@@ -11,7 +11,9 @@ namespace SpaceMMO.Client.Space;
 /// 3: both, 4: the whole diamond), then the sides in pairs (one each: the outer places, two each: the inner ones,
 /// three each: all). An odd count over 2 keeps three behind, an even one four. The formation is not fixed to the
 /// hull: when the ship turns, it swings after it at a limited angular speed (<see cref="FollowDegreesPerSecond"/>),
-/// keeping its size. Each drone points its nose the way the ship points. Distances are in metres for a ship of
+/// keeping its size. The drones do not sit on their places either: each flies after its own on a critically damped
+/// spring (<see cref="FollowFrequency"/>), so they trail the ship when it moves and swing round when it turns.
+/// Each drone points its nose the way the ship points. Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan, heavy ones amber and larger.
 /// </summary>
@@ -25,6 +27,11 @@ public partial class DroneFormation : Node3D
     private const float EaseDegrees = 30f;
     /// <summary>How fast each drone turns its nose after the ship's.</summary>
     private const float DroneTurnDegreesPerSecond = 720f;
+    /// <summary>Stiffness of the spring that pulls a drone to its place (rad/s): at speed v it trails 2v / this.</summary>
+    private const float FollowFrequency = 10f;
+    /// <summary>Further than this from its place (a jump, a snap), a drone is put there straight away.</summary>
+    private const float SnapDistance = 60f;
+
     /// <summary>The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for.</summary>
     private const float ReferenceRadius = 4.5f;
 
@@ -48,6 +55,8 @@ public partial class DroneFormation : Node3D
     private static StandardMaterial3D? _sentinelMaterial;
 
     private readonly List<MeshInstance3D> _drones = new();
+    private readonly List<Vector3> _velocities = new(); // m/s, world
+    private bool _placed;                               // the drones stand somewhere already
     private float _phase;
     private float _yaw;          // the formation's
     private float _droneYaw;     // where the drones point their noses
@@ -64,12 +73,16 @@ public partial class DroneFormation : Node3D
         }
         foreach (var drone in _drones) drone.QueueFree();
         _drones.Clear();
+        _velocities.Clear();
+        _placed = false;
         foreach (var type in drones)
         {
-            var drone = new MeshInstance3D { Mesh = Mesh(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            // Placed in world space, so that they trail the ship instead of moving with it.
+            var drone = new MeshInstance3D { Mesh = Mesh(), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, TopLevel = true };
             Style(drone, type);
             AddChild(drone);
             _drones.Add(drone);
+            _velocities.Add(Vector3.Zero);
         }
     }
 
@@ -86,17 +99,34 @@ public partial class DroneFormation : Node3D
         var count = _drones.Count;
         if (count == 0) return;
         var slots = Slots(count);
-        var heading = Mathf.AngleDifference(_yaw, _droneYaw);
         var size = radius / ReferenceRadius;
+        var frame = GlobalTransform;
+        // Critically damped spring, integrated exactly over the frame (stable at any frame time).
+        var decay = Mathf.Exp(-FollowFrequency * dt);
         for (var i = 0; i < count; i++)
         {
             var (group, offset) = slots[i];
             var place = (group + offset) * size;
             var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
             // The ship's nose is -Z, its right +X; the drone mesh points -Z too.
-            _drones[i].Position = new Vector3(place.X, Height + bob, -place.Y);
-            _drones[i].Rotation = new Vector3(0f, heading, 0f);
+            var target = frame * new Vector3(place.X, Height + bob, -place.Y);
+            var drone = _drones[i];
+            var error = drone.GlobalPosition - target;
+            if (!_placed || error.Length() > SnapDistance)
+            {
+                drone.GlobalPosition = target;
+                _velocities[i] = Vector3.Zero;
+            }
+            else
+            {
+                var velocity = _velocities[i];
+                var push = velocity + FollowFrequency * error;
+                drone.GlobalPosition = target + (error + push * dt) * decay;
+                _velocities[i] = (velocity - FollowFrequency * push * dt) * decay;
+            }
+            drone.GlobalRotation = new Vector3(0f, _droneYaw, 0f);
         }
+        _placed = true;
     }
 
     /// <summary>Turns <paramref name="angle"/> towards <paramref name="goal"/>, easing in at the end.</summary>
