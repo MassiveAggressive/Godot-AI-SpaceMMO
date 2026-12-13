@@ -69,7 +69,7 @@ public partial class WindowBar : PanelContainer
             TooltipText = tooltip,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        button.AddThemeConstantOverride("icon_max_width", 26);
+        button.AddThemeConstantOverride("icon_max_width", 20);
         button.AddThemeColorOverride("icon_normal_color", UiStyle.Text);
         button.AddThemeColorOverride("icon_hover_color", Colors.White);
         button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);

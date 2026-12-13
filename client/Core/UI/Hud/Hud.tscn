@@ -14,32 +14,7 @@
 [ext_resource type="PackedScene" path="res://Core/UI/InvitePanel/InvitePanel.tscn" id="7_invites"]
 [ext_resource type="PackedScene" path="res://Core/UI/SettingsWindow/SettingsWindow.tscn" id="8_settings"]
 
-[sub_resource type="StyleBoxFlat" id="Style_panel"]
-content_margin_left = 10.0
-content_margin_top = 8.0
-content_margin_right = 10.0
-content_margin_bottom = 8.0
-bg_color = Color(0.03, 0.05, 0.1, 0.78)
-border_width_left = 1
-border_width_top = 1
-border_width_right = 1
-border_width_bottom = 1
-border_color = Color(0.3, 0.5, 0.75, 0.6)
-corner_radius_top_left = 4
-corner_radius_top_right = 4
-corner_radius_bottom_right = 4
-corner_radius_bottom_left = 4
-
-[sub_resource type="StyleBoxFlat" id="Style_bar_back"]
-bg_color = Color(0, 0, 0, 0.6)
-
-[sub_resource type="StyleBoxFlat" id="Style_hull_fill"]
-bg_color = Color(0.3, 0.8, 0.3, 1)
-
-[sub_resource type="StyleBoxFlat" id="Style_shield_fill"]
-bg_color = Color(0.25, 0.55, 1, 1)
-
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "TargetPanel", "TargetNameLabel", "TargetHullBar", "TargetShieldBar", "TargetInfoLabel", "AttackButton", "ClearTargetButton", "DeathLabel", "RewardLabel", "NoticeLabel", "QuickBar", "JumpButton", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "RewardLabel", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -48,18 +23,10 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_hud")
-TargetPanel = NodePath("TargetPanel")
-TargetNameLabel = NodePath("TargetPanel/Box/Name")
-TargetHullBar = NodePath("TargetPanel/Box/HullBar")
-TargetShieldBar = NodePath("TargetPanel/Box/ShieldBar")
-TargetInfoLabel = NodePath("TargetPanel/Box/Info")
-AttackButton = NodePath("TargetPanel/Box/Buttons/Attack")
-ClearTargetButton = NodePath("TargetPanel/Box/Buttons/Clear")
 DeathLabel = NodePath("DeathLabel")
 RewardLabel = NodePath("RewardLabel")
 NoticeLabel = NodePath("NoticeLabel")
 QuickBar = NodePath("QuickBar")
-JumpButton = NodePath("JumpButton")
 Invites = NodePath("InvitePanel")
 Bar = NodePath("WindowBar")
 Windows = NodePath("Windows")
@@ -91,67 +58,6 @@ offset_right = 42.0
 offset_bottom = 42.0
 script = ExtResource("4_bar")
 metadata/_custom_type_script = "uid://bm5bqr1vy65ie"
-
-[node name="TargetPanel" type="PanelContainer" parent="."]
-visible = false
-layout_mode = 1
-anchors_preset = 5
-anchor_left = 0.5
-anchor_right = 0.5
-offset_left = -180.0
-offset_top = 12.0
-offset_right = 180.0
-offset_bottom = 152.0
-grow_horizontal = 2
-theme_override_styles/panel = SubResource("Style_panel")
-
-[node name="Box" type="VBoxContainer" parent="TargetPanel"]
-layout_mode = 2
-theme_override_constants/separation = 5
-
-[node name="Name" type="Label" parent="TargetPanel/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 18
-text = "Hedef"
-horizontal_alignment = 1
-
-[node name="HullBar" type="ProgressBar" parent="TargetPanel/Box"]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-theme_override_styles/background = SubResource("Style_bar_back")
-theme_override_styles/fill = SubResource("Style_hull_fill")
-value = 100.0
-show_percentage = false
-
-[node name="ShieldBar" type="ProgressBar" parent="TargetPanel/Box"]
-custom_minimum_size = Vector2(0, 12)
-layout_mode = 2
-theme_override_styles/background = SubResource("Style_bar_back")
-theme_override_styles/fill = SubResource("Style_shield_fill")
-value = 100.0
-show_percentage = false
-
-[node name="Info" type="Label" parent="TargetPanel/Box"]
-layout_mode = 2
-theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
-
-[node name="Buttons" type="HBoxContainer" parent="TargetPanel/Box"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Attack" type="Button" parent="TargetPanel/Box/Buttons"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-size_flags_horizontal = 3
-focus_mode = 0
-text = "Saldır (Space)"
-
-[node name="Clear" type="Button" parent="TargetPanel/Box/Buttons"]
-custom_minimum_size = Vector2(0, 34)
-layout_mode = 2
-focus_mode = 0
-text = "Bırak (Esc)"
 
 [node name="DeathLabel" type="Label" parent="."]
 visible = false
@@ -235,25 +141,6 @@ theme_override_font_sizes/font_size = 18
 text = "Bildirim"
 horizontal_alignment = 1
 vertical_alignment = 1
-
-[node name="JumpButton" type="Button" parent="."]
-visible = false
-custom_minimum_size = Vector2(300, 48)
-layout_mode = 1
-anchors_preset = 7
-anchor_left = 0.5
-anchor_top = 1.0
-anchor_right = 0.5
-anchor_bottom = 1.0
-offset_left = -150.0
-offset_top = -196.0
-offset_right = 150.0
-offset_bottom = -148.0
-grow_horizontal = 2
-grow_vertical = 0
-focus_mode = 0
-theme_override_font_sizes/font_size = 18
-text = "Atla (J)"
 
 [node name="InvitePanel" parent="." instance=ExtResource("7_invites")]
 layout_mode = 0

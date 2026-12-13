@@ -60,17 +60,13 @@ public static class MapCatalog
     public static int Resolve(int savedMapId, Faction faction) => Exists(savedMapId) ? savedMapId : HomeOf(faction);
 
     /// <summary>
-    /// Where a ship that jumps through <paramref name="gate"/> comes out: next to the gate on the other side,
-    /// <see cref="WorldConfig.GateArrivalDistance"/> further into that map, so it is not sitting on the way back.
+    /// Where a ship that jumps through <paramref name="gate"/> comes out: in the middle of the gate on the other
+    /// side (it could jump straight back, but only if the player asks).
     /// </summary>
     public static (int MapId, Vector2 Position) Arrival(GateDefinition gate)
     {
         var exit = Get(gate.TargetMapId).FindGate(gate.TargetGateId)?.Position ?? WorldConfig.SpawnCenter;
-        var inward = WorldConfig.SpawnCenter - exit;
-        var position = inward.LengthSquared() > 1f
-            ? exit + Vector2.Normalize(inward) * WorldConfig.GateArrivalDistance
-            : exit;
-        return (gate.TargetMapId, WorldConfig.ClampToMap(position));
+        return (gate.TargetMapId, WorldConfig.ClampToMap(exit));
     }
 
     private static MapDefinition Home(int id, string name, Faction faction, int frontierGate) =>

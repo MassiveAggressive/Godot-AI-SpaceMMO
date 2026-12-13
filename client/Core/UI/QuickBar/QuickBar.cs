@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Economy;
@@ -15,9 +16,10 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item>A slot with laser ammunition loads it and, with a target locked, opens fire with it; pressing it again
 /// while firing with it ceases fire. Without a target it only loads it.</item>
-/// <item>The arrow at the end opens the palette above the bar: a button per category and the category's actions.
-/// Actions are dragged from there into any slot; while it is open, slots are dragged onto each other (swapped) or off
-/// the bar (emptied). A right press empties a slot too.</item>
+/// <item>The arrow at the end opens the palette above the bar: a row of category buttons right above it and the
+/// chosen category's actions above that. Each row shows <see cref="SlotCount"/> at a time; the arrows at its ends
+/// scroll it when there are more. Actions are dragged from there into any slot; while it is open, slots are dragged
+/// onto each other (swapped) or off the bar (emptied). A right press empties a slot too.</item>
 /// </list>
 /// Each pilot's bar is kept on this computer (<see cref="ClientSettings.QuickBar"/>); a new pilot starts with the
 /// ammunition types in the first slots.
@@ -33,12 +35,20 @@ public partial class QuickBar : VBoxContainer
     private Action<string> _notify = null!;
 
     private readonly QuickSlot[] _slots = new QuickSlot[SlotCount];
-    private readonly List<QuickSlot> _paletteSlots = new();
-    private readonly Dictionary<QuickCategory, Button> _categoryButtons = new();
+    private const float ArrowWidth = 20f;
+
+    private readonly QuickSlot[] _paletteSlots = new QuickSlot[SlotCount];
+    private readonly Button[] _categoryButtons = new Button[SlotCount];
     private PanelContainer _palette = null!;
-    private HBoxContainer _paletteItems = null!;
     private Button _toggle = null!;
+    private Button _itemsLeft = null!;
+    private Button _itemsRight = null!;
+    private Button _categoriesLeft = null!;
+    private Button _categoriesRight = null!;
     private QuickCategory _category = QuickCategory.LaserAmmo;
+    private List<QuickAction> _categoryActions = new();
+    private int _itemOffset;
+    private int _categoryOffset;
     private string? _pilot;
     private double _untilRefresh;
 
@@ -52,38 +62,58 @@ public partial class QuickBar : VBoxContainer
 
         _palette = Panel();
         _palette.Visible = false;
+        _palette.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         var paletteRows = new VBoxContainer();
         paletteRows.AddThemeConstantOverride("separation", 2);
         _palette.AddChild(paletteRows);
+
+        // The category's actions on top, the categories under them (next to the bar).
+        var items = Row();
+        paletteRows.AddChild(items);
+        _itemsLeft = Arrow("◀", "Sola kaydır", () => ScrollItems(-1));
+        items.AddChild(_itemsLeft);
+        for (var i = 0; i < SlotCount; i++)
+        {
+            var slot = QuickSlot.Create(-1, "");
+            slot.DragEnabled = true;
+            slot.Used += OnUsed;
+            items.AddChild(slot);
+            _paletteSlots[i] = slot;
+        }
+        _itemsRight = Arrow("▶", "Sağa kaydır", () => ScrollItems(1));
+        items.AddChild(_itemsRight);
+
         var categories = Row();
         paletteRows.AddChild(categories);
-        foreach (var category in QuickAction.Categories)
+        _categoriesLeft = Arrow("◀", "Sola kaydır", () => ScrollCategories(-1));
+        categories.AddChild(_categoriesLeft);
+        for (var i = 0; i < SlotCount; i++)
         {
+            var place = i;
             var button = new Button
             {
                 ToggleMode = true,
                 FocusMode = FocusModeEnum.None,
                 CustomMinimumSize = new Vector2(WindowBar.ButtonSize, WindowBar.ButtonSize),
-                Icon = UiStyle.Icon(QuickAction.CategoryIcon(category)),
                 ExpandIcon = true,
                 IconAlignment = HorizontalAlignment.Center,
-                TooltipText = QuickAction.CategoryName(category),
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
-            button.AddThemeConstantOverride("icon_max_width", 24);
+            button.AddThemeConstantOverride("icon_max_width", 18);
             button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
             button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Amber);
             foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
                 button.AddThemeStyleboxOverride(state, UiStyle.ButtonBox(state, radius: 0));
-            button.Pressed += () => ShowCategory(category);
+            button.Pressed += () => OnCategoryPressed(place);
             categories.AddChild(button);
-            _categoryButtons[category] = button;
+            _categoryButtons[i] = button;
         }
-        _paletteItems = Row();
-        paletteRows.AddChild(_paletteItems);
+        _categoriesRight = Arrow("▶", "Sağa kaydır", () => ScrollCategories(1));
+        categories.AddChild(_categoriesRight);
         AddChild(_palette);
 
         var barPanel = Panel();
+        barPanel.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         var row = Row();
         barPanel.AddChild(row);
         for (var i = 0; i < SlotCount; i++)
@@ -99,7 +129,7 @@ public partial class QuickBar : VBoxContainer
         _toggle = new Button
         {
             FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(20, WindowBar.ButtonSize),
+            CustomMinimumSize = new Vector2(ArrowWidth, WindowBar.ButtonSize),
             Text = "▲",
             TooltipText = "Hızlı erişim çubuğunu düzenle",
             MouseDefaultCursorShape = CursorShape.PointingHand,
@@ -115,6 +145,7 @@ public partial class QuickBar : VBoxContainer
         row.AddChild(_toggle);
         AddChild(barPanel);
 
+        ShowCategories();
         ShowCategory(_category);
         Load(QuickAction.DefaultBar(SlotCount));
     }
@@ -209,21 +240,62 @@ public partial class QuickBar : VBoxContainer
         Save();
     }
 
+    private void OnCategoryPressed(int place)
+    {
+        var index = _categoryOffset + place;
+        if (index < QuickAction.Categories.Count) ShowCategory(QuickAction.Categories[index]);
+        else ShowCategories(); // an empty place: keep the current one lit
+    }
+
     private void ShowCategory(QuickCategory category)
     {
         _category = category;
-        foreach (var (each, button) in _categoryButtons) button.SetPressedNoSignal(each == category);
-        foreach (var slot in _paletteSlots) slot.QueueFree();
-        _paletteSlots.Clear();
-        foreach (var action in QuickAction.In(category))
+        _categoryActions = QuickAction.In(category).ToList();
+        _itemOffset = 0;
+        ShowCategories();
+        ShowItems();
+    }
+
+    private void ScrollItems(int step)
+    {
+        _itemOffset = Math.Clamp(_itemOffset + step, 0, Math.Max(0, _categoryActions.Count - SlotCount));
+        ShowItems();
+    }
+
+    private void ScrollCategories(int step)
+    {
+        _categoryOffset = Math.Clamp(_categoryOffset + step, 0, Math.Max(0, QuickAction.Categories.Count - SlotCount));
+        ShowCategories();
+    }
+
+    /// <summary>The category buttons from <see cref="_categoryOffset"/> on; places past the last are empty.</summary>
+    private void ShowCategories()
+    {
+        var all = QuickAction.Categories;
+        for (var i = 0; i < SlotCount; i++)
         {
-            var slot = QuickSlot.Create(-1, "");
-            slot.SetAction(action);
-            slot.DragEnabled = true;
-            slot.Used += OnUsed;
-            _paletteItems.AddChild(slot);
-            _paletteSlots.Add(slot);
+            var button = _categoryButtons[i];
+            var index = _categoryOffset + i;
+            var shown = index < all.Count;
+            button.Icon = shown ? UiStyle.Icon(QuickAction.CategoryIcon(all[index])) : null;
+            button.TooltipText = shown ? QuickAction.CategoryName(all[index]) : "";
+            button.Disabled = !shown;
+            button.SetPressedNoSignal(shown && all[index] == _category);
         }
+        _categoriesLeft.Disabled = _categoryOffset == 0;
+        _categoriesRight.Disabled = _categoryOffset + SlotCount >= all.Count;
+    }
+
+    /// <summary>The chosen category's actions from <see cref="_itemOffset"/> on; places past the last are empty.</summary>
+    private void ShowItems()
+    {
+        for (var i = 0; i < SlotCount; i++)
+        {
+            var index = _itemOffset + i;
+            _paletteSlots[i].SetAction(index < _categoryActions.Count ? _categoryActions[index] : null);
+        }
+        _itemsLeft.Disabled = _itemOffset == 0;
+        _itemsRight.Disabled = _itemOffset + SlotCount >= _categoryActions.Count;
         _untilRefresh = 0;
     }
 
@@ -259,6 +331,27 @@ public partial class QuickBar : VBoxContainer
         >= 100_000 => $"{count / 1000}k",
         _ => count.ToString("N0"),
     };
+
+    private static Button Arrow(string text, string tooltip, Action scroll)
+    {
+        var button = new Button
+        {
+            Text = text,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(ArrowWidth, WindowBar.ButtonSize),
+            TooltipText = tooltip,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        button.AddThemeFontSizeOverride("font_size", 10);
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+        {
+            var box = UiStyle.ButtonBox(state, radius: 0);
+            box.ContentMarginLeft = box.ContentMarginRight = 1;
+            button.AddThemeStyleboxOverride(state, box);
+        }
+        button.Pressed += scroll;
+        return button;
+    }
 
     private static PanelContainer Panel()
     {

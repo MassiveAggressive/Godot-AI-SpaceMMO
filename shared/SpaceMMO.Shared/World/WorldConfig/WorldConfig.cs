@@ -28,9 +28,6 @@ public static class WorldConfig
     /// <summary>A ship this close to a jump gate may use it.</summary>
     public const float GateRange = 60f;
 
-    /// <summary>How far from the gate on the other side a jumping ship comes out.</summary>
-    public const float GateArrivalDistance = 80f;
-
     public static Vector2 ClampToMap(Vector2 point) =>
         new(Math.Clamp(point.X, 0f, MapWidth), Math.Clamp(point.Y, 0f, MapHeight));
 

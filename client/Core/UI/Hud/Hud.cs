@@ -9,20 +9,19 @@ using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
-using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// In-game HUD: the locked target with an attack button; the <see cref="QuickBar"/> at the bottom (keys 1-9, 0);
-/// the jump button (next to a gate); invitations; the death notice, reward pop-ups and short notices (the server's
-/// too).
+/// In-game HUD: the <see cref="QuickBar"/> at the bottom (keys 1-9, 0); invitations; the death notice, reward
+/// pop-ups and short notices (the server's too). J jumps through the gate the ship is at; there is no jump button,
+/// and no target panel either (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
 /// with its key: hangar (H), shop (B), chat (C), social (O), map (M), ship (G), pilot (P) and settings (F10); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
-/// last button of the bar logs out. The buttons do what the keyboard shortcuts (also Space, Esc, J, Enter, 1-0) do,
-/// so touch screens need no keys.
+/// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
+/// 1-0 do; Space, Esc and J have no buttons for now (touch screens will need them).
 /// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
@@ -31,7 +30,7 @@ public partial class Hud : Control
 {
     private const float RewardShowSeconds = 2.5f;
     private const float NoticeShowSeconds = 3f;
-    /// <summary>The jump button waits this long after a press (the server answers with a new map or a notice).</summary>
+    /// <summary>J waits this long after a press (the server answers with a new map or a notice).</summary>
     private const double JumpRetryMs = 1200;
 
     [Signal] public delegate void LogoutRequestedEventHandler();
@@ -40,20 +39,11 @@ public partial class Hud : Control
     [Export] public EntityManager Entities { get; set; } = null!;
     [Export] public PlayerHangar Hangar { get; set; } = null!;
 
-    [Export] public Control TargetPanel { get; set; } = null!;
-    [Export] public Label TargetNameLabel { get; set; } = null!;
-    [Export] public ProgressBar TargetHullBar { get; set; } = null!;
-    [Export] public ProgressBar TargetShieldBar { get; set; } = null!;
-    [Export] public Label TargetInfoLabel { get; set; } = null!;
-    [Export] public Button AttackButton { get; set; } = null!;
-    [Export] public Button ClearTargetButton { get; set; } = null!;
-
     [Export] public Label DeathLabel { get; set; } = null!;
     [Export] public Label RewardLabel { get; set; } = null!;
     [Export] public Label NoticeLabel { get; set; } = null!;
 
     [Export] public QuickBar QuickBar { get; set; } = null!;
-    [Export] public Button JumpButton { get; set; } = null!;
     [Export] public PlayerSocial Social { get; set; } = null!;
     [Export] public InvitePanel Invites { get; set; } = null!;
 
@@ -87,9 +77,6 @@ public partial class Hud : Control
 
     public override void _Ready()
     {
-        AttackButton.Pressed += OnAttackPressed;
-        ClearTargetButton.Pressed += OnClearTargetPressed;
-        JumpButton.Pressed += Jump;
         NetworkClient.Instance.Noticed += ShowNotice;
         Combat.Rewarded += OnRewarded;
         Hangar.Refused += OnHangarRefused;
@@ -177,10 +164,8 @@ public partial class Hud : Control
     public override void _Process(double delta)
     {
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
-        UpdateTarget(inGame);
         UpdateDeath(inGame);
         UpdateWindows(inGame);
-        UpdateJump(inGame);
 
         if (_noticeTimeLeft > 0f)
         {
@@ -194,32 +179,6 @@ public partial class Hud : Control
             RewardLabel.Visible = _rewardTimeLeft > 0f;
             RewardLabel.Modulate = RewardLabel.Modulate with { A = Mathf.Clamp(_rewardTimeLeft / 0.5f, 0f, 1f) };
         }
-    }
-
-    private void UpdateTarget(bool inGame)
-    {
-        var target = inGame ? Combat.Target : null;
-        TargetPanel.Visible = target is not null;
-        if (target is null) return;
-
-        TargetNameLabel.Text = target.Kind == EntityKind.Npc ? $"{target.ShipName}  (NPC)" : target.ShipName;
-        SetBar(TargetHullBar, target.HullPoints, target.Stats.MaxHull);
-        SetBar(TargetShieldBar, target.ShieldPoints, target.Stats.MaxShield);
-
-        if (Entities.PlayerShip is { } me)
-        {
-            var distance = GameVector.Distance(me.GamePosition, target.GamePosition);
-            var outOfRange = distance > me.Stats.LaserRange;
-            TargetInfoLabel.Text = outOfRange
-                ? $"Menzil dışı: {distance:F0} m (menzil {me.Stats.LaserRange:F0} m)"
-                : $"Mesafe: {distance:F0} m";
-            TargetInfoLabel.Modulate = outOfRange ? new Color(1f, 0.6f, 0.4f) : Colors.White;
-        }
-        else
-            TargetInfoLabel.Text = "";
-
-        AttackButton.Text = Combat.Attacking ? "Ateşi Kes (Space)" : "Saldır (Space)";
-        AttackButton.Disabled = Combat.IsDead;
     }
 
     private void UpdateDeath(bool inGame)
@@ -278,20 +237,11 @@ public partial class Hud : Control
         NetworkClient.Instance.CurrentState == NetworkClient.State.InGame && !Combat.IsDead && Hangar.State is not null
         && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
 
-    /// <summary>The gate the player's ship is next to, if any (the jump button shows only then).</summary>
+    /// <summary>The gate the player's ship is next to, if any.</summary>
     private GateDefinition? GateInRange(bool inGame) =>
         inGame && !Combat.IsDead && Entities.PlayerShip is { } me
             ? NetworkClient.Instance.CurrentMap?.GateInRange(me.GamePosition)
             : null;
-
-    private void UpdateJump(bool inGame)
-    {
-        var gate = GateInRange(inGame);
-        JumpButton.Visible = gate is not null;
-        if (gate is null) return;
-        JumpButton.Text = $"Atla: {MapCatalog.Get(gate.TargetMapId).Name} (J)";
-        JumpButton.Disabled = NetworkClient.LocalNowMs < _jumpAllowedAtMs;
-    }
 
     private void Jump()
     {
@@ -330,14 +280,4 @@ public partial class Hud : Control
     }
 
     private void OnLogoutPressed() => EmitSignal(SignalName.LogoutRequested);
-
-    private void OnAttackPressed() => Combat.ToggleAttack();
-
-    private void OnClearTargetPressed() => Combat.ClearTarget();
-
-    private static void SetBar(ProgressBar bar, int value, int max)
-    {
-        bar.MaxValue = Mathf.Max(max, 1);
-        bar.Value = value;
-    }
 }

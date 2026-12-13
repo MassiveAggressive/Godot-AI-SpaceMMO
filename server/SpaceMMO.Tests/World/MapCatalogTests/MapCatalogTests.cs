@@ -30,16 +30,14 @@ public class MapCatalogTests
     }
 
     [Fact]
-    public void Arrival_is_on_the_target_map_near_but_outside_its_gate()
+    public void Arrival_is_in_the_middle_of_the_gate_on_the_target_map()
     {
         foreach (var gate in MapCatalog.All.SelectMany(m => m.Gates))
         {
             var (mapId, position) = MapCatalog.Arrival(gate);
             var exit = MapCatalog.Get(mapId).FindGate(gate.TargetGateId)!;
-            var distance = Vector2.Distance(position, exit.Position);
             Assert.Equal(gate.TargetMapId, mapId);
-            Assert.True(distance > WorldConfig.GateRange, $"gate {gate.Id}: arrives inside the way back");
-            Assert.True(distance < WorldConfig.GateRange * 2, $"gate {gate.Id}: arrives too far away");
+            Assert.Equal(exit.Position, position);
         }
     }
 

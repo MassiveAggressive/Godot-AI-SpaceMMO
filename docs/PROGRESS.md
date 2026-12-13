@@ -292,3 +292,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - Sondaki ok paleti açar. Cephaneler paletten slotlara sürüklenir. Slotlar yer değiştirir, dışarı bırakılınca boşalır.
   - Çubuk her pilot için bu bilgisayarda saklanır.
   - Şimdilik yalnızca lazer cephanesi var; roket, mayın ve özellikler oyuna eklenince palete yeni kategori olarak girer.
+
+### Palet düzeni, hedef paneli ve kapıdan çıkış (aynı dal)
+- Hızlı erişim paletinde kategoriler çubuğun hemen üstünde, eylemler onların üstünde. İki sıra da 10'ar gösterir; fazlası uçlardaki oklarla kaydırılır.
+- Sol üstteki ve hızlı erişim çubuğundaki ikonlar küçültüldü.
+- Hedef paneli (ad, can, mesafe, Saldır/Bırak) ve kapı yanındaki Atla düğmesi kalktı. Atlama J ile yapılır, ateş hızlı erişim çubuğu veya Space ile açılır, hedef Esc ile bırakılır. Dokunmatik ekran için bunlara ileride düğme gerekecek.
+- Kapıdan atlayan gemi öbür taraftaki kapının tam ortasında çıkar (sunucu değişikliği).
