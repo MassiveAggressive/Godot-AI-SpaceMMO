@@ -351,3 +351,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Seçili roketten hiç yoksa (ör. yalnızca R-3 alınmışken varsayılan R-1 seçili kalınca) roketatarlar elde olan rokete kendiliğinden geçer; hızlı erişim çubuğu da bunu gösterir. Protokol 14.
 - Dronların burnu artık dizilim dönerken bile her an geminin baktığı yönde (ayrı yayla gecikmeli dönmüyor).
 - Dronların kendi dönüşü yumuşatıldı: burunları geminin yönüne hızlı bir yayla döner, birden dönmez.
+
+### Faz 8: Genişleme (dal `faz-8-genisleme`)
+- 25 harita: her fraksiyona 8 (kodlar 1-1 .. 3-8), ortada 4-1. Üsler f-1 ve f-8'de. f-4'ten f-5'e 4-1 üzerinden geçilir. Her yerde fraksiyonlar arası savaş (güvenli bölgeler hariç). Ölen oyuncu yakın üssünde doğar.
+- Altı yeni yaratık (Skitter, Hornet, Brute, Warden, Ravager, Colossus); güç f-1'den f-7'ye artar, f-8 daha hafif.
+

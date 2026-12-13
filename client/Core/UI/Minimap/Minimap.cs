@@ -167,7 +167,7 @@ public partial class Minimap : Control
                 continue;
             }
             var color = ship.Kind == EntityKind.Npc
-                ? ship.Type == ShipType.Drifter ? DrifterColor : MarauderColor
+                ? ship.Stats.Aggressive ? MarauderColor : DrifterColor
                 : ship.Faction != ownFaction ? EnemyPilotColor : FriendlyPilotColor;
             DrawCircle(ToMinimap(ship.GamePosition), 2.2f, color);
         }

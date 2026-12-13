@@ -46,8 +46,8 @@ public interface IMapEvents
     void AmmoChanged(ShipEntity ship, AmmoType type);
 
     /// <summary>
-    /// A destroyed player's wait is over on a map without a station. The map does not bring it back: the listener
-    /// takes it off the map (to its faction's home station) or calls <see cref="Map.Respawn"/>. Raised every
+    /// A destroyed player's wait is over on a map that is not one of its faction's bases. The map does not bring it
+    /// back: the listener takes it off the map (to the nearer base station) or calls <see cref="Map.Respawn"/>. Raised every
     /// update until one of the two happens.
     /// </summary>
     void RespawnDue(ShipEntity ship);

@@ -187,7 +187,11 @@ public partial class Hud : Control
         DeathLabel.Visible = inGame && Combat.IsDead;
         if (!DeathLabel.Visible) return;
         var seconds = Mathf.Max(0.0, (Combat.RespawnAtLocalMs - NetworkClient.LocalNowMs) / 1000.0);
-        var where = NetworkClient.Instance.CurrentMap is { HasStation: false } ? "ana haritanda " : "";
+        var here = NetworkClient.Instance.CurrentMap;
+        var faction = NetworkClient.Instance.Welcome?.Faction;
+        var where = here is null || faction is not { } own || MapCatalog.RespawnMapFor(own, here.Id) == here.Id
+            ? ""
+            : $"{MapCatalog.Get(MapCatalog.RespawnMapFor(own, here.Id)).Name} üssünde ";
         DeathLabel.Text = $"Gemin yok edildi\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
     }
 

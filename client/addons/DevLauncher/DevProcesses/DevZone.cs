@@ -1,6 +1,7 @@
 #if TOOLS
 using System.Collections.Generic;
 using System.Linq;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.World;
 
@@ -13,16 +14,22 @@ namespace SpaceMMO.Client.DevLauncher;
 public sealed record DevZone(string Kind, int Port, string Maps, string Name, string LogFile, string StopFile)
 {
     /// <summary>
-    /// Two processes, so a jump to Ferrum (from the frontier) changes server while the other jumps stay inside A.
+    /// Two processes: B runs Kestrel's maps (3-1 .. 3-8), A all the others, so a jump between 4-1 and 3-4 or 3-5
+    /// changes server while the other jumps stay inside one.
     /// </summary>
     public static readonly IReadOnlyList<DevZone> All =
     [
-        new("server", NetConfig.DefaultZonePort, "1,2,4", "zone-a", "zone.log", "zone.stop"),
-        new("server-b", NetConfig.DefaultZonePort + 1, "3", "zone-b", "zone-b.log", "zone-b.stop"),
+        new("server", NetConfig.DefaultZonePort, MapsWhere(owner => owner != Faction.Kestrel), "zone-a", "zone.log",
+            "zone.stop"),
+        new("server-b", NetConfig.DefaultZonePort + 1, MapsWhere(owner => owner == Faction.Kestrel), "zone-b",
+            "zone-b.log", "zone-b.stop"),
     ];
 
     /// <summary>The names of its maps, for messages.</summary>
     public string MapNames => string.Join(", ",
         Maps.Split(',').Select(id => MapCatalog.Find(int.Parse(id))?.Name ?? id));
+
+    private static string MapsWhere(System.Func<Faction?, bool> owner) =>
+        string.Join(",", MapCatalog.All.Where(map => owner(map.Owner)).Select(map => map.Id));
 }
 #endif

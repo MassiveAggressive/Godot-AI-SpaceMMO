@@ -439,8 +439,8 @@ public partial class ShipView : Node3D
     }
 
     /// <summary>
-    /// NPCs reddish; the player's group in the group color; pilots of other factions orange (they may attack on the
-    /// frontier); the rest pale blue.
+    /// NPCs reddish; the player's group in the group color; pilots of other factions orange (they may attack outside
+    /// safe zones); the rest pale blue.
     /// </summary>
     private Color NameColor()
     {
@@ -456,6 +456,12 @@ public partial class ShipView : Node3D
     {
         ShipType.Drifter => DrifterColor,
         ShipType.Marauder => MarauderColor,
+        ShipType.Skitter => new Color(0.6f, 0.95f, 0.4f),
+        ShipType.Hornet => new Color(1f, 0.55f, 0.15f),
+        ShipType.Brute => new Color(0.75f, 0.35f, 0.2f),
+        ShipType.Warden => new Color(0.4f, 0.55f, 1f),
+        ShipType.Ravager => new Color(0.85f, 0.2f, 0.75f),
+        ShipType.Colossus => new Color(0.95f, 0.95f, 0.95f),
         _ when isPlayer => PlayerColor,
         ShipType.Lancer => LancerColor,
         ShipType.Bastion => BastionColor,
@@ -483,6 +489,12 @@ public partial class ShipView : Node3D
     {
         ShipType.Drifter => 0.8f,
         ShipType.Marauder => 1.4f,
+        ShipType.Skitter => 1f,
+        ShipType.Hornet => 1.2f,
+        ShipType.Brute => 1.9f,
+        ShipType.Warden => 2.2f,
+        ShipType.Ravager => 2.5f,
+        ShipType.Colossus => 4f,
         ShipType.Lancer => 1.2f,
         ShipType.Bastion => 1.5f,
         _ => 1f,

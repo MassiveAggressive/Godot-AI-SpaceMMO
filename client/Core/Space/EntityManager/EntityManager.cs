@@ -260,7 +260,7 @@ public partial class EntityManager : Node3D
 
         var explosion = ExplosionScene.Instantiate<Explosion>();
         AddChild(explosion);
-        explosion.Play(ship.GlobalPosition, ship.Type == ShipType.Marauder ? 8f : ship.Type == ShipType.Drifter ? 5f : 6f);
+        explosion.Play(ship.GlobalPosition, Mathf.Clamp(ship.Radius * 1.6f, 5f, 24f));
 
         var killer = Find(death.KillerId);
         GD.Print($"[Entities] {ship.ShipName} ({death.EntityId}) destroyed" +

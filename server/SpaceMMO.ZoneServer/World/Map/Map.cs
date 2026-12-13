@@ -18,7 +18,8 @@ namespace SpaceMMO.ZoneServer;
 /// </para>
 /// <para>
 /// Players may fire at each other only where <see cref="MapDefinition.PvpAllowed"/>, and only at other factions.
-/// A player destroyed on a map without a station is not brought back here: see <see cref="IMapEvents.RespawnDue"/>.
+/// A player destroyed anywhere but on one of its faction's base maps is not brought back here: see
+/// <see cref="IMapEvents.RespawnDue"/>.
 /// </para>
 /// </summary>
 public sealed class Map
@@ -193,7 +194,7 @@ public sealed class Map
             {
                 if (ship.IsPlayer && nowMs >= ship.RespawnAtMs)
                 {
-                    if (Definition.HasStation) Respawn(ship, nowMs);
+                    if (MapCatalog.RespawnMapFor(ship.Faction, Definition.Id) == Definition.Id) Respawn(ship, nowMs);
                     else _events.RespawnDue(ship);
                 }
                 continue;

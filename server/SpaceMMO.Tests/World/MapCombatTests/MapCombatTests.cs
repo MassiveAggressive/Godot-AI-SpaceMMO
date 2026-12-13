@@ -204,13 +204,13 @@ public class MapCombatTests
     }
 
     [Fact]
-    public void Players_fight_players_only_on_pvp_maps_and_of_other_factions()
+    public void Players_fight_players_of_other_factions_everywhere()
     {
         foreach (var (definition, attackerFaction, allowed) in new[]
                  {
-                     (MapCatalog.Get(MapCatalog.Aurelia), Faction.Vanta, false),   // home maps are peaceful
-                     (MapCatalog.Get(MapCatalog.Frontier), Faction.Helion, false), // same faction
-                     (MapCatalog.Get(MapCatalog.Frontier), Faction.Vanta, true),
+                     (MapCatalog.Default, Faction.Vanta, true), // even on a home map, outside its safe zone
+                     (MapCatalog.Get(MapCatalog.Crossing), Faction.Helion, false), // same faction
+                     (MapCatalog.Get(MapCatalog.Crossing), Faction.Vanta, true),
                  })
         {
             var map = new Map(new RecordingMapEvents(), new Random(1), definition: definition);
@@ -231,7 +231,7 @@ public class MapCombatTests
     {
         var spawner = new SpawnerConfig(ShipType.Marauder, new Vector2(1000, 600), Radius: 1, Count: 1,
             RespawnDelayMs: 60_000);
-        var map = new Map(_events, new Random(2), [spawner], MapCatalog.Get(MapCatalog.Frontier));
+        var map = new Map(_events, new Random(2), [spawner], MapCatalog.Get(MapCatalog.Crossing));
         map.Update(0);
         var npc = map.AliveShips.Single();
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: new Shared.Economy.HangarState());
@@ -251,8 +251,8 @@ public class MapCombatTests
     public void Maps_of_one_server_share_entity_ids()
     {
         var ids = new EntityIdSource();
-        var a = new Map(_events, ids: ids, definition: MapCatalog.Get(MapCatalog.Aurelia));
-        var b = new Map(_events, ids: ids, definition: MapCatalog.Get(MapCatalog.Frontier));
+        var a = new Map(_events, ids: ids, definition: MapCatalog.Default);
+        var b = new Map(_events, ids: ids, definition: MapCatalog.Get(MapCatalog.Crossing));
         var first = a.SpawnPlayerShip("Alpha", 0);
         var second = b.SpawnPlayerShip("Bravo", 0);
         Assert.NotEqual(first.Id, second.Id);

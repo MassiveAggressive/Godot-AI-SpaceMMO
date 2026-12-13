@@ -544,8 +544,8 @@ public sealed class ZoneServer
     }
 
     /// <summary>
-    /// A player destroyed on a map without a station comes back at its faction's home station. If that map is not
-    /// reachable right now, it comes back where it is instead.
+    /// A player destroyed away from its faction's bases comes back at the nearer base (<see cref="MapCatalog.RespawnMapFor"/>).
+    /// If that map is not reachable right now, it comes back where it is instead.
     /// </summary>
     internal void OnRespawnDue(MapHost host, ShipEntity ship)
     {
@@ -555,7 +555,7 @@ public sealed class ZoneServer
             return;
         }
 
-        var home = MapCatalog.HomeOf(session.Faction);
+        var home = MapCatalog.RespawnMapFor(session.Faction, host.Definition.Id);
         if (MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), health: null)) return;
         host.Map.Respawn(ship, NowMs);
         Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; burada yeniden doğdun."));

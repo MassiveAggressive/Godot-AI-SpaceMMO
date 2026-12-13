@@ -11,4 +11,10 @@ public enum ShipType : byte
     // NPCs: 100..199
     Drifter = 100,
     Marauder = 101,
+    Skitter = 102,
+    Hornet = 103,
+    Brute = 104,
+    Warden = 105,
+    Ravager = 106,
+    Colossus = 107,
 }
