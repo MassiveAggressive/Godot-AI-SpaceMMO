@@ -43,6 +43,8 @@ public static class UiStyle
     {
         ItemCategory.Laser => "Laser",
         ItemCategory.Shield => "Shield",
+        ItemCategory.RocketLauncher => "RocketLauncher",
+        ItemCategory.MultiLauncher => "MultiLauncher",
         _ => "Engine",
     });
 

@@ -1,5 +1,9 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SpaceMMO.Client.Economy;
+using SpaceMMO.Shared.Combat;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
@@ -7,30 +11,62 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The shop (B): ships, items, ammunition and drones as cards with their values and price. Buying works anywhere
-/// (fitting what was bought is the hangar's job, at the station). Buttons the shared <see cref="HangarRules"/> would refuse are disabled; the server
-/// checks again and the window shows its refusals. Debug builds have a test-credits button.
+/// The shop (B). A menu bar on top: Gemiler, Dronlar, Silahlar (Lazer, Roketatar, Çoklu Roketatar), Jeneratörler
+/// (Kalkan, Hız) and Cephane (Lazer, Roket); a menu with several lists opens a drop-down to choose one. The chosen
+/// list's goods stand side by side along the bottom (icon, name, price); the one clicked fills the panel between
+/// the menu bar and the list with its values, a quantity box and the buy button. Buying works anywhere (fitting is
+/// the hangar's job, at the station). The shared <see cref="HangarRules"/> limits decide what the button allows;
+/// the server checks again and the window shows its refusals. Debug builds have a test-credits button.
 /// </summary>
 [GlobalClass]
 public partial class ShopWindow : HudWindow
 {
+    /// <summary>Menus in bar order (also what <see cref="OpenTab"/> takes).</summary>
     public const int ShipsTab = 0;
-    public const int ItemsTab = 1;
-    public const int AmmoTab = 2;
-    public const int DronesTab = 3;
+    public const int DronesTab = 1;
+    public const int WeaponsTab = 2;
+    public const int GeneratorsTab = 3;
+    public const int AmmoTab = 4;
 
     private const int DevGrantCredits = 50_000;
-    private const float CardStep = 258;
+    private const float CardWidth = 118;
+    private const float CardHeight = 118;
+
+    private static readonly (string Title, string Icon, ShopSection[] Sections)[] Menus =
+    [
+        ("Gemiler", "Ship", [ShopSection.Ships]),
+        ("Dronlar", "Drone", [ShopSection.Drones]),
+        ("Silahlar", "Weapon", [ShopSection.Lasers, ShopSection.RocketLaunchers, ShopSection.MultiLaunchers]),
+        ("Jeneratörler", "Generator", [ShopSection.Shields, ShopSection.SpeedGenerators]),
+        ("Cephane", "Ammo", [ShopSection.LaserAmmo, ShopSection.Rockets]),
+    ];
 
     private PlayerHangar _hangar = null!;
     private Label _stationNote = null!;
     private Label _credits = null!;
     private Label _message = null!;
-    private TabContainer _tabs = null!;
-    private GridContainer _ships = null!;
-    private GridContainer _items = null!;
-    private GridContainer _ammo = null!;
-    private GridContainer _drones = null!;
+    private Label _place = null!;
+    private readonly List<Button> _menuButtons = new();
+    private PopupMenu _dropDown = null!;
+    private int _dropDownMenu = -1;
+    private HBoxContainer _cards = null!;
+    private ScrollContainer _cardScroll = null!;
+
+    private TextureRect _infoIcon = null!;
+    private Label _infoName = null!;
+    private Label _infoKind = null!;
+    private GridContainer _infoStats = null!;
+    private Label _infoNote = null!;
+    private Control _buyColumn = null!;
+    private Label _quantityLabel = null!;
+    private SpinBox _quantity = null!;
+    private Label _total = null!;
+    private Button _buyButton = null!;
+
+    private ShopSection _section = ShopSection.Ships;
+    private ShopEntry? _selected;
+    private bool _settingQuantity;
+    private ShopEntry? _quantityFor; // the entry the quantity box was set for
 
     public override void _Ready()
     {
@@ -39,8 +75,9 @@ public partial class ShopWindow : HudWindow
         Frame.GetNode<Control>("Body").AddChild(main);
 
         var header = UiKit.Row();
-        _stationNote = UiKit.Label("", 14);
+        _stationNote = UiKit.Label("", 14, UiStyle.TextDim);
         _stationNote.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _stationNote.ClipText = true;
         _credits = UiKit.Label("", 17, UiStyle.Amber);
         header.AddChild(_stationNote);
         if (OS.IsDebugBuild())
@@ -49,12 +86,21 @@ public partial class ShopWindow : HudWindow
         header.AddChild(_credits);
         main.AddChild(header);
 
-        _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
-        main.AddChild(_tabs);
-        _ships = AddTab("Gemiler");
-        _items = AddTab("Eşyalar");
-        _ammo = AddTab("Cephane");
-        _drones = AddTab("Dronlar");
+        main.AddChild(MenuBar());
+
+        // The item's values fill everything between the menu bar and the list of goods.
+        main.AddChild(InfoPanel());
+
+        _cards = UiKit.Row(8);
+        _cardScroll = new ScrollContainer
+        {
+            VerticalScrollMode = ScrollContainer.ScrollMode.Disabled,
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Auto,
+            CustomMinimumSize = new Vector2(0, CardHeight + 14),
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+        };
+        _cardScroll.AddChild(_cards);
+        main.AddChild(UiKit.Inset(_cardScroll, 6));
 
         _message = UiKit.Label("", 14, UiStyle.Bad);
         _message.HorizontalAlignment = HorizontalAlignment.Center;
@@ -77,9 +123,10 @@ public partial class ShopWindow : HudWindow
         _hangar.Refused -= ShowMessage;
     }
 
+    /// <summary>Opens the shop on a menu (<see cref="ShipsTab"/>..<see cref="AmmoTab"/>), at its first list.</summary>
     public void OpenTab(int tab)
     {
-        if (tab >= 0 && tab < _tabs.GetTabCount()) _tabs.CurrentTab = tab;
+        if (tab >= 0 && tab < Menus.Length) Show(Menus[tab].Sections[0]);
         Open();
     }
 
@@ -89,34 +136,183 @@ public partial class ShopWindow : HudWindow
         Refresh();
     }
 
-    public override void _Notification(int what)
-    {
-        base._Notification(what);
-        if (what != NotificationResized || _ships is null) return;
-        // As many cards side by side as the window's width takes.
-        var columns = Mathf.Clamp((int)((Size.X - 50) / CardStep), 1, 8);
-        _ships.Columns = _items.Columns = _ammo.Columns = _drones.Columns = columns;
-    }
-
     private void ShowMessage(string message)
     {
         if (Visible) _message.Text = message;
     }
 
-    private GridContainer AddTab(string name)
+    // ---- Building ----
+
+    private Control MenuBar()
     {
-        var grid = new GridContainer { Columns = 2 };
-        grid.AddThemeConstantOverride("h_separation", 8);
-        grid.AddThemeConstantOverride("v_separation", 8);
-        var scroll = UiKit.Scroll(grid);
-        scroll.Name = name;
-        _tabs.AddChild(scroll);
-        return grid;
+        var bar = UiKit.Row(6);
+        for (var i = 0; i < Menus.Length; i++)
+        {
+            var index = i;
+            var (title, icon, sections) = Menus[i];
+            var button = UiKit.Button(sections.Length > 1 ? $"{title}  ▾" : title, () => OnMenuPressed(index));
+            button.Icon = UiStyle.Icon(icon);
+            button.ExpandIcon = false;
+            button.AddThemeConstantOverride("icon_max_width", 18);
+            button.ToggleMode = true;
+            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            _menuButtons.Add(button);
+            bar.AddChild(button);
+        }
+        _dropDown = new PopupMenu();
+        _dropDown.IdPressed += OnDropDownChosen;
+        _dropDown.PopupHide += () => MarkMenu();
+        AddChild(_dropDown);
+
+        var column = UiKit.Column(4);
+        column.AddChild(bar);
+        _place = UiKit.Label("", 13, UiStyle.TextDim);
+        column.AddChild(_place);
+        return column;
+    }
+
+    private Control InfoPanel()
+    {
+        var row = UiKit.Row(16);
+        var left = UiKit.Column(8);
+        left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var top = UiKit.Row(12);
+        _infoIcon = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(72, 72),
+        };
+        top.AddChild(_infoIcon);
+        var titles = UiKit.Column(2);
+        titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        titles.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _infoName = UiKit.Label("", 20, UiStyle.Heading, wrap: true);
+        _infoKind = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
+        titles.AddChild(_infoName);
+        titles.AddChild(_infoKind);
+        top.AddChild(titles);
+        left.AddChild(top);
+        // Name and value pairs, two to a row, so they fit a small window.
+        _infoStats = new GridContainer { Columns = 4 };
+        _infoStats.AddThemeConstantOverride("h_separation", 16);
+        _infoStats.AddThemeConstantOverride("v_separation", 3);
+        left.AddChild(_infoStats);
+        _infoNote = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
+        left.AddChild(_infoNote);
+        row.AddChild(UiKit.Scroll(left));
+
+        // Quantity above the buy button, at the bottom right.
+        var buy = UiKit.Column(6);
+        buy.CustomMinimumSize = new Vector2(190, 0);
+        buy.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
+        _quantityLabel = UiKit.Label("Miktar", 13, UiStyle.TextDim);
+        buy.AddChild(_quantityLabel);
+        _quantity = new SpinBox { MinValue = 1, MaxValue = 1, Step = 1, Value = 1, CustomMinimumSize = new Vector2(0, 34) };
+        _quantity.GetLineEdit().AddThemeFontSizeOverride("font_size", 16);
+        _quantity.ValueChanged += _ => OnQuantityChanged();
+        buy.AddChild(_quantity);
+        _total = UiKit.Label("", 14, UiStyle.Amber);
+        _total.HorizontalAlignment = HorizontalAlignment.Right;
+        buy.AddChild(_total);
+        _buyButton = UiKit.Button("Satın Al", OnBuyPressed, 40);
+        buy.AddChild(_buyButton);
+        _buyColumn = buy;
+        row.AddChild(buy);
+
+        var panel = UiKit.Inset(row, 12);
+        panel.SizeFlagsVertical = SizeFlags.ExpandFill;
+        return panel;
+    }
+
+    // ---- Menus ----
+
+    private void OnMenuPressed(int menu)
+    {
+        var sections = Menus[menu].Sections;
+        if (sections.Length == 1)
+        {
+            Show(sections[0]);
+            return;
+        }
+        _dropDown.Clear();
+        foreach (var section in sections)
+        {
+            _dropDown.AddRadioCheckItem(SectionName(section), (int)section);
+            _dropDown.SetItemChecked(_dropDown.ItemCount - 1, section == _section);
+        }
+        _dropDownMenu = menu;
+        var button = _menuButtons[menu];
+        _dropDown.Position = (Vector2I)(button.GetScreenPosition() + new Vector2(0, button.Size.Y + 2));
+        _dropDown.MinSize = new Vector2I((int)button.Size.X, 0);
+        _dropDown.Popup();
+        MarkMenu(menu);
+    }
+
+    private void OnDropDownChosen(long id)
+    {
+        _dropDownMenu = -1;
+        Show((ShopSection)id);
+    }
+
+    private void Show(ShopSection section)
+    {
+        if (section != _section) _selected = null;
+        _section = section;
+        _message.Text = "";
+        MarkMenu();
+        Refresh();
+    }
+
+    /// <summary>Lights the menu of the list shown (or the one whose drop-down is open).</summary>
+    private void MarkMenu(int open = -1)
+    {
+        if (open < 0) open = _dropDown.Visible ? _dropDownMenu : -1;
+        for (var i = 0; i < _menuButtons.Count; i++)
+            _menuButtons[i].SetPressedNoSignal(i == open || (open < 0 && Menus[i].Sections.Contains(_section)));
+    }
+
+    private static int MenuOf(ShopSection section) => Array.FindIndex(Menus, menu => menu.Sections.Contains(section));
+
+    private static string SectionName(ShopSection section) => section switch
+    {
+        ShopSection.Ships => "Gemiler",
+        ShopSection.Drones => "Dronlar",
+        ShopSection.Lasers => "Lazer",
+        ShopSection.RocketLaunchers => "Roketatar",
+        ShopSection.MultiLaunchers => "Çoklu Roketatar",
+        ShopSection.Shields => "Kalkan",
+        ShopSection.SpeedGenerators => "Hız",
+        ShopSection.LaserAmmo => "Lazer",
+        ShopSection.Rockets => "Roket",
+        _ => section.ToString(),
+    };
+
+    // ---- Lists ----
+
+    private static IEnumerable<ShopEntry> Entries(ShopSection section)
+    {
+        IEnumerable<int> types = section switch
+        {
+            ShopSection.Ships => ShipCatalog.PlayerShips.Select(t => (int)t),
+            ShopSection.Drones => DroneCatalog.All.Select(t => (int)t),
+            ShopSection.Lasers => ItemCatalog.In(ItemCategory.Laser).Select(t => (int)t),
+            ShopSection.RocketLaunchers => ItemCatalog.In(ItemCategory.RocketLauncher).Select(t => (int)t),
+            ShopSection.MultiLaunchers => ItemCatalog.In(ItemCategory.MultiLauncher).Select(t => (int)t),
+            ShopSection.Shields => ItemCatalog.In(ItemCategory.Shield).Select(t => (int)t),
+            ShopSection.SpeedGenerators => ItemCatalog.In(ItemCategory.Engine).Select(t => (int)t),
+            ShopSection.LaserAmmo => AmmoCatalog.Lasers.Select(t => (int)t),
+            ShopSection.Rockets => AmmoCatalog.Rockets.Select(t => (int)t),
+            _ => [],
+        };
+        return types.Select(type => new ShopEntry(section, type));
     }
 
     private void Refresh()
     {
-        if (!Visible) return;
+        if (!Visible || _cards is null) return;
+        var menu = MenuOf(_section);
+        _place.Text = Menus[menu].Sections.Length > 1 ? $"{Menus[menu].Title}  ›  {SectionName(_section)}" : Menus[menu].Title;
         if (_hangar?.State is not { } state)
         {
             _stationNote.Text = "Mağaza bilgisi bekleniyor...";
@@ -124,142 +320,300 @@ public partial class ShopWindow : HudWindow
         }
         _credits.Text = $"Kredi: {state.Credits:N0}";
         _stationNote.Text = "Aldıkların hemen hangarına gelir; takmak için üs istasyonuna dön.";
-        _stationNote.AddThemeColorOverride("font_color", UiStyle.TextDim);
-        FillShips(state);
-        FillItems(state);
-        FillAmmo(state);
-        FillDrones(state);
+
+        var entries = Entries(_section).ToList();
+        if (_selected is not { } selected || !entries.Contains(selected)) _selected = entries.FirstOrDefault();
+        UiKit.Clear(_cards);
+        foreach (var entry in entries) _cards.AddChild(Card(state, entry));
+        FillInfo(state);
     }
 
-    private void FillShips(HangarState state)
+    private Control Card(HangarState state, ShopEntry entry)
     {
-        UiKit.Clear(_ships);
-        foreach (var type in ShipCatalog.PlayerShips)
+        var look = Look(entry);
+        var button = new Button
         {
-            var ship = ShipCatalog.Get(type);
-            var info = $"Gövde {ship.MaxHull:N0}\nHız {ship.Speed:F0} m/s\n{ship.LaserSlots} lazer, {ship.GeneratorSlots} jeneratör slotu";
-            var button = state.Owns(type)
-                ? Disabled("Hangarında")
-                : Buy($"Satın Al ({ship.Price:N0})", HangarActionType.BuyShip, (int)type, 0, state.Credits >= ship.Price);
-            _ships.AddChild(Card("Ship", UiStyle.Heading, ship.Name, info, button));
-        }
-    }
-
-    private void FillItems(HangarState state)
-    {
-        UiKit.Clear(_items);
-        var full = state.Items.Count >= HangarRules.MaxItems;
-        foreach (var type in ItemCatalog.All)
+            ToggleMode = true,
+            ButtonPressed = entry == _selected,
+            FocusMode = FocusModeEnum.None,
+            CustomMinimumSize = new Vector2(CardWidth, CardHeight),
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+            TooltipText = look.Name,
+        };
+        button.Pressed += () =>
         {
-            var item = ItemCatalog.Get(type);
-            var kind = item.Category switch
-            {
-                ItemCategory.Laser => "Lazer slotuna takılır",
-                _ => "Jeneratör slotuna takılır",
-            };
-            var icon = item.Category switch
-            {
-                ItemCategory.Laser => "Laser",
-                ItemCategory.Shield => "Shield",
-                _ => "Engine",
-            };
-            var button = Buy($"Satın Al ({item.Price:N0})", HangarActionType.BuyItem, (int)type, 0,
-                !full && state.Credits >= item.Price);
-            if (full) button.TooltipText = "Envanter dolu.";
-            _items.AddChild(Card(icon, UiStyle.TierColor(type), item.Name,
-                $"{HangarWindow.ItemEffect(item, 0)}\n{kind}", button));
-        }
-    }
-
-    private void FillAmmo(HangarState state)
-    {
-        UiKit.Clear(_ammo);
-        foreach (var type in AmmoCatalog.All)
+            _selected = entry;
+            _message.Text = "";
+            foreach (var other in _cards.GetChildren().OfType<Button>()) other.SetPressedNoSignal(other == button);
+            if (_hangar.State is { } now) FillInfo(now);
+        };
+        var column = UiKit.Column(2);
+        column.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, 6);
+        column.MouseFilter = MouseFilterEnum.Ignore;
+        column.AddChild(new TextureRect
         {
-            var ammo = AmmoCatalog.Get(type);
-            if (ammo.IsUnlimited)
-            {
-                _ammo.AddChild(Card("Ammo", UiStyle.TextDim, $"{ammo.Name} (x{ammo.DamageMultiplier:0})",
-                    "Sınırsız ve bedava.\nDiğer cephane bitince buna geçilir."));
-                continue;
-            }
-            var info = $"x{ammo.DamageMultiplier:0} hasar\nElinde: {state.AmmoCount(type):N0} mermi\n" +
-                       $"Mermisi {ammo.PricePerRound} kredi; her atışta lazer başına bir mermi";
-            _ammo.AddChild(Card("Ammo", type == AmmoType.Plasma ? UiStyle.Amber : UiStyle.Good,
-                $"{ammo.Name} (x{ammo.DamageMultiplier:0})", info,
-                Buy("+100", HangarActionType.BuyAmmo, (int)type, 100, state.Credits >= ammo.PricePerRound * 100),
-                Buy("+1000", HangarActionType.BuyAmmo, (int)type, 1000, state.Credits >= ammo.PricePerRound * 1000)));
-        }
-    }
-
-    private void FillDrones(HangarState state)
-    {
-        UiKit.Clear(_drones);
-        var full = state.Drones.Count >= HangarRules.MaxDrones;
-        foreach (var type in DroneCatalog.All)
-        {
-            var drone = DroneCatalog.Get(type);
-            var info = $"{drone.Slots} slot: lazer veya kalkan jeneratörü\nGeminin etrafında uçar, hangi gemide olursan " +
-                       $"seninle gelir.\nDronların: {state.Drones.Count} / {HangarRules.MaxDrones}";
-            var button = Buy($"Satın Al ({drone.Price:N0})", HangarActionType.BuyDrone, (int)type, 0,
-                !full && state.Credits >= drone.Price);
-            if (full) button.TooltipText = $"En fazla {HangarRules.MaxDrones} dron.";
-            _drones.AddChild(Card("Drone", type == DroneType.Sentinel ? UiStyle.Amber : UiStyle.Accent, drone.Name, info,
-                button));
-        }
-    }
-
-    private static Control Card(string icon, Color tint, string title, string info, params Button[] buttons)
-    {
-        var column = UiKit.Column(6);
-        var top = UiKit.Row(10);
-        top.AddChild(new TextureRect
-        {
-            Texture = UiStyle.Icon(icon),
+            Texture = UiStyle.Icon(look.Icon),
+            Modulate = look.Tint,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(44, 44),
-            Modulate = tint,
+            CustomMinimumSize = new Vector2(0, 52),
+            MouseFilter = MouseFilterEnum.Ignore,
         });
-        var name = UiKit.Label(title, 16, UiStyle.Heading, wrap: true);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        top.AddChild(name);
-        column.AddChild(top);
-        var text = UiKit.Label(info, 13, UiStyle.Text, wrap: true);
-        text.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(text);
-        if (buttons.Length > 0)
+        var name = UiKit.Label(look.Name, 13, UiStyle.Text, wrap: true);
+        name.HorizontalAlignment = HorizontalAlignment.Center;
+        name.SizeFlagsVertical = SizeFlags.ExpandFill;
+        name.MouseFilter = MouseFilterEnum.Ignore;
+        column.AddChild(name);
+        var price = UiKit.Label(PriceText(state, entry), 13, UiStyle.Amber);
+        price.HorizontalAlignment = HorizontalAlignment.Center;
+        price.MouseFilter = MouseFilterEnum.Ignore;
+        column.AddChild(price);
+        button.AddChild(column);
+        return button;
+    }
+
+    private static string PriceText(HangarState state, ShopEntry entry) => entry.Section switch
+    {
+        ShopSection.Ships when state.Owns((ShipType)entry.Type) => "Hangarında",
+        ShopSection.LaserAmmo or ShopSection.Rockets when AmmoCatalog.Get((AmmoType)entry.Type).IsUnlimited => "Bedava",
+        ShopSection.LaserAmmo or ShopSection.Rockets => $"{UnitPrice(entry):N0} / adet",
+        _ => $"{UnitPrice(entry):N0}",
+    };
+
+    private static long UnitPrice(ShopEntry entry) => entry.Section switch
+    {
+        ShopSection.Ships => ShipCatalog.Get((ShipType)entry.Type).Price,
+        ShopSection.Drones => DroneCatalog.Get((DroneType)entry.Type).Price,
+        ShopSection.LaserAmmo or ShopSection.Rockets => AmmoCatalog.Get((AmmoType)entry.Type).PricePerRound,
+        _ => ItemCatalog.Get((ItemType)entry.Type).Price,
+    };
+
+    private static (string Name, string Icon, Color Tint) Look(ShopEntry entry)
+    {
+        switch (entry.Section)
         {
-            var row = UiKit.Row(6);
-            foreach (var button in buttons)
-            {
-                button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-                row.AddChild(button);
-            }
-            column.AddChild(row);
+            case ShopSection.Ships:
+                return (ShipCatalog.Get((ShipType)entry.Type).Name, "Ship", UiStyle.Heading);
+            case ShopSection.Drones:
+                var drone = (DroneType)entry.Type;
+                return (DroneCatalog.Get(drone).Name, "Drone", drone == DroneType.Sentinel ? UiStyle.Amber : UiStyle.Accent);
+            case ShopSection.LaserAmmo:
+            case ShopSection.Rockets:
+                var ammo = (AmmoType)entry.Type;
+                var stats = AmmoCatalog.Get(ammo);
+                var tint = ammo switch
+                {
+                    AmmoType.Standard => UiStyle.TextDim,
+                    AmmoType.Plasma or AmmoType.Rocket3 => UiStyle.Amber,
+                    _ => UiStyle.Good,
+                };
+                return (stats.IsRocket ? stats.Name : $"{stats.Name} (x{stats.DamageMultiplier:0})",
+                    stats.IsRocket ? "Rocket" : "Ammo", tint);
+            default:
+                var item = (ItemType)entry.Type;
+                var icon = ItemCatalog.Get(item).Category switch
+                {
+                    ItemCategory.Laser => "Laser",
+                    ItemCategory.Shield => "Shield",
+                    ItemCategory.RocketLauncher => "RocketLauncher",
+                    ItemCategory.MultiLauncher => "MultiLauncher",
+                    _ => "Engine",
+                };
+                return (ItemCatalog.Get(item).Name, icon, UiStyle.TierColor(item));
         }
-        var card = UiKit.Inset(column, 10);
-        card.CustomMinimumSize = new Vector2(250, 170);
-        card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        return card;
     }
 
-    private Button Buy(string text, HangarActionType action, int arg, int count, bool affordable)
+    // ---- The chosen item ----
+
+    private void FillInfo(HangarState state)
     {
-        var button = UiKit.Button(text, () =>
+        UiKit.Clear(_infoStats);
+        if (_selected is not { } entry)
         {
-            _message.Text = "";
-            _hangar.Send(action, arg, count);
-        });
-        button.Disabled = !affordable;
-        if (!affordable) button.TooltipText = "Kredin yetmiyor.";
-        return button;
+            _infoIcon.Texture = null;
+            _infoName.Text = "Bir eşya seç";
+            _infoKind.Text = "";
+            _infoNote.Text = "Alttaki listeden bir eşyaya tıkla; değerleri burada görünür.";
+            _buyColumn.Visible = false;
+            return;
+        }
+        var look = Look(entry);
+        _infoIcon.Texture = UiStyle.Icon(look.Icon);
+        _infoIcon.Modulate = look.Tint;
+        _infoName.Text = look.Name;
+        _infoNote.Text = "";
+        var (kind, maxCount, defaultCount) = Describe(state, entry);
+        _infoKind.Text = kind;
+
+        // Quantity: how many can still be bought (ships one at a time; free ammunition not at all).
+        var unit = UnitPrice(entry);
+        _buyColumn.Visible = true;
+        var single = entry.Section == ShopSection.Ships;
+        _quantityLabel.Visible = _quantity.Visible = !single && maxCount > 0;
+        _settingQuantity = true;
+        // A new entry starts at its usual quantity; the same one keeps what was typed (within the new limit).
+        var keep = _quantityFor == entry ? _quantity.Value : defaultCount;
+        _quantityFor = entry;
+        _quantity.MaxValue = Math.Max(maxCount, 1);
+        _quantity.Value = Math.Clamp(keep, 1, Math.Max(maxCount, 1));
+        _settingQuantity = false;
+        UpdateTotal(state, unit, maxCount);
     }
 
-    private static Button Disabled(string text)
+    /// <summary>Fills the values grid; returns the kind line, how many can be bought now and the default quantity.</summary>
+    private (string Kind, int MaxCount, int DefaultCount) Describe(HangarState state, ShopEntry entry)
     {
-        var button = UiKit.Button(text);
-        button.Disabled = true;
-        return button;
+        switch (entry.Section)
+        {
+            case ShopSection.Ships:
+            {
+                var type = (ShipType)entry.Type;
+                var ship = ShipCatalog.Get(type);
+                Stat("Gövde", ship.MaxHull.ToString("N0"));
+                Stat("Hız", $"{ship.Speed:F0} m/s");
+                Stat("Lazer slotu", ship.LaserSlots.ToString());
+                Stat("Roketatar slotu", ship.RocketLauncherSlots.ToString());
+                Stat("Çoklu roketatar slotu", ship.MultiLauncherSlots.ToString());
+                Stat("Jeneratör slotu", ship.GeneratorSlots.ToString());
+                Stat("Fiyat", $"{ship.Price:N0} kredi");
+                if (state.Owns(type)) _infoNote.Text = "Bu gemi hangarında.";
+                return ("Gemi", state.Owns(type) ? 0 : 1, 1);
+            }
+            case ShopSection.Drones:
+            {
+                var drone = DroneCatalog.Get((DroneType)entry.Type);
+                Stat("Slot", $"{drone.Slots} (lazer veya kalkan jeneratörü)");
+                Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
+                Stat("Fiyat", $"{drone.Price:N0} kredi");
+                _infoNote.Text = "Geminin etrafında uçar; hangi gemide olursan seninle gelir.";
+                return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
+            }
+            case ShopSection.LaserAmmo:
+            case ShopSection.Rockets:
+            {
+                var type = (AmmoType)entry.Type;
+                var ammo = AmmoCatalog.Get(type);
+                if (ammo.IsRocket)
+                {
+                    Stat("Hasar", $"{ammo.Damage} (roketatarın seviyesiyle artar)");
+                    Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
+                }
+                else Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
+                Stat("Elinde", ammo.IsUnlimited ? "Sınırsız" : state.AmmoCount(type).ToString("N0"));
+                Stat("Fiyat", ammo.IsUnlimited ? "Bedava" : $"{ammo.PricePerRound:N0} kredi / adet");
+                _infoNote.Text = ammo.IsRocket
+                    ? "Roketatar ve çoklu roketatar bunu atar; hedefe güdümlü gider. Hızlı erişim çubuğunun Roketler bölümünden seçilir."
+                    : ammo.IsUnlimited
+                        ? "Sınırsız ve bedava. Diğer cephane bitince buna geçilir."
+                        : "Her atışta lazer başına bir mermi kullanılır.";
+                var room = HangarRules.MaxAmmo - (long)state.AmmoCount(type);
+                return (ammo.IsRocket ? "Roket" : "Lazer cephanesi",
+                    ammo.IsUnlimited ? 0 : (int)Math.Clamp(room, 0, HangarRules.MaxAmmoPerPurchase), 100);
+            }
+            default:
+            {
+                var type = (ItemType)entry.Type;
+                var item = ItemCatalog.Get(type);
+                switch (item.Category)
+                {
+                    case ItemCategory.Laser:
+                        Stat("Hasar", $"{item.DamageMin}-{item.DamageMax}");
+                        break;
+                    case ItemCategory.Shield:
+                        Stat("Kalkan", $"+{item.Shield:N0}");
+                        break;
+                    case ItemCategory.Engine:
+                        Stat("Hız", $"+{item.Speed:0.#} m/s");
+                        break;
+                    case ItemCategory.RocketLauncher:
+                        Stat("Atış", $"{item.ReloadMs / 1000f:0.#} sn'de bir roket");
+                        Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
+                        break;
+                    case ItemCategory.MultiLauncher:
+                        Stat("Salvo", $"{item.Salvo} roket");
+                        Stat("Doldurma", $"{item.ReloadMs / 1000f:0.#} sn'de bir roket ({item.Salvo * item.ReloadMs / 1000f:0.#} sn'de dolar)");
+                        Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
+                        break;
+                }
+                Stat("Elinde", state.Items.Count(i => i.Type == type).ToString());
+                Stat("Fiyat", $"{item.Price:N0} kredi");
+                _infoNote.Text = item.Category switch
+                {
+                    ItemCategory.Laser => "Lazer slotuna takılır; dronlara da takılabilir.",
+                    ItemCategory.Shield => "Jeneratör slotuna takılır; dronlara da takılabilir.",
+                    ItemCategory.Engine => "Jeneratör slotuna takılır.",
+                    ItemCategory.RocketLauncher =>
+                        "Roketatar slotuna takılır. Saldırırken durmadan tek tek güdümlü roket atar.",
+                    ItemCategory.MultiLauncher =>
+                        "Çoklu roketatar slotuna takılır. Roketleri tek tek doldurur, dolunca hepsini birden atar.",
+                    _ => "",
+                };
+                var kind = item.Category switch
+                {
+                    ItemCategory.Laser => "Silah · Lazer",
+                    ItemCategory.RocketLauncher => "Silah · Roketatar",
+                    ItemCategory.MultiLauncher => "Silah · Çoklu Roketatar",
+                    ItemCategory.Shield => "Jeneratör · Kalkan",
+                    _ => "Jeneratör · Hız",
+                };
+                return (kind, HangarRules.MaxItemsPerPurchase, 1);
+            }
+        }
+    }
+
+    private void Stat(string name, string value) => UiKit.AddStat(_infoStats, name, value);
+
+    private void OnQuantityChanged()
+    {
+        if (_settingQuantity || _hangar.State is not { } state || _selected is not { } entry) return;
+        UpdateTotal(state, UnitPrice(entry), (int)_quantity.MaxValue);
+    }
+
+    private void UpdateTotal(HangarState state, long unit, int maxCount)
+    {
+        var entry = _selected!.Value;
+        var count = Quantity();
+        var total = unit * count;
+        var free = unit == 0;
+        _total.Text = free ? "" : $"Toplam: {total:N0} kredi";
+        string? why = null;
+        if (free) why = "Satın almaya gerek yok.";
+        else if (maxCount <= 0)
+            why = entry.Section switch
+            {
+                ShopSection.Ships => "Bu gemi zaten sende.",
+                ShopSection.Drones => $"En fazla {HangarRules.MaxDrones} dron.",
+                ShopSection.LaserAmmo or ShopSection.Rockets => "Daha fazla taşıyamazsın.",
+                _ => "Envanter dolu.",
+            };
+        else if (state.Credits < total) why = "Kredin yetmiyor.";
+        _buyButton.Disabled = why is not null;
+        _buyButton.TooltipText = why ?? "";
+        _buyButton.Text = free ? "Bedava" : entry.Section == ShopSection.Ships ? "Satın Al" : $"Satın Al ({count:N0})";
+    }
+
+    private int Quantity() => _quantity.Visible ? (int)_quantity.Value : 1;
+
+    private void OnBuyPressed()
+    {
+        if (_selected is not { } entry) return;
+        _message.Text = "";
+        var count = Quantity();
+        switch (entry.Section)
+        {
+            case ShopSection.Ships:
+                _hangar.Send(HangarActionType.BuyShip, entry.Type);
+                break;
+            case ShopSection.Drones:
+                _hangar.Send(HangarActionType.BuyDrone, entry.Type, count);
+                break;
+            case ShopSection.LaserAmmo:
+            case ShopSection.Rockets:
+                _hangar.Send(HangarActionType.BuyAmmo, entry.Type, count);
+                break;
+            default:
+                _hangar.Send(HangarActionType.BuyItem, entry.Type, count);
+                break;
+        }
     }
 }

@@ -7,7 +7,7 @@ public enum HangarActionType : byte
     BuyShip = 1,
     /// <summary>Arg: ship type.</summary>
     ActivateShip = 2,
-    /// <summary>Arg: item type.</summary>
+    /// <summary>Arg: item type, Count: how many (0 means one).</summary>
     BuyItem = 3,
     /// <summary>Arg: item id, Count: configuration (1 or 2); fits it to the active ship in that configuration.</summary>
     Equip = 4,
@@ -15,15 +15,15 @@ public enum HangarActionType : byte
     Unequip = 5,
     /// <summary>Arg: item id.</summary>
     Upgrade = 6,
-    /// <summary>Arg: ammo type, Count: rounds.</summary>
+    /// <summary>Arg: ammo type (laser ammunition or rockets), Count: rounds.</summary>
     BuyAmmo = 7,
-    /// <summary>Arg: ammo type. Works anywhere, not only at the station.</summary>
+    /// <summary>Arg: ammo type: laser ammunition, or rockets for the launchers. Works anywhere, not only at the station.</summary>
     SelectAmmo = 8,
     /// <summary>Development servers only: free credits for testing.</summary>
     DevGrantCredits = 9,
     /// <summary>Arg: configuration (1 or 2) to use. Works anywhere, not only at the station.</summary>
     SwitchConfig = 10,
-    /// <summary>Arg: drone type.</summary>
+    /// <summary>Arg: drone type, Count: how many (0 means one).</summary>
     BuyDrone = 11,
     /// <summary>Arg: item id, Count: configuration (1 or 2), Target: drone id.</summary>
     EquipDrone = 12,

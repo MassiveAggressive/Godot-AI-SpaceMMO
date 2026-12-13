@@ -153,6 +153,8 @@ public class ProtocolTests
         state.Items[2].Ships1.Clear();
         state.Ammo[AmmoType.Dense] = 777;
         state.SelectedAmmo = AmmoType.Dense;
+        state.SelectedRocket = AmmoType.Rocket3;
+        state.Ammo[AmmoType.Rocket3] = 55;
         state.ActiveConfig = 2;
         state.Items[0].Ships2.Add(ShipType.Starter);
         state.Items[0].Ships2.Add(ShipType.Lancer);
@@ -163,6 +165,8 @@ public class ProtocolTests
         var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
         Assert.Equal(2, read.State.ActiveConfig);
+        Assert.Equal(AmmoType.Rocket3, read.State.SelectedRocket);
+        Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
         Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.Items[0].Ships2);
         Assert.Empty(read.State.Items[1].Ships1);
         Assert.Equal(state.Drones[0].Id, read.State.Items[1].Drone1);
@@ -175,7 +179,7 @@ public class ProtocolTests
         Assert.Equal(Bytes(sent), Bytes(read));
         Assert.Equal(state.NextItemId, read.State.NextItemId);
 
-        var ammo = new AmmoPacket(AmmoType.Standard, AmmoType.Plasma, 12);
+        var ammo = new AmmoPacket(AmmoType.Standard, AmmoType.Plasma, 12, AmmoType.Rocket3);
         Assert.Equal(ammo, AmmoPacket.Read(RoundTrip(ammo, PacketType.Ammo)));
 
         var changed = new ShipChangedPacket(9, ShipType.Bastion, 16000, 9000, 15000, 100, 0x53);
@@ -195,6 +199,12 @@ public class ProtocolTests
 
         var shot = new ShotPacket(3, 12, 117, true);
         Assert.Equal(shot, ShotPacket.Read(RoundTrip(shot, PacketType.Shot)));
+
+        var rockets = new RocketPacket(3, 12, 6);
+        Assert.Equal(rockets, RocketPacket.Read(RoundTrip(rockets, PacketType.Rocket)));
+
+        var rocketHit = new RocketHitPacket(3, 12, 474);
+        Assert.Equal(rocketHit, RocketHitPacket.Read(RoundTrip(rocketHit, PacketType.RocketHit)));
 
         var health = new HealthPacket(12, 450, 0);
         Assert.Equal(health, HealthPacket.Read(RoundTrip(health, PacketType.Health)));

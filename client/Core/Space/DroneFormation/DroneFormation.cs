@@ -9,29 +9,50 @@ namespace SpaceMMO.Client.Space;
 /// three groups: a diamond of four places behind the ship and a "&lt;" / "&gt;" of three on each side (see
 /// <see cref="Slots"/>). Each count takes the most symmetric places: behind first (1: the back one, 2: its sides,
 /// 3: both, 4: the whole diamond), then the sides in pairs (one each: the outer places, two each: the inner ones,
-/// three each: all). An odd count over 2 keeps three behind, an even one four. The formation is not fixed to the
-/// hull: when the ship turns, it swings after it at a limited angular speed (<see cref="FollowDegreesPerSecond"/>),
-/// so the drones fly towards their places. Only a look; what they carry counts on the server. Light
-/// drones are cyan, heavy ones amber and larger.
+/// three each: all). An odd count over 2 keeps three behind, an even one four. Each place is a fixed offset from
+/// the ship's centre in the ship's own frame, so the formation moves with the ship and keeps its shape. When the
+/// ship turns, the places turn about its centre by the same angle, but the drones do not jump there: the formation
+/// swings after the ship on a critically damped spring (<see cref="FollowFrequency"/>), easing in and out, all
+/// drones together so the shape holds. The further the formation is turned from its places, the closer its groups
+/// draw to the ship (<see cref="TurnedAroundPull"/> at 180°, linearly), each group keeping its own shape, so the
+/// drones swing round in a tighter circle and spread out again as they settle. Each drone turns its nose to where the ship
+/// points on a quick spring of its own (<see cref="NoseFrequency"/>), so it keeps the ship's heading closely but
+/// eases into each turn instead of snapping. Distances are in metres for a ship of
+/// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
+/// Light drones are cyan, heavy ones amber and larger.
 /// </summary>
 [GlobalClass]
 public partial class DroneFormation : Node3D
 {
     private const float Height = 1.1f;
     private const float BobHeight = 0.25f;
-    /// <summary>Fastest the formation turns after the ship; it slows down over the last <see cref="EaseDegrees"/>.</summary>
-    private const float FollowDegreesPerSecond = 300f;
-    private const float EaseDegrees = 30f;
+    /// <summary>Stiffness (rad/s) of the spring that swings the formation after the ship; it settles in about 4 / this s.</summary>
+    private const float FollowFrequency = 8f;
+    /// <summary>
+    /// Stiffness (rad/s) of the spring that turns each drone's nose to the ship's heading: well ahead of the
+    /// formation's swing, so the noses stay close to the ship's heading, but soft enough not to snap.
+    /// </summary>
+    private const float NoseFrequency = 16f;
+    /// <summary>
+    /// How far out the groups sit (share of their distance) while the formation lags the ship by 180°; at smaller
+    /// angles it scales linearly up to 1 when the formation is in place.
+    /// </summary>
+    private const float TurnedAroundPull = 0.5f;
+    /// <summary>The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for.</summary>
+    private const float ReferenceRadius = 4.5f;
 
-    // Places in grid units (x: to the right, y: forward from the ship's centre); a unit grows with the ship.
-    private static readonly Vector2 RearFront = new(0f, -3.5f);
-    private static readonly Vector2 RearLeft = new(-1f, -4.5f);
-    private static readonly Vector2 RearRight = new(1f, -4.5f);
-    private static readonly Vector2 RearBack = new(0f, -5.5f);
-    private static readonly Vector2 SideFront = new(2f, 1.5f);
-    private static readonly Vector2 SideOuter = new(3f, 0.5f);
-    private static readonly Vector2 SideBack = new(2f, -0.5f);
-    private static readonly Dictionary<int, Vector2[]> SlotCache = new();
+    // Group centres (x: to the right, y: forward from the ship's centre).
+    private static readonly Vector2 RearGroup = new(0f, -11f);
+    private static readonly Vector2 RightGroup = new(9.5f, 0f);
+    // Places within a group. The right group's "&gt;"; the left one mirrors it.
+    private static readonly Vector2 RearFront = new(0f, 1.8f);
+    private static readonly Vector2 RearLeft = new(-2.3f, 0f);
+    private static readonly Vector2 RearRight = new(2.3f, 0f);
+    private static readonly Vector2 RearBack = new(0f, -1.8f);
+    private static readonly Vector2 SideFront = new(-0.8f, 1.9f);
+    private static readonly Vector2 SideOuter = new(1.5f, 0f);
+    private static readonly Vector2 SideBack = new(-0.8f, -1.9f);
+    private static readonly Dictionary<int, (Vector2 Group, Vector2 Offset)[]> SlotCache = new();
 
     private static readonly Color SparkColor = new(0.35f, 0.9f, 1f);
     private static readonly Color SentinelColor = new(1f, 0.72f, 0.3f);
@@ -41,7 +62,10 @@ public partial class DroneFormation : Node3D
 
     private readonly List<MeshInstance3D> _drones = new();
     private float _phase;
-    private float _yaw;
+    private float _yaw;          // the formation's
+    private float _yawSpeed;     // rad/s
+    private float _noseYaw;      // where the drones point
+    private float _noseYawSpeed;
     private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
@@ -68,41 +92,63 @@ public partial class DroneFormation : Node3D
     public void Place(float yaw, float radius, double timeSeconds)
     {
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
-        if (_lastTime < 0) _yaw = yaw; // first frame: start in place
+        if (_lastTime < 0) _yaw = _noseYaw = yaw; // first frame: start in place
         _lastTime = timeSeconds;
-        var remaining = Mathf.AngleDifference(_yaw, yaw);
-        var maxRate = Mathf.DegToRad(FollowDegreesPerSecond);
-        var rate = Mathf.Min(maxRate, Mathf.Abs(remaining) / Mathf.DegToRad(EaseDegrees) * maxRate);
-        var turn = Mathf.Sign(remaining) * Mathf.Min(Mathf.Abs(remaining), rate * dt);
-        _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
+        Spring(ref _yaw, ref _yawSpeed, yaw, FollowFrequency, dt);
+        Spring(ref _noseYaw, ref _noseYawSpeed, yaw, NoseFrequency, dt);
         Rotation = new Vector3(0f, _yaw, 0f);
+
         var count = _drones.Count;
         if (count == 0) return;
-        // A unit so that the side groups clear the hull.
-        var unit = (radius + 1.5f) / 2f;
         var slots = Slots(count);
+        // The formation is turned by _yaw; this turns each drone the rest of the way to where its nose points.
+        var heading = Mathf.AngleDifference(_yaw, _noseYaw);
+        var size = radius / ReferenceRadius;
+        // The further the formation still has to turn, the closer the groups draw in.
+        var behind = Mathf.Abs(Mathf.AngleDifference(_yaw, yaw)) / Mathf.Pi;
+        var pull = Mathf.Lerp(1f, TurnedAroundPull, behind);
         for (var i = 0; i < count; i++)
         {
+            var (group, offset) = slots[i];
+            var place = (group * pull + offset) * size;
             var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
-            // The ship's nose is -Z, its right +X.
-            _drones[i].Position = new Vector3(slots[i].X * unit, Height + bob, -slots[i].Y * unit);
-            _drones[i].Rotation = new Vector3(0f, (float)timeSeconds * 1.2f + i, 0f);
+            // The ship's nose is -Z, its right +X; the drone mesh points -Z too.
+            _drones[i].Position = new Vector3(place.X, Height + bob, -place.Y);
+            _drones[i].Rotation = new Vector3(0f, heading, 0f);
         }
     }
 
-    /// <summary>The places of <paramref name="count"/> drones, behind first, then the sides left and right in turn.</summary>
-    public static Vector2[] Slots(int count)
+    /// <summary>
+    /// Moves <paramref name="angle"/> towards <paramref name="goal"/> on a critically damped spring of
+    /// <paramref name="omega"/> rad/s (no overshoot), solved exactly over <paramref name="dt"/> so any frame time is stable.
+    /// </summary>
+    private static void Spring(ref float angle, ref float speed, float goal, float omega, float dt)
+    {
+        var error = Mathf.AngleDifference(goal, angle); // shortest way round
+        var decay = Mathf.Exp(-omega * dt);
+        var push = speed + omega * error;
+        error = (error + push * dt) * decay;
+        speed = (speed - omega * push * dt) * decay;
+        angle = Mathf.Wrap(goal + error, -Mathf.Pi, Mathf.Pi);
+    }
+
+    /// <summary>
+    /// The places of <paramref name="count"/> drones, behind first, then the sides left and right in turn: each a
+    /// group centre and a place within the group, in metres for a ship of <see cref="ReferenceRadius"/>.
+    /// </summary>
+    public static (Vector2 Group, Vector2 Offset)[] Slots(int count)
     {
         if (SlotCache.TryGetValue(count, out var cached)) return cached;
         var rear = count <= 2 ? count : count % 2 == 0 ? 4 : 3;
-        var slots = new List<Vector2>(count);
-        slots.AddRange(rear switch
+        var slots = new List<(Vector2, Vector2)>(count);
+        Vector2[] rearPlaces = rear switch
         {
             1 => [RearBack],
             2 => [RearLeft, RearRight],
             3 => [RearLeft, RearRight, RearBack],
             _ => [RearFront, RearLeft, RearRight, RearBack],
-        });
+        };
+        foreach (var place in rearPlaces) slots.Add((RearGroup, place));
         var perSide = Mathf.Min((count - rear) / 2, 3);
         Vector2[] side = perSide switch
         {
@@ -111,13 +157,14 @@ public partial class DroneFormation : Node3D
             2 => [SideFront, SideBack],
             _ => [SideFront, SideOuter, SideBack],
         };
+        var leftGroup = RightGroup with { X = -RightGroup.X };
         foreach (var place in side)
         {
-            slots.Add(place with { X = -place.X });
-            slots.Add(place);
+            slots.Add((leftGroup, place with { X = -place.X }));
+            slots.Add((RightGroup, place));
         }
         // More than ten (not sold today): the rest stack further back.
-        for (var extra = 0; slots.Count < count; extra++) slots.Add(new Vector2(0f, -6.5f - extra));
+        for (var extra = 0; slots.Count < count; extra++) slots.Add((RearGroup, new Vector2(0f, -3.6f - 1.8f * extra)));
         return SlotCache[count] = slots.ToArray();
     }
 
@@ -125,15 +172,31 @@ public partial class DroneFormation : Node3D
     {
         var heavy = type == DroneType.Sentinel;
         drone.MaterialOverride = heavy ? _sentinelMaterial ??= Material(SentinelColor) : _sparkMaterial ??= Material(SparkColor);
-        drone.Scale = Vector3.One * (heavy ? 1.3f : 1f);
+        drone.Scale = Vector3.One * (heavy ? 1.9f : 1.55f); // about 2.3 m and 2.9 m long
     }
 
-    /// <summary>A small double pyramid, about 0.9 m across.</summary>
+    /// <summary>A slim flat dart with its nose to -Z and a notched tail, 1.5 m long and 0.85 m across.</summary>
     private static Mesh Mesh()
     {
         if (_mesh is not null) return _mesh;
-        var sphere = new SphereMesh { Radius = 0.45f, Height = 0.6f, RadialSegments = 4, Rings = 1 };
-        _mesh = sphere;
+        var nose = new Vector3(0f, 0f, -1f);
+        var left = new Vector3(-0.42f, 0f, 0.5f);
+        var right = new Vector3(0.42f, 0f, 0.5f);
+        var tail = new Vector3(0f, 0f, 0.1f);
+        var top = new Vector3(0f, 0.2f, -0.05f);
+        var bottom = new Vector3(0f, -0.14f, -0.05f);
+        var st = new SurfaceTool();
+        st.Begin(Godot.Mesh.PrimitiveType.Triangles);
+        st.SetSmoothGroup(uint.MaxValue); // flat faces
+        // Clockwise seen from outside (Godot's front faces).
+        Vector3[] triangles =
+        [
+            nose, top, left, nose, right, top, left, top, tail, right, tail, top,
+            nose, left, bottom, nose, bottom, right, left, tail, bottom, right, bottom, tail,
+        ];
+        foreach (var vertex in triangles) st.AddVertex(vertex);
+        st.GenerateNormals();
+        _mesh = st.Commit();
         return _mesh;
     }
 

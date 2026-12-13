@@ -54,7 +54,7 @@ public class MapEconomyTests
         Assert.All(shots.Skip(2).Where(s => s.hit), s => Assert.InRange(s.damage, 90, 130));
         Assert.Equal(AmmoType.Standard, hangar.SelectedAmmo);
         Assert.Equal(0, hangar.AmmoCount(AmmoType.Plasma));
-        Assert.Contains($"ammo {player.Id}", _events.Log);
+        Assert.Contains($"ammo {player.Id} {AmmoType.Plasma}", _events.Log);
     }
 
     [Fact]

@@ -14,6 +14,15 @@ public static class CombatMath
     public const float ShieldRegenPerSecond = 0.10f;
     public const float HullRegenPerSecond = 0.02f;
 
+    /// <summary>Rocket launchers fire at targets this close (m).</summary>
+    public const float RocketRange = 60f;
+    /// <summary>Rockets fly at this speed (m/s), always straight at the target where it is now (guided).</summary>
+    public const float RocketSpeed = 70f;
+    /// <summary>A rocket that has not reached its target by then burns out.</summary>
+    public const int RocketLifetimeMs = 5000;
+    /// <summary>A rocket this close to its target (m) hits it.</summary>
+    public const float RocketHitDistance = 2f;
+
     public static bool RollHit(Random random, float hitChance) => random.NextDouble() < hitChance;
 
     public static int RollDamage(Random random, int min, int max) => random.Next(min, max + 1);

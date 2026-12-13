@@ -24,4 +24,17 @@ public sealed record ShipStats(
     int CreditReward = 0,
     int LaserSlots = 0,
     int GeneratorSlots = 0,
-    long Price = 0);
+    long Price = 0,
+    int RocketLauncherSlots = 0,
+    int MultiLauncherSlots = 0)
+{
+    /// <summary>Slots of one kind.</summary>
+    public int SlotsOf(Economy.SlotKind kind) => kind switch
+    {
+        Economy.SlotKind.Laser => LaserSlots,
+        Economy.SlotKind.Generator => GeneratorSlots,
+        Economy.SlotKind.RocketLauncher => RocketLauncherSlots,
+        Economy.SlotKind.MultiLauncher => MultiLauncherSlots,
+        _ => 0,
+    };
+}

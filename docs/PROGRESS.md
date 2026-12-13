@@ -336,4 +336,18 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - "Kaydet" bütün eşyaların iki konfigürasyondaki yerini (bütün gemiler ve dronlar) kaydeder, "Geri Yükle" geri takar. Kayıttan sonra alınan eşyalar envantere, satılan dronların yerleri boş kalır. Geri yükleme istasyonda yapılır.
 - Dronlar gemiyi daha hızlı izler (saniyede 300°).
 - Dronların varsayılan formasyonu: arkada baklava, iki yanda üçlü gruplar; her dron sayısında en simetrik dizilim.
+- Dron dizilimi referans fotoğrafa göre yeniden ayarlandı (gemiye ve birbirlerine uzaklıklar). Dronlar ok biçiminde, burunları geminin yönüne döner; dönüşte gövdeye çekilme yok.
+- Dronlar gemiyle birlikte gider (geride kalmaz). Gemi dönünce dizilim şeklini koruyarak yay fiziğiyle yumuşakça yeni yerine döner; dronların burunları da yumuşakça geminin yönüne döner.
+- Dönüşte dronlar yerlerinden ne kadar büyük açıyla uzaktaysa gemiye o kadar yaklaşır (180°'de yarı uzaklık), yerlerine oturdukça açılır.
 - Protokol 12.
+
+### Roketatarlar ve yeni mağaza (dal `faz-roketler`, `dron-dizilim` üzerinde)
+- İki yeni silah: roketatar (RA-1, RA-2; saldırırken sürekli tek roket) ve çoklu roketatar (ÇR-1, ÇR-2; roketleri tek tek doldurup 4/6'lı salvo atar). Oyuncu gemilerinde birer yuva.
+- Roketler (R-1, R-2, R-3) cephanede; hızlı erişim çubuğunda "Roketler" kategorisinden seçilir. Roketler hedefe güdümlü uçar, sunucu isabeti ve hasarı hesaplar.
+- Hangarda Roketatar ve Çoklu Roketatar bölümleri; motorlar artık "Hız Jeneratörü".
+- Mağaza yeniden tasarlandı: Gemiler, Dronlar, Silahlar ▾, Jeneratörler ▾, Cephane ▾ menüleri; altta eşya kartları, üstte bilgi paneli, miktar kutusu ve Satın Al.
+- Protokol 13.
+- Envanterde eşya sınırı kalktı (eskiden 60); tek alışverişte en fazla 100 adet.
+- Seçili roketten hiç yoksa (ör. yalnızca R-3 alınmışken varsayılan R-1 seçili kalınca) roketatarlar elde olan rokete kendiliğinden geçer; hızlı erişim çubuğu da bunu gösterir. Protokol 14.
+- Dronların burnu artık dizilim dönerken bile her an geminin baktığı yönde (ayrı yayla gecikmeli dönmüyor).
+- Dronların kendi dönüşü yumuşatıldı: burunları geminin yönüne hızlı bir yayla döner, birden dönmez.

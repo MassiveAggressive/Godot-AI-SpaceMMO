@@ -55,6 +55,8 @@ public partial class EntityManager : Node3D
         net.EntityMoved += OnEntityMoved;
         net.EntityDespawned += OnEntityDespawned;
         net.ShotFired += OnShotFired;
+        net.RocketsFired += OnRocketsFired;
+        net.RocketHit += OnRocketHit;
         net.HealthChanged += OnHealthChanged;
         net.EntityDied += OnEntityDied;
         net.ShipChanged += OnShipChanged;
@@ -72,6 +74,8 @@ public partial class EntityManager : Node3D
         net.EntityMoved -= OnEntityMoved;
         net.EntityDespawned -= OnEntityDespawned;
         net.ShotFired -= OnShotFired;
+        net.RocketsFired -= OnRocketsFired;
+        net.RocketHit -= OnRocketHit;
         net.HealthChanged -= OnHealthChanged;
         net.EntityDied -= OnEntityDied;
         net.ShipChanged -= OnShipChanged;
@@ -208,6 +212,32 @@ public partial class EntityManager : Node3D
             AddChild(number);
             number.Pop(landed with { Y = 0f }, text, textColor); // ships fly on the Y = 0 plane
         });
+    }
+
+    /// <summary>Guided rockets leave the attacker; a salvo fans out to both sides, one after another.</summary>
+    private void OnRocketsFired(RocketPacket rockets)
+    {
+        if (!_ships.TryGetValue(rockets.AttackerId, out var attacker) || !_ships.TryGetValue(rockets.TargetId, out var target))
+            return;
+        if (!attacker.IsPlayer) attacker.FaceAfterShot(target);
+        for (var i = 0; i < rockets.Count; i++)
+        {
+            var side = rockets.Count == 1
+                ? (float)GD.RandRange(-0.5, 0.5)
+                : Mathf.Lerp(-1f, 1f, i / (float)(rockets.Count - 1));
+            var rocket = new GuidedRocket();
+            AddChild(rocket);
+            rocket.Launch(attacker.GlobalPosition, target, side, i * 0.06f);
+        }
+    }
+
+    private void OnRocketHit(RocketHitPacket hit)
+    {
+        if (!_ships.TryGetValue(hit.TargetId, out var target)) return;
+        var number = DamageNumberScene.Instantiate<DamageNumber>();
+        AddChild(number);
+        number.Pop(target.GlobalPosition with { Y = 0f }, $"-{hit.Damage}",
+            target.IsPlayer ? DamageTakenColor : DamageDealtColor);
     }
 
     private void OnShipChanged(ShipChangedPacket change)

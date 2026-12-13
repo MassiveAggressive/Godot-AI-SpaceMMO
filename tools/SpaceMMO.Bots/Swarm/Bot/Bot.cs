@@ -232,6 +232,12 @@ public sealed class Bot
             case PacketType.Shot:
                 ShotPacket.Read(reader);
                 break;
+            case PacketType.Rocket:
+                RocketPacket.Read(reader);
+                break;
+            case PacketType.RocketHit:
+                RocketHitPacket.Read(reader);
+                break;
             case PacketType.Health:
                 HealthPacket.Read(reader);
                 break;

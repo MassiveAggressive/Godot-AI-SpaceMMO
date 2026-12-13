@@ -13,7 +13,15 @@ public enum ItemType : byte
     Shield2 = 21,
     Shield3 = 22,
 
-    // Engines: 40..59
+    // Engines (speed generators): 40..59
     Engine1 = 40,
     Engine2 = 41,
+
+    // Rocket launchers: 60..79
+    RocketLauncher1 = 60,
+    RocketLauncher2 = 61,
+
+    // Multi rocket launchers: 80..99
+    MultiLauncher1 = 80,
+    MultiLauncher2 = 81,
 }
