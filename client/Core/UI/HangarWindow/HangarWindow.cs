@@ -16,8 +16,9 @@ namespace SpaceMMO.Client.UI;
 /// <item><b>Gemiler</b>: the ships the player owns as cards; the selected one's values with its own equipment, and
 /// a button to fly it.</item>
 /// <item><b>Donanım</b>: the configuration buttons (1, 2) choose which configuration of the active ship is shown and
-/// changed (C or the ship window switches the one in use). On the left one foldable section per slot kind (lasers,
-/// generators) and one for the drones (a row of slots per drone, for lasers and shield generators); on the right the
+/// changed (C or the ship window switches the one in use). On the left the equipment in two tabs: "Gemi", one
+/// foldable section per slot kind of the active ship (lasers, generators), and "Dronlar", one foldable section per
+/// drone with its slots (lasers and shield generators); on the right the
 /// inventory, a foldable section per item kind with the items not used in the shown configuration (those used in
 /// the other one marked), strongest first. Drag an item between them, double press it, or select it and use the
 /// buttons below the inventory (also its upgrade).</item>
@@ -62,6 +63,9 @@ public partial class HangarWindow : HudWindow
     private static readonly ItemCategory[] InventoryCategories = [ItemCategory.Laser, ItemCategory.Shield, ItemCategory.Engine];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
+    private readonly HashSet<int> _foldedDrones = new();
+    private TabBar _equipmentTabs = null!;
+    private const int ShipEquipmentTab = 0;
     private Label _inventoryTitle = null!;
     private int? _selectedItem;
     private Label _itemName = null!;
@@ -113,8 +117,14 @@ public partial class HangarWindow : HudWindow
         _hangar.Refused -= ShowMessage;
     }
 
+    /// <summary>Opens a tab: 0 ships, 1 equipment, 2 equipment with the drones shown.</summary>
     public void OpenTab(int tab)
     {
+        if (tab == 2)
+        {
+            _equipmentTabs.CurrentTab = 1;
+            tab = EquipmentTab;
+        }
         if (tab >= 0 && tab < _tabs.GetTabCount()) _tabs.CurrentTab = tab;
         Open();
     }
@@ -294,6 +304,11 @@ public partial class HangarWindow : HudWindow
         left.AddChild(top);
         _loadout = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
         left.AddChild(_loadout);
+        _equipmentTabs = new TabBar { FocusMode = FocusModeEnum.None, ClipTabs = false };
+        _equipmentTabs.AddTab("Gemi");
+        _equipmentTabs.AddTab("Dronlar");
+        _equipmentTabs.TabChanged += _ => Refresh();
+        left.AddChild(_equipmentTabs);
         _sections = UiKit.Column(6);
         left.AddChild(UiKit.Scroll(_sections));
         tab.AddChild(left);
@@ -342,11 +357,17 @@ public partial class HangarWindow : HudWindow
         if (_selectedItem is { } id && state.FindItem(id) is null) _selectedItem = null;
 
         UiKit.Clear(_sections);
-        AddSection("Silahlar: Lazerler", CellZone.Lasers, ship.LaserSlots,
-            onShip.Where(i => ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
-        AddSection("Jeneratörler: Kalkan ve Motor", CellZone.Generators, ship.GeneratorSlots,
-            onShip.Where(i => !ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
-        AddDroneSection(state);
+        _equipmentTabs.SetTabTitle(0, $"Gemi: {ship.Name}");
+        _equipmentTabs.SetTabTitle(1, $"Dronlar ({state.Drones.Count}/{HangarRules.MaxDrones})");
+        if (_equipmentTabs.CurrentTab == ShipEquipmentTab)
+        {
+            AddSection("Silahlar: Lazerler", CellZone.Lasers, ship.LaserSlots,
+                onShip.Where(i => ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
+            AddSection("Jeneratörler: Kalkan ve Motor", CellZone.Generators, ship.GeneratorSlots,
+                onShip.Where(i => !ItemCatalog.Get(i.Type).UsesLaserSlot).ToList());
+        }
+        else
+            AddDroneSections(state);
 
         // Items not used in this configuration, by kind, strongest first; those used in the other one are marked.
         UiKit.Clear(_inventorySections);
@@ -358,36 +379,36 @@ public partial class HangarWindow : HudWindow
         FillItemDetail(state);
     }
 
-    /// <summary>The drones, a row of slots each (lasers and shield generators), in one foldable section.</summary>
-    private void AddDroneSection(HangarState state)
+    /// <summary>A foldable section per drone with its slots (lasers and shield generators).</summary>
+    private void AddDroneSections(HangarState state)
     {
-        var section = Foldable($"Dronlar   ({state.Drones.Count}/{HangarRules.MaxDrones})", _folded.Contains(CellZone.Drone),
-            folded => Remember(_folded, CellZone.Drone, folded));
-        var rows = UiKit.Column(4);
         if (state.Drones.Count == 0)
-            rows.AddChild(UiKit.Label("Dronun yok. Mağazanın Dronlar bölümünden alabilirsin; dronlara lazer ve kalkan " +
-                                      "jeneratörü takılır.", 13, UiStyle.TextDim, wrap: true));
+        {
+            _sections.AddChild(UiKit.Label("Dronun yok. Mağazanın Dronlar sekmesinden alabilirsin; dronlara lazer ve " +
+                                           "kalkan jeneratörü takılır.", 13, UiStyle.TextDim, wrap: true));
+            return;
+        }
         for (var n = 0; n < state.Drones.Count; n++)
         {
             var drone = state.Drones[n];
             var kind = DroneCatalog.Get(drone.Type);
             var items = Strongest(state.ItemsOnDrone(drone.Id, _editConfig)).ToList();
-            var row = UiKit.Row(6);
-            var name = UiKit.Label($"{n + 1}. {kind.Name}", 13, UiStyle.Heading);
-            name.CustomMinimumSize = new Vector2(96, 0);
-            name.VerticalAlignment = VerticalAlignment.Center;
-            row.AddChild(name);
+            var id = drone.Id;
+            var section = Foldable($"{n + 1}. {kind.Name}   ({items.Count}/{kind.Slots})", _foldedDrones.Contains(id),
+                folded => Remember(_foldedDrones, id, folded));
+            var grid = new GridContainer { Columns = _slotColumns };
+            grid.AddThemeConstantOverride("h_separation", 4);
+            grid.AddThemeConstantOverride("v_separation", 4);
             for (var i = 0; i < Math.Max(kind.Slots, items.Count); i++)
             {
                 var cell = MakeCell(CellZone.Drone, i < items.Count ? items[i] : null);
                 cell.DroneId = drone.Id;
-                cell.TooltipText = cell.Item is null ? $"{kind.Name}: boş slot (lazer veya kalkan jeneratörü)" : cell.TooltipText;
-                row.AddChild(cell);
+                if (cell.Item is null) cell.TooltipText = $"{kind.Name}: boş slot (lazer veya kalkan jeneratörü)";
+                grid.AddChild(cell);
             }
-            rows.AddChild(row);
+            section.AddChild(grid);
+            _sections.AddChild(section);
         }
-        section.AddChild(rows);
-        _sections.AddChild(section);
     }
 
     private void AddInventorySection(ItemCategory category, List<OwnedItem> items)

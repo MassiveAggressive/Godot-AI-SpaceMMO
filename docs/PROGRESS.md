@@ -317,3 +317,5 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Hangar kaydına yanlışlıkla yazılan hesaplanmış alanlar (`ActiveItems`, `IsStored`) çıkarıldı.
 - Protokol 10.
 - Dronlar hasar almaz ve yok edilmez; şimdilik yalnızca taşıdıkları eşyalar etkili.
+
+- Donanım sekmesinde ekipman "Gemi" ve "Dronlar" sekmelerine ayrıldı; her dron kendi katlanır panelinde. Envanter sağda kaldı.
