@@ -355,4 +355,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 ### Faz 8: Genişleme (dal `faz-8-genisleme`)
 - 25 harita: her fraksiyona 8 (kodlar 1-1 .. 3-8), ortada 4-1. Üsler f-1 ve f-8'de. f-4'ten f-5'e 4-1 üzerinden geçilir. Her yerde fraksiyonlar arası savaş (güvenli bölgeler hariç). Ölen oyuncu yakın üssünde doğar.
 - Altı yeni yaratık (Skitter, Hornet, Brute, Warden, Ravager, Colossus); güç f-1'den f-7'ye artar, f-8 daha hafif.
+- İkinci para birimi Eter: 4-1 ve f-5..f-8'deki (kademe 5+) yaratıklardan düşer; Eter ekipmanları (EL-1, ER-1, EÇ-1, EK-1, EH-1) yalnızca Eter'le alınır ve yükseltilir.
+- Hammaddeler (Lümen, Piroks, Egit, Veloks): ölen yaratık, öldürene görünen bir kutu bırakır (60 sn); üstünden geçince toplanır. Hammadde penceresinde (K) "Kullan" açılırsa Lümen 10 lazer mermisini, Piroks bir roketi %10 güçlendirir; Egit kalkanı, Veloks hızı 10 dakika %10 artırır. İstasyonda hepsi tek düğmeyle satılır.
+- Yükseltme penceresi (U): eşyalar ve dronlar (dron seviyesi taşıdığı eşyaları güçlendirir) her yerde yükseltilir; hangarda yükseltme yok.
+- Hangarda çoklu seçim (Ctrl tek tek, Shift aralık), seçilenleri birlikte sürükleyip takma/çıkarma, Tak/Çıkar/Sat düğmeleri. Eşya ve dron satışı oturum başına bir kez şifreyle açılır ve her satışta onay sorulur; gemiler satılmaz. Hangar ve mağazadaki açıklama yazıları kaldırıldı.
+- Protokol 15 (hangar sayıları artık bayt sınırında değil).
 

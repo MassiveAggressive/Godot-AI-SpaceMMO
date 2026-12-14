@@ -47,7 +47,9 @@ public partial class UpgradeWindow : HudWindow
         _grid = new GridContainer { Columns = 6 };
         _grid.AddThemeConstantOverride("h_separation", 4);
         _grid.AddThemeConstantOverride("v_separation", 4);
-        left.AddChild(UiKit.Inset(UiKit.Scroll(_grid)));
+        var list = UiKit.Inset(UiKit.Scroll(_grid));
+        list.SizeFlagsVertical = SizeFlags.ExpandFill;
+        left.AddChild(list);
         main.AddChild(left);
 
         var detail = UiKit.Column(6);
@@ -120,11 +122,7 @@ public partial class UpgradeWindow : HudWindow
 
     private void FillItems(HangarState state)
     {
-        var items = state.Items
-            .OrderBy(i => ItemCatalog.Get(i.Type).Category)
-            .ThenByDescending(i => ItemCatalog.Get(i.Type).Price)
-            .ThenByDescending(i => i.Level)
-            .ToList();
+        var items = HangarWindow.Strongest(state.Items).ToList();
         if (_selectedItem is not { } id || state.FindItem(id) is null) _selectedItem = items.FirstOrDefault()?.Id;
         foreach (var item in items)
         {

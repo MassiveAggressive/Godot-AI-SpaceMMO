@@ -22,8 +22,10 @@ namespace SpaceMMO.Client.UI;
 /// shown configuration (ship and drones), "Kaydet" keeps where every item is and "Geri Yükle" puts them back. On the right
 /// the inventory, a foldable section per item kind with the items the active ship does not use in the shown
 /// configuration (those used in the other one marked), strongest first. Items are a shared pool: an item fitted to
-/// another ship can be fitted to this one too. Drag an item between them, double press it, or select it and use the
-/// buttons below the inventory (also its upgrade).</item>
+/// another ship can be fitted to this one too. Drag an item between them, double press it, or pick it and use the
+/// buttons below the inventory. Several items are picked with Ctrl (one more) and Shift (a range) and move together;
+/// picked items can be sold too, once the password has unlocked selling for the session (ships are never sold).
+/// Upgrades are in their own window.</item>
 /// </list>
 /// </summary>
 [GlobalClass]
@@ -38,7 +40,6 @@ public partial class HangarWindow : HudWindow
     private Func<bool> _isDocked = () => false;
     private bool _shownDocked;
 
-    private Label _stationNote = null!;
     private Label _credits = null!;
     private Label _message = null!;
     private TabContainer _tabs = null!;
@@ -55,7 +56,6 @@ public partial class HangarWindow : HudWindow
     private int _inventoryColumns = 5;
     private Control _inventoryColumn = null!;
 
-    private Label _loadout = null!;
     /// <summary>The configuration shown and changed in the equipment tab (not necessarily the one in use).</summary>
     private int _editConfig;
     private readonly Button[] _configButtons = new Button[HangarState.ConfigCount];
@@ -70,11 +70,20 @@ public partial class HangarWindow : HudWindow
     private TabBar _equipmentTabs = null!;
     private const int ShipEquipmentTab = 0;
     private Label _inventoryTitle = null!;
-    private int? _selectedItem;
+    /// <summary>The items picked in the grids, in the order they were picked.</summary>
+    private readonly List<int> _picked = new();
+    /// <summary>Where a Shift range starts: the item picked last on its own or with Ctrl.</summary>
+    private int? _anchor;
+    /// <summary>A plain press on one of several picked items: picks it alone when released without a drag.</summary>
+    private int? _collapseTo;
     private Label _itemName = null!;
     private Label _itemInfo = null!;
     private Button _fitButton = null!;
-    private Button _upgradeButton = null!;
+    private Button _removeButton = null!;
+    private Button _sellButton = null!;
+    private ConfirmationDialog? _unlockDialog;
+    private LineEdit _password = null!;
+    private Action? _afterUnlock;
     private Button _clearButton = null!;
     private Button _saveButton = null!;
     private Button _restoreButton = null!;
@@ -89,10 +98,9 @@ public partial class HangarWindow : HudWindow
         body.AddChild(main);
 
         var header = UiKit.Row();
-        _stationNote = UiKit.Label("", 14);
-        _stationNote.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _credits = UiKit.Label("", 17, UiStyle.Amber);
-        header.AddChild(_stationNote);
+        _credits.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _credits.HorizontalAlignment = HorizontalAlignment.Right;
         header.AddChild(_credits);
         main.AddChild(header);
 
@@ -312,8 +320,6 @@ public partial class HangarWindow : HudWindow
             _configButtons[i] = button;
         }
         left.AddChild(top);
-        _loadout = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
-        left.AddChild(_loadout);
         var actions = UiKit.Row(6);
         _clearButton = UiKit.Button("Tümünü Çıkar", OnUnequipAllPressed);
         _saveButton = UiKit.Button("Kaydet", OnSaveLayoutPressed);
@@ -348,10 +354,13 @@ public partial class HangarWindow : HudWindow
         var buttons = UiKit.Row(6);
         _fitButton = UiKit.Button("Tak", OnFitPressed);
         _fitButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _upgradeButton = UiKit.Button("Yükselt", OnUpgradePressed);
-        _upgradeButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _removeButton = UiKit.Button("Çıkar", OnRemovePressed);
+        _removeButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _sellButton = UiKit.Button("Sat", OnSellPressed);
+        _sellButton.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         buttons.AddChild(_fitButton);
-        buttons.AddChild(_upgradeButton);
+        buttons.AddChild(_removeButton);
+        buttons.AddChild(_sellButton);
         detail.AddChild(_itemName);
         detail.AddChild(_itemInfo);
         detail.AddChild(buttons);
@@ -369,11 +378,7 @@ public partial class HangarWindow : HudWindow
 
         var ship = ShipCatalog.Get(state.ActiveShip);
         var onShip = Strongest(state.ItemsIn(state.ActiveShip, _editConfig)).ToList();
-        var stats = LoadoutMath.Compute(state.ActiveShip, state.ItemsInUse(_editConfig));
-        _loadout.Text = $"{ship.Name}, konfigürasyon {_editConfig} (dronlarla): hasar {stats.LaserDamageMin}-{stats.LaserDamageMax}, " +
-                        $"kalkan {stats.MaxShield:N0}, hız {stats.Speed:F1} m/s. Eşyayı sürükleyip bırak, çift tıkla ya da " +
-                        "seçip alttaki düğmeleri kullan.";
-        if (_selectedItem is { } id && state.FindItem(id) is null) _selectedItem = null;
+        _picked.RemoveAll(id => state.FindItem(id) is null);
 
         var anyFitted = state.Items.Any(i => i.IsUsedBy(state.ActiveShip, _editConfig));
         _clearButton.Disabled = !_shownDocked || !anyFitted;
@@ -402,7 +407,7 @@ public partial class HangarWindow : HudWindow
         // those used in the other configuration are marked. Items on other ships are here too: the pool is shared.
         UiKit.Clear(_inventorySections);
         var free = state.Items.Where(i => !i.IsUsedBy(state.ActiveShip, _editConfig)).ToList();
-        _inventoryTitle.Text = $"Envanter ({free.Count})   ·   toplam eşya {state.Items.Count}";
+        _inventoryTitle.Text = $"Envanter ({free.Count})";
         foreach (var category in InventoryCategories)
             AddInventorySection(category, Strongest(free.Where(i => ItemCatalog.Get(i.Type).Category == category)).ToList());
 
@@ -414,8 +419,7 @@ public partial class HangarWindow : HudWindow
     {
         if (state.Drones.Count == 0)
         {
-            _sections.AddChild(UiKit.Label("Dronun yok. Mağazanın Dronlar sekmesinden alabilirsin; dronlara lazer ve " +
-                                           "kalkan jeneratörü takılır.", 13, UiStyle.TextDim, wrap: true));
+            _sections.AddChild(UiKit.Label("Dronun yok.", 13, UiStyle.TextDim));
             return;
         }
         for (var n = 0; n < state.Drones.Count; n++)
@@ -442,7 +446,6 @@ public partial class HangarWindow : HudWindow
             var price = HangarRules.SellPrice(drone.Type);
             var sell = UiKit.Button($"Sat ({price:N0} kredi)", () => AskToSell(drone, index, price));
             sell.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-            sell.TooltipText = "Fiyatının yarısına satar; taktığın eşyalar envantere döner.";
             content.AddChild(sell);
             section.AddChild(content);
             _sections.AddChild(section);
@@ -452,12 +455,60 @@ public partial class HangarWindow : HudWindow
     private void AskToSell(OwnedDrone drone, int index, long price)
     {
         var id = drone.Id;
-        Confirm($"{index + 1}. {DroneCatalog.Get(drone.Type).Name} dronunu {price:N0} krediye satmak istiyor musun?\n" +
-                "Üstündeki eşyalar envantere döner.", () =>
+        WithSellingUnlocked(() => Confirm(
+            $"{index + 1}. {DroneCatalog.Get(drone.Type).Name} dronunu {price:N0} krediye satmak istiyor musun?\n" +
+            "Üstündeki eşyalar envantere döner.", () =>
+            {
+                _message.Text = "";
+                _hangar.Send(HangarActionType.SellDrone, id);
+            }));
+    }
+
+    /// <summary>
+    /// Runs <paramref name="then"/> once selling is unlocked: the first time in a session the password is asked
+    /// (the account API checks it and the zone server unlocks selling until the player logs out).
+    /// </summary>
+    private void WithSellingUnlocked(Action then)
+    {
+        if (_hangar.SellUnlocked)
         {
-            _message.Text = "";
-            _hangar.Send(HangarActionType.SellDrone, id);
-        });
+            then();
+            return;
+        }
+        if (_unlockDialog is null)
+        {
+            _unlockDialog = new ConfirmationDialog { Title = "Satış kilidi", OkButtonText = "Kilidi Aç", CancelButtonText = "Vazgeç" };
+            var column = UiKit.Column(6);
+            column.AddChild(UiKit.Label("Satış için şifreni gir. Oturum boyunca bir kez sorulur."));
+            _password = new LineEdit { Secret = true, PlaceholderText = "Şifre", CustomMinimumSize = new Vector2(280, 0) };
+            _password.TextSubmitted += OnPasswordSubmitted;
+            column.AddChild(_password);
+            _unlockDialog.AddChild(column);
+            _unlockDialog.Confirmed += SubmitPassword;
+            AddChild(_unlockDialog);
+        }
+        _afterUnlock = then;
+        _password.Text = "";
+        _unlockDialog.PopupCentered();
+        _password.GrabFocus();
+    }
+
+    private void OnPasswordSubmitted(string text)
+    {
+        _unlockDialog?.Hide();
+        SubmitPassword();
+    }
+
+    private async void SubmitPassword()
+    {
+        var then = _afterUnlock;
+        _afterUnlock = null;
+        var password = _password.Text;
+        _password.Text = "";
+        if (password.Length == 0 || then is null) return;
+        var error = await _hangar.UnlockSelling(password);
+        if (error is not null) _message.Text = error;
+        else then(); // the unlock reaches the server before the sale: they go in order
     }
 
     private void Confirm(string text, Action confirmed)
@@ -517,7 +568,7 @@ public partial class HangarWindow : HudWindow
     }
 
     /// <summary>Strongest first: by what the item adds at its level (damage, shield, speed), then by level.</summary>
-    private static IEnumerable<OwnedItem> Strongest(IEnumerable<OwnedItem> items) =>
+    public static IEnumerable<OwnedItem> Strongest(IEnumerable<OwnedItem> items) =>
         items.OrderBy(i => ItemCatalog.Get(i.Type).Category).ThenByDescending(Power).ThenByDescending(i => i.Level);
 
     private static float Power(OwnedItem item)
@@ -563,99 +614,227 @@ public partial class HangarWindow : HudWindow
     {
         var cell = ItemCell.Create(zone, item);
         cell.DragEnabled = _shownDocked;
-        cell.Selected = item is not null && item.Id == _selectedItem;
+        cell.Selected = item is not null && _picked.Contains(item.Id);
         cell.Pressed += OnCellPressed;
+        cell.Released += OnCellReleased;
         cell.DoublePressed += OnCellDoublePressed;
+        cell.DragItems = DraggedWith;
         cell.CanAccept = CanDrop;
         cell.Accepted = OnDropped;
         return cell;
     }
 
+    /// <summary>
+    /// Picks items like a file list: a plain press picks one, Ctrl adds or drops one, Shift picks the range from the
+    /// last one picked (within the same side: inventory or equipment).
+    /// </summary>
     private void OnCellPressed(ItemCell cell)
     {
-        _selectedItem = cell.Item?.Id;
-        foreach (var other in AllCells()) other.Selected = other.Item is not null && other.Item.Id == _selectedItem;
+        _collapseTo = null;
+        if (cell.Item is not { } item)
+        {
+            _picked.Clear();
+            _anchor = null;
+        }
+        else if (cell.ShiftHeld && _anchor is { } anchor && SideCells(cell) is var side
+                 && side.FindIndex(c => c.Item!.Id == anchor) is var from and >= 0)
+        {
+            var to = side.IndexOf(cell);
+            if (!cell.CtrlHeld) _picked.Clear();
+            foreach (var picked in side.GetRange(Math.Min(from, to), Math.Abs(to - from) + 1))
+                if (!_picked.Contains(picked.Item!.Id)) _picked.Add(picked.Item.Id);
+        }
+        else if (cell.CtrlHeld)
+        {
+            if (!_picked.Remove(item.Id)) _picked.Add(item.Id);
+            _anchor = item.Id;
+        }
+        else if (_picked.Count > 1 && _picked.Contains(item.Id))
+            _collapseTo = item.Id; // perhaps the start of dragging them all
+        else
+            PickOnly(item.Id);
+        ShowPicked();
+    }
+
+    private void OnCellReleased(ItemCell cell)
+    {
+        if (_collapseTo is not { } id || cell.Item?.Id != id) return;
+        PickOnly(id);
+        ShowPicked();
+    }
+
+    private void PickOnly(int id)
+    {
+        _collapseTo = null;
+        _picked.Clear();
+        _picked.Add(id);
+        _anchor = id;
+    }
+
+    private void ShowPicked()
+    {
+        foreach (var other in AllCells()) other.Selected = other.Item is not null && _picked.Contains(other.Item.Id);
         if (_hangar.State is { } state) FillItemDetail(state);
+    }
+
+    /// <summary>The cells with items on the same side as <paramref name="cell"/>, in the order shown.</summary>
+    private List<ItemCell> SideCells(ItemCell cell) =>
+        Cells(cell.Zone == CellZone.Inventory ? _inventorySections : _sections).Where(c => c.Item is not null).ToList();
+
+    /// <summary>A drag carries the picked items of its side if it starts on one of them, else just its own.</summary>
+    private IReadOnlyList<int> DraggedWith(ItemCell cell)
+    {
+        if (cell.Item is not { } item) return [];
+        if (!_picked.Contains(item.Id)) return [item.Id];
+        return SideCells(cell).Select(c => c.Item!.Id).Where(_picked.Contains).ToList();
     }
 
     private void OnCellDoublePressed(ItemCell cell)
     {
         if (cell.Item is not { } item) return;
-        _selectedItem = item.Id;
+        PickOnly(item.Id);
+        ShowPicked();
         FitOrRemove(item);
     }
 
-    private bool CanDrop(ItemCell target, int itemId)
+    private bool CanDrop(ItemCell target, IReadOnlyList<int> ids) =>
+        _shownDocked && _hangar.State is { } state && Takes(state, target, ids).Count > 0;
+
+    private void OnDropped(ItemCell target, IReadOnlyList<int> ids)
     {
-        if (!_shownDocked || _hangar.State is not { } state || state.FindItem(itemId) is not { } item) return false;
-        var stats = ItemCatalog.Get(item.Type);
-        return target.Zone switch
+        if (_hangar.State is not { } state) return;
+        _collapseTo = null;
+        _message.Text = "";
+        var taken = Takes(state, target, ids);
+        var action = target.Zone switch
         {
-            CellZone.Inventory => item.IsUsedBy(state.ActiveShip, _editConfig),
-            CellZone.Drone => !item.IsOnDrone(target.DroneId, _editConfig) && DroneCatalog.Carries(stats.Category)
-                              && DroneHasFreeSlot(state, target.DroneId),
-            _ => !item.IsIn(state.ActiveShip, _editConfig) && ZoneOf(stats) == target.Zone && HasFreeSlot(state, stats),
+            CellZone.Inventory => HangarActionType.Unequip,
+            CellZone.Drone => HangarActionType.EquipDrone,
+            _ => HangarActionType.Equip,
         };
+        _hangar.SendBulk(action, taken, _editConfig, target.DroneId);
+        if (taken.Count < ids.Count && target.Zone != CellZone.Inventory) _message.Text = "Bazı eşyalar için boş slot yok.";
     }
 
-    private void OnDropped(ItemCell target, int itemId)
+    /// <summary>
+    /// Which of the dragged items a cell takes: the inventory those in use, a drone what it carries while it has room,
+    /// the ship each item while its kind of slot has room.
+    /// </summary>
+    private List<int> Takes(HangarState state, ItemCell target, IReadOnlyList<int> ids)
     {
-        _selectedItem = itemId;
-        _message.Text = "";
+        var items = ids.Select(state.FindItem).OfType<OwnedItem>().ToList();
         switch (target.Zone)
         {
             case CellZone.Inventory:
-                _hangar.Send(HangarActionType.Unequip, itemId, _editConfig);
-                break;
+                return items.Where(i => i.IsUsedBy(state.ActiveShip, _editConfig)).Select(i => i.Id).ToList();
             case CellZone.Drone:
-                _hangar.Send(HangarActionType.EquipDrone, itemId, _editConfig, target.DroneId);
-                break;
+                if (state.FindDrone(target.DroneId) is not { } drone) return [];
+                var room = DroneCatalog.Get(drone.Type).Slots - state.ItemsOnDrone(drone.Id, _editConfig).Count();
+                return items.Where(i => !i.IsOnDrone(drone.Id, _editConfig) && DroneCatalog.Carries(ItemCatalog.Get(i.Type).Category))
+                    .Take(Math.Max(room, 0)).Select(i => i.Id).ToList();
             default:
-                _hangar.Send(HangarActionType.Equip, itemId, _editConfig);
-                break;
+                return FitsOnShip(state, items.Where(i => !i.IsIn(state.ActiveShip, _editConfig)));
         }
+    }
+
+    /// <summary>The items that fit into the active ship's free slots, each kind of slot filled in turn.</summary>
+    private List<int> FitsOnShip(HangarState state, IEnumerable<OwnedItem> items)
+    {
+        var room = new Dictionary<SlotKind, int>();
+        var fits = new List<int>();
+        foreach (var item in items)
+        {
+            var stats = ItemCatalog.Get(item.Type);
+            if (!room.TryGetValue(stats.Slot, out var free))
+                free = HangarRules.SlotsFor(state.ActiveShip, stats) - HangarRules.UsedSlots(state, state.ActiveShip, _editConfig, stats);
+            if (free <= 0) continue;
+            room[stats.Slot] = free - 1;
+            fits.Add(item.Id);
+        }
+        return fits;
     }
 
     private void FillItemDetail(HangarState state)
     {
-        if (_selectedItem is not { } id || state.FindItem(id) is not { } item)
+        var picked = _picked.Select(state.FindItem).OfType<OwnedItem>().ToList();
+        if (picked.Count == 0)
         {
-            _itemName.Text = "Bir eşya seç";
-            _itemInfo.Text = "Eşyanın değerleri ve yükseltme bedeli burada görünür.";
-            _fitButton.Visible = false;
-            _upgradeButton.Visible = false;
+            _itemName.Text = "";
+            _itemInfo.Text = "";
+            _fitButton.Visible = _removeButton.Visible = _sellButton.Visible = false;
             return;
         }
 
-        var stats = ItemCatalog.Get(item.Type);
-        var onActive = item.IsUsedBy(state.ActiveShip, _editConfig);
-        _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
-        var where = item.IsStored ? "Envanterde" : $"K1: {PlaceName(state, item, 1)} · K2: {PlaceName(state, item, 2)}";
-        _itemInfo.Text = $"{ItemEffect(stats, item.Level)}\n{where} · seviye {item.Level}/{HangarRules.MaxLevel}";
-
-        _fitButton.Visible = true;
-        _fitButton.Text = onActive ? "Çıkar" : "Tak";
-        var canFit = onActive || HasFreeSlot(state, stats) || FreeDroneFor(state, stats) is not null;
-        _fitButton.Disabled = !_shownDocked || !canFit;
-        _fitButton.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda." : !canFit ? "Boş slot yok." : "";
-
-        _upgradeButton.Visible = true;
-        if (item.Level >= HangarRules.MaxLevel)
+        if (picked.Count == 1)
         {
-            _upgradeButton.Text = "En yüksek seviye";
-            _upgradeButton.Disabled = true;
+            var item = picked[0];
+            var stats = ItemCatalog.Get(item.Type);
+            _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
+            var where = item.IsStored ? "" : $"\nK1: {PlaceName(state, item, 1)} · K2: {PlaceName(state, item, 2)}";
+            _itemInfo.Text = ItemEffect(stats, item.Level) + where;
         }
         else
         {
-            var cost = HangarRules.UpgradeCost(item);
-            _upgradeButton.Text = $"Yükselt ({cost:N0})";
-            _upgradeButton.Disabled = !_shownDocked || state.Credits < cost;
+            _itemName.Text = $"{picked.Count} eşya seçili";
+            _itemInfo.Text = "";
         }
+
+        var used = picked.Count(i => i.IsUsedBy(state.ActiveShip, _editConfig));
+        var free = picked.Count - used;
+        var why = _shownDocked ? "" : "Yalnızca üs istasyonunda.";
+        _fitButton.Visible = free > 0;
+        _fitButton.Text = picked.Count > 1 ? $"Tak ({free})" : "Tak";
+        _fitButton.Disabled = !_shownDocked;
+        _fitButton.TooltipText = why;
+        _removeButton.Visible = used > 0;
+        _removeButton.Text = picked.Count > 1 ? $"Çıkar ({used})" : "Çıkar";
+        _removeButton.Disabled = !_shownDocked;
+        _removeButton.TooltipText = why;
+        _sellButton.Visible = true;
+        _sellButton.Text = picked.Count > 1 ? $"Sat ({picked.Count})" : "Sat";
     }
 
     private void OnFitPressed()
     {
-        if (_hangar.State?.FindItem(_selectedItem ?? -1) is { } item) FitOrRemove(item);
+        if (_hangar.State is not { } state) return;
+        var free = _picked.Select(state.FindItem).OfType<OwnedItem>()
+            .Where(i => !i.IsUsedBy(state.ActiveShip, _editConfig)).ToList();
+        if (free.Count == 1)
+        {
+            FitOrRemove(free[0]);
+            return;
+        }
+        _message.Text = "";
+        var fits = FitsOnShip(state, free);
+        _hangar.SendBulk(HangarActionType.Equip, fits, _editConfig);
+        if (fits.Count < free.Count) _message.Text = "Bazı eşyalar için boş slot yok.";
+    }
+
+    private void OnRemovePressed()
+    {
+        if (_hangar.State is not { } state) return;
+        _message.Text = "";
+        var used = _picked.Select(state.FindItem).OfType<OwnedItem>()
+            .Where(i => i.IsUsedBy(state.ActiveShip, _editConfig)).Select(i => i.Id).ToList();
+        _hangar.SendBulk(HangarActionType.Unequip, used, _editConfig);
+    }
+
+    /// <summary>Sells the picked items for half their price (Eter items in Eter), after the password and a question.</summary>
+    private void OnSellPressed()
+    {
+        if (_hangar.State is not { } state) return;
+        var items = _picked.Select(state.FindItem).OfType<OwnedItem>().ToList();
+        if (items.Count == 0) return;
+        var ids = items.Select(i => i.Id).ToList();
+        var worth = items.GroupBy(i => ItemCatalog.Get(i.Type).Currency)
+            .Select(group => UiKit.Money(group.Sum(HangarRules.SellPrice), group.Key));
+        var what = items.Count == 1 ? ItemCatalog.Get(items[0].Type).Name : $"{items.Count} eşyayı";
+        WithSellingUnlocked(() => Confirm($"{what} {string.Join(" + ", worth)} karşılığında satmak istiyor musun?\n" +
+                                          "Satılan eşya geri alınamaz.", () =>
+        {
+            _message.Text = "";
+            _hangar.SendBulk(HangarActionType.SellItem, ids);
+        }));
     }
 
     private void OnUnequipAllPressed()
@@ -674,13 +853,6 @@ public partial class HangarWindow : HudWindow
     {
         _message.Text = "";
         _hangar.Send(HangarActionType.RestoreLayout, 0);
-    }
-
-    private void OnUpgradePressed()
-    {
-        if (_selectedItem is not { } id) return;
-        _message.Text = "";
-        _hangar.Send(HangarActionType.Upgrade, id);
     }
 
     private void FitOrRemove(OwnedItem item)
@@ -762,16 +934,8 @@ public partial class HangarWindow : HudWindow
     {
         if (!Visible) return;
         _shownDocked = _isDocked();
-        if (_hangar?.State is not { } state)
-        {
-            _stationNote.Text = "Hangar bilgisi bekleniyor...";
-            return;
-        }
-        _credits.Text = $"Kredi: {state.Credits:N0}";
-        _stationNote.Text = _shownDocked
-            ? "Üs istasyonundasın: gemi ve donanım değiştirilebilir."
-            : "Yalnızca bakabilirsin: değişiklik için üs istasyonuna dön.";
-        _stationNote.AddThemeColorOverride("font_color", _shownDocked ? UiStyle.Good : UiStyle.Amber);
+        if (_hangar?.State is not { } state) return;
+        _credits.Text = $"{UiKit.Money(state.Credits, Currency.Credits)}   ·   {UiKit.Money(state.Eter, Currency.Eter)}";
         if (_tabs.CurrentTab == ShipsTab) FillShips(state);
         else FillEquipment(state);
     }

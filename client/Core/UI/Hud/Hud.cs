@@ -77,6 +77,9 @@ public partial class Hud : Control
     private bool _openSettings;
     /// <summary>Debug builds with <c>--open-quickbar</c> open the quick bar's palette once in game (screenshot tests).</summary>
     private bool _openQuickBar;
+    /// <summary>Debug builds with <c>--open-materials</c> / <c>--open-upgrade</c> open those windows once in game.</summary>
+    private bool _openMaterials;
+    private bool _openUpgrade;
 
     public override void _Ready()
     {
@@ -113,6 +116,8 @@ public partial class Hud : Control
             _openSocialTab = int.TryParse(CommandLine.Value("open-social"), out var socialTab) ? socialTab : 0;
         _openSettings = OS.IsDebugBuild() && CommandLine.Has("open-settings");
         _openQuickBar = OS.IsDebugBuild() && CommandLine.Has("open-quickbar");
+        _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
+        _openUpgrade = OS.IsDebugBuild() && CommandLine.Has("open-upgrade");
     }
 
     public override void _ExitTree()
@@ -246,6 +251,16 @@ public partial class Hud : Control
         {
             SettingsWindow.Open();
             _openSettings = false;
+        }
+        if (_openMaterials)
+        {
+            MaterialsWindow.Open();
+            _openMaterials = false;
+        }
+        if (_openUpgrade)
+        {
+            UpgradeWindow.Open();
+            _openUpgrade = false;
         }
     }
 
