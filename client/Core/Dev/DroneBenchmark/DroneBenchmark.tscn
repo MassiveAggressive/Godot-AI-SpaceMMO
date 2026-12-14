@@ -2,6 +2,9 @@
 
 [ext_resource type="Script" uid="uid://bjlwop760abqn" path="res://Core/Dev/DroneBenchmark/DroneBenchmark.cs" id="1_bench"]
 [ext_resource type="PackedScene" path="res://Core/Space/ShipView/ShipView.tscn" id="2_ship"]
+[ext_resource type="PackedScene" path="res://Core/Combat/LaserBolt/LaserBolt.tscn" id="3_laser"]
+[ext_resource type="PackedScene" path="res://Core/Combat/DamageNumber/DamageNumber.tscn" id="4_number"]
+[ext_resource type="PackedScene" path="res://Core/Combat/Explosion/Explosion.tscn" id="5_explosion"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -19,6 +22,9 @@ glow_hdr_threshold = 1.0
 [node name="DroneBenchmark" type="Node3D" node_paths=PackedStringArray("Camera", "Status")]
 script = ExtResource("1_bench")
 ShipScene = ExtResource("2_ship")
+LaserScene = ExtResource("3_laser")
+DamageNumberScene = ExtResource("4_number")
+ExplosionScene = ExtResource("5_explosion")
 Camera = NodePath("Camera")
 Status = NodePath("Overlay/Status")
 metadata/_custom_type_script = "uid://bjlwop760abqn"
