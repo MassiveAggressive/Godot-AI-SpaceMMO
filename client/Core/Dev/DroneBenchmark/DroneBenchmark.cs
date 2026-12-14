@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Godot;
+using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Gameplay;
@@ -15,10 +16,12 @@ namespace SpaceMMO.Client.Dev;
 /// <summary>
 /// Offline FPS benchmark for drones (no server): fills the screen with flying ships of the real ship scene
 /// (<see cref="ShipView"/>), each with ten drones, in growing stages (<see cref="Stages"/>), and measures each stage
-/// with V-Sync off: average FPS, 1% low, frame time and draw calls. All ships are kept in view so every drone is
-/// drawn. Results go on screen and to <c>.dev/benchmark.log</c>, which the editor's "Sunucu" panel shows.
+/// with V-Sync off: average FPS, 1% low, frame time, the time spent in game code (process), the renderer's CPU and
+/// GPU time and draw calls. The battle stages also fire lasers and rockets between the ships (with damage numbers),
+/// set off explosions and lay out loot boxes. All ships are kept in view so every drone is drawn. Results go on screen and to <c>.dev/benchmark.log</c>, which the editor's "Sunucu" panel shows.
 /// Started from that panel (or <c>--path client res://Core/Dev/DroneBenchmark/DroneBenchmark.tscn</c>);
-/// <c>--quit-when-done</c> closes the window at the end.
+/// <c>--quit-when-done</c> closes the window at the end, <c>--stage=N</c> starts at stage N (from 1) and
+/// <c>--stages=2,5</c> runs only those.
 /// </summary>
 [GlobalClass]
 public partial class DroneBenchmark : Node3D
@@ -46,17 +49,40 @@ public partial class DroneBenchmark : Node3D
         new(150, TenSentinels, "10 Nöbetçi"),
         new(250, TenSentinels, "10 Nöbetçi"),
         new(400, TenSentinels, "10 Nöbetçi"),
+        new(150, TenSentinels, "10 Nöbetçi, savaş", Battle: true),
+        new(250, TenSentinels, "10 Nöbetçi, savaş", Battle: true),
     ];
+
+    /// <summary>In battle stages each ship fires a laser about this often, and a three-rocket salvo every fourth time.</summary>
+    private const double ShotIntervalSeconds = 1;
+    private const double ExplosionsPerSecond = 5;
+    private const int LootBoxes = 40;
+    private static readonly Color LaserColor = new(0.5f, 1f, 0.5f);
+    private static readonly Color DamageColor = new(1f, 0.95f, 0.6f);
 
     [Export] public PackedScene ShipScene { get; set; } = null!;
     [Export] public Camera3D Camera { get; set; } = null!;
     [Export] public Label Status { get; set; } = null!;
+    [Export] public PackedScene LaserScene { get; set; } = null!;
+    [Export] public PackedScene DamageNumberScene { get; set; } = null!;
+    [Export] public PackedScene ExplosionScene { get; set; } = null!;
 
     private readonly List<ShipView> _ships = [];
     private readonly List<string> _results = [];
     private readonly List<double> _frameMs = [];
+    private readonly List<double> _shotTimers = [];
+    private readonly List<Node> _effects = [];
+    private double _processMs;
+    private double _renderCpuMs;
+    private double _renderGpuMs;
+    private double _untilExplosion;
+    private ulong _processStartUsec;
+    private double _lastProcessMs;
     private readonly RandomNumberGenerator _random = new();
     private int _stage = -1;
+    /// <summary>The stages to run (indexes into <see cref="Stages"/>), in order.</summary>
+    private List<int> _plan = [];
+    private int _planStep = -1;
     private double _stageTime;
     private double _lastUsec;
     private float _area;
@@ -64,7 +90,7 @@ public partial class DroneBenchmark : Node3D
     private string _logPath = "";
     private bool _done;
 
-    private readonly record struct Stage(int Ships, int Drones, string Label);
+    private readonly record struct Stage(int Ships, int Drones, string Label, bool Battle = false);
 
     private static double ServerNow => NetworkClient.Instance.FrameServerMs;
 
@@ -73,6 +99,10 @@ public partial class DroneBenchmark : Node3D
         _random.Seed = 12345; // the same courses every run
         DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled);
         Engine.MaxFps = 0;
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        // Game code: from the start of the frame's processing (before any node) until the renderer starts drawing.
+        GetTree().ProcessFrame += OnProcessFrame;
+        RenderingServer.FramePreDraw += OnFramePreDraw;
         var devDir = Path.Combine(Path.GetDirectoryName(ProjectSettings.GlobalizePath("res://").TrimEnd('/', '\\'))!, ".dev");
         Directory.CreateDirectory(devDir);
         _logPath = Path.Combine(devDir, "benchmark.log");
@@ -80,8 +110,29 @@ public partial class DroneBenchmark : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         Log($"[FPS testi] Başladı: {RenderingServer.GetVideoAdapterName()}, {size.X}x{size.Y}, V-Sync kapalı. " +
             $"Her aşama {WarmupSeconds} sn ısınma + {MeasureSeconds} sn ölçüm; bütün gemiler ekranda.");
+        _plan = Enumerable.Range(0, Stages.Length).ToList();
+        foreach (var arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg.StartsWith("--stage=") && int.TryParse(arg["--stage=".Length..], out var first))
+                _plan = Enumerable.Range(Math.Clamp(first, 1, Stages.Length) - 1, Stages.Length - Math.Clamp(first, 1, Stages.Length) + 1).ToList();
+            if (arg.StartsWith("--stages="))
+                _plan = arg["--stages=".Length..].Split(',')
+                    .Select(part => int.TryParse(part, out var n) ? n - 1 : -1)
+                    .Where(n => n >= 0 && n < Stages.Length).ToList();
+        }
+        if (_plan.Count == 0) _plan = Enumerable.Range(0, Stages.Length).ToList();
         NextStage();
     }
+
+    public override void _ExitTree()
+    {
+        GetTree().ProcessFrame -= OnProcessFrame;
+        RenderingServer.FramePreDraw -= OnFramePreDraw;
+    }
+
+    private void OnProcessFrame() => _processStartUsec = Time.GetTicksUsec();
+
+    private void OnFramePreDraw() => _lastProcessMs = (Time.GetTicksUsec() - _processStartUsec) / 1000.0;
 
     public override void _Process(double delta)
     {
@@ -89,13 +140,22 @@ public partial class DroneBenchmark : Node3D
         if (_done) return;
 
         Wander();
+        if (Stages[_stage].Battle) Fight(delta);
         var now = Time.GetTicksUsec();
-        if (_lastUsec > 0 && _stageTime >= WarmupSeconds) _frameMs.Add((now - _lastUsec) / 1000.0);
+        if (_lastUsec > 0 && _stageTime >= WarmupSeconds)
+        {
+            _frameMs.Add((now - _lastUsec) / 1000.0);
+            // Last frame's: the process time of this frame is not known yet.
+            _processMs += _lastProcessMs;
+            var viewport = GetViewport().GetViewportRid();
+            _renderCpuMs += RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport);
+            _renderGpuMs += RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport);
+        }
         _lastUsec = now;
         _stageTime += delta;
 
         var stage = Stages[_stage];
-        Status.Text = $"FPS testi  {_stage + 1}/{Stages.Length}: {stage.Ships} gemi, {stage.Label}  " +
+        Status.Text = $"FPS testi  {_planStep + 1}/{_plan.Count}: {stage.Ships} gemi, {stage.Label}  " +
                       $"({(_stageTime < WarmupSeconds ? "ısınma" : "ölçülüyor")})   FPS {Engine.GetFramesPerSecond():0}\n" +
                       string.Join("\n", _results);
         if (_stageTime >= WarmupSeconds + MeasureSeconds) FinishStage();
@@ -103,14 +163,26 @@ public partial class DroneBenchmark : Node3D
 
     private void NextStage()
     {
-        _stage++;
-        foreach (var ship in _ships) ship.QueueFree();
-        _ships.Clear();
+        _stage = _plan[++_planStep];
+        ClearStage();
         var stage = Stages[_stage];
         _area = Mathf.Sqrt(stage.Ships) * SpacingPerShip / 2f;
         for (var i = 0; i < stage.Ships; i++) Spawn(stage.Drones);
+        if (stage.Battle)
+        {
+            foreach (var _ in _ships) _shotTimers.Add(_random.RandfRange(0f, (float)ShotIntervalSeconds));
+            for (var i = 0; i < LootBoxes; i++)
+            {
+                var at = RandomPoint();
+                var box = new LootBox { LootId = i, GamePosition = at };
+                AddChild(box);
+                box.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
+                _effects.Add(box);
+            }
+        }
         FitCamera();
         _frameMs.Clear();
+        _processMs = _renderCpuMs = _renderGpuMs = 0;
         _stageTime = 0;
         _lastUsec = 0;
     }
@@ -125,22 +197,72 @@ public partial class DroneBenchmark : Node3D
         var objects = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalObjectsInFrame);
         var triangles = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalPrimitivesInFrame);
         var drones = stage.Ships * (stage.Drones & 0xF);
+        var frames = _frameMs.Count;
         var line = $"{stage.Ships,4} gemi, {drones,5} dron ({stage.Label}): ort. {1000 / average,6:0} FPS ({average:0.00} ms), " +
                    $"%1 en kötü {1000 / worstPercent,6:0} FPS, en uzun kare {sorted[^1]:0.0} ms, " +
+                   $"oyun kodu {_processMs / frames:0.00} ms, çizim CPU {_renderCpuMs / frames:0.00} ms, GPU {_renderGpuMs / frames:0.00} ms, " +
                    $"{drawCalls} çizim çağrısı, {objects} nesne, {triangles / 1000} bin üçgen";
         _results.Add(line);
         Log($"[FPS testi] {line}");
-        if (_stage + 1 < Stages.Length)
+        if (_planStep + 1 < _plan.Count)
         {
             NextStage();
             return;
         }
         _done = true;
-        foreach (var ship in _ships) ship.QueueFree();
-        _ships.Clear();
+        ClearStage();
         Status.Text = "FPS testi bitti (Esc kapatır).\n" + string.Join("\n", _results);
         Log("[FPS testi] Bitti.");
         if (OS.GetCmdlineUserArgs().Contains("--quit-when-done")) GetTree().Quit();
+    }
+
+    private void ClearStage()
+    {
+        foreach (var ship in _ships) ship.QueueFree();
+        _ships.Clear();
+        _shotTimers.Clear();
+        foreach (var node in _effects)
+            if (IsInstanceValid(node)) node.QueueFree();
+        _effects.Clear();
+    }
+
+    /// <summary>
+    /// Battle: every ship fires a laser at another ship about once a second (a damage number where it lands) and a
+    /// three-rocket salvo every fourth shot; explosions go off among the ships. The same calls the game makes.
+    /// </summary>
+    private void Fight(double delta)
+    {
+        for (var i = 0; i < _ships.Count; i++)
+        {
+            _shotTimers[i] -= delta;
+            if (_shotTimers[i] > 0) continue;
+            _shotTimers[i] += ShotIntervalSeconds;
+            var attacker = _ships[i];
+            var target = _ships[(i + 1 + _random.RandiRange(0, _ships.Count - 2)) % _ships.Count];
+            var bolt = LaserScene.Instantiate<LaserBolt>();
+            AddChild(bolt);
+            bolt.Launch(attacker.GlobalPosition, target, LaserColor, landed =>
+            {
+                var number = DamageNumberScene.Instantiate<DamageNumber>();
+                AddChild(number);
+                number.Pop(landed with { Y = 0f }, "-1250", DamageColor);
+            });
+            if (_random.Randf() < 0.25f)
+                for (var r = 0; r < 3; r++)
+                {
+                    var rocket = new GuidedRocket();
+                    AddChild(rocket);
+                    rocket.Launch(attacker.GlobalPosition, target, r - 1f, r * 0.06f);
+                }
+        }
+        _untilExplosion -= delta;
+        while (_untilExplosion <= 0)
+        {
+            _untilExplosion += 1 / ExplosionsPerSecond;
+            var explosion = ExplosionScene.Instantiate<Explosion>();
+            AddChild(explosion);
+            explosion.Play(WorldCoords.ToGodot(RandomPoint()), 8f);
+        }
     }
 
     private void Spawn(int drones)

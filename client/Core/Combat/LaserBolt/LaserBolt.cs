@@ -1,15 +1,25 @@
 using System;
 using Godot;
+using SpaceMMO.Client.Space;
 
 namespace SpaceMMO.Client.Combat;
 
 /// <summary>
 /// A laser bolt flying from the attacker to the target. It homes on the target node, so it always lands on the
-/// ship even if it moves; the hit itself was already decided by the server. Purely visual.
+/// ship even if it moves; the hit itself was already decided by the server. Purely visual. Drawn in one batch with
+/// all other bolts (<see cref="SpaceRenderer"/>), colored per bolt.
 /// </summary>
 [GlobalClass]
-public partial class LaserBolt : MeshInstance3D
+public partial class LaserBolt : Node3D
 {
+    private static readonly BoxMesh BoltMesh = new() { Size = new Vector3(0.35f, 0.35f, 4f) };
+    private static readonly StandardMaterial3D BoltMaterial = new()
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        VertexColorUseAsAlbedo = true, // the bolt's color, per instance
+        VertexColorIsSrgb = true,
+    };
+
     private const float Speed = 260f;
     private const float MinFlightSeconds = 0.1f; // visible for a few frames even point-blank
     private const float MaxFlightSeconds = 0.25f;
@@ -21,6 +31,8 @@ public partial class LaserBolt : MeshInstance3D
     private float _duration;
     private float _elapsed;
     private Action<Vector3>? _onArrive;
+    private Color _color = Colors.White;
+    private InstanceBatch? _batch;
 
     /// <summary>
     /// Starts the bolt. <paramref name="onArrive"/> runs where it lands (e.g. damage text), also when the target was
@@ -33,11 +45,8 @@ public partial class LaserBolt : MeshInstance3D
         _lastTargetPosition = target.GlobalPosition with { Y = Height };
         _duration = Mathf.Clamp(_from.DistanceTo(_lastTargetPosition) / Speed, MinFlightSeconds, MaxFlightSeconds);
         _onArrive = onArrive;
-        MaterialOverride = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-            AlbedoColor = color,
-        };
+        _color = color;
+        _batch = SpaceRenderer.Current?.Batch(BoltMesh, BoltMaterial);
         UpdatePose(0f);
     }
 
@@ -54,6 +63,7 @@ public partial class LaserBolt : MeshInstance3D
             return;
         }
         UpdatePose(_elapsed / _duration);
+        _batch?.Add(GlobalTransform, _color);
     }
 
     private void UpdatePose(float t)

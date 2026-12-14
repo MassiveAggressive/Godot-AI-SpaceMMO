@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Economy;
@@ -10,7 +11,9 @@ using GameVector = System.Numerics.Vector2;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// Shows one ship: model, name, hull and shield bars, selection ring. Its position comes from a
+/// Shows one ship: model, drones and selection ring in 3D, while <see cref="SpaceOverlay"/> draws its name and its
+/// hull and shield bars on screen. The model and the drones are not nodes: every frame they go to the
+/// <see cref="SpaceRenderer"/>'s batches, so all ships of a type are one draw call. Its position comes from a
 /// <see cref="MoveState"/> evaluated at the estimated server time. When the course changes, the jump between the
 /// old and the new position is spread over a few frames (<see cref="_errorOffset"/>) instead of snapping.
 /// <para>
@@ -50,17 +53,6 @@ public partial class ShipView : Node3D
     private const float IdleRollAmplitude = 0.045f;  // rad, ~2.5°
     private const float IdlePitchAmplitude = 0.03f;  // rad, ~1.7°
     private const float IdleBlendSharpness = 2.5f;   // how fast the sway comes and goes
-    /// <summary>
-    /// Bars and name have their designed size seen from this far; closer they shrink so they keep their size on
-    /// screen (otherwise zooming in made the name huge and pushed the bars off the screen).
-    /// </summary>
-    private const float LabelReferenceDistance = 69f;
-    /// <summary>Gap between the hull's edge and the bars above it / the name below it, at the reference distance.</summary>
-    private const float BarsGap = 1.2f;
-    private const float NameGap = 0.5f;
-    private const float HullHalfHeight = 1f;
-    /// <summary>Full width of a bar fill, in meters (matches the fill quads in the scene).</summary>
-    private const float BarWidth = 6f;
 
     private static readonly Color PlayerColor = new(0.35f, 0.8f, 1f);
     private static readonly Color OtherPlayerColor = new(0.55f, 1f, 0.55f);
@@ -73,15 +65,14 @@ public partial class ShipView : Node3D
     public static readonly Color GroupColor = new(1f, 0.5f, 0.9f);
     private static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
 
-    /// <summary>Turns toward the direction of travel (or the ship it fires on); the ship's 3D model goes under it.</summary>
+    /// <summary>
+    /// Turns toward the direction of travel (or the ship it fires on) and sways; the model is drawn where it is.
+    /// It has no meshes of its own.
+    /// </summary>
     [Export] public Node3D Model { get; set; } = null!;
+    /// <summary>The placeholder hull of ship types without a model: never shown itself, its mesh and place are drawn in a batch.</summary>
     [Export] public MeshInstance3D Hull { get; set; } = null!;
-    [Export] public Label3D NameLabel { get; set; } = null!;
-    /// <summary>The hull and shield bars: kept facing the camera, above the ship on screen.</summary>
-    [Export] public Node3D Bars { get; set; } = null!;
     [Export] public MeshInstance3D SelectionRing { get; set; } = null!;
-    [Export] public Node3D HullBarFill { get; set; } = null!;
-    [Export] public Node3D ShieldBarFill { get; set; } = null!;
 
     /// <summary>
     /// 3D model of the starter ship (imported .glb: nose toward -Z, origin at its center, real size in metres).
@@ -114,6 +105,19 @@ public partial class ShipView : Node3D
     /// <summary>Rough radius of the ship's body in metres, for picking it with the pointer.</summary>
     public float Radius => 4.5f * ScaleFor(Type);
     public int ShieldPoints { get; private set; }
+    /// <summary>Name as shown (with the clan tag) and its color; drawn by <see cref="SpaceOverlay"/>.</summary>
+    public string DisplayName { get; private set; } = "";
+    public Color DisplayColor { get; private set; } = Colors.White;
+    /// <summary>How full the bars are, 0..1.</summary>
+    public float HullFraction { get; private set; }
+    public float ShieldFraction { get; private set; }
+    /// <summary>Where the ship was drawn this frame, in world space (read without asking the engine).</summary>
+    public Vector3 WorldPosition { get; private set; }
+
+    /// <summary>The ships in the scene tree, for <see cref="SpaceOverlay"/>.</summary>
+    public static IReadOnlyList<ShipView> Live => LiveShips;
+    private static readonly List<ShipView> LiveShips = [];
+    private static readonly Dictionary<Color, StandardMaterial3D> HullMaterials = new();
 
     private MoveState _move;          // course being shown
     private MoveState _serverMove;    // latest course from the server
@@ -127,7 +131,8 @@ public partial class ShipView : Node3D
     private GameVector? _predictedTarget;
     private double _predictionExpiresLocalMs;
     private StandardMaterial3D? _ringMaterial;
-    private Node3D? _model;
+    /// <summary>Batches the ship's model is drawn with, and where each part sits in the model.</summary>
+    private (InstanceBatch Batch, Transform3D Local)[] _parts = [];
     private PackedScene? _modelOverride;
     private DroneFormation? _drones;
     private ShipView? _shotTarget;            // the ship this one last fired on...
@@ -142,6 +147,10 @@ public partial class ShipView : Node3D
 
     /// <summary>Where the ship is heading (its own position when it stands still).</summary>
     public GameVector Destination => _move.To;
+
+    public override void _EnterTree() => LiveShips.Add(this);
+
+    public override void _ExitTree() => LiveShips.Remove(this);
 
     public void Setup(EntitySpawnPacket spawn, bool isPlayer)
     {
@@ -215,29 +224,35 @@ public partial class ShipView : Node3D
     private void ApplyModel()
     {
         var type = Type;
-        _model?.QueueFree();
-        _model = null;
+        Hull.Visible = false; // drawn in a batch below
+        if (SpaceRenderer.Current is not { } renderer)
+        {
+            _parts = [];
+            return;
+        }
         if (ModelFor(type) is { } scene)
         {
-            _model = scene.Instantiate<Node3D>();
-            Model.AddChild(_model);
-            Hull.Visible = false;
+            var parts = ModelParts.Of(scene);
+            _parts = new (InstanceBatch, Transform3D)[parts.Length];
+            for (var i = 0; i < parts.Length; i++)
+                _parts[i] = (renderer.Batch(parts[i].Mesh, parts[i].Material), parts[i].Local);
             Model.Scale = Vector3.One; // modeled at its real size
             SelectionRing.Scale = Vector3.One * ScaleFor(type);
             return;
         }
 
-        Hull.Visible = true;
         var color = ColorFor(type, IsPlayer);
-        Hull.MaterialOverride = new StandardMaterial3D
-        {
-            AlbedoColor = color,
-            Metallic = 0.4f,
-            Roughness = 0.5f,
-            EmissionEnabled = true, // placeholder hull: keep it readable from any angle
-            Emission = color,
-            EmissionEnergyMultiplier = 0.35f,
-        };
+        if (!HullMaterials.TryGetValue(color, out var material))
+            HullMaterials[color] = material = new StandardMaterial3D
+            {
+                AlbedoColor = color,
+                Metallic = 0.4f,
+                Roughness = 0.5f,
+                EmissionEnabled = true, // placeholder hull: keep it readable from any angle
+                Emission = color,
+                EmissionEnergyMultiplier = 0.35f,
+            };
+        _parts = [(renderer.Batch(Hull.Mesh, material), Hull.Transform)];
         var scale = ScaleFor(type);
         Model.Scale = Vector3.One * scale;
         SelectionRing.Scale = Vector3.One * scale;
@@ -247,8 +262,8 @@ public partial class ShipView : Node3D
     {
         HullPoints = hull;
         ShieldPoints = shield;
-        SetBar(HullBarFill, Stats.MaxHull > 0 ? (float)hull / Stats.MaxHull : 0f);
-        SetBar(ShieldBarFill, Stats.MaxShield > 0 ? (float)shield / Stats.MaxShield : 0f);
+        HullFraction = Stats.MaxHull > 0 ? Mathf.Clamp((float)hull / Stats.MaxHull, 0f, 1f) : 0f;
+        ShieldFraction = Stats.MaxShield > 0 ? Mathf.Clamp((float)shield / Stats.MaxShield, 0f, 1f) : 0f;
     }
 
     public void SetSelected(bool selected, bool attacking)
@@ -299,6 +314,17 @@ public partial class ShipView : Node3D
 
         _errorOffset *= Mathf.Exp(-ErrorDecayPerSecond * (float)delta);
         UpdateTransform(delta);
+        Draw();
+    }
+
+    /// <summary>Puts this frame's model and drones in their batches.</summary>
+    private void Draw()
+    {
+        var ship = GlobalTransform;
+        WorldPosition = ship.Origin;
+        var model = ship * Model.Transform;
+        foreach (var (batch, local) in _parts) batch.Add(model * local);
+        _drones?.Draw();
     }
 
     private void Adopt(MoveState move)
@@ -343,25 +369,6 @@ public partial class ShipView : Node3D
         // Euler order YXZ: yaw first, then pitch and roll about the ship's own axes.
         Model.Rotation = new Vector3(nod, _yaw, _bank + rock);
         _drones?.Place(_yaw, Radius, t);
-        FaceCamera();
-    }
-
-    /// <summary>
-    /// The camera's angle and distance change with the zoom: turn the bars to it, keep bars and name the same size on
-    /// screen, and keep them just off the hull (above and below it on screen).
-    /// </summary>
-    private void FaceCamera()
-    {
-        if (GetViewport().GetCamera3D() is not { } camera) return;
-        var view = camera.GlobalBasis;
-        var size = Mathf.Min(1f, camera.GlobalPosition.DistanceTo(GlobalPosition) / LabelReferenceDistance);
-        // How far the hull reaches up the screen: its length is foreshortened by the tilt, its height is not.
-        var up = view.Y;
-        var hullReach = Radius * Mathf.Abs(up.Z) + HullHalfHeight * Mathf.Abs(up.Y);
-        Bars.Basis = view.Scaled(Vector3.One * size);
-        Bars.Position = up * (hullReach + BarsGap * size);
-        NameLabel.Scale = Vector3.One * size;
-        NameLabel.Position = -up * (hullReach + NameGap * size);
     }
 
     /// <summary>This ship fired on <paramref name="target"/>: it turns to face it for a while.</summary>
@@ -410,15 +417,6 @@ public partial class ShipView : Node3D
         _bank += _bankVelocity * dt;
     }
 
-    /// <summary>Shrinks a bar toward its left end. The camera never turns sideways, so local X is screen X.</summary>
-    private static void SetBar(Node3D fill, float fraction)
-    {
-        fraction = Mathf.Clamp(fraction, 0f, 1f);
-        fill.Visible = fraction > 0f;
-        fill.Scale = new Vector3(Mathf.Max(fraction, 0.001f), 1f, 1f);
-        fill.Position = fill.Position with { X = -(1f - fraction) * BarWidth / 2f };
-    }
-
     public void SetClanTag(string tag)
     {
         ClanTag = tag;
@@ -434,8 +432,8 @@ public partial class ShipView : Node3D
 
     private void UpdateNameLabel()
     {
-        NameLabel.Text = ClanTag.Length > 0 ? $"[{ClanTag}] {ShipName}" : ShipName;
-        NameLabel.Modulate = NameColor();
+        DisplayName = ClanTag.Length > 0 ? $"[{ClanTag}] {ShipName}" : ShipName;
+        DisplayColor = NameColor();
     }
 
     /// <summary>
