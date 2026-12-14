@@ -12,7 +12,8 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The whole current map in a corner of the HUD:
 /// <list type="bullet">
-/// <item>the player's ship, its course and the area it can see;</item>
+/// <item>the player's ship, its course and a rectangle of the part of the map on screen (it grows and shrinks with
+/// the camera's zoom);</item>
 /// <item>the station and the jump gates (with the map they lead to);</item>
 /// <item>the ships in view: NPCs, pilots of other factions and of one's own;</item>
 /// <item>the locked target with a ring, wherever it is. The server keeps the locked target in view at any
@@ -27,14 +28,12 @@ public partial class Minimap : Control
     private const float Padding = 0f;
     private const double RedrawIntervalMs = 100;
     private const double DragResendIntervalMs = 100;
-    /// <summary>The server's view radius (<c>InterestSettings.ViewRadius</c>), drawn around the player.</summary>
-    private const float ViewRadius = 260f;
     private const float GridStep = 200f;
 
     private static readonly Color BackgroundColor = new(0.03f, 0.05f, 0.1f, 0.82f);
     private static readonly Color BorderColor = new(0.3f, 0.5f, 0.75f, 0.7f);
     private static readonly Color GridColor = new(0.3f, 0.45f, 0.7f, 0.12f);
-    private static readonly Color ViewColor = new(0.4f, 0.8f, 1f, 0.18f);
+    private static readonly Color ViewColor = new(0.4f, 0.8f, 1f, 0.55f);
     private static readonly Color StationColor = new(0.4f, 0.85f, 1f, 0.9f);
     private static readonly Color GateColor = new(0.75f, 0.55f, 1f);
     private static readonly Color PlayerColor = new(0.35f, 0.9f, 1f);
@@ -51,6 +50,34 @@ public partial class Minimap : Control
     private double _nextRedrawMs;
     private bool _dragging;
     private double _lastSendMs;
+
+    /// <summary>
+    /// The part of the map on screen, in game metres: as wide as the screen's middle row reaches on the ships' plane,
+    /// as deep as its middle column (the far edge reaches farther than the near one, the camera looks at a slant).
+    /// </summary>
+    private Rect2? OnScreen()
+    {
+        if (GetViewport().GetCamera3D() is not { } camera) return null;
+        var size = GetViewport().GetVisibleRect().Size;
+        if (Ground(camera, new Vector2(0f, size.Y / 2f)) is not { } left
+            || Ground(camera, new Vector2(size.X, size.Y / 2f)) is not { } right
+            || Ground(camera, new Vector2(size.X / 2f, 0f)) is not { } far
+            || Ground(camera, new Vector2(size.X / 2f, size.Y)) is not { } near)
+            return null;
+        var from = new Vector2(Mathf.Min(left.X, right.X), Mathf.Min(far.Y, near.Y));
+        var to = new Vector2(Mathf.Max(left.X, right.X), Mathf.Max(far.Y, near.Y));
+        return new Rect2(from, to - from);
+    }
+
+    /// <summary>Where the screen point's ray meets the ships' plane (Y = 0), in game coordinates.</summary>
+    private static Vector2? Ground(Camera3D camera, Vector2 screen)
+    {
+        var origin = camera.ProjectRayOrigin(screen);
+        var direction = camera.ProjectRayNormal(screen);
+        if (direction.Y > -0.01f) return null; // at or above the horizon
+        var hit = origin + direction * (-origin.Y / direction.Y);
+        return new Vector2(hit.X, hit.Z);
+    }
 
     public void Setup(EntityManager entities, PlayerCombat combat)
     {
@@ -152,7 +179,13 @@ public partial class Minimap : Control
 
         if (me is not null)
         {
-            DrawArc(ToMinimap(me.GamePosition), ViewRadius * scale, 0, Mathf.Tau, 48, ViewColor);
+            if (OnScreen() is { } seen)
+            {
+                var corner = ToMinimap(new GameVector(seen.Position.X, seen.Position.Y));
+                var view = new Rect2(corner, seen.Size * scale);
+                DrawRect(view, ViewColor with { A = 0.06f });
+                DrawRect(view, ViewColor, false, 1f);
+            }
             if (GameVector.Distance(me.GamePosition, me.Destination) > 1f)
                 DrawLine(ToMinimap(me.GamePosition), ToMinimap(me.Destination), CourseColor);
         }
