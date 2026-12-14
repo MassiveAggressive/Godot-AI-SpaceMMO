@@ -24,7 +24,7 @@ public partial class LootBox : Node3D
     /// How far below the ships' plane collectables are shown: the ship goes to the exact point and seems to take the
     /// box from below it.
     /// </summary>
-    public const float Depth = 4f;
+    public const float Depth = 9f;
 
     public int LootId { get; set; }
     /// <summary>Where it lies, in game coordinates.</summary>
