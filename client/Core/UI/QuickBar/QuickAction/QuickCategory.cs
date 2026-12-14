@@ -9,6 +9,8 @@ public enum QuickCategory
     Automation,
     /// <summary>Ammunition purchases the player added from the shop.</summary>
     QuickBuy,
+    /// <summary>The pet: launch or call back, and its modules (shown once the pilot has a pet).</summary>
+    Pet,
     /// <summary>Drone formations: shown once the pilot has bought one (then with the default one too).</summary>
     Formations,
 }

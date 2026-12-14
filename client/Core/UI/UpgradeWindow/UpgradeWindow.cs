@@ -13,6 +13,7 @@ namespace SpaceMMO.Client.UI;
 /// Upgrades (U), anywhere: on the left the items in foldable sections by kind (lasers, rocket launchers, shields...;
 /// strongest first, like the hangar's inventory) or the drones by kind, on the right the chosen one's level, what the
 /// next level gives and what it costs (Eter items in Eter, everything else in credits). Folded sections stay folded.
+/// The Pet tab raises the pet's level (<see cref="PetCatalog"/>): more hull, and slots open now and then.
 /// </summary>
 [GlobalClass]
 public partial class UpgradeWindow : HudWindow
@@ -46,6 +47,7 @@ public partial class UpgradeWindow : HudWindow
         _tabs = new TabBar { FocusMode = FocusModeEnum.None, ClipTabs = false };
         _tabs.AddTab("Eşyalar");
         _tabs.AddTab("Dronlar");
+        _tabs.AddTab("Pet");
         _tabs.TabChanged += _ => Refresh();
         left.AddChild(_tabs);
         _sections = UiKit.Column(6);
@@ -89,7 +91,7 @@ public partial class UpgradeWindow : HudWindow
         _hangar.Refused -= ShowMessage;
     }
 
-    /// <summary>Opens a tab: 0 items, 1 drones.</summary>
+    /// <summary>Opens a tab: 0 items, 1 drones, 2 the pet.</summary>
     public void OpenTab(int tab)
     {
         if (tab >= 0 && tab < _tabs.TabCount) _tabs.CurrentTab = tab;
@@ -120,12 +122,14 @@ public partial class UpgradeWindow : HudWindow
     }
 
     private bool ShowsDrones => _tabs.CurrentTab == 1;
+    private bool ShowsPet => _tabs.CurrentTab == 2;
 
     private void Refresh()
     {
         if (!Visible || _hangar?.State is not { } state) return;
         UiKit.Clear(_sections);
-        if (ShowsDrones) FillDrones(state);
+        if (ShowsPet) FillPet(state);
+        else if (ShowsDrones) FillDrones(state);
         else FillItems(state);
         FillDetail(state);
     }
@@ -185,6 +189,27 @@ public partial class UpgradeWindow : HudWindow
         if (_hangar.State is { } state) FillDetail(state);
     }
 
+    private void FillPet(HangarState state)
+    {
+        if (state.Pet is not { } pet)
+        {
+            _sections.AddChild(UiKit.Label("Petin yok. Mağazanın Pet bölümünden alabilirsin.", 13, UiStyle.TextDim, wrap: true));
+            return;
+        }
+        var grid = UiKit.StatGrid();
+        for (var level = 0; level <= PetCatalog.MaxLevel; level++)
+        {
+            var mark = level == pet.Level ? "  ◀" : "";
+            UiKit.AddStat(grid, $"Seviye {level}{mark}",
+                $"{PetCatalog.MaxHull(level):N0} gövde · {PetCatalog.LaserSlots(level)} lazer · {PetCatalog.ShieldSlots(level)} kalkan · {PetCatalog.ModuleSlots(level)} modül");
+        }
+        _sections.AddChild(grid);
+    }
+
+    /// <summary>What the pet has at <paramref name="level"/>.</summary>
+    private static string PetLevel(int level) =>
+        $"Gövde {PetCatalog.MaxHull(level):N0}\nLazer slotu {PetCatalog.LaserSlots(level)}, kalkan slotu {PetCatalog.ShieldSlots(level)}, modül slotu {PetCatalog.ModuleSlots(level)}";
+
     /// <summary>A foldable section (remembered folded in <paramref name="folded"/>) with a grid for its cells.</summary>
     private GridContainer Section<T>(string title, HashSet<T> folded, T key)
     {
@@ -212,7 +237,20 @@ public partial class UpgradeWindow : HudWindow
         long cost = 0;
         var currency = Currency.Credits;
         var any = true;
-        if (ShowsDrones)
+        if (ShowsPet)
+        {
+            if (state.Pet is { } pet)
+            {
+                _name.Text = PetCatalog.Name;
+                _level.Text = $"Seviye {pet.Level} / {PetCatalog.MaxLevel}";
+                _now.Text = PetLevel(pet.Level);
+                maxed = pet.Level >= PetCatalog.MaxLevel;
+                _next.Text = maxed ? "" : $"Sonraki seviye:\n{PetLevel(pet.Level + 1)}";
+                cost = maxed ? 0 : PetCatalog.UpgradeCost(pet.Level);
+            }
+            else any = false;
+        }
+        else if (ShowsDrones)
         {
             if (_selectedDrone is { } id && state.FindDrone(id) is { } drone)
             {
@@ -257,7 +295,8 @@ public partial class UpgradeWindow : HudWindow
     private void OnUpgradePressed()
     {
         _message.Text = "";
-        if (ShowsDrones && _selectedDrone is { } drone) _hangar.Send(HangarActionType.UpgradeDrone, drone);
+        if (ShowsPet) _hangar.Send(HangarActionType.UpgradePet, 0);
+        else if (ShowsDrones && _selectedDrone is { } drone) _hangar.Send(HangarActionType.UpgradeDrone, drone);
         else if (!ShowsDrones && _selectedItem is { } item) _hangar.Send(HangarActionType.Upgrade, item);
     }
 }

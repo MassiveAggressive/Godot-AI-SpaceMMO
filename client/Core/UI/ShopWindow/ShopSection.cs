@@ -14,4 +14,8 @@ public enum ShopSection
     Rockets,
     /// <summary>Drone formations (under the drones menu).</summary>
     Formations,
+    /// <summary>The pet itself (bought once).</summary>
+    Pet,
+    /// <summary>Modules for the pet.</summary>
+    PetModules,
 }

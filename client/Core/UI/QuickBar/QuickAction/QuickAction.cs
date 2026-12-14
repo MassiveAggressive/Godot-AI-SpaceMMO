@@ -27,6 +27,10 @@ public sealed class QuickAction
     public int? Launcher { get; private init; }
     /// <summary>How many rounds this action buys (of <see cref="Ammo"/>), if it is a purchase.</summary>
     public int? BuyCount { get; private init; }
+    /// <summary>Launches or calls back the pet.</summary>
+    public bool PetLaunch { get; private init; }
+    /// <summary>The pet module this action chooses, if it is one.</summary>
+    public PetModule? PetModule { get; private init; }
 
     /// <summary>What the slot shows: the named icon, or the formation's own drawing.</summary>
     public Texture2D? Icon => Formation is { } formation ? FormationIcon.Of(formation) : UiStyle.Icon(IconName);
@@ -48,11 +52,12 @@ public sealed class QuickAction
     public static readonly IReadOnlyList<QuickAction> All =
         AmmoCatalog.Lasers.Select(AmmoAction).Concat(AmmoCatalog.Rockets.Select(RocketAction))
             .Concat([AutomationAction(1), AutomationAction(2)])
+            .Concat([PetLaunchAction()]).Concat(PetCatalog.Modules.Select(PetModuleAction))
             .Concat(FormationCatalog.All.Select(FormationAction)).ToList();
 
     public static IReadOnlyList<QuickCategory> Categories { get; } =
         [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Automation, QuickCategory.QuickBuy,
-            QuickCategory.Formations];
+            QuickCategory.Pet, QuickCategory.Formations];
 
     /// <summary>The action with <paramref name="id"/>: a fixed one, or a purchase ("buy:Dense:500").</summary>
     public static QuickAction? Find(string id) => All.FirstOrDefault(a => a.Id == id) ?? ParsePurchase(id);
@@ -93,6 +98,7 @@ public sealed class QuickAction
         QuickCategory.LaserAmmo => "Lazer cephanesi",
         QuickCategory.Rockets => "Roketler",
         QuickCategory.Automation => "Otomasyon",
+        QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Hızlı cephane satın alma (mağazadan eklenir; sağ tıkla silinir)",
         QuickCategory.Formations => "Dron formasyonları",
         _ => category.ToString(),
@@ -103,6 +109,7 @@ public sealed class QuickAction
         QuickCategory.LaserAmmo => "Ammo",
         QuickCategory.Rockets => "Rocket",
         QuickCategory.Automation => "Settings",
+        QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Shop",
         QuickCategory.Formations => "Drone",
         _ => "Ammo",
@@ -124,6 +131,23 @@ public sealed class QuickAction
                 : "Çoklu roketatar otomatik atış (açıkken dolunca kendisi atar; kapalıyken yalnızca Space ile)",
             launcher == 1 ? "RocketLauncher" : "MultiLauncher", new Color(1f, 0.85f, 0.5f), "OTO", null)
         { Launcher = launcher };
+
+    private static QuickAction PetLaunchAction() =>
+        new("pet:launch", QuickCategory.Pet, "Peti çıkar / geri çağır", "Pet", new Color(0.45f, 1f, 0.85f), "", null)
+        { PetLaunch = true };
+
+    private static QuickAction PetModuleAction(PetModule module) =>
+        new($"pet:{module}", QuickCategory.Pet, $"Pet: {PetCatalog.ModuleName(module)}", "Pet", module switch
+        {
+            Shared.Economy.PetModule.Defense => UiStyle.Accent,
+            Shared.Economy.PetModule.Collect => UiStyle.Good,
+            _ => UiStyle.Bad,
+        }, module switch
+        {
+            Shared.Economy.PetModule.Defense => "SAV",
+            Shared.Economy.PetModule.Collect => "TOP",
+            _ => "KAM",
+        }, null) { PetModule = module };
 
     private static QuickAction FormationAction(FormationType type) =>
         new($"formation:{type}", QuickCategory.Formations, $"{FormationCatalog.Get(type).Name} formasyonu",

@@ -109,7 +109,7 @@ public partial class EntityManager : Node3D
         var bestScore = float.MaxValue;
         foreach (var ship in _ships.Values)
         {
-            if (ship == PlayerShip) continue;
+            if (ship == PlayerShip || ship.IsOwnPet) continue;
             var score = PickScore(ship, screenPoint); // nearest relative to size wins
             if (score > 1f || score >= bestScore) continue;
             best = ship;

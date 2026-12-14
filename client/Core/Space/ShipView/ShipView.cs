@@ -92,6 +92,10 @@ public partial class ShipView : Node3D
     /// <summary>A member of the player's group (shown in the group color).</summary>
     public bool IsGroupMember { get; private set; }
     public bool IsPlayer { get; private set; }
+    /// <summary>For a pet, its pilot's ship (0 otherwise).</summary>
+    public int OwnerId { get; private set; }
+    /// <summary>The player's own pet.</summary>
+    public bool IsOwnPet => Kind == EntityKind.Pet && OwnerId != 0 && OwnerId == NetworkClient.Instance.PlayerEntityId;
     /// <summary>
     /// The player holds the button and steers the ship every frame: server courses (sent only now and then) are
     /// not adopted until the button is released.
@@ -159,6 +163,7 @@ public partial class ShipView : Node3D
         Faction = spawn.Faction;
         ShipName = spawn.Name;
         IsPlayer = isPlayer;
+        OwnerId = spawn.OwnerId;
         Name = $"Ship{spawn.EntityId}";
         _idlePhase = (float)((uint)spawn.EntityId * 2654435761u % 10_000u) / 10_000f * 30f;
         SetLook(spawn.ShipType, spawn.MaxHull, spawn.MaxShield);
@@ -449,6 +454,7 @@ public partial class ShipView : Node3D
                 ShipRank.Uber => new Color(1f, 0.35f, 0.85f),
                 _ => new Color(1f, 0.65f, 0.55f),
             };
+        if (IsOwnPet) return new Color(0.45f, 1f, 0.85f);
         if (IsGroupMember && !IsPlayer) return GroupColor;
         var ownFaction = NetworkClient.Instance.Welcome?.Faction;
         return !IsPlayer && ownFaction is { } own && Faction != own
@@ -474,6 +480,7 @@ public partial class ShipView : Node3D
         ShipType.Warden => new Color(0.4f, 0.55f, 1f),
         ShipType.Ravager => new Color(0.85f, 0.2f, 0.75f),
         ShipType.Colossus => new Color(0.95f, 0.95f, 0.95f),
+        ShipType.Pet => new Color(0.35f, 0.95f, 0.8f),
         _ when isPlayer => PlayerColor,
         ShipType.Lancer => LancerColor,
         ShipType.Bastion => BastionColor,
@@ -515,6 +522,7 @@ public partial class ShipView : Node3D
         ShipType.Warden => 2.2f,
         ShipType.Ravager => 2.5f,
         ShipType.Colossus => 4f,
+        ShipType.Pet => 0.55f,
         ShipType.Lancer => 1.2f,
         ShipType.Bastion => 1.5f,
         _ => 1f,

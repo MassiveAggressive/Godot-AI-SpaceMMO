@@ -36,6 +36,7 @@ public partial class QuickBar : VBoxContainer
 
     private PlayerHangar _hangar = null!;
     private PlayerCombat _combat = null!;
+    private PetControl _pet = null!;
     private Action<string> _notify = null!;
 
     private readonly QuickSlot[] _slots = new QuickSlot[SlotCount];
@@ -158,10 +159,11 @@ public partial class QuickBar : VBoxContainer
         Load(QuickAction.DefaultBar(SlotCount));
     }
 
-    public void Setup(PlayerHangar hangar, PlayerCombat combat, Action<string> notify)
+    public void Setup(PlayerHangar hangar, PlayerCombat combat, PetControl pet, Action<string> notify)
     {
         _hangar = hangar;
         _combat = combat;
+        _pet = pet;
         _notify = notify;
         _hangar.Changed += OnHangarChanged;
         foreach (var slot in _paletteSlots) slot.Cleared += OnPaletteCleared;
@@ -214,6 +216,17 @@ public partial class QuickBar : VBoxContainer
             slot.SetState("", owner.ActiveFormation == formation, false);
             return;
         }
+        if (slot.Action is { PetLaunch: true } && _hangar.State is { } petOwner)
+        {
+            var waiting = _pet.ReadyInMs;
+            slot.SetState(waiting > 0 ? $"{Math.Ceiling(waiting / 1000):0}" : "", petOwner.Pet?.Out == true, false);
+            return;
+        }
+        if (slot.Action?.PetModule is { } module && _hangar.State is { } petPilot)
+        {
+            slot.SetState("", petPilot.Pet?.ActiveModule == module, false);
+            return;
+        }
         if (slot.Action?.Launcher is { } launcher && _hangar.State is { } pilot)
         {
             slot.SetState("", launcher == 1 ? pilot.AutoRockets : pilot.AutoSalvo, false);
@@ -239,6 +252,11 @@ public partial class QuickBar : VBoxContainer
         if (action.Formation is { } formation)
         {
             UseFormation(formation);
+            return;
+        }
+        if ((action.PetLaunch || action.PetModule is not null) && _hangar.State is { } owner)
+        {
+            UsePet(action, owner);
             return;
         }
         if (action.Launcher is { } launcher && _hangar.State is { } pilot)
@@ -282,6 +300,36 @@ public partial class QuickBar : VBoxContainer
         _untilRefresh = 0;
     }
 
+    private void UsePet(QuickAction action, HangarState state)
+    {
+        if (state.Pet is not { } pet)
+        {
+            _notify("Petin yok. Mağazanın Pet bölümünden alabilirsin.");
+            return;
+        }
+        if (action.PetLaunch)
+        {
+            if (!pet.Out && _pet.ReadyInMs > 0)
+            {
+                _notify($"Pet onarılıyor: {Math.Ceiling(_pet.ReadyInMs / 1000):0} sn.");
+                return;
+            }
+            _pet.Launch(!pet.Out);
+        }
+        else if (action.PetModule is { } module)
+        {
+            if (!pet.Fitted.Contains(module))
+            {
+                _notify(pet.Modules.Contains(module)
+                    ? $"{PetCatalog.ModuleName(module)} takılı değil; istasyonda Pet penceresinden (L) tak."
+                    : $"{PetCatalog.ModuleName(module)} sende yok. Mağazanın Pet bölümünden alabilirsin.");
+                return;
+            }
+            _pet.SetModule(pet.ActiveModule == module ? PetModule.None : module);
+        }
+        _untilRefresh = 0;
+    }
+
     private void UseFormation(FormationType formation)
     {
         if (_hangar.State is not { } state) return;
@@ -306,7 +354,8 @@ public partial class QuickBar : VBoxContainer
 
     /// <summary>The palette's categories now: the formations only once the pilot has bought one.</summary>
     private List<QuickCategory> Categories() =>
-        QuickAction.Categories.Where(c => c != QuickCategory.Formations || _hangar?.State?.Formations.Count > 0).ToList();
+        QuickAction.Categories.Where(c => (c != QuickCategory.Formations || _hangar?.State?.Formations.Count > 0)
+                                          && (c != QuickCategory.Pet || _hangar?.State?.Pet is not null)).ToList();
 
     /// <summary>
     /// A category's actions in the palette: of the formations, only the default and those bought; the quick

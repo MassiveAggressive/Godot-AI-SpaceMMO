@@ -57,6 +57,10 @@ public partial class Hud : Control
     [Export] public SocialWindow SocialWindow { get; set; } = null!;
     [Export] public MapWindow MapWindow { get; set; } = null!;
     [Export] public StarSystemWindow StarSystemWindow { get; set; } = null!;
+    [Export] public PetWindow PetWindow { get; set; } = null!;
+
+    /// <summary>The player's pet commands, shared by the pet window and the quick bar.</summary>
+    private PetControl _pet = null!;
     [Export] public ShipStatsWindow ShipStatsWindow { get; set; } = null!;
     [Export] public PlayerStatsWindow PlayerStatsWindow { get; set; } = null!;
     [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
@@ -82,6 +86,8 @@ public partial class Hud : Control
     private bool _openMaterials;
     /// <summary>Debug builds with <c>--open-stars</c> open the star system window once in game.</summary>
     private bool _openStars;
+    /// <summary>Debug builds with <c>--open-pet</c> open the pet window once in game.</summary>
+    private bool _openPet;
     private int _openUpgrade = -1;
 
     public override void _Ready()
@@ -96,7 +102,9 @@ public partial class Hud : Control
         MapWindow.Minimap.Setup(Entities, Combat);
         Chat.Setup(Social);
         SocialWindow.Setup(Social, Chat);
-        QuickBar.Setup(Hangar, Combat, ShowNotice);
+        _pet = new PetControl(Hangar, Entities);
+        PetWindow.Setup(Hangar, _pet, IsDocked);
+        QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
         ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
@@ -104,7 +112,7 @@ public partial class Hud : Control
         UpgradeWindow.Setup(Hangar);
         Hangar.MaterialsGained += OnMaterialsGained;
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
@@ -122,12 +130,14 @@ public partial class Hud : Control
         _openQuickBarTab = int.TryParse(CommandLine.Value("open-quickbar"), out var quickTab) ? quickTab : 0;
         _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
         _openStars = OS.IsDebugBuild() && CommandLine.Has("open-stars");
+        _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
         if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
             _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
     }
 
     public override void _ExitTree()
     {
+        _pet?.Dispose();
         Combat.Rewarded -= OnRewarded;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
@@ -157,6 +167,9 @@ public partial class Hud : Control
                 break;
             case Key.Y:
                 StarSystemWindow.Toggle();
+                break;
+            case Key.L:
+                PetWindow.Toggle();
                 break;
             case Key.C:
                 Hangar.ToggleConfig();
@@ -264,6 +277,11 @@ public partial class Hud : Control
         {
             StarSystemWindow.Open();
             _openStars = false;
+        }
+        if (_openPet)
+        {
+            PetWindow.Open();
+            _openPet = false;
         }
         if (_openUpgrade >= 0)
         {

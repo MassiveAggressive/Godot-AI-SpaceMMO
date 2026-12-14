@@ -133,6 +133,9 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Tells the windows the hangar changed (after a change shown before the server answers).</summary>
+    public void NotifyChanged() => Changed?.Invoke();
+
     /// <summary>Asks the server to use the other configuration (anywhere; the server limits how often).</summary>
     public void ToggleConfig()
     {
