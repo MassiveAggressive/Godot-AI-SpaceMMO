@@ -13,8 +13,10 @@
 [ext_resource type="PackedScene" path="res://Core/UI/SocialWindow/SocialWindow.tscn" id="6_social"]
 [ext_resource type="PackedScene" path="res://Core/UI/InvitePanel/InvitePanel.tscn" id="7_invites"]
 [ext_resource type="PackedScene" path="res://Core/UI/SettingsWindow/SettingsWindow.tscn" id="8_settings"]
+[ext_resource type="PackedScene" path="res://Core/UI/MaterialsWindow/MaterialsWindow.tscn" id="13_materials"]
+[ext_resource type="PackedScene" path="res://Core/UI/UpgradeWindow/UpgradeWindow.tscn" id="14_upgrade"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "RewardLabel", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "RewardLabel", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -38,6 +40,8 @@ MapWindow = NodePath("Windows/MapWindow")
 ShipStatsWindow = NodePath("Windows/ShipStatsWindow")
 PlayerStatsWindow = NodePath("Windows/PlayerStatsWindow")
 SettingsWindow = NodePath("Windows/SettingsWindow")
+MaterialsWindow = NodePath("Windows/MaterialsWindow")
+UpgradeWindow = NodePath("Windows/UpgradeWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
 [node name="Status" type="Label" parent="."]
@@ -227,3 +231,17 @@ layout_mode = 1
 
 [node name="SettingsWindow" parent="Windows" instance=ExtResource("8_settings")]
 layout_mode = 1
+
+[node name="MaterialsWindow" parent="Windows" instance=ExtResource("13_materials")]
+layout_mode = 1
+offset_left = 300.0
+offset_top = 120.0
+offset_right = 760.0
+offset_bottom = 340.0
+
+[node name="UpgradeWindow" parent="Windows" instance=ExtResource("14_upgrade")]
+layout_mode = 1
+offset_left = 240.0
+offset_top = 100.0
+offset_right = 920.0
+offset_bottom = 520.0

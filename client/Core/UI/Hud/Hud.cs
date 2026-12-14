@@ -59,6 +59,8 @@ public partial class Hud : Control
     [Export] public ShipStatsWindow ShipStatsWindow { get; set; } = null!;
     [Export] public PlayerStatsWindow PlayerStatsWindow { get; set; } = null!;
     [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
+    [Export] public MaterialsWindow MaterialsWindow { get; set; } = null!;
+    [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
 
     private float _rewardTimeLeft;
     private float _noticeTimeLeft;
@@ -91,8 +93,11 @@ public partial class Hud : Control
         QuickBar.Setup(Hangar, Combat, ShowNotice);
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
+        MaterialsWindow.Setup(Hangar, IsDocked);
+        UpgradeWindow.Setup(Hangar);
+        Hangar.MaterialsGained += OnMaterialsGained;
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, ShopWindow, Chat, SocialWindow, MapWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, ShipStatsWindow, PlayerStatsWindow,
             SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         RewardLabel.Visible = false;
@@ -115,6 +120,7 @@ public partial class Hud : Control
         Combat.Rewarded -= OnRewarded;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
+        Hangar.MaterialsGained -= OnMaterialsGained;
         NetworkClient.Instance.Noticed -= ShowNotice;
     }
 
@@ -143,6 +149,12 @@ public partial class Hud : Control
                 break;
             case Key.G:
                 ShipStatsWindow.Toggle();
+                break;
+            case Key.K:
+                MaterialsWindow.Toggle();
+                break;
+            case Key.U:
+                UpgradeWindow.Toggle();
                 break;
             case Key.P:
                 PlayerStatsWindow.Toggle();
@@ -263,7 +275,7 @@ public partial class Hud : Control
 
     private void OnHangarRefused(string message)
     {
-        if (!HangarWindow.Visible && !ShopWindow.Visible) ShowNotice(message); // an open window shows it itself
+        if (!HangarWindow.Visible && !ShopWindow.Visible && !UpgradeWindow.Visible) ShowNotice(message); // an open window shows it itself
     }
 
     private void OnAmmoRanOut(AmmoType type) =>
@@ -276,9 +288,13 @@ public partial class Hud : Control
         _noticeTimeLeft = NoticeShowSeconds;
     }
 
+    private void OnMaterialsGained(string text) => ShowNotice(text);
+
     private void OnRewarded(RewardPacket reward)
     {
-        RewardLabel.Text = $"+{reward.Xp} XP   +{reward.Credits} Kredi";
+        RewardLabel.Text = reward.Eter > 0
+            ? $"+{reward.Xp} XP   +{reward.Credits} Kredi   +{reward.Eter} Eter"
+            : $"+{reward.Xp} XP   +{reward.Credits} Kredi";
         RewardLabel.Modulate = Colors.White;
         RewardLabel.Visible = true;
         _rewardTimeLeft = RewardShowSeconds;

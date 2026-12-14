@@ -26,6 +26,9 @@ public partial class PlayerHangar : Node
     /// <summary>Selling items and drones is unlocked for this session.</summary>
     public bool SellUnlocked { get; private set; }
 
+    /// <summary>When the boost times in <see cref="State"/> were last told by the server (local clock).</summary>
+    private double _boostsAtMs;
+
     /// <summary>Materials gained from a loot box just collected (for a short note on screen).</summary>
     public event Action<string>? MaterialsGained;
 
@@ -84,6 +87,14 @@ public partial class PlayerHangar : Node
         return null;
     }
 
+    /// <summary>How long a generator boost has left now: the server's last word counted down since.</summary>
+    public int BoostLeftMs(MaterialType type)
+    {
+        if (State is null) return 0;
+        var left = State.BoostLeftMs.GetValueOrDefault(type) - (NetworkClient.LocalNowMs - _boostsAtMs);
+        return left > 0 ? (int)left : 0;
+    }
+
     /// <summary>Switches a material on or off.</summary>
     public void UseMaterial(MaterialType type, bool on)
     {
@@ -116,6 +127,7 @@ public partial class PlayerHangar : Node
     private void OnHangar(HangarPacket packet)
     {
         State = packet.State;
+        _boostsAtMs = NetworkClient.LocalNowMs;
         if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error));
         Changed?.Invoke();
     }
@@ -159,6 +171,7 @@ public partial class PlayerHangar : Node
         State.Materials = packet.State.Materials;
         State.MaterialsInUse = packet.State.MaterialsInUse;
         State.BoostLeftMs = packet.State.BoostLeftMs;
+        _boostsAtMs = NetworkClient.LocalNowMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;
         if (gained.Count > 0) MaterialsGained?.Invoke(string.Join("   ", gained)); // only a collected box adds any
         Changed?.Invoke();
