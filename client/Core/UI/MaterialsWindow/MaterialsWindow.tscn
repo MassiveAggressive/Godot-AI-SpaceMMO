@@ -3,7 +3,7 @@
 [ext_resource type="Script" uid="uid://ddcssfdubqsnq" path="res://Core/UI/MaterialsWindow/MaterialsWindow.cs" id="1_window"]
 
 [node name="MaterialsWindow" type="PanelContainer"]
-offset_right = 460.0
+offset_right = 340.0
 offset_bottom = 220.0
 script = ExtResource("1_window")
 Title = "Hammaddeler"

@@ -30,7 +30,7 @@ public partial class PlayerHangar : Node
     private double _boostsAtMs;
 
     /// <summary>Materials gained from a loot box just collected (for a short note on screen).</summary>
-    public event Action<string>? MaterialsGained;
+    public event Action<MaterialType, int>? MaterialsGained;
 
     /// <summary>The hangar changed (any field).</summary>
     public event Action? Changed;
@@ -166,14 +166,13 @@ public partial class PlayerHangar : Node
         var gained = MaterialCatalog.All
             .Select(type => (type, count: packet.State.MaterialCount(type) - State.MaterialCount(type)))
             .Where(change => change.count > 0)
-            .Select(change => $"+{change.count} {MaterialCatalog.Get(change.type).Name}")
             .ToList();
         State.Materials = packet.State.Materials;
         State.MaterialsInUse = packet.State.MaterialsInUse;
         State.BoostLeftMs = packet.State.BoostLeftMs;
         _boostsAtMs = NetworkClient.LocalNowMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;
-        if (gained.Count > 0) MaterialsGained?.Invoke(string.Join("   ", gained)); // only a collected box adds any
+        foreach (var (type, count) in gained) MaterialsGained?.Invoke(type, count); // only a collected box adds any
         Changed?.Invoke();
     }
 

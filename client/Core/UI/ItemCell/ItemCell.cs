@@ -163,7 +163,7 @@ public partial class ItemCell : Control
     }
 
     /// <summary>The item ids in drag data made by <see cref="_GetDragData"/>, if it is such data.</summary>
-    private static IReadOnlyList<int>? DraggedItems(Variant data) =>
+    public static IReadOnlyList<int>? DraggedItems(Variant data) =>
         data.VariantType == Variant.Type.Dictionary && data.AsGodotDictionary() is { } dict && dict.ContainsKey("items")
             ? dict["items"].AsGodotArray().Select(id => id.AsInt32()).ToList()
             : null;

@@ -40,7 +40,6 @@ public partial class HangarWindow : HudWindow
     private Func<bool> _isDocked = () => false;
     private bool _shownDocked;
 
-    private Label _credits = null!;
     private Label _message = null!;
     private TabContainer _tabs = null!;
 
@@ -55,6 +54,7 @@ public partial class HangarWindow : HudWindow
     private int _slotColumns = 6;
     private int _inventoryColumns = 5;
     private Control _inventoryColumn = null!;
+    private Control _equipmentColumn = null!;
 
     /// <summary>The configuration shown and changed in the equipment tab (not necessarily the one in use).</summary>
     private int _editConfig;
@@ -97,12 +97,6 @@ public partial class HangarWindow : HudWindow
         var main = UiKit.Column(8);
         body.AddChild(main);
 
-        var header = UiKit.Row();
-        _credits = UiKit.Label("", 17, UiStyle.Amber);
-        _credits.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _credits.HorizontalAlignment = HorizontalAlignment.Right;
-        header.AddChild(_credits);
-        main.AddChild(header);
 
         _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         _tabs.TabChanged += _ => Refresh();
@@ -303,6 +297,7 @@ public partial class HangarWindow : HudWindow
 
         var left = UiKit.Column(6);
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _equipmentColumn = left;
         var top = UiKit.Row(4);
         var title = UiKit.Label("Ekipman", 16, UiStyle.Heading);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -412,6 +407,27 @@ public partial class HangarWindow : HudWindow
             AddInventorySection(category, Strongest(free.Where(i => ItemCatalog.Get(i.Type).Category == category)).ToList());
 
         FillItemDetail(state);
+        ForwardDrops(_equipmentColumn, inventory: false);
+        ForwardDrops(_inventoryColumn, inventory: true);
+    }
+
+    /// <summary>
+    /// Items dropped anywhere on a side count, not only on a slot: on the equipment they are fitted (to the ship or,
+    /// on the drones tab, to the drones with room), on the inventory they come off.
+    /// </summary>
+    private void ForwardDrops(Control root, bool inventory)
+    {
+        if (root is ItemCell) return;
+        root.SetDragForwarding(
+            Callable.From((Vector2 _) => default(Variant)),
+            Callable.From((Vector2 _, Variant data) =>
+                ItemCell.DraggedItems(data) is { } ids && CanDrop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids)),
+            Callable.From((Vector2 _, Variant data) =>
+            {
+                if (ItemCell.DraggedItems(data) is { } ids) Drop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids);
+            }));
+        foreach (var child in root.GetChildren())
+            if (child is Control control) ForwardDrops(control, inventory);
     }
 
     /// <summary>A foldable section per drone with its slots (lasers and shield generators).</summary>
@@ -619,8 +635,8 @@ public partial class HangarWindow : HudWindow
         cell.Released += OnCellReleased;
         cell.DoublePressed += OnCellDoublePressed;
         cell.DragItems = DraggedWith;
-        cell.CanAccept = CanDrop;
-        cell.Accepted = OnDropped;
+        cell.CanAccept = (target, ids) => CanDrop(target.Zone, target.DroneId, ids);
+        cell.Accepted = (target, ids) => Drop(target.Zone, target.DroneId, ids);
         return cell;
     }
 
@@ -697,44 +713,44 @@ public partial class HangarWindow : HudWindow
         FitOrRemove(item);
     }
 
-    private bool CanDrop(ItemCell target, IReadOnlyList<int> ids) =>
-        _shownDocked && _hangar.State is { } state && Takes(state, target, ids).Count > 0;
+    private bool CanDrop(CellZone zone, int droneId, IReadOnlyList<int> ids) =>
+        _shownDocked && _hangar.State is { } state && Takes(state, zone, ids).Count > 0;
 
-    private void OnDropped(ItemCell target, IReadOnlyList<int> ids)
+    /// <summary>Dragged items let go on a side: fitted or taken off together (one packet).</summary>
+    private void Drop(CellZone zone, int droneId, IReadOnlyList<int> ids)
     {
         if (_hangar.State is not { } state) return;
         _collapseTo = null;
         _message.Text = "";
-        var taken = Takes(state, target, ids);
-        var action = target.Zone switch
-        {
-            CellZone.Inventory => HangarActionType.Unequip,
-            CellZone.Drone => HangarActionType.EquipDrone,
-            _ => HangarActionType.Equip,
-        };
-        _hangar.SendBulk(action, taken, _editConfig, target.DroneId);
-        if (taken.Count < ids.Count && target.Zone != CellZone.Inventory) _message.Text = "Bazı eşyalar için boş slot yok.";
+        var taken = Takes(state, zone, ids);
+        var action = zone == CellZone.Inventory ? HangarActionType.Unequip
+            : ShowsDrones ? HangarActionType.EquipDrone
+            : HangarActionType.Equip;
+        _hangar.SendBulk(action, taken, _editConfig, droneId);
+        if (taken.Count < ids.Count && zone != CellZone.Inventory) _message.Text = "Bazı eşyalar için boş slot yok.";
     }
 
+    private bool ShowsDrones => _equipmentTabs.CurrentTab != ShipEquipmentTab;
+
     /// <summary>
-    /// Which of the dragged items a cell takes: the inventory those in use, a drone what it carries while it has room,
-    /// the ship each item while its kind of slot has room.
+    /// Which of the dragged items a side takes: the inventory those in use; the equipment those not in use, while
+    /// there is room (on the drones tab all drones together, on the ship each kind of slot).
     /// </summary>
-    private List<int> Takes(HangarState state, ItemCell target, IReadOnlyList<int> ids)
+    private List<int> Takes(HangarState state, CellZone zone, IReadOnlyList<int> ids)
     {
         var items = ids.Select(state.FindItem).OfType<OwnedItem>().ToList();
-        switch (target.Zone)
-        {
-            case CellZone.Inventory:
-                return items.Where(i => i.IsUsedBy(state.ActiveShip, _editConfig)).Select(i => i.Id).ToList();
-            case CellZone.Drone:
-                if (state.FindDrone(target.DroneId) is not { } drone) return [];
-                var room = DroneCatalog.Get(drone.Type).Slots - state.ItemsOnDrone(drone.Id, _editConfig).Count();
-                return items.Where(i => !i.IsOnDrone(drone.Id, _editConfig) && DroneCatalog.Carries(ItemCatalog.Get(i.Type).Category))
-                    .Take(Math.Max(room, 0)).Select(i => i.Id).ToList();
-            default:
-                return FitsOnShip(state, items.Where(i => !i.IsIn(state.ActiveShip, _editConfig)));
-        }
+        if (zone == CellZone.Inventory)
+            return items.Where(i => i.IsUsedBy(state.ActiveShip, _editConfig)).Select(i => i.Id).ToList();
+        var free = items.Where(i => !i.IsUsedBy(state.ActiveShip, _editConfig));
+        return ShowsDrones ? FitsOnDrones(state, free) : FitsOnShip(state, free);
+    }
+
+    /// <summary>The items drones carry, as many as the drones have free slots in all.</summary>
+    private List<int> FitsOnDrones(HangarState state, IEnumerable<OwnedItem> items)
+    {
+        var room = state.Drones.Sum(d => DroneCatalog.Get(d.Type).Slots - state.ItemsOnDrone(d.Id, _editConfig).Count());
+        return items.Where(i => DroneCatalog.Carries(ItemCatalog.Get(i.Type).Category))
+            .Take(Math.Max(room, 0)).Select(i => i.Id).ToList();
     }
 
     /// <summary>The items that fit into the active ship's free slots, each kind of slot filled in turn.</summary>
@@ -799,14 +815,14 @@ public partial class HangarWindow : HudWindow
         if (_hangar.State is not { } state) return;
         var free = _picked.Select(state.FindItem).OfType<OwnedItem>()
             .Where(i => !i.IsUsedBy(state.ActiveShip, _editConfig)).ToList();
-        if (free.Count == 1)
+        if (free.Count == 1 && !ShowsDrones)
         {
             FitOrRemove(free[0]);
             return;
         }
         _message.Text = "";
-        var fits = FitsOnShip(state, free);
-        _hangar.SendBulk(HangarActionType.Equip, fits, _editConfig);
+        var fits = ShowsDrones ? FitsOnDrones(state, free) : FitsOnShip(state, free);
+        _hangar.SendBulk(ShowsDrones ? HangarActionType.EquipDrone : HangarActionType.Equip, fits, _editConfig);
         if (fits.Count < free.Count) _message.Text = "Bazı eşyalar için boş slot yok.";
     }
 
@@ -935,7 +951,6 @@ public partial class HangarWindow : HudWindow
         if (!Visible) return;
         _shownDocked = _isDocked();
         if (_hangar?.State is not { } state) return;
-        _credits.Text = $"{UiKit.Money(state.Credits, Currency.Credits)}   ·   {UiKit.Money(state.Eter, Currency.Eter)}";
         if (_tabs.CurrentTab == ShipsTab) FillShips(state);
         else FillEquipment(state);
     }

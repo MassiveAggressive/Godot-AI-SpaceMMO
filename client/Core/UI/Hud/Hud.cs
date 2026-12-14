@@ -29,7 +29,6 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class Hud : Control
 {
-    private const float RewardShowSeconds = 2.5f;
     private const float NoticeShowSeconds = 3f;
     /// <summary>J waits this long after a press (the server answers with a new map or a notice).</summary>
     private const double JumpRetryMs = 1200;
@@ -41,7 +40,8 @@ public partial class Hud : Control
     [Export] public PlayerHangar Hangar { get; set; } = null!;
 
     [Export] public Label DeathLabel { get; set; } = null!;
-    [Export] public Label RewardLabel { get; set; } = null!;
+    /// <summary>What was just gained, one line each at the top.</summary>
+    [Export] public GainFeed Gains { get; set; } = null!;
     [Export] public Label NoticeLabel { get; set; } = null!;
 
     [Export] public QuickBar QuickBar { get; set; } = null!;
@@ -62,7 +62,6 @@ public partial class Hud : Control
     [Export] public MaterialsWindow MaterialsWindow { get; set; } = null!;
     [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
 
-    private float _rewardTimeLeft;
     private float _noticeTimeLeft;
     private double _jumpAllowedAtMs;
     /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once in game (screenshot tests).</summary>
@@ -103,7 +102,6 @@ public partial class Hud : Control
         Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, ShipStatsWindow, PlayerStatsWindow,
             SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
-        RewardLabel.Visible = false;
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
 
@@ -189,13 +187,6 @@ public partial class Hud : Control
         {
             _noticeTimeLeft -= (float)delta;
             NoticeLabel.Visible = _noticeTimeLeft > 0f;
-        }
-
-        if (_rewardTimeLeft > 0f)
-        {
-            _rewardTimeLeft -= (float)delta;
-            RewardLabel.Visible = _rewardTimeLeft > 0f;
-            RewardLabel.Modulate = RewardLabel.Modulate with { A = Mathf.Clamp(_rewardTimeLeft / 0.5f, 0f, 1f) };
         }
     }
 
@@ -303,16 +294,14 @@ public partial class Hud : Control
         _noticeTimeLeft = NoticeShowSeconds;
     }
 
-    private void OnMaterialsGained(string text) => ShowNotice(text);
+    private void OnMaterialsGained(MaterialType type, int count) =>
+        Gains.Add($"+{count} {MaterialCatalog.Get(type).Name}", MaterialsWindow.ColorOf(type));
 
     private void OnRewarded(RewardPacket reward)
     {
-        RewardLabel.Text = reward.Eter > 0
-            ? $"+{reward.Xp} XP   +{reward.Credits} Kredi   +{reward.Eter} Eter"
-            : $"+{reward.Xp} XP   +{reward.Credits} Kredi";
-        RewardLabel.Modulate = Colors.White;
-        RewardLabel.Visible = true;
-        _rewardTimeLeft = RewardShowSeconds;
+        if (reward.Xp > 0) Gains.Add($"+{reward.Xp:N0} XP", UiStyle.Heading);
+        if (reward.Credits > 0) Gains.Add($"+{reward.Credits:N0} kredi", UiStyle.Amber);
+        if (reward.Eter > 0) Gains.Add($"+{reward.Eter:N0} Eter", new Color(0.75f, 0.6f, 1f));
     }
 
     private void OnLogoutPressed() => EmitSignal(SignalName.LogoutRequested);

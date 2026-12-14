@@ -151,7 +151,9 @@ public partial class UpgradeWindow : HudWindow
             var kind = DroneCatalog.Get(drone.Type);
             var button = new Button
             {
-                Text = drone.Level > 0 ? $"{n + 1}. {kind.Name} +{drone.Level}" : $"{n + 1}. {kind.Name}",
+                Text = drone.Level > 0 ? $"{n + 1}  +{drone.Level}" : $"{n + 1}",
+                TooltipText = $"{n + 1}. {kind.Name}",
+                ClipText = true,
                 Icon = UiStyle.Icon("Drone"),
                 ExpandIcon = true,
                 IconAlignment = HorizontalAlignment.Center,
@@ -159,10 +161,11 @@ public partial class UpgradeWindow : HudWindow
                 ToggleMode = true,
                 ButtonPressed = drone.Id == _selectedDrone,
                 FocusMode = FocusModeEnum.None,
-                CustomMinimumSize = new Vector2(ItemCell.CellSize * 2 + 4, ItemCell.CellSize * 1.5f),
+                CustomMinimumSize = new Vector2(ItemCell.CellSize, ItemCell.CellSize),
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
-            button.AddThemeConstantOverride("icon_max_width", 34);
+            button.AddThemeConstantOverride("icon_max_width", 28);
+            button.AddThemeColorOverride("icon_normal_color", drone.Type == DroneType.Sentinel ? UiStyle.Amber : UiStyle.Accent);
             button.AddThemeFontSizeOverride("font_size", 12);
             var id2 = drone.Id;
             button.Pressed += () =>
