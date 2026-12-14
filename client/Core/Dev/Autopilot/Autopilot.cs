@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
@@ -56,6 +57,9 @@ public partial class Autopilot : Node
         };
     }
 
+    /// <summary>The loot box the ship was last sent to.</summary>
+    private int _collecting;
+
     public override void _Process(double delta)
     {
         var net = NetworkClient.Instance;
@@ -66,6 +70,19 @@ public partial class Autopilot : Node
         if (_travel)
         {
             Travel(me);
+            return;
+        }
+
+        // Between fights, pick up what the last kill left (the ship flies onto the box).
+        if (Combat.Target is null && Entities.LootBoxes.FirstOrDefault() is { } loot)
+        {
+            if (_collecting != loot.LootId)
+            {
+                _collecting = loot.LootId;
+                NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
+                Entities.PredictPlayerMove(loot.GamePosition);
+                GD.Print($"[Autopilot] Collecting loot {loot.LootId}");
+            }
             return;
         }
 

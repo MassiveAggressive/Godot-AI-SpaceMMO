@@ -275,4 +275,54 @@ public class ProtocolTests
         var reader = RoundTrip(new HelloPacket(1, new string('x', NetConfig.MaxTicketLength + 1)), PacketType.Hello);
         Assert.Equal("", HelloPacket.Read(reader).Ticket);
     }
+
+    [Fact]
+    public void Expansion_packets_round_trip()
+    {
+        var reward = new RewardPacket(10, 40, 1000, 5000, 4, 120);
+        Assert.Equal(reward, RewardPacket.Read(RoundTrip(reward, PacketType.Reward)));
+        var loot = new LootPacket(7, 123.5f, 456f);
+        Assert.Equal(loot, LootPacket.Read(RoundTrip(loot, PacketType.Loot)));
+        var gone = new LootGonePacket(7, true);
+        Assert.Equal(gone, LootGonePacket.Read(RoundTrip(gone, PacketType.LootGone)));
+        var unlock = new UnlockSellingPacket("token");
+        Assert.Equal(unlock, UnlockSellingPacket.Read(RoundTrip(unlock, PacketType.UnlockSelling)));
+        var collect = new CollectLootPacket(12);
+        Assert.Equal(collect, CollectLootPacket.Read(RoundTrip(collect, PacketType.CollectLoot)));
+        var sellLock = new SellLockPacket(true);
+        Assert.Equal(sellLock, SellLockPacket.Read(RoundTrip(sellLock, PacketType.SellLock)));
+        var bulk = new HangarBulkPacket(HangarActionType.Equip, 2, 0, [3, 4, 9]);
+        Assert.Equal(bulk, HangarBulkPacket.Read(RoundTrip(bulk, PacketType.HangarBulk)));
+
+        var state = HangarState.CreateStarter();
+        state.Materials[MaterialType.Lumen] = 12;
+        state.RocketBoostRounds = 9;
+        state.BoostLeftMs[MaterialType.Aegit] = 5000;
+        state.LaserBoostRounds = 4;
+        var read = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
+        Assert.Equal(12, read.MaterialCount(MaterialType.Lumen));
+        Assert.Equal(9, read.RocketBoostRounds);
+        Assert.Equal(5000, read.BoostLeftMs[MaterialType.Aegit]);
+        Assert.Equal(4, read.LaserBoostRounds);
+    }
+
+    [Fact]
+    public void Hangar_with_eter_materials_drone_levels_and_many_items_round_trips()
+    {
+        var state = HangarState.CreateStarter(credits: 100_000_000);
+        state.Eter = 321;
+        HangarRules.BuyItem(state, ItemType.Laser1, 100);
+        HangarRules.BuyItem(state, ItemType.Laser1, 100);
+        HangarRules.BuyItem(state, ItemType.Laser1, 100); // more than a byte can count
+        HangarRules.BuyDrone(state, DroneType.Sentinel);
+        state.Drones[0].Level = 3;
+        state.Materials[MaterialType.Pyrox] = 5;
+        HangarRules.SaveLayout(state);
+        var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
+        Assert.Equal(321, read.Eter);
+        Assert.Equal(state.Items.Count, read.Items.Count);
+        Assert.Equal(3, read.Drones[0].Level);
+        Assert.Equal(5, read.MaterialCount(MaterialType.Pyrox));
+        Assert.Equal(state.SavedLayout!.Count, read.SavedLayout!.Count);
+    }
 }

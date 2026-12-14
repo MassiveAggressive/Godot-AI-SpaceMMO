@@ -7,7 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 namespace SpaceMMO.Data;
 
 /// <summary>
-/// Signs and checks the three kinds of token (HMAC-SHA256 JWTs):
+/// Signs and checks the four kinds of token (HMAC-SHA256 JWTs):
 /// <list type="bullet">
 /// <item><b>Session token</b> (12 hours, audience <see cref="ApiAudience"/>): returned by login, authorizes API calls.</item>
 /// <item><b>Game ticket</b> (60 seconds, audience <see cref="ZoneAudience"/>): shown to a zone server in Hello. The zone
@@ -15,6 +15,8 @@ namespace SpaceMMO.Data;
 /// <item><b>Remember token</b> (30 days, audience <see cref="RememberAudience"/>): returned by a login that asked to
 /// be remembered; the device logs in with it instead of the password. It carries a stamp of the account's password
 /// hash (<see cref="RememberStamp"/>), so a new password makes every remembered device log in again.</item>
+/// <item><b>Sell unlock</b> (60 seconds, audience <see cref="SellAudience"/>): the API gives it for the account's
+/// password; a zone server takes it to unlock selling for the session.</item>
 /// </list>
 /// </summary>
 public sealed class GameTokens
@@ -23,6 +25,7 @@ public sealed class GameTokens
     public const string ApiAudience = "spacemmo-api";
     public const string ZoneAudience = "spacemmo-zone";
     public const string RememberAudience = "spacemmo-remember";
+    public const string SellAudience = "spacemmo-sell";
     public static readonly TimeSpan SessionLifetime = TimeSpan.FromHours(12);
     public static readonly TimeSpan TicketLifetime = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan RememberLifetime = TimeSpan.FromDays(30);
@@ -33,6 +36,7 @@ public sealed class GameTokens
     private const string ShieldClaim = "shield";
     private const string HandoverClaim = "handover";
     private const string StampClaim = "stamp";
+    private const string SellClaim = "sell";
 
     private readonly JsonWebTokenHandler _handler = new();
     private readonly SigningCredentials _credentials;
@@ -59,8 +63,9 @@ public sealed class GameTokens
 
     /// <param name="health">Hull and shield to arrive with: set by a zone server handing a player over.</param>
     /// <param name="handover">Issued by a zone server handing the player over (it stays in its group).</param>
+    /// <param name="sellUnlocked">The session unlocked selling (handover only): it stays unlocked on the next server.</param>
     public string CreateTicket(long accountId, long pilotId, string pilotName, DateTimeOffset? now = null,
-        (int Hull, int Shield)? health = null, bool handover = false)
+        (int Hull, int Shield)? health = null, bool handover = false, bool sellUnlocked = false)
     {
         var issued = now ?? DateTimeOffset.UtcNow;
         var claims = new Dictionary<string, object>
@@ -76,6 +81,7 @@ public sealed class GameTokens
             claims[ShieldClaim] = shield.ToString();
         }
         if (handover) claims[HandoverClaim] = "1";
+        if (sellUnlocked) claims[SellClaim] = "1";
         return Create(ZoneAudience, issued, issued + TicketLifetime, claims);
     }
 
@@ -95,7 +101,28 @@ public sealed class GameTokens
         int? hull = token.TryGetPayloadValue<string>(HullClaim, out var hullText) && int.TryParse(hullText, out var h) ? h : null;
         int? shield = token.TryGetPayloadValue<string>(ShieldClaim, out var shieldText) && int.TryParse(shieldText, out var s) ? s : null;
         return new GameTicket(accountId, pilotId, pilotName, token.Id, new DateTimeOffset(token.ValidTo, TimeSpan.Zero),
-            hull, shield, token.TryGetPayloadValue<string>(HandoverClaim, out var handover) && handover == "1");
+            hull, shield, token.TryGetPayloadValue<string>(HandoverClaim, out var handover) && handover == "1",
+            token.TryGetPayloadValue<string>(SellClaim, out var sell) && sell == "1");
+    }
+
+    /// <summary>A sell unlock token for <paramref name="accountId"/> (after its password was checked).</summary>
+    public string CreateSellUnlock(long accountId, DateTimeOffset? now = null)
+    {
+        var issued = now ?? DateTimeOffset.UtcNow;
+        return Create(SellAudience, issued, issued + TicketLifetime, new Dictionary<string, object>
+        {
+            [JwtRegisteredClaimNames.Sub] = accountId.ToString(),
+        });
+    }
+
+    /// <summary>The account of a valid sell unlock token; null if anything is wrong.</summary>
+    public long? ValidateSellUnlock(string token)
+    {
+        if (string.IsNullOrEmpty(token)) return null;
+        var result = _handler.ValidateTokenAsync(token, Parameters(SellAudience)).GetAwaiter().GetResult();
+        return result.IsValid && result.SecurityToken is JsonWebToken jwt && long.TryParse(jwt.Subject, out var id)
+            ? id
+            : null;
     }
 
     /// <summary>A remember token for <paramref name="accountId"/>; <paramref name="stamp"/> is <see cref="RememberStamp"/>.</summary>

@@ -18,7 +18,8 @@ namespace SpaceMMO.ZoneServer;
 /// </para>
 /// <para>
 /// Players may fire at each other only where <see cref="MapDefinition.PvpAllowed"/>, and only at other factions.
-/// A player destroyed on a map without a station is not brought back here: see <see cref="IMapEvents.RespawnDue"/>.
+/// A player destroyed anywhere but on one of its faction's base maps is not brought back here: see
+/// <see cref="IMapEvents.RespawnDue"/>.
 /// </para>
 /// </summary>
 public sealed class Map
@@ -30,6 +31,13 @@ public sealed class Map
     private readonly IMapEvents _events;
     private readonly List<ShipEntity> _updateBuffer = new();
     private readonly List<Rocket> _rockets = new();
+    private readonly List<Loot> _loot = new();
+    private int _nextLootId = 1;
+
+    /// <summary>How close the owner must fly to a loot box to collect it.</summary>
+    public const float LootPickupRange = 1.5f;
+    /// <summary>How long a loot box waits for its owner.</summary>
+    public const int LootLifetimeMs = 60_000;
     private long _lastRocketStepMs = -1;
     private readonly EntityIdSource _ids;
 
@@ -147,8 +155,17 @@ public sealed class Map
     public void MoveTo(ShipEntity ship, Vector2 target, long nowMs)
     {
         if (ship.IsDead) return;
+        ship.CollectLootId = 0;
         ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), ship.Stats.Speed, nowMs);
         _events.ShipMoved(ship);
+    }
+
+    /// <summary>Sends the ship right onto one of its loot boxes, to collect it there (others' boxes are ignored).</summary>
+    public void CollectLoot(ShipEntity ship, int lootId, long nowMs)
+    {
+        if (ship.IsDead || _loot.Find(l => l.Id == lootId) is not { } loot || loot.OwnerId != ship.Id) return;
+        MoveTo(ship, loot.Position, nowMs);
+        ship.CollectLootId = lootId;
     }
 
     /// <summary>
@@ -193,7 +210,7 @@ public sealed class Map
             {
                 if (ship.IsPlayer && nowMs >= ship.RespawnAtMs)
                 {
-                    if (Definition.HasStation) Respawn(ship, nowMs);
+                    if (MapCatalog.RespawnMapFor(ship.Faction, Definition.Id) == Definition.Id) Respawn(ship, nowMs);
                     else _events.RespawnDue(ship);
                 }
                 continue;
@@ -204,6 +221,7 @@ public sealed class Map
             Regenerate(ship, nowMs);
         }
         FlyRockets(nowMs);
+        UpdateLoot(nowMs);
 
         foreach (var ship in _updateBuffer)
         {
@@ -239,9 +257,12 @@ public sealed class Map
         if (ship.Hangar is { } hangar)
         {
             var before = (hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo));
-            multiplier = HangarRules.ConsumeAmmo(hangar, LoadoutMath.LaserCount(hangar));
+            var lasers = LoadoutMath.LaserCount(hangar);
+            multiplier = HangarRules.ConsumeAmmo(hangar, lasers);
             if ((hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo)) != before)
                 _events.AmmoChanged(ship, before.SelectedAmmo);
+            multiplier *= HangarRules.ConsumeLaserBoost(hangar, lasers, out var used);
+            if (used) _events.MaterialsUsed(ship);
         }
         var hit = CombatMath.RollHit(Random, stats.HitChance);
         var damage = hit
@@ -249,6 +270,49 @@ public sealed class Map
             : 0;
         _events.ShotFired(ship, target, damage, hit);
         if (hit) Damage(target, damage, ship, nowMs);
+    }
+
+    /// <summary>Loot boxes on the map (each seen only by its owner).</summary>
+    public IReadOnlyList<Loot> LootBoxes => _loot;
+
+    private void DropLoot(ShipEntity npc, ShipEntity owner, long nowMs)
+    {
+        var drop = MaterialCatalog.RollDrop(npc.Type, Random);
+        if (drop.Count == 0) return;
+        var loot = new Loot
+        {
+            Id = _nextLootId++,
+            OwnerId = owner.Id,
+            Position = npc.PositionAt(nowMs),
+            ExpiresMs = nowMs + LootLifetimeMs,
+            Materials = drop,
+        };
+        _loot.Add(loot);
+        _events.LootDropped(owner, loot);
+    }
+
+    /// <summary>
+    /// A box is collected when its owner, sent to it (<see cref="CollectLoot"/>), is on it (within
+    /// <see cref="LootPickupRange"/>); flying over it does not. Boxes past their time go.
+    /// </summary>
+    private void UpdateLoot(long nowMs)
+    {
+        for (var i = _loot.Count - 1; i >= 0; i--)
+        {
+            var loot = _loot[i];
+            var owner = Find(loot.OwnerId);
+            if (owner is { IsDead: false } && owner.CollectLootId == loot.Id && Vector2.Distance(owner.PositionAt(nowMs), loot.Position) <= LootPickupRange)
+            {
+                _loot.RemoveAt(i);
+                owner.CollectLootId = 0;
+                _events.LootGone(owner, loot, collected: true);
+            }
+            else if (nowMs >= loot.ExpiresMs || owner is null)
+            {
+                _loot.RemoveAt(i);
+                _events.LootGone(owner, loot, collected: false);
+            }
+        }
     }
 
     private bool IsSheltered(ShipEntity ship, ShipEntity target, long nowMs) =>
@@ -308,17 +372,23 @@ public sealed class Map
         if (count == 0) return;
         hangar.PickRocketInStock(); // the next shots take another kind if this one ran out
         _events.AmmoChanged(ship, type);
-        var damage = (int)MathF.Round(AmmoCatalog.Get(type).Damage * LoadoutMath.LevelFactor(launcher.Level));
+        var damage = AmmoCatalog.Get(type).Damage * LoadoutMath.LevelFactor(launcher.Level);
         var from = ship.PositionAt(nowMs);
+        var pyroxUsed = false;
         for (var i = 0; i < count; i++)
+        {
+            var boost = HangarRules.ConsumeRocketBoost(hangar);
+            pyroxUsed |= boost > 1f;
             _rockets.Add(new Rocket
             {
                 AttackerId = ship.Id,
                 TargetId = target.Id,
-                Damage = damage,
+                Damage = (int)MathF.Round(damage * boost),
                 ExpiresMs = nowMs + CombatMath.RocketLifetimeMs,
                 Position = from,
             });
+        }
+        if (pyroxUsed) _events.MaterialsUsed(ship);
         _events.RocketsFired(ship, target, count);
     }
 
@@ -387,7 +457,11 @@ public sealed class Map
         }
 
         if (killer is { IsPlayer: true } && !ship.IsPlayer)
-            _events.Rewarded(killer, ship.Stats.XpReward, ship.Stats.CreditReward);
+        {
+            var eter = Definition.Tier >= 5 ? ship.Stats.EterReward : 0;
+            _events.Rewarded(killer, ship.Stats.XpReward, ship.Stats.CreditReward, eter);
+            DropLoot(ship, killer, nowMs);
+        }
 
         if (ship.IsPlayer)
         {

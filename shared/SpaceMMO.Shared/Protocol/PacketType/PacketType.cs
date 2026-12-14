@@ -16,6 +16,9 @@ public enum PacketType : byte
     Jump = 7,
     ChatSend = 8,
     SocialAction = 9,
+    UnlockSelling = 10,
+    HangarBulk = 11,
+    CollectLoot = 12,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -42,4 +45,8 @@ public enum PacketType : byte
     PilotTag = 120,
     Rocket = 121,
     RocketHit = 122,
+    Loot = 123,
+    LootGone = 124,
+    Materials = 125,
+    SellLock = 126,
 }

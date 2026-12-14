@@ -5,14 +5,19 @@ namespace SpaceMMO.Shared.Economy;
 /// <summary>
 /// A player ship's values with its equipment and its drones' (the active configuration): laser damage is the sum of
 /// the lasers, shield the sum of the shield generators, and engines add speed. Upgrade levels raise each item's
-/// values.
+/// values, and a drone's level raises what it carries. While Aegit or Velox strengthens the generators
+/// (<see cref="HangarState.BoostLeftMs"/>), the shield or speed they give grows by <see cref="MaterialCatalog.BoostFactor"/>.
 /// </summary>
 public static class LoadoutMath
 {
     /// <summary>Values of the active ship in <paramref name="state"/>, with the active configuration (drones included).</summary>
-    public static ShipStats Compute(HangarState state) => Compute(state.ActiveShip, state.ActiveItems);
+    public static ShipStats Compute(HangarState state) => Compute(state.ActiveShip, state.ActiveItems, state);
 
-    public static ShipStats Compute(ShipType ship, IEnumerable<OwnedItem> equipped)
+    /// <param name="state">The hangar the items are from: for the levels of the drones carrying some, and the
+    /// generator boosts. Without it, items count at their own level only.</param>
+    /// <param name="config">The configuration the items are in (default: the active one).</param>
+    public static ShipStats Compute(ShipType ship, IEnumerable<OwnedItem> equipped, HangarState? state = null,
+        int? config = null)
     {
         var stats = ShipCatalog.Get(ship);
         int damageMin = 0, damageMax = 0, shield = 0;
@@ -20,12 +25,14 @@ public static class LoadoutMath
         foreach (var item in equipped)
         {
             var itemStats = ItemCatalog.Get(item.Type);
-            var factor = LevelFactor(item.Level);
+            var factor = LevelFactor(item.Level) * DroneFactor(state, item, config);
             damageMin += Scale(itemStats.DamageMin, factor);
             damageMax += Scale(itemStats.DamageMax, factor);
             shield += Scale(itemStats.Shield, factor);
             speed += itemStats.Speed * factor;
         }
+        if (state?.IsBoosted(MaterialType.Aegit) == true) shield = Scale(shield, MaterialCatalog.BoostFactor);
+        if (state?.IsBoosted(MaterialType.Velox) == true) speed *= MaterialCatalog.BoostFactor;
         return stats with
         {
             LaserDamageMin = stats.LaserDamageMin + damageMin,
@@ -34,6 +41,12 @@ public static class LoadoutMath
             Speed = stats.Speed + speed,
         };
     }
+
+    /// <summary>How much the drone carrying <paramref name="item"/> in <paramref name="config"/> (default: the active one) strengthens it (1 if none).</summary>
+    public static float DroneFactor(HangarState? state, OwnedItem item, int? config = null) =>
+        state is not null && item.DroneIn(config ?? state.ActiveConfig) is { } droneId && state.FindDrone(droneId) is { } drone
+            ? LevelFactor(drone.Level)
+            : 1f;
 
     /// <summary>Lasers in use (active configuration, drones included): each shot uses one round of ammunition per laser.</summary>
     public static int LaserCount(HangarState state) =>

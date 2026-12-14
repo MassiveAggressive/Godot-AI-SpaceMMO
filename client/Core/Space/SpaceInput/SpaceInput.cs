@@ -45,6 +45,7 @@ public partial class SpaceInput : Node
     [Export] public PlayerCombat Combat { get; set; } = null!;
 
     private bool _held;
+    private bool _handCursor;
     private Vector2 _pointer;
     private double _lastSendLocalMs;
     private GameVector _lastSentTarget;
@@ -60,6 +61,16 @@ public partial class SpaceInput : Node
                 {
                     Combat.OnShipClicked(ship.EntityId);
                     EndHold();
+                }
+                else if (button.Pressed && Entities.LootAt(button.Position) is { } loot
+                         && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)
+                {
+                    // The ship flies right onto the box; the server collects it there.
+                    EndHold();
+                    NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
+                    Entities.PredictPlayerMove(loot.GamePosition);
+                    _lastSendLocalMs = NetworkClient.LocalNowMs;
+                    _lastSentTarget = loot.GamePosition;
                 }
                 else if (button.Pressed)
                 {
@@ -98,6 +109,7 @@ public partial class SpaceInput : Node
 
     public override void _Process(double delta)
     {
+        UpdateCursor();
         if (!_held) return;
         if (!Input.IsMouseButtonPressed(MouseButton.Left))
         {
@@ -117,6 +129,16 @@ public partial class SpaceInput : Node
         if (NetworkClient.LocalNowMs - _lastSendLocalMs >= HoldResendIntervalMs
             && GameVector.Distance(target, _lastSentTarget) >= HoldResendMinDistance)
             Send(target, predict: false);
+    }
+
+    /// <summary>A hand over what can be collected (not over the interface), as over a button.</summary>
+    private void UpdateCursor()
+    {
+        var viewport = GetViewport();
+        var hand = viewport.GuiGetHoveredControl() is null && Entities.LootAt(viewport.GetMousePosition()) is not null;
+        if (hand == _handCursor) return;
+        _handCursor = hand;
+        Input.SetDefaultCursorShape(hand ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
     }
 
     /// <summary>The button is up: the server gets the course the ship was last steered on.</summary>
@@ -141,9 +163,7 @@ public partial class SpaceInput : Node
         var target = WorldCoords.ToGame(ground);
         if (holding)
         {
-            // Measured from the camera's focus rather than the ship: the camera trails a moving ship a little, so
-            // a pointer near the ship lands behind it, the ship turns around, the camera swings after it, and the
-            // ship spun on the spot. From the focus the direction stays put while the pointer does.
+            // Measured from the camera's focus (right under the ship), so the direction stays put while the pointer does.
             var offset = target - WorldCoords.ToGame(Camera.Focus);
             var distance = offset.Length();
             if (distance < MinHoldOffset) return null;

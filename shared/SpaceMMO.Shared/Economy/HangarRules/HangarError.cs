@@ -29,4 +29,9 @@ public enum HangarError : byte
     TooManyDrones = 18,
     /// <summary>No layout was saved to restore.</summary>
     NothingSaved = 19,
+    NotEnoughEter = 20,
+    /// <summary>Selling needs the password once per session first.</summary>
+    SellLocked = 21,
+    /// <summary>Ships are never sold.</summary>
+    NotForSale = 22,
 }

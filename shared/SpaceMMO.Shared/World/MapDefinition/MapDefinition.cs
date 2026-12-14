@@ -7,8 +7,10 @@ namespace SpaceMMO.Shared.World;
 /// One map of the world, as both the client and the servers see it. All maps are
 /// <see cref="WorldConfig.MapWidth"/> x <see cref="WorldConfig.MapHeight"/> for now.
 /// </summary>
-/// <param name="Id">Stored with the pilot and sent in <c>WelcomePacket</c>: never renumber one.</param>
-/// <param name="HomeOf">The faction whose home map this is; null for shared maps.</param>
+/// <param name="Id">Stored with the pilot and sent in <c>WelcomePacket</c>: never renumber one. It reads like the
+/// code: map "2-5" is 25.</param>
+/// <param name="Name">The map's code ("1-1" .. "3-8", "4-1"), shown to players.</param>
+/// <param name="HomeOf">The faction whose home map (first base, where its new pilots start) this is.</param>
 /// <param name="HasStation">A base station (shop, hangar, safe zone, respawn point) at <see cref="WorldConfig.StationPosition"/>.</param>
 /// <param name="PvpAllowed">Players of different factions may fire at each other (outside safe zones).</param>
 public sealed record MapDefinition(
@@ -19,6 +21,15 @@ public sealed record MapDefinition(
     bool PvpAllowed,
     IReadOnlyList<GateDefinition> Gates)
 {
+    /// <summary>The faction whose territory this is (null for the shared 4-1).</summary>
+    public Faction? Owner { get; init; }
+
+    /// <summary>
+    /// How far out the map is, 1..8 (the second number of its code; 4-1 counts as 4): sets how strong its NPCs are.
+    /// From 5 on, kills also pay <c>Economy.Currency.Eter</c>.
+    /// </summary>
+    public int Tier { get; init; } = 1;
+
     public bool IsAtStation(Vector2 point) =>
         HasStation && Vector2.Distance(point, WorldConfig.StationPosition) <= WorldConfig.StationRadius;
 

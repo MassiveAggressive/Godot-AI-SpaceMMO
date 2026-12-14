@@ -5,7 +5,7 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// What a pilot owns: credits, ships (one of them active), drones, items and ammunition. There are
+/// What a pilot owns: credits, Eter, ships (one of them active), drones, items, ammunition and raw materials. There are
 /// <see cref="ConfigCount"/> configurations, each its own layout of fitted items on the ships and drones (see
 /// <see cref="OwnedItem"/>: items are a shared pool, one item can be fitted to several ships); <see cref="ActiveConfig"/> is the one in use, on whichever ship is active. Drones follow
 /// the active ship. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
@@ -20,6 +20,8 @@ public sealed class HangarState
     public const int ConfigCount = 2;
 
     public long Credits { get; set; }
+    /// <summary>The second currency, from NPCs on maps of tier 5 and beyond; buys the special equipment.</summary>
+    public long Eter { get; set; }
     public ShipType ActiveShip { get; set; } = ShipType.Starter;
     public List<ShipType> Ships { get; set; } = [];
     public List<OwnedItem> Items { get; set; } = [];
@@ -35,6 +37,14 @@ public sealed class HangarState
     public int ActiveConfig { get; set; } = 1;
     /// <summary>Where every item was fitted when the pilot last saved the layout (null: never saved).</summary>
     public List<ItemPlacement>? SavedLayout { get; set; }
+    /// <summary>Raw materials carried.</summary>
+    public Dictionary<MaterialType, int> Materials { get; set; } = new();
+    /// <summary>Play time left (ms) of each generator boost paid for with Aegit or Velox.</summary>
+    public Dictionary<MaterialType, int> BoostLeftMs { get; set; } = new();
+    /// <summary>Laser rounds still strengthened by the Lumen put in (one unit covers <see cref="MaterialCatalog.LaserRoundsPerUnit"/>).</summary>
+    public int LaserBoostRounds { get; set; }
+    /// <summary>Rockets still strengthened by the Pyrox put in (one each).</summary>
+    public int RocketBoostRounds { get; set; }
 
     /// <summary>A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator (in configuration 1).</summary>
     public static HangarState CreateStarter(long credits = 0)
@@ -70,6 +80,22 @@ public sealed class HangarState
     [JsonIgnore]
     public IEnumerable<OwnedItem> ActiveItems => ItemsInUse(ActiveConfig);
 
+    public int MaterialCount(MaterialType type) => Materials.GetValueOrDefault(type);
+
+    /// <summary>Whether what a material strengthens is strengthened now (some of the boost is left).</summary>
+    public bool IsActive(MaterialType type) => MaterialCatalog.Get(type).Use switch
+    {
+        MaterialUse.LaserAmmo => LaserBoostRounds > 0,
+        MaterialUse.Rocket => RocketBoostRounds > 0,
+        _ => IsBoosted(type),
+    };
+
+    /// <summary>Whether a generator boost (Aegit, Velox) is running.</summary>
+    public bool IsBoosted(MaterialType type) => BoostLeftMs.GetValueOrDefault(type) > 0;
+
+    /// <summary>The amount of a currency the pilot has.</summary>
+    public long Balance(Currency currency) => currency == Currency.Eter ? Eter : Credits;
+
     /// <summary>Rounds left; <see cref="int.MaxValue"/> for unlimited ammunition.</summary>
     public int AmmoCount(AmmoType type) =>
         AmmoCatalog.Get(type).IsUnlimited ? int.MaxValue : Ammo.GetValueOrDefault(type);
@@ -82,6 +108,9 @@ public sealed class HangarState
         foreach (var item in Items) item.MigrateLegacy();
         if (!IsValidConfig(ActiveConfig)) ActiveConfig = 1;
         if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
+        foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
+            Materials.Remove(type);
+        foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
         PickRocketInStock();
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
     }
@@ -121,6 +150,7 @@ public sealed class HangarState
     public void Serialize(NetDataWriter writer)
     {
         writer.Put(Credits);
+        writer.Put(Eter);
         writer.Put((byte)ActiveShip);
         writer.Put((byte)SelectedAmmo);
         writer.Put((byte)ActiveConfig);
@@ -132,8 +162,9 @@ public sealed class HangarState
         {
             writer.Put(drone.Id);
             writer.Put((byte)drone.Type);
+            writer.Put((byte)drone.Level);
         }
-        writer.Put((byte)Items.Count);
+        writer.Put(Items.Count);
         foreach (var item in Items)
         {
             writer.Put(item.Id);
@@ -150,9 +181,10 @@ public sealed class HangarState
             writer.Put((byte)type);
             writer.Put(count);
         }
+        SerializeMaterials(writer);
         writer.Put(SavedLayout is not null);
         if (SavedLayout is null) return;
-        writer.Put((byte)SavedLayout.Count);
+        writer.Put(SavedLayout.Count);
         foreach (var place in SavedLayout)
         {
             writer.Put(place.Id);
@@ -163,11 +195,44 @@ public sealed class HangarState
         }
     }
 
+    /// <summary>The materials part (also sent alone in a <c>MaterialsPacket</c>).</summary>
+    public void SerializeMaterials(NetDataWriter writer)
+    {
+        writer.Put((byte)Materials.Count);
+        foreach (var (type, count) in Materials)
+        {
+            writer.Put((byte)type);
+            writer.Put(count);
+        }
+        writer.Put((byte)BoostLeftMs.Count);
+        foreach (var (type, left) in BoostLeftMs)
+        {
+            writer.Put((byte)type);
+            writer.Put(left);
+        }
+        writer.Put(LaserBoostRounds);
+        writer.Put(RocketBoostRounds);
+    }
+
+    /// <summary>Replaces the materials part with what <see cref="SerializeMaterials"/> wrote.</summary>
+    public void ReadMaterials(NetDataReader reader)
+    {
+        Materials.Clear();
+        int count = reader.GetByte();
+        for (var i = 0; i < count; i++) Materials[(MaterialType)reader.GetByte()] = reader.GetInt();
+        BoostLeftMs.Clear();
+        count = reader.GetByte();
+        for (var i = 0; i < count; i++) BoostLeftMs[(MaterialType)reader.GetByte()] = reader.GetInt();
+        LaserBoostRounds = reader.GetInt();
+        RocketBoostRounds = reader.GetInt();
+    }
+
     public static HangarState Read(NetDataReader reader)
     {
         var state = new HangarState
         {
             Credits = reader.GetLong(),
+            Eter = reader.GetLong(),
             ActiveShip = (ShipType)reader.GetByte(),
             SelectedAmmo = (AmmoType)reader.GetByte(),
             ActiveConfig = reader.GetByte(),
@@ -178,11 +243,11 @@ public sealed class HangarState
         int drones = reader.GetByte();
         for (var i = 0; i < drones; i++)
         {
-            var drone = new OwnedDrone { Id = reader.GetInt(), Type = (DroneType)reader.GetByte() };
+            var drone = new OwnedDrone { Id = reader.GetInt(), Type = (DroneType)reader.GetByte(), Level = reader.GetByte() };
             state.Drones.Add(drone);
             state.NextItemId = Math.Max(state.NextItemId, drone.Id + 1);
         }
-        int items = reader.GetByte();
+        var items = reader.GetInt();
         for (var i = 0; i < items; i++)
         {
             var item = new OwnedItem
@@ -200,8 +265,9 @@ public sealed class HangarState
         }
         int ammo = reader.GetByte();
         for (var i = 0; i < ammo; i++) state.Ammo[(AmmoType)reader.GetByte()] = reader.GetInt();
+        state.ReadMaterials(reader);
         if (!reader.GetBool()) return state;
-        int saved = reader.GetByte();
+        var saved = reader.GetInt();
         state.SavedLayout = new List<ItemPlacement>(saved);
         for (var i = 0; i < saved; i++)
             state.SavedLayout.Add(new ItemPlacement

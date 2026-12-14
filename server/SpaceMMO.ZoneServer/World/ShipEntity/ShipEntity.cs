@@ -52,6 +52,8 @@ public sealed class ShipEntity
     /// <summary>Locked target (0 = none) and whether the ship fires at it.</summary>
     public int TargetId { get; internal set; }
     public bool Attacking { get; internal set; }
+    /// <summary>The loot box the player sent the ship to (0 none): collected once the ship is on it.</summary>
+    public int CollectLootId { get; internal set; }
     internal long NextFireMs { get; set; }
     /// <summary>When the rocket launcher may fire again.</summary>
     internal long NextRocketMs { get; set; }

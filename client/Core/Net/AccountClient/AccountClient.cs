@@ -160,6 +160,10 @@ public partial class AccountClient : Node
         return await Call<TicketResponse>(HttpMethod.Post, "/game/ticket", null);
     }
 
+    /// <summary>Checks the password with the API for a token that unlocks selling on the zone server.</summary>
+    public Task<ApiResult<SellUnlockResponse>> SellUnlock(string password) =>
+        Call<SellUnlockResponse>(HttpMethod.Post, "/game/sell-unlock", new SellUnlockRequest(password));
+
     public void Logout()
     {
         SessionToken = null;

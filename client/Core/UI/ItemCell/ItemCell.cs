@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SpaceMMO.Shared.Economy;
 
@@ -7,8 +9,9 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// One square of an item grid (the inventory, or a slot of the active ship): the item's icon in its tier's color,
 /// its short name and upgrade level, or an empty slot. A press selects it (<see cref="Pressed"/>), a double press
-/// fits or removes it (<see cref="DoublePressed"/>). Items can be dragged onto another grid; the owner decides with
-/// <see cref="CanAccept"/> what a cell takes and does the move in <see cref="Accepted"/>.
+/// fits or removes it (<see cref="DoublePressed"/>). Items can be dragged onto another grid, several at once when the
+/// owner says so (<see cref="DragItems"/>: the items picked together); the owner decides with <see cref="CanAccept"/>
+/// what a cell takes and does the move in <see cref="Accepted"/>.
 /// </summary>
 [GlobalClass]
 public partial class ItemCell : Control
@@ -38,9 +41,16 @@ public partial class ItemCell : Control
 
     public event Action<ItemCell>? Pressed;
     public event Action<ItemCell>? DoublePressed;
-    /// <summary>Whether this cell takes the dragged item (by id).</summary>
-    public Func<ItemCell, int, bool>? CanAccept { get; set; }
-    public Action<ItemCell, int>? Accepted { get; set; }
+    /// <summary>The mouse button went up on the cell without a drag (a press may wait for it, see the hangar).</summary>
+    public event Action<ItemCell>? Released;
+    /// <summary>Shift and Ctrl as they were at the last press (picking a range or one more item).</summary>
+    public bool ShiftHeld { get; private set; }
+    public bool CtrlHeld { get; private set; }
+    /// <summary>The items a drag from this cell carries (by id); just this cell's item if not set.</summary>
+    public Func<ItemCell, IReadOnlyList<int>>? DragItems { get; set; }
+    /// <summary>Whether this cell takes the dragged items (by id).</summary>
+    public Func<ItemCell, IReadOnlyList<int>, bool>? CanAccept { get; set; }
+    public Action<ItemCell, IReadOnlyList<int>>? Accepted { get; set; }
 
     private bool _hovered;
     private bool _selected;
@@ -103,7 +113,14 @@ public partial class ItemCell : Control
 
     public override void _GuiInput(InputEvent @event)
     {
-        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } button) return;
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
+        if (!button.Pressed)
+        {
+            Released?.Invoke(this);
+            return;
+        }
+        ShiftHeld = button.ShiftPressed;
+        CtrlHeld = button.CtrlPressed || button.MetaPressed;
         if (button.DoubleClick) DoublePressed?.Invoke(this);
         else Pressed?.Invoke(this);
         AcceptEvent();
@@ -112,6 +129,7 @@ public partial class ItemCell : Control
     public override Variant _GetDragData(Vector2 atPosition)
     {
         if (Item is null || !DragEnabled) return default;
+        var ids = DragItems?.Invoke(this) is { Count: > 0 } picked ? picked : [Item.Id];
         var preview = new TextureRect
         {
             Texture = UiStyle.ItemIcon(ItemCatalog.Get(Item.Type).Category),
@@ -123,21 +141,30 @@ public partial class ItemCell : Control
         };
         var holder = new Control();
         holder.AddChild(preview);
+        if (ids.Count > 1)
+        {
+            var count = new Label { Text = ids.Count.ToString(), Position = new Vector2(10, 4) };
+            count.AddThemeColorOverride("font_color", UiStyle.Amber);
+            count.AddThemeFontSizeOverride("font_size", 15);
+            count.AddThemeConstantOverride("outline_size", 4);
+            count.AddThemeColorOverride("font_outline_color", Colors.Black);
+            holder.AddChild(count);
+        }
         SetDragPreview(holder);
-        return new Godot.Collections.Dictionary { ["item"] = Item.Id, ["zone"] = (int)Zone };
+        return new Godot.Collections.Dictionary { ["items"] = new Godot.Collections.Array<int>(ids), ["zone"] = (int)Zone };
     }
 
     public override bool _CanDropData(Vector2 atPosition, Variant data) =>
-        DraggedItem(data) is { } id && CanAccept?.Invoke(this, id) == true;
+        DraggedItems(data) is { } ids && CanAccept?.Invoke(this, ids) == true;
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
-        if (DraggedItem(data) is { } id) Accepted?.Invoke(this, id);
+        if (DraggedItems(data) is { } ids) Accepted?.Invoke(this, ids);
     }
 
-    /// <summary>The item id in drag data made by <see cref="_GetDragData"/>, if it is such data.</summary>
-    private static int? DraggedItem(Variant data) =>
-        data.VariantType == Variant.Type.Dictionary && data.AsGodotDictionary() is { } dict && dict.ContainsKey("item")
-            ? dict["item"].AsInt32()
+    /// <summary>The item ids in drag data made by <see cref="_GetDragData"/>, if it is such data.</summary>
+    public static IReadOnlyList<int>? DraggedItems(Variant data) =>
+        data.VariantType == Variant.Type.Dictionary && data.AsGodotDictionary() is { } dict && dict.ContainsKey("items")
+            ? dict["items"].AsGodotArray().Select(id => id.AsInt32()).ToList()
             : null;
 }

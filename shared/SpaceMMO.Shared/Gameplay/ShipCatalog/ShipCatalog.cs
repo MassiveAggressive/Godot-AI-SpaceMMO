@@ -33,6 +33,38 @@ public static class ShipCatalog
         LaserDamageMin: 70, LaserDamageMax: 100, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 70f, XpReward: 50, CreditReward: 220);
 
+    // Stronger NPCs, map tier by map tier (see the server's MapLayout): Skitter on 2, Hornet from 4, Brute from 5,
+    // Warden from 6, Ravager and the rare Colossus on 7, the strongest map.
+    private static readonly ShipStats Skitter = new(
+        Name: "Skitter", MaxHull: 1200, MaxShield: 600, Speed: 26f,
+        LaserDamageMin: 30, LaserDamageMax: 45, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
+        Aggressive: false, XpReward: 20, CreditReward: 80);
+
+    private static readonly ShipStats Hornet = new(
+        Name: "Hornet", MaxHull: 4000, MaxShield: 3000, Speed: 34f,
+        LaserDamageMin: 110, LaserDamageMax: 150, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 75f, XpReward: 100, CreditReward: 400);
+
+    private static readonly ShipStats Brute = new(
+        Name: "Brute", MaxHull: 8000, MaxShield: 6000, Speed: 24f,
+        LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 75f, XpReward: 200, CreditReward: 800, EterReward: 2);
+
+    private static readonly ShipStats Warden = new(
+        Name: "Warden", MaxHull: 15_000, MaxShield: 12_000, Speed: 26f,
+        LaserDamageMin: 300, LaserDamageMax: 380, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 80f, XpReward: 400, CreditReward: 1500, EterReward: 4);
+
+    private static readonly ShipStats Ravager = new(
+        Name: "Ravager", MaxHull: 30_000, MaxShield: 20_000, Speed: 30f,
+        LaserDamageMin: 500, LaserDamageMax: 650, LaserRange: 50f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 85f, XpReward: 800, CreditReward: 3000, EterReward: 8);
+
+    private static readonly ShipStats Colossus = new(
+        Name: "Colossus", MaxHull: 120_000, MaxShield: 80_000, Speed: 18f,
+        LaserDamageMin: 1200, LaserDamageMax: 1600, LaserRange: 55f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 90f, XpReward: 3000, CreditReward: 12_000, EterReward: 30);
+
     /// <summary>Ships a player can own, in shop order.</summary>
     public static readonly IReadOnlyList<ShipType> PlayerShips = [ShipType.Starter, ShipType.Lancer, ShipType.Bastion];
 
@@ -43,11 +75,16 @@ public static class ShipCatalog
         ShipType.Bastion => Bastion,
         ShipType.Drifter => Drifter,
         ShipType.Marauder => Marauder,
+        ShipType.Skitter => Skitter,
+        ShipType.Hornet => Hornet,
+        ShipType.Brute => Brute,
+        ShipType.Warden => Warden,
+        ShipType.Ravager => Ravager,
+        ShipType.Colossus => Colossus,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown ship type."),
     };
 
-    public static bool IsKnown(ShipType type) =>
-        type is ShipType.Starter or ShipType.Lancer or ShipType.Bastion or ShipType.Drifter or ShipType.Marauder;
+    public static bool IsKnown(ShipType type) => IsPlayerShip(type) || type is >= ShipType.Drifter and <= ShipType.Colossus;
 
     public static bool IsPlayerShip(ShipType type) => type is ShipType.Starter or ShipType.Lancer or ShipType.Bastion;
 }

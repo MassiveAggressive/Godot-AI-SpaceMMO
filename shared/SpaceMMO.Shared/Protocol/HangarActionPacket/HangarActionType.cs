@@ -13,7 +13,7 @@ public enum HangarActionType : byte
     Equip = 4,
     /// <summary>Arg: item id, Count: configuration (1 or 2); takes it off the active ship or off its drone there.</summary>
     Unequip = 5,
-    /// <summary>Arg: item id.</summary>
+    /// <summary>Arg: item id. Works anywhere.</summary>
     Upgrade = 6,
     /// <summary>Arg: ammo type (laser ammunition or rockets), Count: rounds.</summary>
     BuyAmmo = 7,
@@ -29,10 +29,18 @@ public enum HangarActionType : byte
     EquipDrone = 12,
     /// <summary>Count: configuration (1 or 2); takes every item off the active ship and the drones in that configuration.</summary>
     UnequipAll = 13,
-    /// <summary>Arg: drone id. Its items go to the inventory; works anywhere.</summary>
+    /// <summary>Arg: drone id. Its items go to the inventory; needs selling unlocked; works anywhere.</summary>
     SellDrone = 14,
     /// <summary>Keeps where every item is fitted (all ships and drones, both configurations). Works anywhere.</summary>
     SaveLayout = 15,
     /// <summary>Puts every item back where <see cref="SaveLayout"/> kept it.</summary>
     RestoreLayout = 16,
+    /// <summary>Arg: item id. Needs selling unlocked; works anywhere.</summary>
+    SellItem = 17,
+    /// <summary>Arg: drone id. Works anywhere.</summary>
+    UpgradeDrone = 18,
+    /// <summary>Sells every material carried; only at a station.</summary>
+    SellMaterials = 19,
+    /// <summary>Arg: material type, Count: how many units to put in (at most all). Works anywhere.</summary>
+    UseMaterial = 20,
 }

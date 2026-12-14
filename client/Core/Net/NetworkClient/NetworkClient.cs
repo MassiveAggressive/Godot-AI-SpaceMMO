@@ -63,6 +63,10 @@ public partial class NetworkClient : Node
     public event Action<SpaceMMO.Shared.Social.SocialState>? SocialReceived;
     public event Action<InvitePacket>? Invited;
     public event Action<PilotTagPacket>? PilotTagChanged;
+    public event Action<LootPacket>? LootDropped;
+    public event Action<LootGonePacket>? LootGone;
+    public event Action<MaterialsPacket>? MaterialsChanged;
+    public event Action<SellLockPacket>? SellLockChanged;
     /// <summary>A short message from the server to show the player.</summary>
     public event Action<string>? Noticed;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
@@ -377,6 +381,18 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.PilotTag:
                 PilotTagChanged?.Invoke(PilotTagPacket.Read(reader));
+                break;
+            case PacketType.Loot:
+                LootDropped?.Invoke(LootPacket.Read(reader));
+                break;
+            case PacketType.LootGone:
+                LootGone?.Invoke(LootGonePacket.Read(reader));
+                break;
+            case PacketType.Materials:
+                MaterialsChanged?.Invoke(MaterialsPacket.Read(reader));
+                break;
+            case PacketType.SellLock:
+                SellLockChanged?.Invoke(SellLockPacket.Read(reader));
                 break;
             case PacketType.Transfer:
                 HandleTransfer(TransferPacket.Read(reader));

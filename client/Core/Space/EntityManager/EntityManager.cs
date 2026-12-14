@@ -45,6 +45,7 @@ public partial class EntityManager : Node3D
     public IEnumerable<ShipView> Ships => _ships.Values;
 
     private readonly Dictionary<int, ShipView> _ships = new();
+    private readonly Dictionary<int, LootBox> _loot = new();
     private int _selectedId;
     private bool _selectedAttacking;
 
@@ -63,6 +64,8 @@ public partial class EntityManager : Node3D
         net.ConnectionLost += Clear;
         net.Joined += OnJoined;
         net.PilotTagChanged += OnPilotTag;
+        net.LootDropped += OnLootDropped;
+        net.LootGone += OnLootGone;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -82,6 +85,8 @@ public partial class EntityManager : Node3D
         net.ConnectionLost -= Clear;
         net.Joined -= OnJoined;
         net.PilotTagChanged -= OnPilotTag;
+        net.LootDropped -= OnLootDropped;
+        net.LootGone -= OnLootGone;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -108,6 +113,24 @@ public partial class EntityManager : Node3D
             if (score > 1f || score >= bestScore) continue;
             best = ship;
             bestScore = score;
+        }
+        return best;
+    }
+
+    /// <summary>The loot box under the screen point, if any (nearest to it).</summary>
+    public LootBox? LootAt(Vector2 screenPoint)
+    {
+        var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        LootBox? best = null;
+        var bestDistance = float.MaxValue;
+        foreach (var box in _loot.Values)
+        {
+            var middle = box.GlobalPosition;
+            if (Camera.IsPositionBehind(middle)) continue;
+            var distance = Camera.UnprojectPosition(middle).DistanceTo(screenPoint);
+            if (distance > radius || distance >= bestDistance) continue;
+            best = box;
+            bestDistance = distance;
         }
         return best;
     }
@@ -260,7 +283,7 @@ public partial class EntityManager : Node3D
 
         var explosion = ExplosionScene.Instantiate<Explosion>();
         AddChild(explosion);
-        explosion.Play(ship.GlobalPosition, ship.Type == ShipType.Marauder ? 8f : ship.Type == ShipType.Drifter ? 5f : 6f);
+        explosion.Play(ship.GlobalPosition, Mathf.Clamp(ship.Radius * 1.6f, 5f, 24f));
 
         var killer = Find(death.KillerId);
         GD.Print($"[Entities] {ship.ShipName} ({death.EntityId}) destroyed" +
@@ -283,10 +306,31 @@ public partial class EntityManager : Node3D
     /// <summary>A new map (or a first join): what was seen before is gone; the server sends the new view next.</summary>
     private void OnJoined(WelcomePacket welcome) => Clear();
 
+    /// <summary>Loot boxes the player may collect, by id.</summary>
+    public IEnumerable<LootBox> LootBoxes => _loot.Values;
+
+    private void OnLootDropped(LootPacket loot)
+    {
+        if (_loot.ContainsKey(loot.LootId)) return;
+        var at = new GameVector(loot.X, loot.Y);
+        var box = new LootBox { LootId = loot.LootId, GamePosition = at, Name = $"Loot{loot.LootId}" };
+        AddChild(box);
+        box.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
+        _loot[loot.LootId] = box;
+    }
+
+    private void OnLootGone(LootGonePacket gone)
+    {
+        if (!_loot.Remove(gone.LootId, out var box)) return;
+        box.QueueFree();
+    }
+
     private void Clear()
     {
         foreach (var ship in _ships.Values) ship.QueueFree();
         _ships.Clear();
+        foreach (var box in _loot.Values) box.QueueFree();
+        _loot.Clear();
         PlayerShip = null;
         _selectedId = PlayerCombat.NoTarget;
         Camera.Follow(null);

@@ -4,35 +4,69 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.World;
 
 /// <summary>
-/// The maps of the world. Each faction has a peaceful home map with a station; the shared frontier in the middle
-/// has no station and allows fights between factions. Every home map has a gate to the frontier on its east edge,
-/// and the frontier has a gate to each home map. Anyone may visit any map.
+/// The maps of the world. Each faction (1 Helion, 2 Vanta, 3 Kestrel) has eight maps, "f-1" .. "f-8", with a base
+/// station on f-1 (its home, where new pilots start) and on f-8. f-1 leads to f-2; f-2, f-3 and f-4 are all linked
+/// to each other; f-4 leads to the shared 4-1 in the middle, which leads on to every faction's f-5; f-5 .. f-8 are
+/// all linked to each other. So the way from f-4 to f-5 goes through 4-1, where the factions meet. Players may fight
+/// players of other factions everywhere (stations' safe zones aside). Anyone may visit any map.
 /// </summary>
 public static class MapCatalog
 {
-    public const int Aurelia = 1;
-    public const int Noktis = 2;
-    public const int Ferrum = 3;
-    public const int Frontier = 4;
+    /// <summary>The shared map in the middle (4-1).</summary>
+    public const int Crossing = 41;
 
-    /// <summary>Where the home maps' gate to the frontier is.</summary>
-    private static readonly Vector2 HomeGatePosition = new(1880, 600);
+    // Gate spots on a map, away from the station in the middle.
+    private static readonly Vector2 North = new(1000, 120);
+    private static readonly Vector2 South = new(1000, 1080);
+    private static readonly Vector2 East = new(1850, 600);
+    private static readonly Vector2 West = new(150, 600);
+    private static readonly Vector2 NorthEast = new(1800, 170);
+    private static readonly Vector2 NorthWest = new(200, 170);
+    private static readonly Vector2 SouthEast = new(1800, 1030);
+    private static readonly Vector2 SouthWest = new(200, 1030);
 
-    public static readonly IReadOnlyList<MapDefinition> All =
-    [
-        Home(Aurelia, "Aurelia", Faction.Helion, frontierGate: 41),
-        Home(Noktis, "Noktis", Faction.Vanta, frontierGate: 42),
-        Home(Ferrum, "Ferrum", Faction.Kestrel, frontierGate: 43),
-        new(Frontier, "Kesişim Kuşağı", HomeOf: null, HasStation: false, PvpAllowed: true,
-        [
-            new GateDefinition(41, new Vector2(150, 250), Aurelia, 11),
-            new GateDefinition(42, new Vector2(150, 950), Noktis, 21),
-            new GateDefinition(43, new Vector2(1850, 600), Ferrum, 31),
-        ]),
-    ];
+    /// <summary>
+    /// Where each map of a faction has its gate to another (by map number; 0 is 4-1). The f-2/f-3/f-4 triangle and
+    /// the f-5..f-8 square are laid out so each gate sits on the side its map lies on.
+    /// </summary>
+    private static readonly Dictionary<int, (int To, Vector2 At)[]> FactionGates = new()
+    {
+        [1] = [(2, East)],
+        [2] = [(1, West), (3, NorthEast), (4, SouthEast)],
+        [3] = [(2, SouthWest), (4, South)],
+        [4] = [(2, NorthWest), (3, North), (0, East)],
+        [5] = [(0, West), (6, North), (7, NorthEast), (8, East)],
+        [6] = [(5, South), (7, East), (8, SouthEast)],
+        [7] = [(6, West), (5, SouthWest), (8, South)],
+        [8] = [(5, West), (6, NorthWest), (7, North)],
+    };
+
+    /// <summary>Where 4-1 has its gates to each faction's f-4 and f-5: Helion west, Vanta east, Kestrel north/south.</summary>
+    private static Vector2 CrossingGate(Faction faction, int number) => (faction, number) switch
+    {
+        (Faction.Helion, 4) => NorthWest,
+        (Faction.Helion, _) => SouthWest,
+        (Faction.Vanta, 4) => NorthEast,
+        (Faction.Vanta, _) => SouthEast,
+        (_, 4) => North,
+        _ => South,
+    };
+
+    public static readonly IReadOnlyList<MapDefinition> All = Build();
 
     /// <summary>The map a new pilot starts on, and tests use by default.</summary>
     public static MapDefinition Default => All[0];
+
+    /// <summary>Map id of a code: faction number 1..3 (4 for the shared map) and map number.</summary>
+    public static int IdOf(int region, int number) => region * 10 + number;
+
+    /// <summary>The faction's number in map codes (Helion 1, Vanta 2, Kestrel 3).</summary>
+    public static int RegionOf(Faction faction) => faction switch
+    {
+        Faction.Helion => 1,
+        Faction.Vanta => 2,
+        _ => 3,
+    };
 
     public static bool Exists(int mapId) => Find(mapId) is not null;
 
@@ -46,12 +80,19 @@ public static class MapCatalog
     public static MapDefinition Get(int mapId) =>
         Find(mapId) ?? throw new ArgumentOutOfRangeException(nameof(mapId), mapId, "No such map.");
 
-    /// <summary>The faction's home map (where its new pilots start and where it respawns after dying on the frontier).</summary>
-    public static int HomeOf(Faction faction)
+    /// <summary>The faction's home map, f-1 (where its new pilots start).</summary>
+    public static int HomeOf(Faction faction) => IdOf(RegionOf(faction), 1);
+
+    /// <summary>
+    /// Where a pilot of <paramref name="faction"/> destroyed on <paramref name="mapId"/> comes back: at the map's own
+    /// station if it is one of the faction's bases, otherwise at the nearer of its two bases (f-1 up to tier 4,
+    /// f-8 beyond).
+    /// </summary>
+    public static int RespawnMapFor(Faction faction, int mapId)
     {
-        foreach (var map in All)
-            if (map.HomeOf == faction) return map.Id;
-        return Default.Id;
+        var map = Find(mapId);
+        if (map is { HasStation: true } && map.Owner == faction) return map.Id;
+        return IdOf(RegionOf(faction), map is { Tier: >= 5 } ? 8 : 1);
     }
 
     /// <summary>
@@ -69,7 +110,44 @@ public static class MapCatalog
         return (gate.TargetMapId, WorldConfig.ClampToMap(exit));
     }
 
-    private static MapDefinition Home(int id, string name, Faction faction, int frontierGate) =>
-        new(id, name, faction, HasStation: true, PvpAllowed: false,
-            [new GateDefinition(id * 10 + 1, HomeGatePosition, Frontier, frontierGate)]);
+    /// <summary>A gate's id: its map's id and the id of the map it leads to (unique: two maps share one link).</summary>
+    private static int GateId(int from, int to) => from * 100 + to;
+
+    private static MapDefinition[] Build()
+    {
+        var maps = new List<MapDefinition>();
+        foreach (var faction in Factions.All)
+        {
+            var region = RegionOf(faction);
+            for (var number = 1; number <= 8; number++)
+            {
+                var id = IdOf(region, number);
+                var gates = FactionGates[number].Select(link =>
+                {
+                    var to = link.To == 0 ? Crossing : IdOf(region, link.To);
+                    return new GateDefinition(GateId(id, to), link.At, to, GateId(to, id));
+                }).ToList();
+                maps.Add(new MapDefinition(id, $"{region}-{number}", number == 1 ? faction : null,
+                    HasStation: number is 1 or 8, PvpAllowed: true, gates)
+                {
+                    Owner = faction,
+                    Tier = number,
+                });
+            }
+        }
+
+        var crossingGates = new List<GateDefinition>();
+        foreach (var faction in Factions.All)
+        foreach (var number in new[] { 4, 5 })
+        {
+            var to = IdOf(RegionOf(faction), number);
+            crossingGates.Add(new GateDefinition(GateId(Crossing, to), CrossingGate(faction, number), to,
+                GateId(to, Crossing)));
+        }
+        maps.Add(new MapDefinition(Crossing, "4-1", HomeOf: null, HasStation: false, PvpAllowed: true, crossingGates)
+        {
+            Tier = 4,
+        });
+        return maps.ToArray();
+    }
 }

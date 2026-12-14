@@ -1,5 +1,6 @@
 using System;
 using Godot;
+using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.Client.UI;
 
@@ -14,6 +15,10 @@ public static class UiKit
         if (wrap) label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         return label;
     }
+
+    /// <summary>An amount with its currency's name: "1.200 kredi", "600 Eter".</summary>
+    public static string Money(long amount, Currency currency) =>
+        currency == Currency.Eter ? $"{amount:N0} Eter" : $"{amount:N0} kredi";
 
     public static Button Button(string text, Action? pressed = null, float minHeight = 34)
     {

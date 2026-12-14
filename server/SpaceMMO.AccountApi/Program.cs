@@ -72,6 +72,7 @@ app.MapGet("/", () => "SpaceMMO account API");
 app.MapAuthEndpoints();
 app.MapPilotEndpoints();
 app.MapTicketEndpoints();
+app.MapSellUnlockEndpoints();
 if (app.Environment.IsDevelopment())
     app.MapDevEndpoints();
 

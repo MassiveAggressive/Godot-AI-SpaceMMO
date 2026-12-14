@@ -21,11 +21,30 @@ public static class HangarRules
     /// <summary>The server takes a configuration change at most this often.</summary>
     public const long ConfigSwitchCooldownMs = 5000;
     public const int MaxDrones = 10;
-    /// <summary>A sold drone brings back this share of its price.</summary>
+    /// <summary>A sold drone or item brings back this share of its price (in the currency it was bought with).</summary>
     public const float DroneSellShare = 0.5f;
 
-    /// <summary>Cost of raising <paramref name="item"/> to the next level.</summary>
+    /// <summary>Cost of raising <paramref name="item"/> to the next level, in the item's currency.</summary>
     public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
+
+    /// <summary>Cost in credits of raising <paramref name="drone"/> to the next level.</summary>
+    public static long UpgradeCost(OwnedDrone drone) => DroneCatalog.Get(drone.Type).Price / 4 * (drone.Level + 1);
+
+    /// <summary>The error for too little of <paramref name="currency"/>.</summary>
+    public static HangarError NotEnough(Currency currency) =>
+        currency == Currency.Eter ? HangarError.NotEnoughEter : HangarError.NotEnoughCredits;
+
+    /// <summary>Takes <paramref name="amount"/> of <paramref name="currency"/>; the credits it spent, for the ledger.</summary>
+    private static long Pay(HangarState state, Currency currency, long amount)
+    {
+        if (currency == Currency.Eter)
+        {
+            state.Eter -= amount;
+            return 0;
+        }
+        state.Credits -= amount;
+        return amount;
+    }
 
     /// <summary>Slots of the item's kind on <paramref name="ship"/>.</summary>
     public static int SlotsFor(ShipType ship, ItemStats item) => ShipCatalog.Get(ship).SlotsOf(item.Slot);
@@ -60,11 +79,12 @@ public static class HangarRules
         if (!ItemCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
-        var price = ItemCatalog.Get(type).Price * count;
-        if (state.Credits < price) return HangarError.NotEnoughCredits;
-        state.Credits -= price;
+        var stats = ItemCatalog.Get(type);
+        var price = stats.Price * count;
+        if (state.Balance(stats.Currency) < price) return NotEnough(stats.Currency);
+        var credits = Pay(state, stats.Currency, price);
         for (var i = 0; i < count; i++) state.AddItem(type);
-        return new HangarResult(HangarError.None, price, count == 1 ? $"item:{type}" : $"item:{type}:{count}");
+        return new HangarResult(HangarError.None, credits, count == 1 ? $"item:{type}" : $"item:{type}:{count}");
     }
 
     /// <summary>
@@ -99,6 +119,17 @@ public static class HangarRules
             return HangarError.NoFreeSlot;
         item.PutOnDrone(config, droneId);
         return new HangarResult(HangarError.None, LoadoutChanged: config == state.ActiveConfig);
+    }
+
+    /// <summary>
+    /// The drone an item dropped on the drones goes to in <paramref name="config"/>: <paramref name="preferred"/> if it
+    /// has a free slot, else the first drone that has one (0 if none).
+    /// </summary>
+    public static int DroneWithRoom(HangarState state, int config, int preferred = 0)
+    {
+        bool HasRoom(OwnedDrone drone) => state.ItemsOnDrone(drone.Id, config).Count() < DroneCatalog.Get(drone.Type).Slots;
+        if (state.FindDrone(preferred) is { } wanted && HasRoom(wanted)) return wanted.Id;
+        return state.Drones.FirstOrDefault(HasRoom)?.Id ?? 0;
     }
 
     /// <summary>
@@ -205,11 +236,126 @@ public static class HangarRules
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (item.Level >= MaxLevel) return HangarError.MaxLevel;
         var cost = UpgradeCost(item);
+        var currency = ItemCatalog.Get(item.Type).Currency;
+        if (state.Balance(currency) < cost) return NotEnough(currency);
+        var credits = Pay(state, currency, cost);
+        item.Level++;
+        return new HangarResult(HangarError.None, credits, $"upgrade:{item.Type}:{item.Level}",
+            LoadoutChanged: state.ActiveItems.Contains(item));
+    }
+
+    /// <summary>Raises a drone a level: what it carries gets stronger (<see cref="LoadoutMath.DroneFactor"/>).</summary>
+    public static HangarResult UpgradeDrone(HangarState state, int droneId)
+    {
+        if (state.FindDrone(droneId) is not { } drone) return HangarError.NotOwned;
+        if (drone.Level >= MaxLevel) return HangarError.MaxLevel;
+        var cost = UpgradeCost(drone);
         if (state.Credits < cost) return HangarError.NotEnoughCredits;
         state.Credits -= cost;
-        item.Level++;
-        return new HangarResult(HangarError.None, cost, $"upgrade:{item.Type}:{item.Level}",
-            LoadoutChanged: state.ActiveItems.Contains(item));
+        drone.Level++;
+        return new HangarResult(HangarError.None, cost, $"upgrade-drone:{drone.Type}:{drone.Level}", LoadoutChanged: true);
+    }
+
+    /// <summary>What selling <paramref name="item"/> brings back, in its currency.</summary>
+    public static long SellPrice(OwnedItem item) => (long)(ItemCatalog.Get(item.Type).Price * DroneSellShare);
+
+    /// <summary>Sells an item for <see cref="SellPrice(OwnedItem)"/>, taking it off every ship and drone first.</summary>
+    public static HangarResult SellItem(HangarState state, int itemId)
+    {
+        if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
+        var wasInUse = state.ActiveItems.Contains(item);
+        state.Items.Remove(item);
+        var price = SellPrice(item);
+        var currency = ItemCatalog.Get(item.Type).Currency;
+        if (currency == Currency.Eter) state.Eter += price;
+        else state.Credits += price;
+        return new HangarResult(HangarError.None, currency == Currency.Eter ? 0 : -price, $"sell-item:{item.Type}",
+            LoadoutChanged: wasInUse);
+    }
+
+    /// <summary>What the station pays for all the materials carried.</summary>
+    public static long MaterialsValue(HangarState state) =>
+        state.Materials.Sum(pair => MaterialCatalog.Get(pair.Key).SellPrice * pair.Value);
+
+    /// <summary>Sells every material carried (the station's check is the server's).</summary>
+    public static HangarResult SellMaterials(HangarState state)
+    {
+        var value = MaterialsValue(state);
+        if (value == 0) return HangarError.NotOwned;
+        state.Materials.Clear();
+        state.Credits += value;
+        return new HangarResult(HangarError.None, -value, "sell-materials");
+    }
+
+    /// <summary>
+    /// Puts <paramref name="count"/> units of a material into what it strengthens (all the pilot has at most): Lumen
+    /// adds <see cref="MaterialCatalog.LaserRoundsPerUnit"/> strengthened laser rounds a unit, Pyrox one rocket a unit,
+    /// Aegit and Velox <see cref="MaterialCatalog.GeneratorBoostMs"/> of their generator boost a unit.
+    /// </summary>
+    public static HangarResult UseMaterial(HangarState state, MaterialType type, int count)
+    {
+        if (!MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        count = Math.Min(count, state.MaterialCount(type));
+        if (count <= 0) return HangarError.NotOwned;
+        var wasOn = state.IsActive(type);
+        var left = state.MaterialCount(type) - count;
+        if (left == 0) state.Materials.Remove(type);
+        else state.Materials[type] = left;
+        switch (MaterialCatalog.Get(type).Use)
+        {
+            case MaterialUse.LaserAmmo:
+                state.LaserBoostRounds = (int)Math.Min(int.MaxValue,
+                    (long)state.LaserBoostRounds + (long)count * MaterialCatalog.LaserRoundsPerUnit);
+                break;
+            case MaterialUse.Rocket:
+                state.RocketBoostRounds = (int)Math.Min(int.MaxValue, (long)state.RocketBoostRounds + count);
+                break;
+            default:
+                state.BoostLeftMs[type] = (int)Math.Min(int.MaxValue,
+                    state.BoostLeftMs.GetValueOrDefault(type) + (long)count * MaterialCatalog.GeneratorBoostMs);
+                break;
+        }
+        return new HangarResult(HangarError.None, LoadoutChanged: MaterialCatalog.IsTimed(type) && !wasOn);
+    }
+
+    /// <summary>
+    /// The damage factor of a laser shot that uses <paramref name="rounds"/> rounds: <see cref="MaterialCatalog.BoostFactor"/>
+    /// while strengthened rounds are left (they are counted off), otherwise 1. Sets <paramref name="used"/> when some were.
+    /// </summary>
+    public static float ConsumeLaserBoost(HangarState state, int rounds, out bool used)
+    {
+        used = rounds > 0 && state.LaserBoostRounds > 0;
+        if (!used) return 1f;
+        state.LaserBoostRounds = Math.Max(0, state.LaserBoostRounds - rounds);
+        return MaterialCatalog.BoostFactor;
+    }
+
+    /// <summary>The damage factor of one rocket: <see cref="MaterialCatalog.BoostFactor"/> while strengthened rockets are left.</summary>
+    public static float ConsumeRocketBoost(HangarState state)
+    {
+        if (state.RocketBoostRounds <= 0) return 1f;
+        state.RocketBoostRounds--;
+        return MaterialCatalog.BoostFactor;
+    }
+
+    /// <summary>
+    /// Counts <paramref name="elapsedMs"/> of play off the generator boosts. Returns whether one ended (the ship's
+    /// values change).
+    /// </summary>
+    public static bool TickBoosts(HangarState state, int elapsedMs)
+    {
+        var ended = false;
+        foreach (var type in state.BoostLeftMs.Keys.ToList())
+        {
+            var left = state.BoostLeftMs[type] - elapsedMs;
+            if (left > 0) state.BoostLeftMs[type] = left;
+            else
+            {
+                state.BoostLeftMs.Remove(type);
+                ended = true;
+            }
+        }
+        return ended;
     }
 
     public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
@@ -293,6 +439,9 @@ public static class HangarRules
         HangarError.NotForDrone => "Dronlara yalnızca lazer ve kalkan jeneratörü takılır.",
         HangarError.TooManyDrones => $"En fazla {MaxDrones} dronun olabilir.",
         HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",
+        HangarError.NotEnoughEter => "Eterin yetmiyor.",
+        HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
+        HangarError.NotForSale => "Gemiler satılamaz.",
         _ => "İşlem yapılamadı.",
     };
 }

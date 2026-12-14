@@ -6,7 +6,8 @@ namespace SpaceMMO.Shared.Economy;
 /// A rocket launcher fires one rocket every <see cref="ReloadMs"/>; a multi rocket launcher loads one rocket every
 /// <see cref="ReloadMs"/> and fires all <see cref="Salvo"/> at once when full. Rockets do the damage of their type
 /// (<see cref="AmmoCatalog"/>). Each upgrade level raises damage, shield, speed and rocket damage by
-/// <see cref="HangarRules.LevelBonus"/>.
+/// <see cref="HangarRules.LevelBonus"/>. <see cref="Price"/> is in <see cref="Currency"/>: the special equipment costs
+/// Eter.
 /// </summary>
 public sealed record ItemStats(
     string Name,
@@ -17,7 +18,8 @@ public sealed record ItemStats(
     int Shield = 0,
     float Speed = 0f,
     int ReloadMs = 0,
-    int Salvo = 0)
+    int Salvo = 0,
+    Currency Currency = Currency.Credits)
 {
     public bool UsesLaserSlot => Category == ItemCategory.Laser;
 

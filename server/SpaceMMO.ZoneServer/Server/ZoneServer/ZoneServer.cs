@@ -162,6 +162,7 @@ public sealed class ZoneServer
                 var t3 = _clock.Elapsed;
                 _stats.AddTick((t1 - t0).TotalMilliseconds, (t2 - t1).TotalMilliseconds, (t3 - t2).TotalMilliseconds);
                 SaveDue(now);
+                TickBoosts(now);
                 RetryLoads(now);
                 ReportStats(now);
                 Tick++;
@@ -309,6 +310,15 @@ public sealed class ZoneServer
                 case PacketType.HangarAction:
                     HandleHangarAction(session, HangarActionPacket.Read(reader));
                     break;
+                case PacketType.CollectLoot:
+                    session.Host!.Map.CollectLoot(session.Ship!, CollectLootPacket.Read(reader).LootId, NowMs);
+                    break;
+                case PacketType.HangarBulk:
+                    HandleHangarBulk(session, HangarBulkPacket.Read(reader));
+                    break;
+                case PacketType.UnlockSelling:
+                    HandleUnlockSelling(session, UnlockSellingPacket.Read(reader));
+                    break;
                 case PacketType.Jump:
                     HandleJump(session, JumpPacket.Read(reader));
                     break;
@@ -369,6 +379,7 @@ public sealed class ZoneServer
         session.PlayerName = ticket.PilotName;
         session.ArrivalHealth = ticket is { Hull: { } hull, Shield: { } shield } ? (hull, shield) : null;
         session.IsHandover = ticket.Handover;
+        session.SellUnlocked = ticket.SellUnlocked;
         session.LoadDeadlineMs = now + MaxLoadWaitMs;
         session.IsLoading = true;
         _sessionsByPilot[ticket.PilotId] = session;
@@ -463,6 +474,8 @@ public sealed class ZoneServer
         Send(session, new WelcomePacket(ship.Id, host.Definition.Id, NetConfig.TickRate, now, session.PlayerName!,
             session.Faction, session.Xp, session.Credits));
         Send(session, new HangarPacket(HangarError.None, session.Hangar));
+        Send(session, new SellLockPacket(session.SellUnlocked));
+        session.LastBoostTickMs = now;
         host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
         Flush(session);
     }
@@ -544,8 +557,8 @@ public sealed class ZoneServer
     }
 
     /// <summary>
-    /// A player destroyed on a map without a station comes back at its faction's home station. If that map is not
-    /// reachable right now, it comes back where it is instead.
+    /// A player destroyed away from its faction's bases comes back at the nearer base (<see cref="MapCatalog.RespawnMapFor"/>).
+    /// If that map is not reachable right now, it comes back where it is instead.
     /// </summary>
     internal void OnRespawnDue(MapHost host, ShipEntity ship)
     {
@@ -555,7 +568,7 @@ public sealed class ZoneServer
             return;
         }
 
-        var home = MapCatalog.HomeOf(session.Faction);
+        var home = MapCatalog.RespawnMapFor(session.Faction, host.Definition.Id);
         if (MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), health: null)) return;
         host.Map.Respawn(ship, NowMs);
         Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; burada yeniden doğdun."));
@@ -604,7 +617,7 @@ public sealed class ZoneServer
             return;
         }
         var ticket = _tokens.CreateTicket(session.AccountId, session.PilotId, session.PlayerName!, health: health,
-            handover: true);
+            handover: true, sellUnlocked: session.SellUnlocked);
         Send(session, new TransferPacket(host, port, ticket));
         Log.Info($"'{session.PlayerName}' handed over to {host}:{port} ({MapCatalog.Get(mapId).Name}).");
     }
@@ -659,9 +672,11 @@ public sealed class ZoneServer
     // ---- Hangar ----
 
     /// <summary>
-    /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), selling drones, choosing
-    /// ammunition, saving the layout and changing the configuration work anywhere; fitting (also emptying a
-    /// configuration and restoring the saved layout), upgrading and changing ships need the ship at the station; the configuration changes at most every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
+    /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), selling items and drones
+    /// (once selling is unlocked for the session), upgrading, choosing ammunition and materials, saving the layout
+    /// and changing the configuration work anywhere; fitting (also emptying a configuration and restoring the saved
+    /// layout), changing ships and selling materials need the ship at a station; the configuration changes at most
+    /// every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
     private void HandleHangarAction(Session session, HangarActionPacket action)
@@ -690,8 +705,18 @@ public sealed class ZoneServer
             result = HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.BuyDrone)
             result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg, action.Count);
+        else if (action.Action is HangarActionType.SellDrone or HangarActionType.SellItem && !session.SellUnlocked)
+            result = HangarError.SellLocked;
         else if (action.Action == HangarActionType.SellDrone)
             result = HangarRules.SellDrone(hangar, action.Arg);
+        else if (action.Action == HangarActionType.SellItem)
+            result = HangarRules.SellItem(hangar, action.Arg);
+        else if (action.Action == HangarActionType.Upgrade)
+            result = HangarRules.Upgrade(hangar, action.Arg);
+        else if (action.Action == HangarActionType.UpgradeDrone)
+            result = HangarRules.UpgradeDrone(hangar, action.Arg);
+        else if (action.Action == HangarActionType.UseMaterial)
+            result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.SaveLayout)
             result = HangarRules.SaveLayout(hangar);
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
@@ -702,7 +727,7 @@ public sealed class ZoneServer
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Count),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count),
-                HangarActionType.Upgrade => HangarRules.Upgrade(hangar, action.Arg),
+                HangarActionType.SellMaterials => HangarRules.SellMaterials(hangar),
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count),
                 HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count),
@@ -718,9 +743,63 @@ public sealed class ZoneServer
                     -result.CreditsSpent, result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig))
-                Save(session, now); // purchases are kept at once
+                Save(session, now); // purchases and used materials are kept at once
         }
         Send(session, new HangarPacket(result.Error, hangar));
+    }
+
+    /// <summary>
+    /// Fitting, taking off or selling several items at once (picked together in the inventory): the same rules as one
+    /// by one (fitting at the station only, selling once unlocked). Items that cannot go are skipped; the first
+    /// refusal is reported.
+    /// </summary>
+    private void HandleHangarBulk(Session session, HangarBulkPacket bulk)
+    {
+        var now = NowMs;
+        if (now - session.LastHangarActionMs < MinHangarActionIntervalMs) return; // too frequent: drop
+        session.LastHangarActionMs = now;
+        var ship = session.Ship!;
+        var map = session.Host!.Map;
+        var hangar = session.Hangar;
+        var error = HangarError.None;
+        var changed = false;
+        if (ship.IsDead) error = HangarError.ShipDestroyed;
+        else if (bulk.Action == HangarActionType.SellItem && !session.SellUnlocked) error = HangarError.SellLocked;
+        else if (bulk.Action != HangarActionType.SellItem && !map.Definition.IsAtStation(ship.PositionAt(now)))
+            error = HangarError.NotDocked;
+        else
+            foreach (var id in bulk.ItemIds)
+            {
+                var result = bulk.Action switch
+                {
+                    HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Config),
+                    HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Config),
+                    HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id,
+                        HangarRules.DroneWithRoom(hangar, bulk.Config, bulk.Target), bulk.Config),
+                    HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
+                    _ => HangarError.UnknownItem,
+                };
+                if (result.Ok) changed = true;
+                if (result.CreditsSpent != 0)
+                    session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.Sale, -result.CreditsSpent,
+                        result.Reference));
+                else if (error == HangarError.None) error = result.Error;
+                if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
+            }
+        if (changed)
+        {
+            session.HangarDirty = true;
+            Save(session, now);
+        }
+        Send(session, new HangarPacket(error, hangar));
+    }
+
+    /// <summary>A sell unlock token from the account API (for this account): selling is unlocked for the session.</summary>
+    private void HandleUnlockSelling(Session session, UnlockSellingPacket unlock)
+    {
+        if (_tokens.ValidateSellUnlock(unlock.Token) is { } accountId && accountId == session.AccountId)
+            session.SellUnlocked = true;
+        Send(session, new SellLockPacket(session.SellUnlocked));
     }
 
     private static HangarResult SwitchConfig(Session session, int config, long now)
@@ -794,14 +873,66 @@ public sealed class ZoneServer
     internal Session? Player(long pilotId) =>
         _sessionsByPilot.TryGetValue(pilotId, out var session) && session.Ship is not null ? session : null;
 
-    internal void OnRewarded(ShipEntity player, int xp, int credits)
+    internal void OnRewarded(ShipEntity player, int xp, int credits, int eter)
     {
         if (SessionOf(player) is not { } owner) return;
         owner.Xp += xp;
         owner.Hangar.Credits += credits;
+        owner.Hangar.Eter += eter;
         owner.UnsavedCredits += credits;
         owner.UnsavedKills++;
-        Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits));
+        if (eter != 0) owner.HangarDirty = true;
+        Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits, eter, owner.Hangar.Eter));
+    }
+
+    internal void OnLootDropped(ShipEntity owner, Loot loot)
+    {
+        if (SessionOf(owner) is { } session)
+            Enqueue(session, new LootPacket(loot.Id, loot.Position.X, loot.Position.Y));
+    }
+
+    /// <summary>A loot box is gone; if its owner collected it, the materials go into its hangar.</summary>
+    internal void OnLootGone(ShipEntity? owner, Loot loot, bool collected)
+    {
+        if (owner is null || SessionOf(owner) is not { } session) return;
+        if (collected)
+        {
+            foreach (var (type, count) in loot.Materials)
+                session.Hangar.Materials[type] = session.Hangar.MaterialCount(type) + count;
+            session.HangarDirty = true;
+            Enqueue(session, new MaterialsPacket(session.Hangar));
+        }
+        Enqueue(session, new LootGonePacket(loot.Id, collected));
+    }
+
+    internal void OnMaterialsChanged(ShipEntity ship)
+    {
+        if (SessionOf(ship) is not { } session) return;
+        session.HangarDirty = true;
+        Enqueue(session, new MaterialsPacket(session.Hangar));
+    }
+
+    /// <summary>
+    /// Counts the generator boosts down by the play time since the last count (about once a second); a boost that
+    /// starts or ends changes the ship's values.
+    /// </summary>
+    private void TickBoosts(long now)
+    {
+        foreach (var session in _sessionsByShip.Values)
+        {
+            var elapsed = now - session.LastBoostTickMs;
+            if (elapsed < 1000) continue;
+            session.LastBoostTickMs = now;
+            var hangar = session.Hangar;
+            if (hangar.BoostLeftMs.Count == 0) continue;
+            var ended = HangarRules.TickBoosts(hangar, (int)Math.Min(elapsed, 60_000));
+            if (ended && session.Ship is { } ship && session.Host is { } host) host.Map.ApplyLoadout(ship, now);
+            if (ended)
+            {
+                session.HangarDirty = true;
+                Enqueue(session, new MaterialsPacket(hangar));
+            }
+        }
     }
 
     internal void OnAmmoChanged(ShipEntity ship, AmmoType type)

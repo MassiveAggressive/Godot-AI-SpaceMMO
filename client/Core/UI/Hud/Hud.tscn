@@ -13,8 +13,11 @@
 [ext_resource type="PackedScene" path="res://Core/UI/SocialWindow/SocialWindow.tscn" id="6_social"]
 [ext_resource type="PackedScene" path="res://Core/UI/InvitePanel/InvitePanel.tscn" id="7_invites"]
 [ext_resource type="PackedScene" path="res://Core/UI/SettingsWindow/SettingsWindow.tscn" id="8_settings"]
+[ext_resource type="PackedScene" path="res://Core/UI/MaterialsWindow/MaterialsWindow.tscn" id="13_materials"]
+[ext_resource type="PackedScene" path="res://Core/UI/UpgradeWindow/UpgradeWindow.tscn" id="14_upgrade"]
+[ext_resource type="Script" uid="uid://cy60hyisbnvw3" path="res://Core/UI/GainFeed/GainFeed.cs" id="15_gains"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "RewardLabel", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -24,7 +27,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_hud")
 DeathLabel = NodePath("DeathLabel")
-RewardLabel = NodePath("RewardLabel")
+Gains = NodePath("GainFeed")
 NoticeLabel = NodePath("NoticeLabel")
 QuickBar = NodePath("QuickBar")
 Invites = NodePath("InvitePanel")
@@ -38,6 +41,8 @@ MapWindow = NodePath("Windows/MapWindow")
 ShipStatsWindow = NodePath("Windows/ShipStatsWindow")
 PlayerStatsWindow = NodePath("Windows/PlayerStatsWindow")
 SettingsWindow = NodePath("Windows/SettingsWindow")
+MaterialsWindow = NodePath("Windows/MaterialsWindow")
+UpgradeWindow = NodePath("Windows/UpgradeWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
 [node name="Status" type="Label" parent="."]
@@ -81,27 +86,19 @@ text = "Gemin yok edildi"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="RewardLabel" type="Label" parent="."]
-visible = false
+[node name="GainFeed" type="VBoxContainer" parent="."]
 layout_mode = 1
-anchors_preset = 8
+anchors_preset = 5
 anchor_left = 0.5
-anchor_top = 0.5
 anchor_right = 0.5
-anchor_bottom = 0.5
 offset_left = -300.0
-offset_top = -190.0
+offset_top = 46.0
 offset_right = 300.0
-offset_bottom = -150.0
+offset_bottom = 46.0
 grow_horizontal = 2
-grow_vertical = 2
-theme_override_colors/font_color = Color(1, 0.9, 0.45, 1)
-theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 8
-theme_override_font_sizes/font_size = 26
-text = "+0 XP"
-horizontal_alignment = 1
-vertical_alignment = 1
+mouse_filter = 2
+script = ExtResource("15_gains")
+metadata/_custom_type_script = "uid://cy60hyisbnvw3"
 
 [node name="QuickBar" type="VBoxContainer" parent="."]
 layout_mode = 1
@@ -227,3 +224,17 @@ layout_mode = 1
 
 [node name="SettingsWindow" parent="Windows" instance=ExtResource("8_settings")]
 layout_mode = 1
+
+[node name="MaterialsWindow" parent="Windows" instance=ExtResource("13_materials")]
+layout_mode = 1
+offset_left = 300.0
+offset_top = 120.0
+offset_right = 760.0
+offset_bottom = 340.0
+
+[node name="UpgradeWindow" parent="Windows" instance=ExtResource("14_upgrade")]
+layout_mode = 1
+offset_left = 240.0
+offset_top = 100.0
+offset_right = 920.0
+offset_bottom = 520.0

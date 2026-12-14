@@ -56,7 +56,6 @@ public partial class ShopWindow : HudWindow
     private Label _infoName = null!;
     private Label _infoKind = null!;
     private GridContainer _infoStats = null!;
-    private Label _infoNote = null!;
     private Control _buyColumn = null!;
     private Label _quantityLabel = null!;
     private SpinBox _quantity = null!;
@@ -198,8 +197,6 @@ public partial class ShopWindow : HudWindow
         _infoStats.AddThemeConstantOverride("h_separation", 16);
         _infoStats.AddThemeConstantOverride("v_separation", 3);
         left.AddChild(_infoStats);
-        _infoNote = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
-        left.AddChild(_infoNote);
         row.AddChild(UiKit.Scroll(left));
 
         // Quantity above the buy button, at the bottom right.
@@ -318,8 +315,8 @@ public partial class ShopWindow : HudWindow
             _stationNote.Text = "Mağaza bilgisi bekleniyor...";
             return;
         }
-        _credits.Text = $"Kredi: {state.Credits:N0}";
-        _stationNote.Text = "Aldıkların hemen hangarına gelir; takmak için üs istasyonuna dön.";
+        _credits.Text = $"{UiKit.Money(state.Credits, Currency.Credits)}   ·   {UiKit.Money(state.Eter, Currency.Eter)}";
+        _stationNote.Text = "";
 
         var entries = Entries(_section).ToList();
         if (_selected is not { } selected || !entries.Contains(selected)) _selected = entries.FirstOrDefault();
@@ -377,8 +374,14 @@ public partial class ShopWindow : HudWindow
         ShopSection.Ships when state.Owns((ShipType)entry.Type) => "Hangarında",
         ShopSection.LaserAmmo or ShopSection.Rockets when AmmoCatalog.Get((AmmoType)entry.Type).IsUnlimited => "Bedava",
         ShopSection.LaserAmmo or ShopSection.Rockets => $"{UnitPrice(entry):N0} / adet",
-        _ => $"{UnitPrice(entry):N0}",
+        _ => UiKit.Money(UnitPrice(entry), CurrencyOf(entry)),
     };
+
+    /// <summary>What an entry is paid in: Eter for the special items, credits for everything else.</summary>
+    private static Currency CurrencyOf(ShopEntry entry) =>
+        entry.Section is ShopSection.Ships or ShopSection.Drones or ShopSection.LaserAmmo or ShopSection.Rockets
+            ? Currency.Credits
+            : ItemCatalog.Get((ItemType)entry.Type).Currency;
 
     private static long UnitPrice(ShopEntry entry) => entry.Section switch
     {
@@ -431,9 +434,8 @@ public partial class ShopWindow : HudWindow
         if (_selected is not { } entry)
         {
             _infoIcon.Texture = null;
-            _infoName.Text = "Bir eşya seç";
+            _infoName.Text = "";
             _infoKind.Text = "";
-            _infoNote.Text = "Alttaki listeden bir eşyaya tıkla; değerleri burada görünür.";
             _buyColumn.Visible = false;
             return;
         }
@@ -441,7 +443,6 @@ public partial class ShopWindow : HudWindow
         _infoIcon.Texture = UiStyle.Icon(look.Icon);
         _infoIcon.Modulate = look.Tint;
         _infoName.Text = look.Name;
-        _infoNote.Text = "";
         var (kind, maxCount, defaultCount) = Describe(state, entry);
         _infoKind.Text = kind;
 
@@ -476,7 +477,6 @@ public partial class ShopWindow : HudWindow
                 Stat("Çoklu roketatar slotu", ship.MultiLauncherSlots.ToString());
                 Stat("Jeneratör slotu", ship.GeneratorSlots.ToString());
                 Stat("Fiyat", $"{ship.Price:N0} kredi");
-                if (state.Owns(type)) _infoNote.Text = "Bu gemi hangarında.";
                 return ("Gemi", state.Owns(type) ? 0 : 1, 1);
             }
             case ShopSection.Drones:
@@ -485,7 +485,6 @@ public partial class ShopWindow : HudWindow
                 Stat("Slot", $"{drone.Slots} (lazer veya kalkan jeneratörü)");
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
                 Stat("Fiyat", $"{drone.Price:N0} kredi");
-                _infoNote.Text = "Geminin etrafında uçar; hangi gemide olursan seninle gelir.";
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
             }
             case ShopSection.LaserAmmo:
@@ -501,11 +500,6 @@ public partial class ShopWindow : HudWindow
                 else Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
                 Stat("Elinde", ammo.IsUnlimited ? "Sınırsız" : state.AmmoCount(type).ToString("N0"));
                 Stat("Fiyat", ammo.IsUnlimited ? "Bedava" : $"{ammo.PricePerRound:N0} kredi / adet");
-                _infoNote.Text = ammo.IsRocket
-                    ? "Roketatar ve çoklu roketatar bunu atar; hedefe güdümlü gider. Hızlı erişim çubuğunun Roketler bölümünden seçilir."
-                    : ammo.IsUnlimited
-                        ? "Sınırsız ve bedava. Diğer cephane bitince buna geçilir."
-                        : "Her atışta lazer başına bir mermi kullanılır.";
                 var room = HangarRules.MaxAmmo - (long)state.AmmoCount(type);
                 return (ammo.IsRocket ? "Roket" : "Lazer cephanesi",
                     ammo.IsUnlimited ? 0 : (int)Math.Clamp(room, 0, HangarRules.MaxAmmoPerPurchase), 100);
@@ -536,18 +530,7 @@ public partial class ShopWindow : HudWindow
                         break;
                 }
                 Stat("Elinde", state.Items.Count(i => i.Type == type).ToString());
-                Stat("Fiyat", $"{item.Price:N0} kredi");
-                _infoNote.Text = item.Category switch
-                {
-                    ItemCategory.Laser => "Lazer slotuna takılır; dronlara da takılabilir.",
-                    ItemCategory.Shield => "Jeneratör slotuna takılır; dronlara da takılabilir.",
-                    ItemCategory.Engine => "Jeneratör slotuna takılır.",
-                    ItemCategory.RocketLauncher =>
-                        "Roketatar slotuna takılır. Saldırırken durmadan tek tek güdümlü roket atar.",
-                    ItemCategory.MultiLauncher =>
-                        "Çoklu roketatar slotuna takılır. Roketleri tek tek doldurur, dolunca hepsini birden atar.",
-                    _ => "",
-                };
+                Stat("Fiyat", UiKit.Money(item.Price, item.Currency));
                 var kind = item.Category switch
                 {
                     ItemCategory.Laser => "Silah · Lazer",
@@ -575,7 +558,8 @@ public partial class ShopWindow : HudWindow
         var count = Quantity();
         var total = unit * count;
         var free = unit == 0;
-        _total.Text = free ? "" : $"Toplam: {total:N0} kredi";
+        var currency = CurrencyOf(entry);
+        _total.Text = free ? "" : $"Toplam: {UiKit.Money(total, currency)}";
         string? why = null;
         if (free) why = "Satın almaya gerek yok.";
         else if (maxCount <= 0)
@@ -586,7 +570,7 @@ public partial class ShopWindow : HudWindow
                 ShopSection.LaserAmmo or ShopSection.Rockets => "Daha fazla taşıyamazsın.",
                 _ => "Envanter dolu.",
             };
-        else if (state.Credits < total) why = "Kredin yetmiyor.";
+        else if (state.Balance(currency) < total) why = currency == Currency.Eter ? "Eterin yetmiyor." : "Kredin yetmiyor.";
         _buyButton.Disabled = why is not null;
         _buyButton.TooltipText = why ?? "";
         _buyButton.Text = free ? "Bedava" : entry.Section == ShopSection.Ships ? "Satın Al" : $"Satın Al ({count:N0})";
