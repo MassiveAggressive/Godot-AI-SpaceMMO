@@ -160,6 +160,8 @@ public partial class FormationCanvas : Control
     public event Action? SelectionChanged;
     public event Action? PivotChanged;
     public event Action? ToolChanged;
+    /// <summary>The view was zoomed or moved.</summary>
+    public event Action? ViewChanged;
 
     public override void _Ready()
     {
@@ -218,8 +220,20 @@ public partial class FormationCanvas : Control
     {
         _view = Vector2.Zero;
         _reach = DefaultReach;
+        ViewChanged?.Invoke();
         QueueRedraw();
     }
+
+    /// <summary>Zooms in (factor below 1) or out around the board's centre.</summary>
+    public void ZoomBy(float factor)
+    {
+        _reach = Mathf.Clamp(_reach * factor, MinReach, MaxReach);
+        ViewChanged?.Invoke();
+        QueueRedraw();
+    }
+
+    /// <summary>How many metres the board shows across its shorter side.</summary>
+    public float ViewSize => _reach * 2f;
 
     private void Transform(Func<Vector2, Vector2> change)
     {
@@ -353,9 +367,6 @@ public partial class FormationCanvas : Control
             Tag(font, selected + new Vector2(0, DroneRadius * Scale + 16f), $"X {place.X:0.00}   Y {place.Y:0.00}", Colors.White);
         }
 
-        var tool = _tool switch { FormationTool.Rotate => "Döndür (R)", FormationTool.Scale => "Ölçekle (S)", _ => "Taşı (G)" };
-        DrawString(font, new Vector2(8f, 18f), $"Araç: {tool}   ·   {_reach * 2f:0.#} m görünüyor",
-            HorizontalAlignment.Left, -1, 12, Colors.White with { A = 0.55f });
     }
 
     private void DrawGrid(Font font)
@@ -558,6 +569,7 @@ public partial class FormationCanvas : Control
                     _reach = Mathf.Clamp(_reach * (up ? 0.9f : 1f / 0.9f), MinReach, MaxReach);
                     _view += before - ToMetres(wheel.Position);
                 }
+                ViewChanged?.Invoke();
                 QueueRedraw();
                 break;
             }
