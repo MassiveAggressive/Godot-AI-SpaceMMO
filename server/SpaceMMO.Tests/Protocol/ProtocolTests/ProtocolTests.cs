@@ -287,6 +287,8 @@ public class ProtocolTests
         Assert.Equal(gone, LootGonePacket.Read(RoundTrip(gone, PacketType.LootGone)));
         var unlock = new UnlockSellingPacket("token");
         Assert.Equal(unlock, UnlockSellingPacket.Read(RoundTrip(unlock, PacketType.UnlockSelling)));
+        var collect = new CollectLootPacket(12);
+        Assert.Equal(collect, CollectLootPacket.Read(RoundTrip(collect, PacketType.CollectLoot)));
         var sellLock = new SellLockPacket(true);
         Assert.Equal(sellLock, SellLockPacket.Read(RoundTrip(sellLock, PacketType.SellLock)));
         var bulk = new HangarBulkPacket(HangarActionType.Equip, 2, 0, [3, 4, 9]);

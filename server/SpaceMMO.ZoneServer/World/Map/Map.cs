@@ -35,7 +35,7 @@ public sealed class Map
     private int _nextLootId = 1;
 
     /// <summary>How close the owner must fly to a loot box to collect it.</summary>
-    public const float LootPickupRange = 12f;
+    public const float LootPickupRange = 1.5f;
     /// <summary>How long a loot box waits for its owner.</summary>
     public const int LootLifetimeMs = 60_000;
     private long _lastRocketStepMs = -1;
@@ -155,8 +155,17 @@ public sealed class Map
     public void MoveTo(ShipEntity ship, Vector2 target, long nowMs)
     {
         if (ship.IsDead) return;
+        ship.CollectLootId = 0;
         ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), ship.Stats.Speed, nowMs);
         _events.ShipMoved(ship);
+    }
+
+    /// <summary>Sends the ship right onto one of its loot boxes, to collect it there (others' boxes are ignored).</summary>
+    public void CollectLoot(ShipEntity ship, int lootId, long nowMs)
+    {
+        if (ship.IsDead || _loot.Find(l => l.Id == lootId) is not { } loot || loot.OwnerId != ship.Id) return;
+        MoveTo(ship, loot.Position, nowMs);
+        ship.CollectLootId = lootId;
     }
 
     /// <summary>
@@ -282,16 +291,20 @@ public sealed class Map
         _events.LootDropped(owner, loot);
     }
 
-    /// <summary>Owners within <see cref="LootPickupRange"/> collect their boxes; boxes past their time go.</summary>
+    /// <summary>
+    /// A box is collected when its owner, sent to it (<see cref="CollectLoot"/>), is on it (within
+    /// <see cref="LootPickupRange"/>); flying over it does not. Boxes past their time go.
+    /// </summary>
     private void UpdateLoot(long nowMs)
     {
         for (var i = _loot.Count - 1; i >= 0; i--)
         {
             var loot = _loot[i];
             var owner = Find(loot.OwnerId);
-            if (owner is { IsDead: false } && Vector2.Distance(owner.PositionAt(nowMs), loot.Position) <= LootPickupRange)
+            if (owner is { IsDead: false } && owner.CollectLootId == loot.Id && Vector2.Distance(owner.PositionAt(nowMs), loot.Position) <= LootPickupRange)
             {
                 _loot.RemoveAt(i);
+                owner.CollectLootId = 0;
                 _events.LootGone(owner, loot, collected: true);
             }
             else if (nowMs >= loot.ExpiresMs || owner is null)

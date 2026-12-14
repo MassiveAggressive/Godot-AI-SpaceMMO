@@ -310,6 +310,9 @@ public sealed class ZoneServer
                 case PacketType.HangarAction:
                     HandleHangarAction(session, HangarActionPacket.Read(reader));
                     break;
+                case PacketType.CollectLoot:
+                    session.Host!.Map.CollectLoot(session.Ship!, CollectLootPacket.Read(reader).LootId, NowMs);
+                    break;
                 case PacketType.HangarBulk:
                     HandleHangarBulk(session, HangarBulkPacket.Read(reader));
                     break;
@@ -772,7 +775,8 @@ public sealed class ZoneServer
                 {
                     HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Config),
                     HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Config),
-                    HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id, bulk.Target, bulk.Config),
+                    HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id,
+                        HangarRules.DroneWithRoom(hangar, bulk.Config, bulk.Target), bulk.Config),
                     HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
                     _ => HangarError.UnknownItem,
                 };

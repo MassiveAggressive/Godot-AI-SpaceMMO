@@ -61,6 +61,16 @@ public partial class SpaceInput : Node
                     Combat.OnShipClicked(ship.EntityId);
                     EndHold();
                 }
+                else if (button.Pressed && Entities.LootAt(button.Position) is { } loot
+                         && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)
+                {
+                    // The ship flies right onto the box; the server collects it there.
+                    EndHold();
+                    NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
+                    Entities.PredictPlayerMove(loot.GamePosition);
+                    _lastSendLocalMs = NetworkClient.LocalNowMs;
+                    _lastSentTarget = loot.GamePosition;
+                }
                 else if (button.Pressed)
                 {
                     _held = true;
@@ -141,9 +151,7 @@ public partial class SpaceInput : Node
         var target = WorldCoords.ToGame(ground);
         if (holding)
         {
-            // Measured from the camera's focus rather than the ship: the camera trails a moving ship a little, so
-            // a pointer near the ship lands behind it, the ship turns around, the camera swings after it, and the
-            // ship spun on the spot. From the focus the direction stays put while the pointer does.
+            // Measured from the camera's focus (right under the ship), so the direction stays put while the pointer does.
             var offset = target - WorldCoords.ToGame(Camera.Focus);
             var distance = offset.Length();
             if (distance < MinHoldOffset) return null;

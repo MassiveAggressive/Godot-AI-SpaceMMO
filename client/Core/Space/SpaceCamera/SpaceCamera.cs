@@ -32,8 +32,6 @@ public partial class SpaceCamera : Camera3D
     /// in and out on screen: at 45° the far corners are about 140 m from the ship.
     /// </summary>
     [Export] public float MaxDistance { get; set; } = 65f;
-    /// <summary>Higher follows more tightly.</summary>
-    [Export] public float FollowSharpness { get; set; } = 10f;
 
     private Node3D? _target;
     private float _shownDistance = -1f;
@@ -45,6 +43,7 @@ public partial class SpaceCamera : Camera3D
         if (OS.IsDebugBuild() && float.TryParse(CommandLine.Value("zoom"), System.Globalization.CultureInfo.InvariantCulture, out var zoom))
             Distance = Mathf.Clamp(zoom, MinDistance, MaxDistance);
         _shownDistance = Distance;
+        ProcessPriority = 100; // after the ships have moved this frame, so the camera sits right on its target
     }
 
     /// <summary>The current angle below the horizon, in degrees.</summary>
@@ -58,7 +57,7 @@ public partial class SpaceCamera : Camera3D
         return Mathf.Lerp(NearPitchDegrees, FarPitchDegrees, t);
     }
 
-    /// <summary>The point on the game plane the camera looks at (it trails a moving target a little).</summary>
+    /// <summary>The point on the game plane the camera looks at: right under its target, without trailing.</summary>
     public Vector3 Focus => _focus;
 
     public void Follow(Node3D? target)
@@ -74,8 +73,7 @@ public partial class SpaceCamera : Camera3D
     {
         if (_target is not null && IsInstanceValid(_target))
         {
-            var weight = 1f - Mathf.Exp(-FollowSharpness * (float)delta);
-            _focus = _focus.Lerp(_target.GlobalPosition with { Y = 0f }, weight);
+            _focus = _target.GlobalPosition with { Y = 0f };
         }
 
         if (_shownDistance < 0f) _shownDistance = Distance;

@@ -1,10 +1,11 @@
 using Godot;
+using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// A box of materials an NPC left behind for the player (only the killer sees it). It turns and bobs so it stands
-/// out; flying over it collects it (the server decides). Built in code: a glowing cube in a faint halo.
+/// out; clicking it sends the ship right onto it, where the server lets the player collect it. Built in code: a glowing cube in a faint halo.
 /// </summary>
 [GlobalClass]
 public partial class LootBox : Node3D
@@ -20,6 +21,8 @@ public partial class LootBox : Node3D
     private float _phase;
 
     public int LootId { get; set; }
+    /// <summary>Where it lies, in game coordinates.</summary>
+    public GameVector GamePosition { get; set; }
 
     public override void _Ready()
     {

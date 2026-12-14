@@ -36,7 +36,7 @@ public class MapLootTests
     }
 
     [Fact]
-    public void Killed_npcs_leave_loot_for_the_killer_who_collects_it_by_flying_over()
+    public void Killed_npcs_leave_loot_the_killer_collects_by_flying_onto_it_when_sent()
     {
         var (map, player, diedAt) = Kill(ShipType.Drifter, MapCatalog.Default.Id);
         var loot = Assert.Single(_events.Loot);
@@ -44,10 +44,30 @@ public class MapLootTests
         Assert.Equal(MaterialCatalog.DropAmount(ShipType.Drifter), loot.Materials.Values.Sum());
         Assert.Single(map.LootBoxes);
 
+        // Flying over it is not enough.
         player.Move = MoveState.Stationary(loot.Position, diedAt);
         map.Update(diedAt + TickMs);
+        Assert.Empty(_events.LootGone);
+
+        // Sent to it, the ship collects it once on it.
+        player.Move = MoveState.Stationary(loot.Position + new Vector2(40, 0), diedAt + TickMs);
+        map.CollectLoot(player, loot.Id, diedAt + TickMs);
+        var t = diedAt + TickMs;
+        while (_events.LootGone.Count == 0 && t < diedAt + 20_000) map.Update(t += TickMs);
         Assert.Equal((loot.Id, true), Assert.Single(_events.LootGone));
         Assert.Empty(map.LootBoxes);
+    }
+
+    [Fact]
+    public void Another_move_gives_up_the_box()
+    {
+        var (map, player, diedAt) = Kill(ShipType.Drifter, MapCatalog.Default.Id);
+        var loot = _events.Loot[0];
+        player.Move = MoveState.Stationary(loot.Position + new Vector2(40, 0), diedAt);
+        map.CollectLoot(player, loot.Id, diedAt);
+        map.MoveTo(player, loot.Position + new Vector2(-10, 0), diedAt + TickMs); // passes over it
+        for (var t = diedAt + TickMs; t < diedAt + 20_000; t += TickMs) map.Update(t);
+        Assert.Empty(_events.LootGone.Where(gone => gone.Item2));
     }
 
     [Fact]

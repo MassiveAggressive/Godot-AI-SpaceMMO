@@ -117,6 +117,24 @@ public partial class EntityManager : Node3D
         return best;
     }
 
+    /// <summary>The loot box under the screen point, if any (nearest to it).</summary>
+    public LootBox? LootAt(Vector2 screenPoint)
+    {
+        var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
+        LootBox? best = null;
+        var bestDistance = float.MaxValue;
+        foreach (var box in _loot.Values)
+        {
+            var middle = box.GlobalPosition + Vector3.Up;
+            if (Camera.IsPositionBehind(middle)) continue;
+            var distance = Camera.UnprojectPosition(middle).DistanceTo(screenPoint);
+            if (distance > radius || distance >= bestDistance) continue;
+            best = box;
+            bestDistance = distance;
+        }
+        return best;
+    }
+
     /// <summary>True if the screen point is on the player's own ship (by the same rule as <see cref="PickAt"/>).</summary>
     public bool IsOnPlayerShip(Vector2 screenPoint) =>
         PlayerShip is { } me && PickScore(me, screenPoint) <= 1f;
@@ -294,9 +312,10 @@ public partial class EntityManager : Node3D
     private void OnLootDropped(LootPacket loot)
     {
         if (_loot.ContainsKey(loot.LootId)) return;
-        var box = new LootBox { LootId = loot.LootId, Name = $"Loot{loot.LootId}" };
+        var at = new GameVector(loot.X, loot.Y);
+        var box = new LootBox { LootId = loot.LootId, GamePosition = at, Name = $"Loot{loot.LootId}" };
         AddChild(box);
-        box.Position = WorldCoords.ToGodot(new GameVector(loot.X, loot.Y));
+        box.Position = WorldCoords.ToGodot(at);
         _loot[loot.LootId] = box;
     }
 

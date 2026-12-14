@@ -122,6 +122,17 @@ public static class HangarRules
     }
 
     /// <summary>
+    /// The drone an item dropped on the drones goes to in <paramref name="config"/>: <paramref name="preferred"/> if it
+    /// has a free slot, else the first drone that has one (0 if none).
+    /// </summary>
+    public static int DroneWithRoom(HangarState state, int config, int preferred = 0)
+    {
+        bool HasRoom(OwnedDrone drone) => state.ItemsOnDrone(drone.Id, config).Count() < DroneCatalog.Get(drone.Type).Slots;
+        if (state.FindDrone(preferred) is { } wanted && HasRoom(wanted)) return wanted.Id;
+        return state.Drones.FirstOrDefault(HasRoom)?.Id ?? 0;
+    }
+
+    /// <summary>
     /// Takes an item off its drone in configuration <paramref name="config"/>, or else off the active ship there
     /// (other ships keep it).
     /// </summary>

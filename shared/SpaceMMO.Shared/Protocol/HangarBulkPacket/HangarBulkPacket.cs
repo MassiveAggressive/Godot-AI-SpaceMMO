@@ -5,7 +5,7 @@ namespace SpaceMMO.Shared.Protocol;
 /// <summary>
 /// Client -> server: one hangar action on several items at once (items picked together in the inventory):
 /// <see cref="HangarActionType.Equip"/>, <see cref="HangarActionType.Unequip"/> or
-/// <see cref="HangarActionType.EquipDrone"/> (<see cref="Target"/> is the drone), in configuration
+/// <see cref="HangarActionType.EquipDrone"/> (<see cref="Target"/> is the drone tried first; when full the items go to other drones with room), in configuration
 /// <see cref="Config"/>, or <see cref="HangarActionType.SellItem"/>. Items that cannot go are skipped; the server answers with one <see cref="HangarPacket"/>.
 /// </summary>
 public readonly record struct HangarBulkPacket(HangarActionType Action, int Config, int Target, IReadOnlyList<int> ItemIds)
