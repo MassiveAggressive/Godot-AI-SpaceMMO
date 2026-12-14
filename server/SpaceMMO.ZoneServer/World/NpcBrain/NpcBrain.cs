@@ -56,7 +56,7 @@ public sealed class NpcBrain(NpcSpawner home)
         var targetPosition = target.PositionAt(nowMs);
         var distance = Vector2.Distance(position, targetPosition);
         var awayFromHome = Vector2.Distance(position, Home.Config.Center) - Home.Config.Radius;
-        if (distance > GiveUpDistance || awayFromHome > LeashDistance || (target.IsPlayer && map.IsInSafeZone(target, nowMs)))
+        if (distance > GiveUpDistance || awayFromHome > LeashDistance || (target.IsPlayerSide && map.IsInSafeZone(target, nowMs)))
         {
             map.SelectTarget(npc, 0, nowMs);
             map.MoveTo(npc, Home.RandomPoint(map.Random), nowMs);

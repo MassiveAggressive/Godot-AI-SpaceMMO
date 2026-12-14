@@ -54,4 +54,22 @@ public enum HangarActionType : byte
     /// multi rocket launcher (Arg 2); allowed anywhere. Off, it fires only when asked (Space).
     /// </summary>
     SetAutomation = 24,
+    /// <summary>Buys the pet (once); allowed anywhere.</summary>
+    BuyPet = 25,
+    /// <summary>Raises the pet a level; allowed anywhere.</summary>
+    UpgradePet = 26,
+    /// <summary>Buys pet module Arg (a <see cref="Economy.PetModule"/>); allowed anywhere.</summary>
+    BuyPetModule = 27,
+    /// <summary>Puts pet module Arg into a slot (Count 1) or takes it out (Count 0); only at a station.</summary>
+    FitPetModule = 28,
+    /// <summary>Arg: item id, Count: configuration. Fits a laser or shield generator to the pet; only at a station.</summary>
+    EquipPet = 29,
+    /// <summary>Arg: item id, Count: configuration. Takes it off the pet; only at a station.</summary>
+    UnequipPet = 30,
+    /// <summary>The pet does module Arg from now on (0: it only follows); allowed anywhere.</summary>
+    SetPetModule = 31,
+    /// <summary>Arg: the <see cref="Economy.PetCollectGroup"/> bits the collecting pet picks up; allowed anywhere.</summary>
+    SetPetCollect = 32,
+    /// <summary>Launches the pet (Count 1) or calls it back (Count 0); allowed anywhere.</summary>
+    LaunchPet = 33,
 }

@@ -7,7 +7,8 @@ namespace SpaceMMO.Shared.Economy;
 /// An item a pilot owns, and where it is fitted in each configuration. Items are a shared pool: in a configuration
 /// the same item can be fitted to any number of ships (<see cref="Ships1"/>, <see cref="Ships2"/>; only one ship flies
 /// at a time), or else to one drone (<see cref="Drone1"/>, <see cref="Drone2"/>, by drone id; drones follow whichever
-/// ship flies, so an item on a drone is on no ship in that configuration). The two configurations are independent.
+/// ship flies, so an item on a drone is on no ship in that configuration), or else to the pet (<see cref="Pet1"/>,
+/// <see cref="Pet2"/>; the same). The two configurations are independent.
 /// </summary>
 public sealed class OwnedItem
 {
@@ -21,6 +22,11 @@ public sealed class OwnedItem
     public List<ShipType> Ships2 { get; set; } = [];
     public int? Drone1 { get; set; }
     public int? Drone2 { get; set; }
+    /// <summary>On the pet in configuration 1 / 2 (then on no ship or drone there).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Pet1 { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Pet2 { get; set; }
 
     /// <summary>Hangars saved before the shared pool: the one ship per configuration (read, then moved to <see cref="Ships1"/>, <see cref="Ships2"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -39,8 +45,11 @@ public sealed class OwnedItem
 
     public int? DroneIn(int config) => config == 2 ? Drone2 : config == 1 ? Drone1 : null;
 
+    /// <summary>Whether the item is on the pet in configuration <paramref name="config"/>.</summary>
+    public bool IsOnPet(int config) => config == 2 ? Pet2 : config == 1 && Pet1;
+
     /// <summary>Whether the item is fitted to anything in configuration <paramref name="config"/>.</summary>
-    public bool IsUsedIn(int config) => ShipsIn(config).Count > 0 || DroneIn(config) is not null;
+    public bool IsUsedIn(int config) => ShipsIn(config).Count > 0 || DroneIn(config) is not null || IsOnPet(config);
 
     /// <summary>Fitted in neither configuration.</summary>
     [JsonIgnore]
@@ -58,6 +67,7 @@ public sealed class OwnedItem
     {
         if (!HangarState.IsValidConfig(config)) return;
         SetDrone(config, null);
+        SetPet(config, false);
         var ships = ShipsIn(config);
         if (!ships.Contains(ship)) ships.Add(ship);
     }
@@ -69,7 +79,26 @@ public sealed class OwnedItem
     {
         if (!HangarState.IsValidConfig(config)) return;
         ShipsIn(config).Clear();
+        SetPet(config, false);
         SetDrone(config, droneId);
+    }
+
+    /// <summary>Fits the item to the pet in a configuration (taking it off every ship and drone there), or off it.</summary>
+    public void PutOnPet(int config, bool on)
+    {
+        if (!HangarState.IsValidConfig(config)) return;
+        if (on)
+        {
+            ShipsIn(config).Clear();
+            SetDrone(config, null);
+        }
+        SetPet(config, on);
+    }
+
+    private void SetPet(int config, bool on)
+    {
+        if (config == 1) Pet1 = on;
+        else if (config == 2) Pet2 = on;
     }
 
     public void SetDrone(int config, int? droneId)

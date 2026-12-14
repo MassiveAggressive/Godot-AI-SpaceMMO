@@ -68,7 +68,7 @@ public sealed class Map
     /// NPCs and players fight each other everywhere; players fight players only on PvP maps and of other factions.
     /// </summary>
     public bool MayAttack(ShipEntity ship, ShipEntity target) =>
-        !ship.IsPlayer || !target.IsPlayer || (Definition.PvpAllowed && ship.Faction != target.Faction);
+        !ship.IsPlayerSide || !target.IsPlayerSide || (Definition.PvpAllowed && ship.Faction != target.Faction);
 
     /// <summary>All ships, including destroyed player ships waiting to respawn.</summary>
     public IReadOnlyCollection<ShipEntity> Ships => _ships.Values;
@@ -107,7 +107,114 @@ public sealed class Map
         }
         _ships.Add(ship.Id, ship);
         _events.ShipSpawned(ship);
+        if (hangar.Pet is { Out: true }) SpawnPet(ship, nowMs);
         return ship;
+    }
+
+    // ---- Pet ----
+
+    /// <summary>The pilot's pet out in space, if any.</summary>
+    public ShipEntity? PetOf(ShipEntity owner) => owner.PetId == 0 ? null : Find(owner.PetId);
+
+    /// <summary>
+    /// Launches the pilot's pet (<paramref name="launch"/>) next to its ship, or calls it back. Refused without a pet,
+    /// while the ship is destroyed or while the pet is being repaired (<see cref="PetCatalog.RelaunchDelayMs"/>).
+    /// </summary>
+    public HangarError LaunchPet(ShipEntity owner, bool launch, long nowMs)
+    {
+        if (owner.Hangar?.Pet is not { } pet) return HangarError.NoPet;
+        if (!launch)
+        {
+            pet.Out = false;
+            RemovePet(owner);
+            return HangarError.None;
+        }
+        if (owner.IsDead) return HangarError.ShipDestroyed;
+        if (nowMs < owner.PetReadyAtMs) return HangarError.PetNotReady;
+        pet.Out = true;
+        if (owner.PetId == 0) SpawnPet(owner, nowMs);
+        return HangarError.None;
+    }
+
+    /// <summary>Takes over the pet's values after its pilot's hangar or ship changed (hull and shield kept within them).</summary>
+    public void RefreshPet(ShipEntity owner)
+    {
+        if (PetOf(owner) is not { } pet || owner.Hangar is not { } hangar) return;
+        var stats = PetCatalog.Stats(hangar, owner.Stats.Speed);
+        if (stats == pet.Stats) return;
+        var grew = stats.MaxHull > pet.Stats.MaxHull;
+        pet.Stats = stats;
+        pet.Hull = grew ? stats.MaxHull : Math.Min(pet.Hull, stats.MaxHull);
+        pet.Shield = Math.Min(pet.Shield, stats.MaxShield);
+        _events.ShipChanged(pet);
+    }
+
+    private void SpawnPet(ShipEntity owner, long nowMs)
+    {
+        var hangar = owner.Hangar!;
+        var from = owner.PositionAt(nowMs);
+        var pet = new ShipEntity(_ids.Next(), EntityKind.Pet, ShipType.Pet, $"{owner.Name} · {PetCatalog.Name}",
+            MoveState.Stationary(WorldConfig.ClampToMap(from + PetBrain.FollowOffset(owner, nowMs)), nowMs),
+            PetCatalog.Stats(hangar, owner.Stats.Speed))
+        {
+            Faction = owner.Faction,
+            OwnerId = owner.Id,
+            PetBrain = new PetBrain(),
+        };
+        owner.PetId = pet.Id;
+        _ships.Add(pet.Id, pet);
+        _events.ShipSpawned(pet);
+    }
+
+    /// <summary>Takes the pilot's pet off the map (called back, the pilot left or was destroyed).</summary>
+    private void RemovePet(ShipEntity owner)
+    {
+        if (PetOf(owner) is not { } pet)
+        {
+            owner.PetId = 0;
+            return;
+        }
+        owner.PetId = 0;
+        ClearLocksOn(pet);
+        _ships.Remove(pet.Id);
+        _events.ShipRemoved(pet);
+    }
+
+    /// <summary>
+    /// The pet flies into its target and blows up: <see cref="PetCatalog.KamikazeHullFactor"/> times its hull in
+    /// damage (credited to its pilot), and it needs repairing before the next launch.
+    /// </summary>
+    internal void Explode(ShipEntity pet, ShipEntity target, long nowMs)
+    {
+        var damage = pet.Stats.MaxHull * PetCatalog.KamikazeHullFactor;
+        _events.RocketHit(pet.Id, target, damage);
+        Kill(pet, null, nowMs);
+        if (!target.IsDead) Damage(target, damage, pet, nowMs);
+    }
+
+    /// <summary>The collecting pet reached one of its pilot's loot boxes: the pilot gets it.</summary>
+    internal void CollectForOwner(ShipEntity owner, int lootId)
+    {
+        var index = _loot.FindIndex(loot => loot.Id == lootId && loot.OwnerId == owner.Id);
+        if (index < 0) return;
+        var loot = _loot[index];
+        _loot.RemoveAt(index);
+        if (owner.CollectLootId == loot.Id) owner.CollectLootId = 0;
+        _events.LootGone(owner, loot, collected: true);
+    }
+
+    /// <summary>The pilot's loot boxes on the map.</summary>
+    internal IEnumerable<Loot> LootOf(ShipEntity owner) => _loot.Where(loot => loot.OwnerId == owner.Id);
+
+    private void ClearLocksOn(ShipEntity ship)
+    {
+        foreach (var other in _ships.Values)
+        {
+            if (other.TargetId != ship.Id) continue;
+            other.TargetId = 0;
+            other.Attacking = false;
+            _events.CombatStateChanged(other);
+        }
     }
 
     public ShipEntity SpawnNpc(NpcSpawner spawner, long nowMs)
@@ -126,6 +233,7 @@ public sealed class Map
     /// <summary>A player leaves the map (disconnect, or a jump to another map).</summary>
     public void RemovePlayerShip(ShipEntity ship)
     {
+        RemovePet(ship);
         if (!_ships.Remove(ship.Id)) return;
         _events.ShipRemoved(ship);
     }
@@ -147,6 +255,7 @@ public sealed class Map
             ship.Move = new MoveState(ship.PositionAt(nowMs), ship.Move.To, ship.Stats.Speed, nowMs);
         _events.ShipChanged(ship);
         if (moving) _events.ShipMoved(ship);
+        RefreshPet(ship);
     }
 
     // ---- Commands ----
@@ -216,6 +325,8 @@ public sealed class Map
                 continue;
             }
             ship.Brain?.Update(this, ship, nowMs);
+            ship.PetBrain?.Update(this, ship, nowMs);
+            if (ship.IsDead) continue; // a kamikaze pet is gone
             Fire(ship, nowMs);
             FireRockets(ship, nowMs);
             Regenerate(ship, nowMs);
@@ -325,7 +436,7 @@ public sealed class Map
     }
 
     private bool IsSheltered(ShipEntity ship, ShipEntity target, long nowMs) =>
-        IsInSafeZone(ship, nowMs) || (target.IsPlayer && IsInSafeZone(target, nowMs));
+        IsInSafeZone(ship, nowMs) || (target.IsPlayerSide && IsInSafeZone(target, nowMs));
 
     /// <summary>
     /// The pilot launches rockets at its locked target (Space): handled in the next tick, when the rocket launcher
@@ -446,7 +557,7 @@ public sealed class Map
                 continue;
             }
             _rockets.RemoveAt(i);
-            if (target.IsPlayer && IsInSafeZone(target, nowMs)) continue; // it reached the station: no harm
+            if (target.IsPlayerSide && IsInSafeZone(target, nowMs)) continue; // it reached the station: no harm
             _events.RocketHit(rocket.AttackerId, target, rocket.Damage);
             Damage(target, rocket.Damage, Find(rocket.AttackerId), nowMs);
         }
@@ -459,6 +570,11 @@ public sealed class Map
         target.Shield = result.Shield;
         target.LastDamagedMs = nowMs;
         target.HealthDirty = true;
+        if (attacker is not null)
+        {
+            target.LastAttackerId = attacker.Id;
+            target.LastAttackedMs = nowMs;
+        }
 
         if (target.Hull <= 0)
         {
@@ -479,23 +595,31 @@ public sealed class Map
         _events.ShipDied(ship, killer);
 
         // Everyone locked onto it loses the target now, not at their next shot.
-        foreach (var other in _ships.Values)
-        {
-            if (other.TargetId != ship.Id) continue;
-            other.TargetId = 0;
-            other.Attacking = false;
-            _events.CombatStateChanged(other);
-        }
+        ClearLocksOn(ship);
 
-        if (killer is { IsPlayer: true } && !ship.IsPlayer)
+        // A pet's kills are its pilot's.
+        var rewarded = killer is { IsPet: true } ? Find(killer.OwnerId) : killer;
+        if (rewarded is { IsPlayer: true } && ship.Kind == EntityKind.Npc)
         {
             var eter = Definition.Tier >= 5 ? ship.Stats.EterReward : 0;
-            _events.Rewarded(killer, ship.Stats.XpReward, ship.Stats.CreditReward, eter);
-            DropLoot(ship, killer, nowMs);
+            _events.Rewarded(rewarded, ship.Stats.XpReward, ship.Stats.CreditReward, eter);
+            DropLoot(ship, rewarded, nowMs);
         }
 
-        if (ship.IsPlayer)
+        if (ship.IsPet)
         {
+            _ships.Remove(ship.Id);
+            if (Find(ship.OwnerId) is { } owner)
+            {
+                owner.PetId = 0;
+                owner.PetReadyAtMs = nowMs + PetCatalog.RelaunchDelayMs;
+                if (owner.Hangar?.Pet is { } pet) pet.Out = false;
+                _events.PetLost(owner);
+            }
+        }
+        else if (ship.IsPlayer)
+        {
+            RemovePet(ship);
             ship.RespawnAtMs = nowMs + WorldConfig.PlayerRespawnDelayMs;
             _events.CombatStateChanged(ship);
         }
@@ -516,6 +640,7 @@ public sealed class Map
         ship.Move = MoveState.Stationary(RandomSpawnPoint(), nowMs);
         ship.LastDamagedMs = long.MinValue / 2;
         _events.ShipSpawned(ship);
+        if (ship.Hangar?.Pet is { Out: true } && ship.PetId == 0) SpawnPet(ship, nowMs);
     }
 
     /// <summary>Out of combat, shield and then hull fill up again in one-second steps.</summary>

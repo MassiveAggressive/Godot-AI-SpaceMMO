@@ -34,4 +34,8 @@ public enum HangarError : byte
     SellLocked = 21,
     /// <summary>Ships are never sold.</summary>
     NotForSale = 22,
+    /// <summary>The pilot has no pet yet.</summary>
+    NoPet = 23,
+    /// <summary>The pet was destroyed a moment ago and cannot be launched yet.</summary>
+    PetNotReady = 24,
 }

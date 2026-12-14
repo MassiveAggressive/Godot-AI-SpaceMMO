@@ -67,4 +67,6 @@ public sealed class RecordingMapEvents : IMapEvents
     public void ShipChanged(ShipEntity ship) => Log.Add($"changed {ship.Id}");
     public void AmmoChanged(ShipEntity ship, AmmoType type) => Log.Add($"ammo {ship.Id} {type}");
     public void RespawnDue(ShipEntity ship) => Log.Add($"respawn due {ship.Id}");
+
+    public void PetLost(ShipEntity owner) => Log.Add($"pet lost {owner.Id}");
 }

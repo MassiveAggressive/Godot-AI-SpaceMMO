@@ -47,6 +47,8 @@ public sealed class HangarState
     public int RocketBoostRounds { get; set; }
     /// <summary>Drone formations bought (the default one is everyone's and not listed).</summary>
     public List<FormationType> Formations { get; set; } = [];
+    /// <summary>The pet, once bought (null before).</summary>
+    public OwnedPet? Pet { get; set; }
     /// <summary>How the drones fly around the ship.</summary>
     public FormationType ActiveFormation { get; set; } = FormationType.Default;
     /// <summary>Whether the rocket launcher fires on its own while the ship attacks (otherwise only with Space).</summary>
@@ -97,6 +99,9 @@ public sealed class HangarState
     public IEnumerable<OwnedItem> ItemsOnDrone(int droneId, int config) =>
         Items.Where(item => item.IsOnDrone(droneId, config));
 
+    /// <summary>Items on the pet in configuration <paramref name="config"/>.</summary>
+    public IEnumerable<OwnedItem> ItemsOnPet(int config) => Items.Where(item => item.IsOnPet(config));
+
     /// <summary>Items in configuration <paramref name="config"/> of the active ship and of the drones.</summary>
     public IEnumerable<OwnedItem> ItemsInUse(int config) =>
         Items.Where(item => item.IsIn(ActiveShip, config) || (item.DroneIn(config) is { } drone && FindDrone(drone) is not null));
@@ -144,6 +149,13 @@ public sealed class HangarState
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
         foreach (var type in Ammo.Keys.Where(type => !AmmoCatalog.IsKnown(type) || Ammo[type] <= 0).ToList())
             Ammo.Remove(type);
+        if (Pet is { } pet)
+        {
+            pet.Level = Math.Clamp(pet.Level, 0, PetCatalog.MaxLevel);
+            pet.Modules = pet.Modules.Where(PetCatalog.IsKnown).Distinct().ToList();
+            pet.Fitted = pet.Fitted.Where(pet.Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(pet.Level)).ToList();
+            if (pet.ActiveModule != PetModule.None && !pet.Fitted.Contains(pet.ActiveModule)) pet.ActiveModule = PetModule.None;
+        }
         if (!StarterAmmoGiven)
         {
             Ammo[AmmoType.Standard] = (int)Math.Min(HangarRules.MaxAmmo, (long)AmmoCount(AmmoType.Standard) + StarterAmmo);
@@ -210,6 +222,7 @@ public sealed class HangarState
             PutShips(writer, item.Ships2);
             writer.Put(item.Drone1 ?? 0);
             writer.Put(item.Drone2 ?? 0);
+            writer.Put((byte)((item.Pet1 ? 1 : 0) | (item.Pet2 ? 2 : 0)));
         }
         writer.Put((byte)Ammo.Count);
         foreach (var (type, count) in Ammo)
@@ -221,6 +234,18 @@ public sealed class HangarState
         foreach (var formation in Formations) writer.Put((byte)formation);
         writer.Put((byte)ActiveFormation);
         writer.Put((byte)((AutoRockets ? 1 : 0) | (AutoSalvo ? 2 : 0)));
+        writer.Put(Pet is not null);
+        if (Pet is { } pet)
+        {
+            writer.Put((byte)pet.Level);
+            writer.Put((byte)pet.ActiveModule);
+            writer.Put((byte)pet.CollectGroups);
+            writer.Put(pet.Out);
+            writer.Put((byte)pet.Modules.Count);
+            foreach (var module in pet.Modules) writer.Put((byte)module);
+            writer.Put((byte)pet.Fitted.Count);
+            foreach (var module in pet.Fitted) writer.Put((byte)module);
+        }
         SerializeMaterials(writer);
         writer.Put(SavedLayout is not null);
         if (SavedLayout is null) return;
@@ -300,6 +325,9 @@ public sealed class HangarState
                 Drone1 = Drone(reader.GetInt()),
                 Drone2 = Drone(reader.GetInt()),
             };
+            var pet = reader.GetByte();
+            item.Pet1 = (pet & 1) != 0;
+            item.Pet2 = (pet & 2) != 0;
             state.Items.Add(item);
             state.NextItemId = Math.Max(state.NextItemId, item.Id + 1);
         }
@@ -311,6 +339,21 @@ public sealed class HangarState
         var automation = reader.GetByte();
         state.AutoRockets = (automation & 1) != 0;
         state.AutoSalvo = (automation & 2) != 0;
+        if (reader.GetBool())
+        {
+            var pet = new OwnedPet
+            {
+                Level = reader.GetByte(),
+                ActiveModule = (PetModule)reader.GetByte(),
+                CollectGroups = (PetCollectGroup)reader.GetByte(),
+                Out = reader.GetBool(),
+            };
+            int modules = reader.GetByte();
+            for (var i = 0; i < modules; i++) pet.Modules.Add((PetModule)reader.GetByte());
+            int fitted = reader.GetByte();
+            for (var i = 0; i < fitted; i++) pet.Fitted.Add((PetModule)reader.GetByte());
+            state.Pet = pet;
+        }
         state.ReadMaterials(reader);
         if (!reader.GetBool()) return state;
         var saved = reader.GetInt();

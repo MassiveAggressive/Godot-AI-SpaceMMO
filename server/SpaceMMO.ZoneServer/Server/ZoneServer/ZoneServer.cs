@@ -714,6 +714,18 @@ public sealed class ZoneServer
             result = HangarRules.SelectFormation(hangar, (FormationType)action.Arg);
         else if (action.Action == HangarActionType.SetAutomation)
             result = HangarRules.SetAutomation(hangar, action.Arg, action.Count != 0);
+        else if (action.Action == HangarActionType.BuyPet)
+            result = HangarRules.BuyPet(hangar);
+        else if (action.Action == HangarActionType.UpgradePet)
+            result = HangarRules.UpgradePet(hangar);
+        else if (action.Action == HangarActionType.BuyPetModule)
+            result = HangarRules.BuyPetModule(hangar, (PetModule)action.Arg);
+        else if (action.Action == HangarActionType.SetPetModule)
+            result = HangarRules.SetPetModule(hangar, (PetModule)action.Arg);
+        else if (action.Action == HangarActionType.SetPetCollect)
+            result = HangarRules.SetPetCollect(hangar, (PetCollectGroup)action.Arg);
+        else if (action.Action == HangarActionType.LaunchPet)
+            result = map.LaunchPet(ship, action.Count != 0, now);
         else if (action.Action == HangarActionType.BuyDrone)
             result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg, action.Count);
         else if (action.Action is HangarActionType.SellDrone or HangarActionType.SellItem && !session.SellUnlocked)
@@ -742,6 +754,9 @@ public sealed class ZoneServer
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count),
                 HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count),
+                HangarActionType.FitPetModule => HangarRules.FitPetModule(hangar, (PetModule)action.Arg, action.Count != 0),
+                HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Count),
+                HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, action.Arg, action.Count),
                 _ => HangarError.UnknownItem,
             };
 
@@ -753,8 +768,10 @@ public sealed class ZoneServer
                     result.CreditsSpent > 0 ? CreditTransactionKinds.Purchase : CreditTransactionKinds.Sale,
                     -result.CreditsSpent, result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
+            else map.RefreshPet(ship);
             if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig
-                or HangarActionType.SelectFormation or HangarActionType.SetAutomation))
+                or HangarActionType.SelectFormation or HangarActionType.SetAutomation or HangarActionType.SetPetModule
+                or HangarActionType.SetPetCollect or HangarActionType.LaunchPet))
                 Save(session, now); // purchases and used materials are kept at once
         }
         Send(session, new HangarPacket(result.Error, hangar));
@@ -800,6 +817,7 @@ public sealed class ZoneServer
             }
         if (changed)
         {
+            map.RefreshPet(ship);
             session.HangarDirty = true;
             Save(session, now);
         }
@@ -954,6 +972,14 @@ public sealed class ZoneServer
                 Enqueue(session, new MaterialsPacket(hangar));
             }
         }
+    }
+
+    /// <summary>The player's pet was destroyed: its hangar (the pet no longer out) goes to the client.</summary>
+    internal void OnPetLost(ShipEntity ship)
+    {
+        if (SessionOf(ship) is not { } owner) return;
+        owner.HangarDirty = true;
+        Enqueue(owner, new HangarPacket(HangarError.None, owner.Hangar));
     }
 
     internal void OnAmmoChanged(ShipEntity ship, AmmoType type)

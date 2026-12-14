@@ -64,4 +64,7 @@ public interface IMapEvents
     /// update until one of the two happens.
     /// </summary>
     void RespawnDue(ShipEntity ship);
+
+    /// <summary>The player's pet was destroyed (or blew itself up): it is back in the hangar for a while.</summary>
+    void PetLost(ShipEntity owner);
 }

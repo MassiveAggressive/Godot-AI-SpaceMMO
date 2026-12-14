@@ -27,6 +27,11 @@ public static class ShipCatalog
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
         LaserSlots: 6, GeneratorSlots: 5, Price: 50_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1);
 
+    /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
+    private static readonly ShipStats Pet = new(
+        Name: "Pet", MaxHull: 3000, MaxShield: 0, Speed: 30f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.85f);
+
     private static readonly ShipStats Drifter = new(
         Name: "Drifter", MaxHull: 600, MaxShield: 300, Speed: 22f,
         LaserDamageMin: 15, LaserDamageMax: 25, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
@@ -139,6 +144,7 @@ public static class ShipCatalog
         ShipType.Starter => Starter,
         ShipType.Lancer => Lancer,
         ShipType.Bastion => Bastion,
+        ShipType.Pet => Pet,
         ShipType.Drifter => Drifter,
         ShipType.Marauder => Marauder,
         ShipType.Skitter => Skitter,
@@ -152,7 +158,7 @@ public static class ShipCatalog
     };
 
     public static bool IsKnown(ShipType type) =>
-        IsPlayerShip(type) || type is >= ShipType.Drifter and <= ShipType.Colossus || RankOf(type) != ShipRank.Normal;
+        IsPlayerShip(type) || type == ShipType.Pet || type is >= ShipType.Drifter and <= ShipType.Colossus || RankOf(type) != ShipRank.Normal;
 
     public static bool IsPlayerShip(ShipType type) => type is ShipType.Starter or ShipType.Lancer or ShipType.Bastion;
 }

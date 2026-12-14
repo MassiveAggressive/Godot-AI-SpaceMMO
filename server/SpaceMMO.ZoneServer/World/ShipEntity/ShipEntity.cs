@@ -37,6 +37,21 @@ public sealed class ShipEntity
     /// <summary>The pilot's faction; 0 (none) for NPCs.</summary>
     public Faction Faction { get; init; }
     public bool IsPlayer => Kind == EntityKind.PlayerShip;
+    public bool IsPet => Kind == EntityKind.Pet;
+    /// <summary>A player or a player's pet: the side that fights NPCs and, on PvP maps, other factions.</summary>
+    public bool IsPlayerSide => Kind is EntityKind.PlayerShip or EntityKind.Pet;
+
+    /// <summary>For a pet, its pilot's ship; 0 otherwise.</summary>
+    public int OwnerId { get; init; }
+    /// <summary>For a player, its pet out in space (0 none).</summary>
+    internal int PetId { get; set; }
+    /// <summary>For a player, when its pet (destroyed, or after a kamikaze run) may be launched again.</summary>
+    internal long PetReadyAtMs { get; set; }
+    /// <summary>The last ship that damaged this one, and when (the defending pet answers it).</summary>
+    internal int LastAttackerId { get; set; }
+    internal long LastAttackedMs { get; set; } = long.MinValue / 2;
+    /// <summary>AI of a pet; null otherwise.</summary>
+    internal PetBrain? PetBrain { get; init; }
 
     /// <summary>The pilot's clan tag, shown before its name; empty when not in a clan (and for NPCs).</summary>
     public string ClanTag { get; internal set; } = "";
@@ -84,5 +99,5 @@ public sealed class ShipEntity
     public int Drones => Hangar is { } hangar ? DroneLook.Pack(hangar.Drones, hangar.ActiveFormation) : 0;
 
     public EntitySpawnPacket ToSpawnPacket() =>
-        new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield, Faction, ClanTag, Drones);
+        new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield, Faction, ClanTag, Drones, OwnerId);
 }

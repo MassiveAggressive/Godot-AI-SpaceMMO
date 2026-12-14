@@ -201,8 +201,10 @@ public static class HangarRules
             item.Ships2 = place is null ? [] : place.Ships2.Where(state.Owns).Distinct().ToList();
             item.Drone1 = place?.Drone1 is { } first && state.FindDrone(first) is not null ? first : null;
             item.Drone2 = place?.Drone2 is { } second && state.FindDrone(second) is not null ? second : null;
-            if (item.Drone1 is not null) item.Ships1.Clear(); // never both (only a tampered save could have it)
-            if (item.Drone2 is not null) item.Ships2.Clear();
+            item.Pet1 = place?.Pet1 == true && state.Pet is not null && item.Drone1 is null;
+            item.Pet2 = place?.Pet2 == true && state.Pet is not null && item.Drone2 is null;
+            if (item.Drone1 is not null || item.Pet1) item.Ships1.Clear(); // never both (only a tampered save could have it)
+            if (item.Drone2 is not null || item.Pet2) item.Ships2.Clear();
         }
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
@@ -450,6 +452,107 @@ public static class HangarRules
         return HangarError.None;
     }
 
+    // ---- Pet ----
+
+    /// <summary>Buys the pet (once). It starts at level 0, without modules, in the hangar.</summary>
+    public static HangarResult BuyPet(HangarState state)
+    {
+        if (state.Pet is not null) return HangarError.AlreadyOwned;
+        if (state.Credits < PetCatalog.Price) return HangarError.NotEnoughCredits;
+        state.Credits -= PetCatalog.Price;
+        state.Pet = new OwnedPet();
+        return new HangarResult(HangarError.None, PetCatalog.Price, "pet");
+    }
+
+    /// <summary>Raises the pet a level: more hull, and now and then another slot.</summary>
+    public static HangarResult UpgradePet(HangarState state)
+    {
+        if (state.Pet is not { } pet) return HangarError.NoPet;
+        if (pet.Level >= PetCatalog.MaxLevel) return HangarError.MaxLevel;
+        var cost = PetCatalog.UpgradeCost(pet.Level);
+        if (state.Credits < cost) return HangarError.NotEnoughCredits;
+        state.Credits -= cost;
+        pet.Level++;
+        return new HangarResult(HangarError.None, cost, $"upgrade-pet:{pet.Level}");
+    }
+
+    /// <summary>Buys a pet module (once); it goes into a free module slot if there is one.</summary>
+    public static HangarResult BuyPetModule(HangarState state, PetModule module)
+    {
+        if (state.Pet is not { } pet) return HangarError.NoPet;
+        if (!PetCatalog.IsKnown(module)) return HangarError.UnknownItem;
+        if (pet.Modules.Contains(module)) return HangarError.AlreadyOwned;
+        var price = PetCatalog.ModulePrice(module);
+        if (state.Credits < price) return HangarError.NotEnoughCredits;
+        state.Credits -= price;
+        pet.Modules.Add(module);
+        if (pet.Fitted.Count < PetCatalog.ModuleSlots(pet.Level)) pet.Fitted.Add(module);
+        return new HangarResult(HangarError.None, price, $"pet-module:{module}");
+    }
+
+    /// <summary>Puts a module bought into a free module slot, or (<paramref name="fit"/> false) takes it out.</summary>
+    public static HangarResult FitPetModule(HangarState state, PetModule module, bool fit)
+    {
+        if (state.Pet is not { } pet) return HangarError.NoPet;
+        if (!pet.Modules.Contains(module)) return HangarError.NotOwned;
+        if (!fit)
+        {
+            if (!pet.Fitted.Remove(module)) return HangarError.NotEquipped;
+            if (pet.ActiveModule == module) pet.ActiveModule = PetModule.None;
+            return HangarError.None;
+        }
+        if (pet.Fitted.Contains(module)) return HangarError.AlreadyEquipped;
+        if (pet.Fitted.Count >= PetCatalog.ModuleSlots(pet.Level)) return HangarError.NoFreeSlot;
+        pet.Fitted.Add(module);
+        return HangarError.None;
+    }
+
+    /// <summary>Chooses what the pet does: one of its fitted modules, or <see cref="PetModule.None"/> (it follows).</summary>
+    public static HangarResult SetPetModule(HangarState state, PetModule module)
+    {
+        if (state.Pet is not { } pet) return HangarError.NoPet;
+        if (module != PetModule.None && !pet.Fitted.Contains(module)) return HangarError.NotEquipped;
+        pet.ActiveModule = module;
+        return HangarError.None;
+    }
+
+    /// <summary>Chooses what the collecting pet picks up.</summary>
+    public static HangarResult SetPetCollect(HangarState state, PetCollectGroup groups)
+    {
+        if (state.Pet is not { } pet) return HangarError.NoPet;
+        pet.CollectGroups = groups & PetCollectGroup.CreatureMaterials;
+        return HangarError.None;
+    }
+
+    /// <summary>
+    /// Fits a laser or shield generator to the pet in configuration <paramref name="config"/>, in a free slot of its
+    /// kind (it comes off the ships and drones there).
+    /// </summary>
+    public static HangarResult EquipPet(HangarState state, int itemId, int config)
+    {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
+        if (state.Pet is not { } pet) return HangarError.NoPet;
+        if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
+        var category = ItemCatalog.Get(item.Type).Category;
+        if (!PetCatalog.Carries(category)) return HangarError.NotForDrone;
+        if (item.IsOnPet(config)) return HangarError.AlreadyEquipped;
+        var used = state.ItemsOnPet(config).Count(other => ItemCatalog.Get(other.Type).Category == category);
+        if (used >= PetCatalog.SlotsFor(category, pet.Level)) return HangarError.NoFreeSlot;
+        var wasInUse = item.IsUsedBy(state.ActiveShip, config);
+        item.PutOnPet(config, true);
+        return new HangarResult(HangarError.None, LoadoutChanged: wasInUse && config == state.ActiveConfig);
+    }
+
+    /// <summary>Takes an item off the pet in configuration <paramref name="config"/>.</summary>
+    public static HangarResult UnequipPet(HangarState state, int itemId, int config)
+    {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
+        if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
+        if (!item.IsOnPet(config)) return HangarError.NotEquipped;
+        item.PutOnPet(config, false);
+        return HangarError.None;
+    }
+
     /// <summary>Text for the player, in Turkish.</summary>
     public static string Message(HangarError error) => error switch
     {
@@ -476,6 +579,8 @@ public static class HangarRules
         HangarError.NotEnoughEter => "Eterin yetmiyor.",
         HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
         HangarError.NotForSale => "Gemiler satılamaz.",
+        HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
+        HangarError.PetNotReady => "Pet onarılıyor; biraz sonra yeniden çıkarabilirsin.",
         _ => "İşlem yapılamadı.",
     };
 }

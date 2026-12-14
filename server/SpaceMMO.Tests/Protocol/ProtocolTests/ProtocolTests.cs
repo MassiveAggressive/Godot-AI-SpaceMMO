@@ -126,6 +126,9 @@ public class ProtocolTests
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
         spawn = new EntitySpawnPacket(9, EntityKind.Npc, ShipType.UberColossus, "Uber Colossus", move, 1, 2, 3, 4, 0);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
+        spawn = new EntitySpawnPacket(10, EntityKind.Pet, ShipType.Pet, "Kaptan · Pet", move, 1, 2, 3, 4, Faction.Helion,
+            OwnerId: 8);
+        Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
         spawn = new EntitySpawnPacket(8, EntityKind.PlayerShip, ShipType.Lancer, "Kaptan", move, 8000, 2000, 8000, 2000,
             Faction.Vanta, "NOX", DroneLook.Pack([new OwnedDrone { Type = DroneType.Spark }, new OwnedDrone { Type = DroneType.Sentinel }]));
@@ -168,6 +171,13 @@ public class ProtocolTests
         state.Ammo[AmmoType.Rocket3] = 55;
         state.ActiveConfig = 2;
         state.AutoSalvo = false;
+        HangarRules.BuyPet(state);
+        HangarRules.UpgradePet(state);
+        HangarRules.BuyPetModule(state, PetModule.Collect);
+        HangarRules.BuyPetModule(state, PetModule.Kamikaze);
+        HangarRules.SetPetModule(state, PetModule.Collect);
+        state.Pet!.Out = true;
+        HangarRules.EquipPet(state, state.Items[2].Id, 2);
         state.Items[0].Ships2.Add(ShipType.Starter);
         state.Items[0].Ships2.Add(ShipType.Lancer);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
@@ -181,6 +191,13 @@ public class ProtocolTests
         Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
         Assert.True(read.State.AutoRockets);
         Assert.False(read.State.AutoSalvo);
+        Assert.Equal(1, read.State.Pet!.Level);
+        Assert.Equal([PetModule.Collect, PetModule.Kamikaze], read.State.Pet.Modules);
+        Assert.Equal([PetModule.Collect], read.State.Pet.Fitted);
+        Assert.Equal(PetModule.Collect, read.State.Pet.ActiveModule);
+        Assert.True(read.State.Pet.Out);
+        Assert.True(read.State.Items[2].IsOnPet(2));
+        Assert.Null(HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, HangarState.CreateStarter()), PacketType.Hangar)).State.Pet);
         Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.Items[0].Ships2);
         Assert.Empty(read.State.Items[1].Ships1);
         Assert.Equal(state.Drones[0].Id, read.State.Items[1].Drone1);
