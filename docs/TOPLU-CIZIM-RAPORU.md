@@ -115,7 +115,7 @@ Not: Test kaydındaki "üçgen" sütunu karşılaştırılamaz. Godot, MultiMesh
 
 ## Açık kalanlar
 
-- **Tek kare sıçraması:** 250 gemilik savaşta varsayılan derlemede bir kez 117 ms süren bir kare görüldü; optimize ölçümde görülmedi. Muhtemelen çöp toplayıcı ya da ilk kullanımda shader derlemesi. Lazer, hasar sayısı ve roket düğümlerini her atışta yeniden yaratmak yerine havuzdan almak bunu azaltır.
+- **Tek kare sıçraması:** 250 gemilik savaşta varsayılan derlemede bir kez 117 ms süren bir kare görüldü; optimize ölçümde görülmedi. Muhtemelen çöp toplayıcı ya da ilk kullanımda shader derlemesi. Lazer, hasar sayısı, roket ve patlama düğümlerini havuzdan almak denendi (2026-12-14): savaş aşamalarında iki çalışmanın ortalaması havuzsuz 295 ve 185 FPS, havuzla 298 ve 182 FPS çıktı. Fark ölçüm gürültüsü içinde, sıçrama ikisinde de tekrar etmedi. Bu yüzden havuz eklenmedi.
 - **Mobil:** Gerçek bir telefonda ölçüm yapılmadı.
 - **Ölçeklenme:** İşlemci tarafındaki yük artık büyük ölçüde gemi mantığında (dönüş, yaylar, dron dizilimi). Çok daha kalabalık sahneler gerekirse sıradaki adım bu.
 
