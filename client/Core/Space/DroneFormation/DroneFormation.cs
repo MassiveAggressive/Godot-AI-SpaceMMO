@@ -42,22 +42,25 @@ public partial class DroneFormation : Node3D
     /// angles it scales linearly up to 1 when the formation is in place.
     /// </summary>
     private const float TurnedAroundPull = 0.5f;
-    /// <summary>The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for.</summary>
+    /// <summary>
+    /// The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for (an 8 m long, 6 m wide
+    /// ship such as the showroom's goliath_solace).
+    /// </summary>
     private const float ReferenceRadius = 4.5f;
     /// <summary>The closest a bought formation's drone draws in to the ship while the formation swings round.</summary>
-    private const float MinPulledDistance = 6.5f;
+    private const float MinPulledDistance = 5.5f;
 
     // Group centres (x: to the right, y: forward from the ship's centre).
-    private static readonly Vector2 RearGroup = new(0f, -11f);
-    private static readonly Vector2 RightGroup = new(9.5f, 0f);
+    private static readonly Vector2 RearGroup = new(0f, -8.4f);
+    private static readonly Vector2 RightGroup = new(8.6f, 0f);
     // Places within a group. The right group's "&gt;"; the left one mirrors it.
-    private static readonly Vector2 RearFront = new(0f, 1.8f);
-    private static readonly Vector2 RearLeft = new(-2.3f, 0f);
-    private static readonly Vector2 RearRight = new(2.3f, 0f);
-    private static readonly Vector2 RearBack = new(0f, -1.8f);
-    private static readonly Vector2 SideFront = new(-0.8f, 1.9f);
-    private static readonly Vector2 SideOuter = new(1.5f, 0f);
-    private static readonly Vector2 SideBack = new(-0.8f, -1.9f);
+    private static readonly Vector2 RearFront = new(0f, 1.6f);
+    private static readonly Vector2 RearLeft = new(-1.9f, 0f);
+    private static readonly Vector2 RearRight = new(1.9f, 0f);
+    private static readonly Vector2 RearBack = new(0f, -1.6f);
+    private static readonly Vector2 SideFront = new(-0.7f, 1.7f);
+    private static readonly Vector2 SideOuter = new(1.3f, 0f);
+    private static readonly Vector2 SideBack = new(-0.7f, -1.7f);
     private static readonly Dictionary<int, (Vector2 Group, Vector2 Offset)[]> SlotCache = new();
 
     /// <summary>The Sentinel's model: nose to -Z, origin at the centre of its body, 4.96 m long as authored.</summary>

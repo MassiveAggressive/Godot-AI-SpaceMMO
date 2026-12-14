@@ -13,7 +13,7 @@ public static class FormationIcon
 {
     private const int Size = 64;
     /// <summary>Metres from the ship to the icon's edge.</summary>
-    private const float Reach = 18f;
+    private const float Reach = 13f;
     private const float DotRadius = 3.8f;
 
     private static readonly Dictionary<FormationType, Texture2D> Cache = new();

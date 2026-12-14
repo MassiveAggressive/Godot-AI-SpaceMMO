@@ -380,3 +380,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Seçilen formasyon `DroneLook`'un üst bitlerinde gider, herkes görür. Az dronla en simetrik yerler dolar (önce gemiye en yakın aynalı çiftler, tek sayıda ortadaki yer). Protokol 19.
 - Test için kendine Eter verme: mağazada "+1.000.000 Eter" (yalnızca `--dev` sunucularda); test kredisi düğmesi de 1.000.000.
 - Kalkanı olmayan konfigürasyonda gemi üstünde kalkan çubuğu çizilmiyor; can çubuğu yerinde kalıyor.
+- Dronlar gemiye yaklaştırıldı ve sıklaştırıldı (referans ekran görüntüleri, goliath_solace boyunda gemi): varsayılan dizilimde arka grup 8,4 m, yanlar 8,6 m; satın alınan formasyonlar ~%72'ye küçüldü, hiçbir dron gemi merkezine 6 m'den yakın değil.

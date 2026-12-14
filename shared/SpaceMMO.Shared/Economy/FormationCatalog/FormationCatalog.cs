@@ -8,7 +8,9 @@ namespace SpaceMMO.Shared.Economy;
 public static class FormationCatalog
 {
     /// <summary>The places below were laid out on a grid of this many metres per unit.</summary>
-    private const float Unit = 0.125f;
+    private const float Unit = 0.09f;
+    /// <summary>No place is nearer the ship's centre than this (metres), so no drone overlaps the hull.</summary>
+    private const float MinDistance = 6f;
 
     private static readonly FormationStats Default = new("Standart", 0, Currency.Credits, []);
 
@@ -135,5 +137,14 @@ public static class FormationCatalog
     private static float Distance((float X, float Y) place) => place.X * place.X + place.Y * place.Y;
 
     private static FormationStats Make(string name, long price, Currency currency, params (int X, int Y)[] grid) =>
-        new(name, price, currency, grid.Select(p => (p.X * Unit, p.Y * Unit)).ToArray());
+        new(name, price, currency, grid.Select(p => Clear(p.X * Unit, p.Y * Unit)).ToArray());
+
+    /// <summary>A place pushed straight out from the ship to <see cref="MinDistance"/> if it is nearer.</summary>
+    private static (float X, float Y) Clear(float x, float y)
+    {
+        var distance = MathF.Sqrt(x * x + y * y);
+        if (distance >= MinDistance || distance == 0) return (x, y);
+        var push = MinDistance / distance;
+        return (x * push, y * push);
+    }
 }
