@@ -73,7 +73,14 @@ public sealed class MapHost : IMapEvents, IInterestEvents
             _server.Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking));
     }
 
-    void IMapEvents.Rewarded(ShipEntity player, int xp, int credits) => _server.OnRewarded(player, xp, credits);
+    void IMapEvents.Rewarded(ShipEntity player, int xp, int credits, int eter) =>
+        _server.OnRewarded(player, xp, credits, eter);
+
+    void IMapEvents.LootDropped(ShipEntity owner, Loot loot) => _server.OnLootDropped(owner, loot);
+
+    void IMapEvents.LootGone(ShipEntity? owner, Loot loot, bool collected) => _server.OnLootGone(owner, loot, collected);
+
+    void IMapEvents.MaterialsUsed(ShipEntity ship) => _server.OnMaterialsChanged(ship);
 
     void IMapEvents.ShipChanged(ShipEntity ship) =>
         _server.SendToObservers(ship, new ShipChangedPacket(ship.Id, ship.Type, ship.Stats.MaxHull,

@@ -119,4 +119,13 @@ public class GameTokensTests
     [Fact]
     public void Short_key_is_refused() =>
         Assert.Throws<ArgumentException>(() => new GameTokens(new byte[16]));
+
+    [Fact]
+    public void Sell_unlock_tokens_name_their_account_and_are_no_other_token()
+    {
+        Assert.Equal(7, _tokens.ValidateSellUnlock(_tokens.CreateSellUnlock(7)));
+        Assert.Null(_tokens.ValidateSellUnlock(_tokens.CreateTicket(7, 42, "x")));
+        Assert.Null(_tokens.ValidateTicket(_tokens.CreateSellUnlock(7)));
+        Assert.True(_tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "x", handover: true, sellUnlocked: true))!.SellUnlocked);
+    }
 }

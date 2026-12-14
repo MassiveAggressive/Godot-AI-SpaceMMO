@@ -34,7 +34,20 @@ public interface IMapEvents
     /// <summary>The ship's target or attack state changed (by a command or by the server).</summary>
     void CombatStateChanged(ShipEntity ship);
 
-    void Rewarded(ShipEntity player, int xp, int credits);
+    /// <summary>A player killed an NPC; <paramref name="eter"/> is paid only on maps of tier 5 and beyond.</summary>
+    void Rewarded(ShipEntity player, int xp, int credits, int eter);
+
+    /// <summary>An NPC <paramref name="owner"/> killed left materials behind for it.</summary>
+    void LootDropped(ShipEntity owner, Loot loot);
+
+    /// <summary>
+    /// A loot box is gone: collected by <paramref name="owner"/> (<paramref name="collected"/>), or left too long
+    /// (<paramref name="owner"/> null if it is no longer on the map).
+    /// </summary>
+    void LootGone(ShipEntity? owner, Loot loot, bool collected);
+
+    /// <summary>Shots used up a unit of a material (Lumen, Pyrox) that strengthened them.</summary>
+    void MaterialsUsed(ShipEntity ship);
 
     /// <summary>A player's ship type or maximums changed (other ship, other equipment).</summary>
     void ShipChanged(ShipEntity ship);

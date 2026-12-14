@@ -66,6 +66,12 @@ public sealed class Session : Observer
     internal long LastHangarActionMs { get; set; } = long.MinValue / 2;
     internal long LastConfigSwitchMs { get; set; } = long.MinValue / 2;
 
+    /// <summary>Selling items and drones is unlocked for this session (password given once).</summary>
+    internal bool SellUnlocked { get; set; }
+
+    /// <summary>Server time the generator boosts were last counted down.</summary>
+    internal long LastBoostTickMs { get; set; }
+
     /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
     internal long LastJumpMs { get; set; } = long.MinValue / 2;
 

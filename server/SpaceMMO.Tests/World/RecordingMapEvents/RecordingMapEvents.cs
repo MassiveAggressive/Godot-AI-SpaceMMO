@@ -39,11 +39,30 @@ public sealed class RecordingMapEvents : IMapEvents
     public void ShipRemoved(ShipEntity ship) => Log.Add($"removed {ship.Id}");
     public void CombatStateChanged(ShipEntity ship) => Log.Add($"combat {ship.Id}");
 
-    public void Rewarded(ShipEntity player, int xp, int credits)
+    public List<int> EterRewards { get; } = new();
+    public List<Loot> Loot { get; } = new();
+    public List<(int loot, bool collected)> LootGone { get; } = new();
+
+    public void Rewarded(ShipEntity player, int xp, int credits, int eter)
     {
         Rewards.Add((player.Id, xp, credits));
+        EterRewards.Add(eter);
         Log.Add($"reward {player.Id}");
     }
+
+    public void LootDropped(ShipEntity owner, Loot loot)
+    {
+        Loot.Add(loot);
+        Log.Add($"loot {loot.Id} for {owner.Id}");
+    }
+
+    void IMapEvents.LootGone(ShipEntity? owner, Loot loot, bool collected)
+    {
+        LootGone.Add((loot.Id, collected));
+        Log.Add($"loot gone {loot.Id} {collected}");
+    }
+
+    public void MaterialsUsed(ShipEntity ship) => Log.Add($"materials {ship.Id}");
 
     public void ShipChanged(ShipEntity ship) => Log.Add($"changed {ship.Id}");
     public void AmmoChanged(ShipEntity ship, AmmoType type) => Log.Add($"ammo {ship.Id} {type}");

@@ -21,11 +21,30 @@ public static class HangarRules
     /// <summary>The server takes a configuration change at most this often.</summary>
     public const long ConfigSwitchCooldownMs = 5000;
     public const int MaxDrones = 10;
-    /// <summary>A sold drone brings back this share of its price.</summary>
+    /// <summary>A sold drone or item brings back this share of its price (in the currency it was bought with).</summary>
     public const float DroneSellShare = 0.5f;
 
-    /// <summary>Cost of raising <paramref name="item"/> to the next level.</summary>
+    /// <summary>Cost of raising <paramref name="item"/> to the next level, in the item's currency.</summary>
     public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
+
+    /// <summary>Cost in credits of raising <paramref name="drone"/> to the next level.</summary>
+    public static long UpgradeCost(OwnedDrone drone) => DroneCatalog.Get(drone.Type).Price / 4 * (drone.Level + 1);
+
+    /// <summary>The error for too little of <paramref name="currency"/>.</summary>
+    public static HangarError NotEnough(Currency currency) =>
+        currency == Currency.Eter ? HangarError.NotEnoughEter : HangarError.NotEnoughCredits;
+
+    /// <summary>Takes <paramref name="amount"/> of <paramref name="currency"/>; the credits it spent, for the ledger.</summary>
+    private static long Pay(HangarState state, Currency currency, long amount)
+    {
+        if (currency == Currency.Eter)
+        {
+            state.Eter -= amount;
+            return 0;
+        }
+        state.Credits -= amount;
+        return amount;
+    }
 
     /// <summary>Slots of the item's kind on <paramref name="ship"/>.</summary>
     public static int SlotsFor(ShipType ship, ItemStats item) => ShipCatalog.Get(ship).SlotsOf(item.Slot);
@@ -60,11 +79,12 @@ public static class HangarRules
         if (!ItemCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
-        var price = ItemCatalog.Get(type).Price * count;
-        if (state.Credits < price) return HangarError.NotEnoughCredits;
-        state.Credits -= price;
+        var stats = ItemCatalog.Get(type);
+        var price = stats.Price * count;
+        if (state.Balance(stats.Currency) < price) return NotEnough(stats.Currency);
+        var credits = Pay(state, stats.Currency, price);
         for (var i = 0; i < count; i++) state.AddItem(type);
-        return new HangarResult(HangarError.None, price, count == 1 ? $"item:{type}" : $"item:{type}:{count}");
+        return new HangarResult(HangarError.None, credits, count == 1 ? $"item:{type}" : $"item:{type}:{count}");
     }
 
     /// <summary>
@@ -205,11 +225,133 @@ public static class HangarRules
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (item.Level >= MaxLevel) return HangarError.MaxLevel;
         var cost = UpgradeCost(item);
+        var currency = ItemCatalog.Get(item.Type).Currency;
+        if (state.Balance(currency) < cost) return NotEnough(currency);
+        var credits = Pay(state, currency, cost);
+        item.Level++;
+        return new HangarResult(HangarError.None, credits, $"upgrade:{item.Type}:{item.Level}",
+            LoadoutChanged: state.ActiveItems.Contains(item));
+    }
+
+    /// <summary>Raises a drone a level: what it carries gets stronger (<see cref="LoadoutMath.DroneFactor"/>).</summary>
+    public static HangarResult UpgradeDrone(HangarState state, int droneId)
+    {
+        if (state.FindDrone(droneId) is not { } drone) return HangarError.NotOwned;
+        if (drone.Level >= MaxLevel) return HangarError.MaxLevel;
+        var cost = UpgradeCost(drone);
         if (state.Credits < cost) return HangarError.NotEnoughCredits;
         state.Credits -= cost;
-        item.Level++;
-        return new HangarResult(HangarError.None, cost, $"upgrade:{item.Type}:{item.Level}",
-            LoadoutChanged: state.ActiveItems.Contains(item));
+        drone.Level++;
+        return new HangarResult(HangarError.None, cost, $"upgrade-drone:{drone.Type}:{drone.Level}", LoadoutChanged: true);
+    }
+
+    /// <summary>What selling <paramref name="item"/> brings back, in its currency.</summary>
+    public static long SellPrice(OwnedItem item) => (long)(ItemCatalog.Get(item.Type).Price * DroneSellShare);
+
+    /// <summary>Sells an item for <see cref="SellPrice(OwnedItem)"/>, taking it off every ship and drone first.</summary>
+    public static HangarResult SellItem(HangarState state, int itemId)
+    {
+        if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
+        var wasInUse = state.ActiveItems.Contains(item);
+        state.Items.Remove(item);
+        var price = SellPrice(item);
+        var currency = ItemCatalog.Get(item.Type).Currency;
+        if (currency == Currency.Eter) state.Eter += price;
+        else state.Credits += price;
+        return new HangarResult(HangarError.None, currency == Currency.Eter ? 0 : -price, $"sell-item:{item.Type}",
+            LoadoutChanged: wasInUse);
+    }
+
+    /// <summary>What the station pays for all the materials carried.</summary>
+    public static long MaterialsValue(HangarState state) =>
+        state.Materials.Sum(pair => MaterialCatalog.Get(pair.Key).SellPrice * pair.Value);
+
+    /// <summary>Sells every material carried (the station's check is the server's).</summary>
+    public static HangarResult SellMaterials(HangarState state)
+    {
+        var value = MaterialsValue(state);
+        if (value == 0) return HangarError.NotOwned;
+        state.Materials.Clear();
+        state.Credits += value;
+        return new HangarResult(HangarError.None, -value, "sell-materials");
+    }
+
+    /// <summary>
+    /// Switches a material on (used up as it strengthens) or off. A generator boost already paid for runs on
+    /// either way; switched off, no new unit is used when it ends.
+    /// </summary>
+    public static HangarResult UseMaterial(HangarState state, MaterialType type, bool on)
+    {
+        if (!MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (!on) state.MaterialsInUse.Remove(type);
+        else if (!state.IsInUse(type)) state.MaterialsInUse.Add(type);
+        var changed = on && MaterialCatalog.IsTimed(type) && StartBoost(state, type);
+        return new HangarResult(HangarError.None, LoadoutChanged: changed);
+    }
+
+    /// <summary>
+    /// The damage factor of a laser shot that uses <paramref name="rounds"/> rounds: <see cref="MaterialCatalog.BoostFactor"/>
+    /// if Lumen is in use and covers them all (using up units as needed), otherwise 1. Sets <paramref name="used"/>
+    /// when a unit was used up.
+    /// </summary>
+    public static float ConsumeLaserBoost(HangarState state, int rounds, out bool used)
+    {
+        used = false;
+        if (rounds <= 0 || !state.IsInUse(MaterialType.Lumen)) return 1f;
+        while (state.LaserBoostRounds < rounds && TakeMaterial(state, MaterialType.Lumen))
+        {
+            state.LaserBoostRounds += MaterialCatalog.LaserRoundsPerUnit;
+            used = true;
+        }
+        if (state.LaserBoostRounds < rounds) return 1f;
+        state.LaserBoostRounds -= rounds;
+        return MaterialCatalog.BoostFactor;
+    }
+
+    /// <summary>The damage factor of one rocket: uses up a unit of Pyrox if it is in use and there is one.</summary>
+    public static float ConsumeRocketBoost(HangarState state) =>
+        state.IsInUse(MaterialType.Pyrox) && TakeMaterial(state, MaterialType.Pyrox) ? MaterialCatalog.BoostFactor : 1f;
+
+    /// <summary>
+    /// Counts <paramref name="elapsedMs"/> of play off the generator boosts; one that runs out starts again with a new
+    /// unit if the material is still in use and there is one. Returns whether a boost started or ended (the ship's
+    /// values change) and sets <paramref name="materialsChanged"/> when a unit was used up.
+    /// </summary>
+    public static bool TickBoosts(HangarState state, int elapsedMs, out bool materialsChanged)
+    {
+        materialsChanged = false;
+        var statsChanged = false;
+        foreach (var type in MaterialCatalog.All)
+        {
+            if (!MaterialCatalog.IsTimed(type)) continue;
+            var wasOn = state.IsBoosted(type);
+            if (wasOn)
+            {
+                var left = state.BoostLeftMs[type] - elapsedMs;
+                if (left > 0) state.BoostLeftMs[type] = left;
+                else state.BoostLeftMs.Remove(type);
+            }
+            if (!state.IsBoosted(type) && state.IsInUse(type) && StartBoost(state, type)) materialsChanged = true;
+            if (state.IsBoosted(type) != wasOn) statsChanged = true;
+        }
+        return statsChanged;
+    }
+
+    /// <summary>Starts a generator boost with a unit of the material, unless one runs already or there is none.</summary>
+    private static bool StartBoost(HangarState state, MaterialType type)
+    {
+        if (state.IsBoosted(type) || !TakeMaterial(state, type)) return false;
+        state.BoostLeftMs[type] = MaterialCatalog.GeneratorBoostMs;
+        return true;
+    }
+
+    private static bool TakeMaterial(HangarState state, MaterialType type)
+    {
+        var left = state.MaterialCount(type);
+        if (left <= 0) return false;
+        if (left == 1) state.Materials.Remove(type);
+        else state.Materials[type] = left - 1;
+        return true;
     }
 
     public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
@@ -293,6 +435,9 @@ public static class HangarRules
         HangarError.NotForDrone => "Dronlara yalnızca lazer ve kalkan jeneratörü takılır.",
         HangarError.TooManyDrones => $"En fazla {MaxDrones} dronun olabilir.",
         HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",
+        HangarError.NotEnoughEter => "Eterin yetmiyor.",
+        HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
+        HangarError.NotForSale => "Gemiler satılamaz.",
         _ => "İşlem yapılamadı.",
     };
 }

@@ -1,0 +1,70 @@
+using SpaceMMO.Shared.Gameplay;
+
+namespace SpaceMMO.Shared.Economy;
+
+/// <summary>
+/// Raw materials: what they strengthen while in use (<see cref="HangarState.MaterialsInUse"/>) and what NPCs leave
+/// behind. Each strengthens by <see cref="BoostFactor"/>: Lumen the laser ammunition (one unit for
+/// <see cref="LaserRoundsPerUnit"/> rounds), Pyrox the rockets (one unit per rocket), Aegit the shield and Velox the
+/// speed generators (one unit for <see cref="GeneratorBoostMs"/> of play). Stations buy them all.
+/// </summary>
+public static class MaterialCatalog
+{
+    public const float BoostFactor = 1.1f;
+    public const int LaserRoundsPerUnit = 10;
+    public const int GeneratorBoostMs = 10 * 60 * 1000;
+
+    private static readonly Dictionary<MaterialType, MaterialStats> Materials = new()
+    {
+        [MaterialType.Lumen] = new("Lümen", 8, MaterialUse.LaserAmmo),
+        [MaterialType.Pyrox] = new("Piroks", 12, MaterialUse.Rocket),
+        [MaterialType.Aegit] = new("Egit", 30, MaterialUse.Shield),
+        [MaterialType.Velox] = new("Veloks", 30, MaterialUse.Speed),
+    };
+
+    /// <summary>All materials, in display order.</summary>
+    public static readonly IReadOnlyList<MaterialType> All = Materials.Keys.ToList();
+
+    public static bool IsKnown(MaterialType type) => Materials.ContainsKey(type);
+
+    public static MaterialStats Get(MaterialType type) =>
+        Materials.TryGetValue(type, out var stats)
+            ? stats
+            : throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown material.");
+
+    /// <summary>Whether the material strengthens a generator for a time (rather than ammunition per use).</summary>
+    public static bool IsTimed(MaterialType type) => Get(type).Use is MaterialUse.Shield or MaterialUse.Speed;
+
+    /// <summary>How many units in all an NPC of this kind leaves behind: more for stronger ones.</summary>
+    public static int DropAmount(ShipType type) => type switch
+    {
+        ShipType.Drifter => 2,
+        ShipType.Skitter => 3,
+        ShipType.Marauder => 4,
+        ShipType.Hornet => 6,
+        ShipType.Brute => 8,
+        ShipType.Warden => 12,
+        ShipType.Ravager => 18,
+        ShipType.Colossus => 60,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// What an NPC of this kind leaves behind: <see cref="DropAmount"/> units shared out at random, laser and rocket
+    /// materials more often than the generator ones.
+    /// </summary>
+    public static Dictionary<MaterialType, int> RollDrop(ShipType type, Random random)
+    {
+        var drop = new Dictionary<MaterialType, int>();
+        for (var i = DropAmount(type); i > 0; i--)
+        {
+            var roll = random.Next(100);
+            var material = roll < 35 ? MaterialType.Lumen
+                : roll < 60 ? MaterialType.Pyrox
+                : roll < 80 ? MaterialType.Aegit
+                : MaterialType.Velox;
+            drop[material] = drop.GetValueOrDefault(material) + 1;
+        }
+        return drop;
+    }
+}
