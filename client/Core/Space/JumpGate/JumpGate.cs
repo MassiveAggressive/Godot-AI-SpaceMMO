@@ -5,11 +5,15 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// A jump gate on the map: a glowing ring with the name of the map it leads to. The faint circle on the ground marks
-/// <see cref="WorldConfig.GateRange"/>: inside it the HUD offers the jump.
+/// <see cref="WorldConfig.GateRange"/>: inside it the HUD offers the jump. Like everything that does not move, it sits
+/// below the ships' plane (<see cref="Depth"/>), so ships and drones pass over it and never into it.
 /// </summary>
 [GlobalClass]
 public partial class JumpGate : Node3D
 {
+    /// <summary>How far below the ships' plane the gate sits: its top (the pylons, ~3.5 m) stays 3 m under the ships.</summary>
+    public const float Depth = 7f;
+
     private const float SpinDegreesPerSecond = 40f;
 
     [Export] public Node3D Spinner { get; set; } = null!;
@@ -22,7 +26,7 @@ public partial class JumpGate : Node3D
     {
         Gate = gate;
         Name = $"Gate{gate.Id}";
-        Position = WorldCoords.ToGodot(gate.Position);
+        Position = WorldCoords.ToGodot(gate.Position, -Depth);
         Label.Text = $"Kapı: {MapCatalog.Get(gate.TargetMapId).Name}";
         if (RangeRing.Mesh is TorusMesh ring)
         {
