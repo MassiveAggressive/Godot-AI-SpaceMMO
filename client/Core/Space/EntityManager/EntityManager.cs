@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Client.Combat;
+using SpaceMMO.Shared.Combat;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Client.Net;
@@ -237,7 +238,7 @@ public partial class EntityManager : Node3D
         });
     }
 
-    /// <summary>Guided rockets leave the attacker; a salvo fans out to both sides, one after another.</summary>
+    /// <summary>Guided rockets leave the attacker at their launch angles (from the packet's seed), one after another.</summary>
     private void OnRocketsFired(RocketPacket rockets)
     {
         if (!_ships.TryGetValue(rockets.AttackerId, out var attacker) || !_ships.TryGetValue(rockets.TargetId, out var target))
@@ -245,12 +246,9 @@ public partial class EntityManager : Node3D
         if (!attacker.IsPlayer) attacker.FaceAfterShot(target);
         for (var i = 0; i < rockets.Count; i++)
         {
-            var side = rockets.Count == 1
-                ? (float)GD.RandRange(-0.5, 0.5)
-                : Mathf.Lerp(-1f, 1f, i / (float)(rockets.Count - 1));
             var rocket = new GuidedRocket();
             AddChild(rocket);
-            rocket.Launch(attacker.GlobalPosition, target, side, i * 0.06f);
+            rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(rockets.Seed, i, rockets.Count), i * 0.06f);
         }
     }
 

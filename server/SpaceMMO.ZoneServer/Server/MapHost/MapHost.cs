@@ -44,8 +44,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     void IMapEvents.ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit) =>
         _server.SendToObservers(attacker, new ShotPacket(attacker.Id, target.Id, damage, hit));
 
-    void IMapEvents.RocketsFired(ShipEntity attacker, ShipEntity target, int count) =>
-        _server.SendToObservers(attacker, new RocketPacket(attacker.Id, target.Id, count));
+    void IMapEvents.RocketsFired(ShipEntity attacker, ShipEntity target, int count, ushort seed) =>
+        _server.SendToObservers(attacker, new RocketPacket(attacker.Id, target.Id, count, seed));
 
     void IMapEvents.RocketHit(int attackerId, ShipEntity target, int damage) =>
         _server.SendToObservers(target, new RocketHitPacket(attackerId, target.Id, damage));

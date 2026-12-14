@@ -209,7 +209,7 @@ public class ProtocolTests
         var shot = new ShotPacket(3, 12, 117, true);
         Assert.Equal(shot, ShotPacket.Read(RoundTrip(shot, PacketType.Shot)));
 
-        var rockets = new RocketPacket(3, 12, 6);
+        var rockets = new RocketPacket(3, 12, 6, 54321);
         Assert.Equal(rockets, RocketPacket.Read(RoundTrip(rockets, PacketType.Rocket)));
 
         var rocketHit = new RocketHitPacket(3, 12, 474);

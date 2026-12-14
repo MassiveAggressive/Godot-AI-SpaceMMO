@@ -22,7 +22,7 @@ public sealed class RecordingMapEvents : IMapEvents
     public List<(int attacker, int target, int count)> Rockets { get; } = new();
     public List<(int attacker, int target, int damage)> RocketHits { get; } = new();
 
-    public void RocketsFired(ShipEntity attacker, ShipEntity target, int count)
+    public void RocketsFired(ShipEntity attacker, ShipEntity target, int count, ushort seed)
     {
         Rockets.Add((attacker.Id, target.Id, count));
         Log.Add($"rockets {attacker.Id}->{target.Id} x{count}");

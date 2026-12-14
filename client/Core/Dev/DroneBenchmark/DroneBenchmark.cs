@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Godot;
 using SpaceMMO.Client.Combat;
+using SpaceMMO.Shared.Combat;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Gameplay;
@@ -248,12 +249,15 @@ public partial class DroneBenchmark : Node3D
                 number.Pop(landed with { Y = 0f }, "-1250", DamageColor);
             });
             if (_random.Randf() < 0.25f)
+            {
+                var seed = _random.RandiRange(0, ushort.MaxValue);
                 for (var r = 0; r < 3; r++)
                 {
                     var rocket = new GuidedRocket();
                     AddChild(rocket);
-                    rocket.Launch(attacker.GlobalPosition, target, r - 1f, r * 0.06f);
+                    rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(seed, r, 3), r * 0.06f);
                 }
+            }
         }
         _untilExplosion -= delta;
         while (_untilExplosion <= 0)

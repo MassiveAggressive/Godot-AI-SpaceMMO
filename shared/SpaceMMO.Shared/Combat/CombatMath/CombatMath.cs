@@ -16,7 +16,7 @@ public static class CombatMath
 
     /// <summary>Rocket launchers fire at targets this close (m).</summary>
     public const float RocketRange = 60f;
-    /// <summary>Rockets fly at this speed (m/s), always straight at the target where it is now (guided).</summary>
+    /// <summary>Rockets fly at this speed (m/s), turning towards the target where it is now (guided, <see cref="RocketFlight"/>).</summary>
     public const float RocketSpeed = 70f;
     /// <summary>A rocket that has not reached its target by then burns out.</summary>
     public const int RocketLifetimeMs = 5000;

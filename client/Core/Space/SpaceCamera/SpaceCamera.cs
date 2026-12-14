@@ -21,7 +21,7 @@ public partial class SpaceCamera : Camera3D
     /// </summary>
     [Export(PropertyHint.Range, "20,90")] public float NearPitchDegrees { get; set; } = 30f;
     /// <summary>Distance the camera is heading for (each wheel step changes it).</summary>
-    [Export] public float Distance { get; set; } = 60f;
+    [Export] public float Distance { get; set; } = 68f;
     /// <summary>Higher reaches a new zoom faster.</summary>
     [Export] public float ZoomSharpness { get; set; } = 12f;
     /// <summary>Fully zoomed in, a starter ship fills most of the screen height.</summary>
@@ -29,9 +29,9 @@ public partial class SpaceCamera : Camera3D
     /// <summary>
     /// Fully zoomed out, a starter ship (about 8.5 m long) still spans about an eighth of the screen height. Must
     /// keep the screen corners within the server's view radius (260 m, <c>InterestSettings</c>), or ships would pop
-    /// in and out on screen: at 45° the far corners are about 140 m from the ship.
+    /// in and out on screen: at 45° the far corners are about 160 m from the ship.
     /// </summary>
-    [Export] public float MaxDistance { get; set; } = 65f;
+    [Export] public float MaxDistance { get; set; } = 74f;
 
     private Node3D? _target;
     private float _shownDistance = -1f;

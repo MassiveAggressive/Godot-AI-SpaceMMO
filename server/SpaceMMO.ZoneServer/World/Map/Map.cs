@@ -374,6 +374,8 @@ public sealed class Map
         _events.AmmoChanged(ship, type);
         var damage = AmmoCatalog.Get(type).Damage * LoadoutMath.LevelFactor(launcher.Level);
         var from = ship.PositionAt(nowMs);
+        var aim = target.PositionAt(nowMs);
+        var seed = (ushort)Random.Next(ushort.MaxValue + 1);
         var pyroxUsed = false;
         for (var i = 0; i < count; i++)
         {
@@ -385,14 +387,16 @@ public sealed class Map
                 TargetId = target.Id,
                 Damage = (int)MathF.Round(damage * boost),
                 ExpiresMs = nowMs + CombatMath.RocketLifetimeMs,
+                LaunchedMs = nowMs,
                 Position = from,
+                Heading = RocketFlight.LaunchHeading(from, aim, RocketFlight.LaunchAngle(seed, i, count)),
             });
         }
         if (pyroxUsed) _events.MaterialsUsed(ship);
-        _events.RocketsFired(ship, target, count);
+        _events.RocketsFired(ship, target, count, seed);
     }
 
-    /// <summary>Moves every rocket towards where its target is now; one that reaches it hits.</summary>
+    /// <summary>Flies every rocket on, turning towards where its target is now; one that reaches it hits.</summary>
     private void FlyRockets(long nowMs)
     {
         var seconds = _lastRocketStepMs < 0 ? 0f : (nowMs - _lastRocketStepMs) / 1000f;
@@ -406,12 +410,13 @@ public sealed class Map
                 _rockets.RemoveAt(i);
                 continue;
             }
-            var toTarget = target.PositionAt(nowMs) - rocket.Position;
-            var distance = toTarget.Length();
+            var aim = target.PositionAt(nowMs);
+            var distance = Vector2.Distance(aim, rocket.Position);
             var step = CombatMath.RocketSpeed * seconds;
             if (distance > step + CombatMath.RocketHitDistance)
             {
-                rocket.Position += toTarget / distance * step;
+                (rocket.Position, rocket.Heading) = RocketFlight.Step(rocket.Position, rocket.Heading, aim,
+                    (nowMs - rocket.LaunchedMs) / 1000f, seconds);
                 continue;
             }
             _rockets.RemoveAt(i);

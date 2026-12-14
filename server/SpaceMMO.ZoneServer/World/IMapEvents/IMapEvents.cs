@@ -17,7 +17,7 @@ public interface IMapEvents
     void ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit);
 
     /// <summary><paramref name="count"/> guided rockets left <paramref name="attacker"/> for <paramref name="target"/>.</summary>
-    void RocketsFired(ShipEntity attacker, ShipEntity target, int count);
+    void RocketsFired(ShipEntity attacker, ShipEntity target, int count, ushort seed);
 
     /// <summary>A rocket reached <paramref name="target"/> (its attacker may have left the map since).</summary>
     void RocketHit(int attackerId, ShipEntity target, int damage);
