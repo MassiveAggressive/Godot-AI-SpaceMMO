@@ -62,7 +62,7 @@ public partial class HangarWindow : HudWindow
     private Label _configNote = null!;
     private VBoxContainer _inventorySections = null!;
     private readonly HashSet<ItemCategory> _foldedInventory = new();
-    private static readonly ItemCategory[] InventoryCategories =
+    public static readonly ItemCategory[] InventoryCategories =
         [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MultiLauncher, ItemCategory.Shield, ItemCategory.Engine];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
@@ -603,7 +603,7 @@ public partial class HangarWindow : HudWindow
         Refresh();
     }
 
-    private static string CategoryName(ItemCategory category) => category switch
+    public static string CategoryName(ItemCategory category) => category switch
     {
         ItemCategory.Laser => "Lazerler",
         ItemCategory.Shield => "Kalkanlar",

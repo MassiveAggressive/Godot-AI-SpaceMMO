@@ -10,8 +10,9 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Upgrades (U), anywhere: on the left the items (strongest first) or the drones, on the right the chosen one's level,
-/// what the next level gives and what it costs (Eter items in Eter, everything else in credits).
+/// Upgrades (U), anywhere: on the left the items in foldable sections by kind (lasers, rocket launchers, shields...;
+/// strongest first, like the hangar's inventory) or the drones by kind, on the right the chosen one's level, what the
+/// next level gives and what it costs (Eter items in Eter, everything else in credits). Folded sections stay folded.
 /// </summary>
 [GlobalClass]
 public partial class UpgradeWindow : HudWindow
@@ -20,7 +21,10 @@ public partial class UpgradeWindow : HudWindow
 
     private PlayerHangar _hangar = null!;
     private TabBar _tabs = null!;
-    private GridContainer _grid = null!;
+    private VBoxContainer _sections = null!;
+    private int _columns = 6;
+    private readonly HashSet<ItemCategory> _foldedItems = new();
+    private readonly HashSet<DroneType> _foldedDrones = new();
     private int? _selectedItem;
     private int? _selectedDrone;
 
@@ -44,10 +48,9 @@ public partial class UpgradeWindow : HudWindow
         _tabs.AddTab("Dronlar");
         _tabs.TabChanged += _ => Refresh();
         left.AddChild(_tabs);
-        _grid = new GridContainer { Columns = 6 };
-        _grid.AddThemeConstantOverride("h_separation", 4);
-        _grid.AddThemeConstantOverride("v_separation", 4);
-        var list = UiKit.Inset(UiKit.Scroll(_grid));
+        _sections = UiKit.Column(6);
+        _sections.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var list = UiKit.Inset(UiKit.Scroll(_sections));
         list.SizeFlagsVertical = SizeFlags.ExpandFill;
         left.AddChild(list);
         main.AddChild(left);
@@ -102,11 +105,11 @@ public partial class UpgradeWindow : HudWindow
     public override void _Notification(int what)
     {
         base._Notification(what);
-        if (what != NotificationResized || _grid is null) return;
-        var columns = Mathf.Clamp((int)((Size.X - 300) / CellStep), 3, 16);
-        if (columns != _grid.Columns)
+        if (what != NotificationResized || _sections is null) return;
+        var columns = Mathf.Clamp((int)((Size.X - 320) / CellStep), 3, 16);
+        if (columns != _columns)
         {
-            _grid.Columns = columns;
+            _columns = columns;
             Refresh();
         }
     }
@@ -121,7 +124,7 @@ public partial class UpgradeWindow : HudWindow
     private void Refresh()
     {
         if (!Visible || _hangar?.State is not { } state) return;
-        UiKit.Clear(_grid);
+        UiKit.Clear(_sections);
         if (ShowsDrones) FillDrones(state);
         else FillItems(state);
         FillDetail(state);
@@ -131,13 +134,20 @@ public partial class UpgradeWindow : HudWindow
     {
         var items = HangarWindow.Strongest(state.Items).ToList();
         if (_selectedItem is not { } id || state.FindItem(id) is null) _selectedItem = items.FirstOrDefault()?.Id;
-        foreach (var item in items)
+        foreach (var category in HangarWindow.InventoryCategories)
         {
-            var cell = ItemCell.Create(CellZone.Inventory, item);
-            cell.Selected = item.Id == _selectedItem;
-            cell.Pressed += OnItemPressed;
-            _grid.AddChild(cell);
+            var ofKind = items.Where(i => ItemCatalog.Get(i.Type).Category == category).ToList();
+            if (ofKind.Count == 0) continue;
+            var grid = Section($"{HangarWindow.CategoryName(category)}   ({ofKind.Count})", _foldedItems, category);
+            foreach (var item in ofKind)
+            {
+                var cell = ItemCell.Create(CellZone.Inventory, item);
+                cell.Selected = item.Id == _selectedItem;
+                cell.Pressed += OnItemPressed;
+                grid.AddChild(cell);
+            }
         }
+        if (items.Count == 0) _sections.AddChild(UiKit.Label("Yükseltilecek eşya yok.", 13, UiStyle.TextDim));
     }
 
     private void OnItemPressed(ItemCell cell)
@@ -145,29 +155,56 @@ public partial class UpgradeWindow : HudWindow
         if (cell.Item is null) return;
         _selectedItem = cell.Item.Id;
         _message.Text = "";
-        foreach (var other in _grid.GetChildren().OfType<ItemCell>()) other.Selected = other == cell;
+        foreach (var other in Cells<ItemCell>()) other.Selected = other == cell;
         if (_hangar.State is { } state) FillDetail(state);
     }
 
     private void FillDrones(HangarState state)
     {
         if (_selectedDrone is not { } id || state.FindDrone(id) is null) _selectedDrone = state.Drones.FirstOrDefault()?.Id;
-        foreach (var drone in state.Drones)
+        foreach (var kind in state.Drones.Select(d => d.Type).Distinct().Order())
         {
-            var cell = DroneCell.Create(drone);
-            cell.Selected = drone.Id == _selectedDrone;
-            cell.Pressed += OnDronePressed;
-            _grid.AddChild(cell);
+            var ofKind = state.Drones.Where(d => d.Type == kind).OrderByDescending(d => d.Level).ToList();
+            var grid = Section($"{DroneCatalog.Get(kind).Name}   ({ofKind.Count})", _foldedDrones, kind);
+            foreach (var drone in ofKind)
+            {
+                var cell = DroneCell.Create(drone);
+                cell.Selected = drone.Id == _selectedDrone;
+                cell.Pressed += OnDronePressed;
+                grid.AddChild(cell);
+            }
         }
+        if (state.Drones.Count == 0) _sections.AddChild(UiKit.Label("Dronun yok.", 13, UiStyle.TextDim));
     }
 
     private void OnDronePressed(DroneCell cell)
     {
         _selectedDrone = cell.Drone.Id;
         _message.Text = "";
-        foreach (var other in _grid.GetChildren().OfType<DroneCell>()) other.Selected = other == cell;
+        foreach (var other in Cells<DroneCell>()) other.Selected = other == cell;
         if (_hangar.State is { } state) FillDetail(state);
     }
+
+    /// <summary>A foldable section (remembered folded in <paramref name="folded"/>) with a grid for its cells.</summary>
+    private GridContainer Section<T>(string title, HashSet<T> folded, T key)
+    {
+        var section = new FoldableContainer { Title = title, Folded = folded.Contains(key) };
+        section.FoldingChanged += isFolded =>
+        {
+            if (isFolded) folded.Add(key);
+            else folded.Remove(key);
+        };
+        var grid = new GridContainer { Columns = _columns };
+        grid.AddThemeConstantOverride("h_separation", 4);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        section.AddChild(grid);
+        _sections.AddChild(section);
+        return grid;
+    }
+
+    private IEnumerable<T> Cells<T>() where T : Node =>
+        _sections.GetChildren().SelectMany(section => section.GetChildren()).OfType<GridContainer>()
+            .SelectMany(grid => grid.GetChildren().OfType<T>());
 
     private void FillDetail(HangarState state)
     {
