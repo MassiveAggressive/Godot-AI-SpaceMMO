@@ -13,19 +13,21 @@ public static class FormationIcon
 {
     private const int Size = 64;
     /// <summary>Metres from the ship to the icon's edge.</summary>
-    private const float Reach = 17f;
+    private const float Reach = 13f;
     private const float DotRadius = 3.8f;
 
     private static readonly Dictionary<FormationType, Texture2D> Cache = new();
+    private static int _cacheVersion = -1;
 
     public static Texture2D Of(FormationType type)
     {
+        if (_cacheVersion != FormationLayouts.Version) // hand-made layouts changed: draw again
+        {
+            Cache.Clear();
+            _cacheVersion = FormationLayouts.Version;
+        }
         if (Cache.TryGetValue(type, out var cached)) return cached;
-        var dots = new List<Vector2>();
-        if (type == FormationType.Default)
-            foreach (var (group, offset) in DroneFormation.Slots(HangarRules.MaxDrones)) dots.Add(group + offset);
-        else
-            foreach (var (x, y) in FormationCatalog.Places(type, HangarRules.MaxDrones)) dots.Add(new Vector2(x, y));
+        var dots = new List<Vector2>(DroneFormation.Layout(type, HangarRules.MaxDrones));
 
         var image = Image.CreateEmpty(Size, Size, false, Image.Format.Rgba8);
         var scale = (Size / 2f - DotRadius - 1f) / Reach;

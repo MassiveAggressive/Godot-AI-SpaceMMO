@@ -11,7 +11,8 @@ namespace SpaceMMO.Client.Space;
 /// 3: both, 4: the whole diamond), then the sides in pairs (one each: the outer places, two each: the inner ones,
 /// three each: all). An odd count over 2 keeps three behind, an even one four. The three groups sit at the same
 /// distance from the ship. A bought formation (<see cref="FormationCatalog"/>) puts the drones on its own places
-/// instead, on a grid of <see cref="FormationCatalog.Cell"/>. Each place is a fixed offset in the formation's frame,
+/// instead. A layout made in the formation editor (<see cref="FormationLayouts"/>) replaces either for its drone
+/// count (<see cref="Layout"/>). Each place is a fixed offset in the formation's frame,
 /// so the drones move with the ship and keep their shape. When the ship turns, the whole formation turns after it as
 /// one rigid piece at a fixed angular speed (<see cref="TurnSpeed"/>): no drone moves on its own, none draws in, and
 /// every drone points where the formation points (not where the ship points). Distances are in metres for a ship of
@@ -25,8 +26,8 @@ public partial class DroneFormation : Node3D
 {
     private const float Height = 1.1f;
     private const float BobHeight = 0.25f;
-    /// <summary>How fast (rad/s) the formation turns after the ship: half a turn in a second.</summary>
-    private const float TurnSpeed = Mathf.Pi;
+    /// <summary>How fast (rad/s) the formation turns after the ship: half a turn in 0.4 s.</summary>
+    private const float TurnSpeed = 2.5f * Mathf.Pi;
     /// <summary>
     /// The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for (an 8 m long, 6 m wide
     /// ship such as the showroom's goliath_solace).
@@ -61,8 +62,9 @@ public partial class DroneFormation : Node3D
 
     private readonly List<DroneType> _types = new();
     private FormationType _formation;
-    /// <summary>The bought formation's places for the drones shown (empty for the default one).</summary>
-    private Vector2[] _custom = [];
+    /// <summary>Where the drones shown sit (<see cref="Layout"/>), and the layouts' version it was taken from.</summary>
+    private Vector2[] _layout = [];
+    private int _layoutVersion = -1;
     /// <summary>Each drone's place in the formation (scale included), set by <see cref="Place"/>.</summary>
     private Transform3D[] _places = [];
     /// <summary>Per drone type: its batches and where each sits in the drone.</summary>
@@ -77,12 +79,8 @@ public partial class DroneFormation : Node3D
     {
         _phase = phase;
         if (!FormationCatalog.IsKnown(formation)) formation = FormationType.Default;
-        if (formation != _formation || drones.Count != _types.Count)
-        {
-            _formation = formation;
-            _custom = formation == FormationType.Default ? []
-                : System.Array.ConvertAll(FormationCatalog.Places(formation, drones.Count), p => new Vector2(p.X, p.Y));
-        }
+        if (formation != _formation || drones.Count != _types.Count) _layoutVersion = -1; // taken again in Place
+        _formation = formation;
         var same = drones.Count == _types.Count;
         for (var i = 0; same && i < drones.Count; i++) same = drones[i] == _types[i];
         if (same) return;
@@ -126,23 +124,35 @@ public partial class DroneFormation : Node3D
 
         var count = _types.Count;
         if (count == 0) return;
-        var slots = _custom.Length == count ? null : Slots(count);
+        if (_layoutVersion != FormationLayouts.Version || _layout.Length != count)
+        {
+            _layout = Layout(_formation, count);
+            _layoutVersion = FormationLayouts.Version;
+        }
         var size = radius / ReferenceRadius;
         for (var i = 0; i < count; i++)
         {
-            Vector2 place;
-            if (slots is null) place = _custom[i] * size;
-            else
-            {
-                var (group, offset) = slots[i];
-                place = (group + offset) * size;
-            }
+            var place = _layout[i] * size;
             var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
             // The formation's forward is -Z, its right +X; the drone mesh points -Z too, as the formation does.
             var scale = _types[i] == DroneType.Sentinel ? SentinelModelScale : SparkScale;
             _places[i] = new Transform3D(Basis.Identity.Scaled(Vector3.One * scale),
                 new Vector3(place.X, Height + bob, -place.Y));
         }
+    }
+
+    /// <summary>
+    /// Where <paramref name="count"/> drones sit in <paramref name="formation"/>, in metres for a ship of
+    /// <see cref="ReferenceRadius"/> (X to the right, Y forward): the hand-made layout if there is one, else the
+    /// built-in places.
+    /// </summary>
+    public static Vector2[] Layout(FormationType formation, int count)
+    {
+        if (count <= 0) return [];
+        if (FormationLayouts.Get(formation, count) is { } made) return made;
+        if (formation == FormationType.Default)
+            return System.Array.ConvertAll(Slots(count), slot => slot.Group + slot.Offset);
+        return System.Array.ConvertAll(FormationCatalog.Places(formation, count), p => new Vector2(p.X, p.Y));
     }
 
     /// <summary>

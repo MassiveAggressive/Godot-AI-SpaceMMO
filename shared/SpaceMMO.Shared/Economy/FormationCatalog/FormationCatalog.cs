@@ -7,37 +7,35 @@ namespace SpaceMMO.Shared.Economy;
 /// </summary>
 public static class FormationCatalog
 {
-    /// <summary>
-    /// Metres between neighbouring cells of the grid every formation is laid out on, so drones line up front to back
-    /// and side to side at equal distances.
-    /// </summary>
-    public const float Cell = 3.2f;
+    /// <summary>The places below were laid out on a grid of this many metres per unit.</summary>
+    private const float Unit = 0.09f;
 
     private static readonly FormationStats Default = new("Standart", 0, Currency.Credits, []);
 
-    // Places in grid cells (column: to the right, row: forward), the right half only: each is mirrored to the left,
-    // places on the centre line (column 0) stand alone. Cells within one of the ship (|column| and |row| at most 1)
-    // stay empty: the hull is there.
+    // Places in grid units (x: to the right, y: forward), the right half only: each is mirrored to the left, places on
+    // the centre line (x 0) stand alone. Drones that line up front to back share an x, side to side a y; rows and
+    // columns are evenly spaced where the shape allows. Nothing comes within about 3.6 m sideways and 4.9 m
+    // lengthwise of the centre: the hull is there.
     private static readonly Dictionary<FormationType, FormationStats> Formations = new()
     {
-        [FormationType.Ring] = Make("Halka", 40_000, Currency.Credits, (1, 2), (2, 1), (3, 0), (2, -1), (1, -2)),
-        [FormationType.Arrow] = Make("Ok Ucu", 40_000, Currency.Credits, (1, 2), (2, 1), (3, 0), (4, -1), (5, -2)),
+        [FormationType.Ring] = Make("Halka", 40_000, Currency.Credits, (32, 67), (62, 32), (92, -3), (62, -38), (32, -73)),
+        [FormationType.Arrow] = Make("Ok Ucu", 40_000, Currency.Credits, (26, 67), (47, 32), (68, -3), (89, -38), (110, -73)),
         [FormationType.Wedge] = Make("Kama", 60_000, Currency.Credits,
-            (0, 3), (1, 2), (2, 1), (3, 0), (0, -2), (1, -3)),
-        [FormationType.Lance] = Make("Mızrak", 60_000, Currency.Credits, (2, 2), (2, 1), (2, 0), (2, -1), (2, -2)),
+            (0, 85), (35, 55), (70, 25), (105, -5), (0, -55), (35, -85)),
+        [FormationType.Lance] = Make("Mızrak", 60_000, Currency.Credits, (67, 65), (67, 28), (67, -9), (67, -46), (67, -83)),
         [FormationType.Diamond] = Make("Elmas", 90_000, Currency.Credits,
-            (0, 3), (2, 1), (2, 0), (3, 0), (2, -1), (0, -3)),
+            (0, 75), (62, 35), (106, -5), (62, -5), (62, -45), (0, -85)),
         [FormationType.Star] = Make("Yıldız", 90_000, Currency.Credits,
-            (2, 3), (1, 2), (3, -1), (2, -1), (0, -2), (0, -3)),
-        [FormationType.DoubleArrow] = Make("Çift Ok", 140_000, Currency.Credits, (3, 0), (2, -1), (4, -1), (1, -2), (5, -2)),
-        [FormationType.Pincer] = Make("Kıskaç", 140_000, Currency.Credits, (3, 1), (3, 0), (3, -1), (2, -1), (2, -2)),
-        [FormationType.Crab] = Make("Yengeç", 200_000, Currency.Credits, (2, 3), (3, 2), (2, 1), (3, 0), (2, -1)),
-        [FormationType.Moth] = Make("Güve", 200_000, Currency.Credits, (3, 2), (4, 1), (2, 1), (1, -2), (2, -3)),
-        [FormationType.Bat] = Make("Yarasa", 5_000, Currency.Eter, (3, 3), (1, 2), (4, 1), (1, -2), (2, -3)),
+            (67, 73), (45, 50), (91, -23), (59, -23), (0, -68), (0, -98)),
+        [FormationType.DoubleArrow] = Make("Çift Ok", 140_000, Currency.Credits,
+            (85, 30), (62, -8), (108, -8), (39, -46), (131, -46)),
+        [FormationType.Pincer] = Make("Kıskaç", 140_000, Currency.Credits, (96, 67), (96, 22), (96, -23), (58, -23), (58, -68)),
+        [FormationType.Crab] = Make("Yengeç", 200_000, Currency.Credits, (54, 96), (85, 60), (54, 24), (85, -12), (54, -48)),
+        [FormationType.Moth] = Make("Güve", 200_000, Currency.Credits, (88, 68), (118, 30), (62, 30), (31, -58), (62, -88)),
+        [FormationType.Bat] = Make("Yarasa", 5_000, Currency.Eter, (79, 82), (22, 58), (117, 22), (35, -56), (56, -84)),
         [FormationType.Heart] = Make("Kalp", 5_000, Currency.Eter,
-            (0, 2), (1, 3), (3, 2), (3, 0), (2, -2), (0, -3)),
-        [FormationType.Wall] = Make("Kalkan Duvarı", 8_000, Currency.Eter,
-            (0.5f, 3), (1.5f, 3), (2.5f, 3), (1.5f, 2), (2.5f, 2)),
+            (46, 70), (0, 58), (96, 32), (69, -10), (46, -48), (0, -88)),
+        [FormationType.Wall] = Make("Kalkan Duvarı", 8_000, Currency.Eter, (24, 85), (72, 85), (120, 85), (48, 55), (96, 55)),
     };
 
     /// <summary>The formations the shop sells, in shop order (the default is not sold).</summary>
@@ -132,13 +130,13 @@ public static class FormationCatalog
 
     private static float Distance((float X, float Y) place) => place.X * place.X + place.Y * place.Y;
 
-    private static FormationStats Make(string name, long price, Currency currency, params (float Column, float Row)[] right)
+    private static FormationStats Make(string name, long price, Currency currency, params (float X, float Y)[] right)
     {
         var places = new List<(float X, float Y)>();
-        foreach (var (column, row) in right)
+        foreach (var (x, y) in right)
         {
-            if (column != 0) places.Add((-column * Cell, row * Cell));
-            places.Add((column * Cell, row * Cell));
+            if (x != 0) places.Add((-x * Unit, y * Unit));
+            places.Add((x * Unit, y * Unit));
         }
         return new FormationStats(name, price, currency, places.ToArray());
     }
