@@ -124,6 +124,8 @@ public class ProtocolTests
 
         var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Marauder, "Marauder", move, 1500, 300, 2200, 1200, 0);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
+        spawn = new EntitySpawnPacket(9, EntityKind.Npc, ShipType.UberColossus, "Uber Colossus", move, 1, 2, 3, 4, 0);
+        Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
         spawn = new EntitySpawnPacket(8, EntityKind.PlayerShip, ShipType.Lancer, "Kaptan", move, 8000, 2000, 8000, 2000,
             Faction.Vanta, "NOX", DroneLook.Pack([new OwnedDrone { Type = DroneType.Spark }, new OwnedDrone { Type = DroneType.Sentinel }]));

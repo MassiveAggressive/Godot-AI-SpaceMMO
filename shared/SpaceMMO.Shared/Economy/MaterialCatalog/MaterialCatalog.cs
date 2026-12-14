@@ -35,8 +35,18 @@ public static class MaterialCatalog
     /// <summary>Whether the material strengthens a generator for a time (rather than ammunition per use).</summary>
     public static bool IsTimed(MaterialType type) => Get(type).Use is MaterialUse.Shield or MaterialUse.Speed;
 
-    /// <summary>How many units in all an NPC of this kind leaves behind: more for stronger ones.</summary>
-    public static int DropAmount(ShipType type) => type switch
+    /// <summary>
+    /// How many units in all an NPC of this kind leaves behind: more for stronger ones; a boss 4 times, an uber
+    /// 12 times as much as its kind.
+    /// </summary>
+    public static int DropAmount(ShipType type) => ShipCatalog.RankOf(type) switch
+    {
+        ShipRank.Boss => 4 * KindDropAmount(ShipCatalog.KindOf(type)),
+        ShipRank.Uber => 12 * KindDropAmount(ShipCatalog.KindOf(type)),
+        _ => KindDropAmount(type),
+    };
+
+    private static int KindDropAmount(ShipType type) => type switch
     {
         ShipType.Drifter => 2,
         ShipType.Skitter => 3,

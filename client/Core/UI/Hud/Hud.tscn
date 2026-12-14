@@ -16,8 +16,9 @@
 [ext_resource type="PackedScene" path="res://Core/UI/MaterialsWindow/MaterialsWindow.tscn" id="13_materials"]
 [ext_resource type="PackedScene" path="res://Core/UI/UpgradeWindow/UpgradeWindow.tscn" id="14_upgrade"]
 [ext_resource type="Script" uid="uid://cy60hyisbnvw3" path="res://Core/UI/GainFeed/GainFeed.cs" id="15_gains"]
+[ext_resource type="PackedScene" path="res://Core/UI/StarSystemWindow/StarSystemWindow.tscn" id="16_stars"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow", "StarSystemWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -43,6 +44,7 @@ PlayerStatsWindow = NodePath("Windows/PlayerStatsWindow")
 SettingsWindow = NodePath("Windows/SettingsWindow")
 MaterialsWindow = NodePath("Windows/MaterialsWindow")
 UpgradeWindow = NodePath("Windows/UpgradeWindow")
+StarSystemWindow = NodePath("Windows/StarSystemWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
 [node name="Status" type="Label" parent="."]
@@ -238,3 +240,6 @@ offset_left = 240.0
 offset_top = 100.0
 offset_right = 920.0
 offset_bottom = 520.0
+
+[node name="StarSystemWindow" parent="Windows" instance=ExtResource("16_stars")]
+layout_mode = 1

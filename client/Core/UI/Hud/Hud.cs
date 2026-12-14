@@ -56,6 +56,7 @@ public partial class Hud : Control
     [Export] public ChatPanel Chat { get; set; } = null!;
     [Export] public SocialWindow SocialWindow { get; set; } = null!;
     [Export] public MapWindow MapWindow { get; set; } = null!;
+    [Export] public StarSystemWindow StarSystemWindow { get; set; } = null!;
     [Export] public ShipStatsWindow ShipStatsWindow { get; set; } = null!;
     [Export] public PlayerStatsWindow PlayerStatsWindow { get; set; } = null!;
     [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
@@ -79,6 +80,8 @@ public partial class Hud : Control
     private int _openQuickBarTab;
     /// <summary>Debug builds with <c>--open-materials</c> / <c>--open-upgrade</c> open those windows once in game.</summary>
     private bool _openMaterials;
+    /// <summary>Debug builds with <c>--open-stars</c> open the star system window once in game.</summary>
+    private bool _openStars;
     private int _openUpgrade = -1;
 
     public override void _Ready()
@@ -101,7 +104,7 @@ public partial class Hud : Control
         UpgradeWindow.Setup(Hangar);
         Hangar.MaterialsGained += OnMaterialsGained;
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, ShipStatsWindow, PlayerStatsWindow,
             SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
@@ -118,6 +121,7 @@ public partial class Hud : Control
         _openQuickBar = OS.IsDebugBuild() && (CommandLine.Has("open-quickbar") || CommandLine.Value("open-quickbar") is not null);
         _openQuickBarTab = int.TryParse(CommandLine.Value("open-quickbar"), out var quickTab) ? quickTab : 0;
         _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
+        _openStars = OS.IsDebugBuild() && CommandLine.Has("open-stars");
         if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
             _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
     }
@@ -150,6 +154,9 @@ public partial class Hud : Control
                 break;
             case Key.M:
                 MapWindow.Toggle();
+                break;
+            case Key.Y:
+                StarSystemWindow.Toggle();
                 break;
             case Key.C:
                 Hangar.ToggleConfig();
@@ -252,6 +259,11 @@ public partial class Hud : Control
         {
             MaterialsWindow.Open();
             _openMaterials = false;
+        }
+        if (_openStars)
+        {
+            StarSystemWindow.Open();
+            _openStars = false;
         }
         if (_openUpgrade >= 0)
         {

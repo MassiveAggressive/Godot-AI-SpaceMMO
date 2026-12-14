@@ -17,4 +17,24 @@ public enum ShipType : byte
     Warden = 105,
     Ravager = 106,
     Colossus = 107,
+
+    // Bosses: the kind's value + 20 (ShipCatalog.BossOffset); everywhere, a few per map.
+    BossDrifter = 120,
+    BossMarauder = 121,
+    BossSkitter = 122,
+    BossHornet = 123,
+    BossBrute = 124,
+    BossWarden = 125,
+    BossRavager = 126,
+    BossColossus = 127,
+
+    // Ubers: the kind's value + 40 (ShipCatalog.UberOffset); only on map 4-2.
+    UberDrifter = 140,
+    UberMarauder = 141,
+    UberSkitter = 142,
+    UberHornet = 143,
+    UberBrute = 144,
+    UberWarden = 145,
+    UberRavager = 146,
+    UberColossus = 147,
 }

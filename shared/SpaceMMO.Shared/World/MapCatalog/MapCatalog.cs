@@ -7,13 +7,19 @@ namespace SpaceMMO.Shared.World;
 /// The maps of the world. Each faction (1 Helion, 2 Vanta, 3 Kestrel) has eight maps, "f-1" .. "f-8", with a base
 /// station on f-1 (its home, where new pilots start) and on f-8. f-1 leads to f-2; f-2, f-3 and f-4 are all linked
 /// to each other; f-4 leads to the shared 4-1 in the middle, which leads on to every faction's f-5; f-5 .. f-8 are
-/// all linked to each other. So the way from f-4 to f-5 goes through 4-1, where the factions meet. Players may fight
-/// players of other factions everywhere (stations' safe zones aside). Anyone may visit any map.
+/// all linked to each other. So the way from f-4 to f-5 goes through 4-1, where the factions meet. Beyond 4-1 lie
+/// 4-2 (<see cref="UberMap"/>, the only map with the uber NPCs) and, beyond it, 4-3 (<see cref="DeepMap"/>, the
+/// bosses' map). Players may fight players of other factions everywhere (stations' safe zones aside). Anyone may
+/// visit any map.
 /// </summary>
 public static class MapCatalog
 {
     /// <summary>The shared map in the middle (4-1).</summary>
     public const int Crossing = 41;
+    /// <summary>4-2, reached from 4-1: the only map with the uber NPCs.</summary>
+    public const int UberMap = 42;
+    /// <summary>4-3, reached from 4-2: the bosses' map.</summary>
+    public const int DeepMap = 43;
 
     // Gate spots on a map, away from the station in the middle.
     private static readonly Vector2 North = new(1000, 120);
@@ -144,9 +150,23 @@ public static class MapCatalog
             crossingGates.Add(new GateDefinition(GateId(Crossing, to), CrossingGate(faction, number), to,
                 GateId(to, Crossing)));
         }
+        crossingGates.Add(new GateDefinition(GateId(Crossing, UberMap), East, UberMap, GateId(UberMap, Crossing)));
         maps.Add(new MapDefinition(Crossing, "4-1", HomeOf: null, HasStation: false, PvpAllowed: true, crossingGates)
         {
             Tier = 4,
+        });
+        maps.Add(new MapDefinition(UberMap, "4-2", HomeOf: null, HasStation: false, PvpAllowed: true,
+            [
+                new GateDefinition(GateId(UberMap, Crossing), West, Crossing, GateId(Crossing, UberMap)),
+                new GateDefinition(GateId(UberMap, DeepMap), East, DeepMap, GateId(DeepMap, UberMap)),
+            ])
+        {
+            Tier = 7,
+        });
+        maps.Add(new MapDefinition(DeepMap, "4-3", HomeOf: null, HasStation: false, PvpAllowed: true,
+            [new GateDefinition(GateId(DeepMap, UberMap), West, UberMap, GateId(UberMap, DeepMap))])
+        {
+            Tier = 7,
         });
         return maps.ToArray();
     }

@@ -44,7 +44,7 @@ public class MapCatalogTests
     [Fact]
     public void Every_faction_has_eight_maps_with_bases_on_the_first_and_the_last()
     {
-        Assert.Equal(25, MapCatalog.All.Count);
+        Assert.Equal(27, MapCatalog.All.Count);
         foreach (var faction in Factions.All)
         {
             var region = MapCatalog.RegionOf(faction);
@@ -86,7 +86,9 @@ public class MapCatalogTests
             Assert.Equal([$"{f}-5", $"{f}-6", $"{f}-8"], Links($"{f}-7"));
             Assert.Equal([$"{f}-5", $"{f}-6", $"{f}-7"], Links($"{f}-8"));
         }
-        Assert.Equal(["1-4", "2-4", "3-4", "1-5", "2-5", "3-5"], Links("4-1"));
+        Assert.Equal(["1-4", "2-4", "3-4", "1-5", "2-5", "3-5", "4-2"], Links("4-1"));
+        Assert.Equal(["4-1", "4-3"], Links("4-2"));
+        Assert.Equal(["4-2"], Links("4-3"));
     }
 
     [Fact]
@@ -113,6 +115,8 @@ public class MapCatalogTests
         Assert.Equal(18, MapCatalog.RespawnMapFor(Faction.Helion, 16));
         Assert.Equal(21, MapCatalog.RespawnMapFor(Faction.Vanta, 11)); // not at an enemy base
         Assert.Equal(28, MapCatalog.RespawnMapFor(Faction.Vanta, 37));
+        Assert.Equal(38, MapCatalog.RespawnMapFor(Faction.Kestrel, MapCatalog.UberMap));
+        Assert.Equal(18, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.DeepMap));
     }
 
     [Fact]

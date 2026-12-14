@@ -442,7 +442,13 @@ public partial class ShipView : Node3D
     /// </summary>
     private Color NameColor()
     {
-        if (Kind == EntityKind.Npc) return new Color(1f, 0.65f, 0.55f);
+        if (Kind == EntityKind.Npc)
+            return ShipCatalog.RankOf(Type) switch
+            {
+                ShipRank.Boss => new Color(1f, 0.82f, 0.3f),
+                ShipRank.Uber => new Color(1f, 0.35f, 0.85f),
+                _ => new Color(1f, 0.65f, 0.55f),
+            };
         if (IsGroupMember && !IsPlayer) return GroupColor;
         var ownFaction = NetworkClient.Instance.Welcome?.Faction;
         return !IsPlayer && ownFaction is { } own && Faction != own
@@ -450,7 +456,15 @@ public partial class ShipView : Node3D
             : new Color(0.85f, 0.92f, 1f);
     }
 
-    private static Color ColorFor(ShipType type, bool isPlayer) => type switch
+    /// <summary>A boss or an uber looks like its kind, darker and redder (an uber more so).</summary>
+    private static Color ColorFor(ShipType type, bool isPlayer) => ShipCatalog.RankOf(type) switch
+    {
+        ShipRank.Boss => KindColor(ShipCatalog.KindOf(type), false).Lerp(new Color(1f, 0.75f, 0.2f), 0.35f),
+        ShipRank.Uber => KindColor(ShipCatalog.KindOf(type), false).Lerp(new Color(0.8f, 0.1f, 0.6f), 0.5f),
+        _ => KindColor(type, isPlayer),
+    };
+
+    private static Color KindColor(ShipType type, bool isPlayer) => type switch
     {
         ShipType.Drifter => DrifterColor,
         ShipType.Marauder => MarauderColor,
@@ -483,7 +497,15 @@ public partial class ShipView : Node3D
         ApplyModel();
     }
 
-    private static float ScaleFor(ShipType type) => type switch
+    /// <summary>Size against the starter ship: a boss 1.35 times its kind, an uber 1.7 times.</summary>
+    private static float ScaleFor(ShipType type) => ShipCatalog.RankOf(type) switch
+    {
+        ShipRank.Boss => 1.35f * KindScale(ShipCatalog.KindOf(type)),
+        ShipRank.Uber => 1.7f * KindScale(ShipCatalog.KindOf(type)),
+        _ => KindScale(type),
+    };
+
+    private static float KindScale(ShipType type) => type switch
     {
         ShipType.Drifter => 0.8f,
         ShipType.Marauder => 1.4f,
