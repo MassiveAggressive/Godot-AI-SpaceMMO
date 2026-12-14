@@ -78,7 +78,7 @@ public partial class Hud : Control
     private bool _openQuickBar;
     /// <summary>Debug builds with <c>--open-materials</c> / <c>--open-upgrade</c> open those windows once in game.</summary>
     private bool _openMaterials;
-    private bool _openUpgrade;
+    private int _openUpgrade = -1;
 
     public override void _Ready()
     {
@@ -115,7 +115,8 @@ public partial class Hud : Control
         _openSettings = OS.IsDebugBuild() && CommandLine.Has("open-settings");
         _openQuickBar = OS.IsDebugBuild() && CommandLine.Has("open-quickbar");
         _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
-        _openUpgrade = OS.IsDebugBuild() && CommandLine.Has("open-upgrade");
+        if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
+            _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
     }
 
     public override void _ExitTree()
@@ -248,10 +249,10 @@ public partial class Hud : Control
             MaterialsWindow.Open();
             _openMaterials = false;
         }
-        if (_openUpgrade)
+        if (_openUpgrade >= 0)
         {
-            UpgradeWindow.Open();
-            _openUpgrade = false;
+            UpgradeWindow.OpenTab(_openUpgrade);
+            _openUpgrade = -1;
         }
     }
 

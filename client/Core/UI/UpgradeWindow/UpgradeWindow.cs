@@ -86,6 +86,13 @@ public partial class UpgradeWindow : HudWindow
         _hangar.Refused -= ShowMessage;
     }
 
+    /// <summary>Opens a tab: 0 items, 1 drones.</summary>
+    public void OpenTab(int tab)
+    {
+        if (tab >= 0 && tab < _tabs.TabCount) _tabs.CurrentTab = tab;
+        Open();
+    }
+
     protected override void OnOpened()
     {
         _message.Text = "";
