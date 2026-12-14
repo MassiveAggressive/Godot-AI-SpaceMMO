@@ -313,6 +313,9 @@ public sealed class ZoneServer
                 case PacketType.CollectLoot:
                     session.Host!.Map.CollectLoot(session.Ship!, CollectLootPacket.Read(reader).LootId, NowMs);
                     break;
+                case PacketType.LaunchRockets:
+                    session.Host!.Map.LaunchRockets(session.Ship!);
+                    break;
                 case PacketType.HangarBulk:
                     HandleHangarBulk(session, HangarBulkPacket.Read(reader));
                     break;
@@ -709,6 +712,8 @@ public sealed class ZoneServer
             result = HangarRules.BuyFormation(hangar, (FormationType)action.Arg);
         else if (action.Action == HangarActionType.SelectFormation)
             result = HangarRules.SelectFormation(hangar, (FormationType)action.Arg);
+        else if (action.Action == HangarActionType.SetAutomation)
+            result = HangarRules.SetAutomation(hangar, action.Arg, action.Count != 0);
         else if (action.Action == HangarActionType.BuyDrone)
             result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg, action.Count);
         else if (action.Action is HangarActionType.SellDrone or HangarActionType.SellItem && !session.SellUnlocked)
@@ -749,7 +754,7 @@ public sealed class ZoneServer
                     -result.CreditsSpent, result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig
-                or HangarActionType.SelectFormation))
+                or HangarActionType.SelectFormation or HangarActionType.SetAutomation))
                 Save(session, now); // purchases and used materials are kept at once
         }
         Send(session, new HangarPacket(result.Error, hangar));

@@ -6,8 +6,8 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Something a slot of the <see cref="QuickBar"/> can hold: the laser ammunition types, the rockets and the drone
-/// formations. <see cref="Id"/> is
+/// Something a slot of the <see cref="QuickBar"/> can hold: the laser ammunition types, the rockets, the launchers'
+/// automation switches, ammunition purchases added from the shop and the drone formations. <see cref="Id"/> is
 /// what the player's bar is saved with, so it never changes for an action.
 /// </summary>
 public sealed class QuickAction
@@ -23,6 +23,10 @@ public sealed class QuickAction
     public AmmoType? Ammo { get; }
     /// <summary>The drone formation this action chooses, if it is one.</summary>
     public FormationType? Formation { get; }
+    /// <summary>The launcher whose automation this action switches (1 rocket launcher, 2 multi), if it is one.</summary>
+    public int? Launcher { get; private init; }
+    /// <summary>How many rounds this action buys (of <see cref="Ammo"/>), if it is a purchase.</summary>
+    public int? BuyCount { get; private init; }
 
     /// <summary>What the slot shows: the named icon, or the formation's own drawing.</summary>
     public Texture2D? Icon => Formation is { } formation ? FormationIcon.Of(formation) : UiStyle.Icon(IconName);
@@ -40,15 +44,47 @@ public sealed class QuickAction
         Ammo = ammo;
     }
 
-    /// <summary>Every action, by category in palette order.</summary>
+    /// <summary>Every fixed action, by category in palette order (purchases are made from their ids, <see cref="Find"/>).</summary>
     public static readonly IReadOnlyList<QuickAction> All =
         AmmoCatalog.Lasers.Select(AmmoAction).Concat(AmmoCatalog.Rockets.Select(RocketAction))
+            .Concat([AutomationAction(1), AutomationAction(2)])
             .Concat(FormationCatalog.All.Select(FormationAction)).ToList();
 
     public static IReadOnlyList<QuickCategory> Categories { get; } =
-        [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Formations];
+        [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Automation, QuickCategory.QuickBuy,
+            QuickCategory.Formations];
 
-    public static QuickAction? Find(string id) => All.FirstOrDefault(a => a.Id == id);
+    /// <summary>The action with <paramref name="id"/>: a fixed one, or a purchase ("buy:Dense:500").</summary>
+    public static QuickAction? Find(string id) => All.FirstOrDefault(a => a.Id == id) ?? ParsePurchase(id);
+
+    /// <summary>The purchase of <paramref name="count"/> rounds of <paramref name="type"/>.</summary>
+    public static QuickAction Purchase(AmmoType type, int count)
+    {
+        var ammo = AmmoCatalog.Get(type);
+        var look = ammo.IsRocket ? RocketAction(type) : AmmoAction(type);
+        return new QuickAction($"buy:{type}:{count}", QuickCategory.QuickBuy,
+            $"{count:N0} {ammo.Name} satın al ({ammo.PricePerRound * count:N0} kredi)", look.IconName, look.Tint,
+            $"+{ShortCount(count)}", type) { BuyCount = count };
+    }
+
+    private static QuickAction? ParsePurchase(string id)
+    {
+        var parts = id.Split(':');
+        if (parts.Length != 3 || parts[0] != "buy" || !System.Enum.TryParse<AmmoType>(parts[1], out var type)
+            || !AmmoCatalog.IsKnown(type) || !int.TryParse(parts[2], out var count)
+            || count is < 1 or > HangarRules.MaxAmmoPerPurchase)
+            return null;
+        return Purchase(type, count);
+    }
+
+    /// <summary>A count short enough for a slot's corner (500, 10k, 1,5M).</summary>
+    public static string ShortCount(int count) => count switch
+    {
+        >= 1_000_000 => $"{count / 1_000_000f:0.#}M",
+        >= 10_000 => $"{count / 1000}k",
+        >= 1000 => $"{count / 1000f:0.#}k",
+        _ => count.ToString(),
+    };
 
     public static IEnumerable<QuickAction> In(QuickCategory category) => All.Where(a => a.Category == category);
 
@@ -56,6 +92,8 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Lazer cephanesi",
         QuickCategory.Rockets => "Roketler",
+        QuickCategory.Automation => "Otomasyon",
+        QuickCategory.QuickBuy => "Hızlı cephane satın alma (mağazadan eklenir; sağ tıkla silinir)",
         QuickCategory.Formations => "Dron formasyonları",
         _ => category.ToString(),
     };
@@ -64,6 +102,8 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Ammo",
         QuickCategory.Rockets => "Rocket",
+        QuickCategory.Automation => "Settings",
+        QuickCategory.QuickBuy => "Shop",
         QuickCategory.Formations => "Drone",
         _ => "Ammo",
     };
@@ -76,6 +116,14 @@ public sealed class QuickAction
         for (var i = 0; i < slots; i++) bar[i] = i < ammo.Count ? ammo[i].Id : "";
         return bar;
     }
+
+    private static QuickAction AutomationAction(int launcher) =>
+        new($"auto:{launcher}", QuickCategory.Automation,
+            launcher == 1
+                ? "Roketatar otomatik atış (açıkken saldırırken kendisi atar; kapalıyken yalnızca Space ile)"
+                : "Çoklu roketatar otomatik atış (açıkken dolunca kendisi atar; kapalıyken yalnızca Space ile)",
+            launcher == 1 ? "RocketLauncher" : "MultiLauncher", new Color(1f, 0.85f, 0.5f), "OTO", null)
+        { Launcher = launcher };
 
     private static QuickAction FormationAction(FormationType type) =>
         new($"formation:{type}", QuickCategory.Formations, $"{FormationCatalog.Get(type).Name} formasyonu",

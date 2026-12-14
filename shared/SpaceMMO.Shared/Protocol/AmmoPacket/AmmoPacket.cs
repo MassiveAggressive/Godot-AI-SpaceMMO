@@ -5,7 +5,7 @@ namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
 /// Server -> client (owner only): the rounds left of <see cref="Type"/> after shots used some, with the selected
-/// laser ammunition (standard again when it ran out) and the selected rocket (another kind when it ran out).
+/// laser ammunition (another in stock when it ran out) and the selected rocket (another kind when it ran out).
 /// </summary>
 public readonly record struct AmmoPacket(AmmoType Selected, AmmoType Type, int Count, AmmoType SelectedRocket)
     : IPacket

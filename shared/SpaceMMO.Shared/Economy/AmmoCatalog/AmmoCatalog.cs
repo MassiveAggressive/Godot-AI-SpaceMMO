@@ -5,7 +5,7 @@ public static class AmmoCatalog
 {
     private static readonly Dictionary<AmmoType, AmmoStats> Types = new()
     {
-        [AmmoType.Standard] = new("Standart", "1", 1f, 0),
+        [AmmoType.Standard] = new("Standart", "1", 1f, 1),
         [AmmoType.Dense] = new("Yoğun", "2", 2f, 2),
         [AmmoType.Plasma] = new("Plazma", "3", 3f, 5),
         [AmmoType.Rocket1] = new("R-1 Roket", "R1", 1f, 10, AmmoKind.Rocket, Damage: 250),

@@ -61,6 +61,12 @@ public partial class ShopWindow : HudWindow
     private Control _buyColumn = null!;
     private Label _quantityLabel = null!;
     private SpinBox _quantity = null!;
+    private Button _quickBuyButton = null!;
+
+    /// <summary>
+    /// The player added buying this many rounds of an ammunition to the quick bar ("Hızlı erişime ekle").
+    /// </summary>
+    public event Action<AmmoType, int>? QuickBuyAdded;
     private Label _total = null!;
     private Button _buyButton = null!;
 
@@ -220,6 +226,9 @@ public partial class ShopWindow : HudWindow
         buy.AddChild(_total);
         _buyButton = UiKit.Button("Satın Al", OnBuyPressed, 40);
         buy.AddChild(_buyButton);
+        _quickBuyButton = UiKit.Button("Hızlı erişime ekle", OnQuickBuyPressed, 30);
+        _quickBuyButton.TooltipText = "Bu miktarda satın almayı hızlı erişim çubuğuna ekler";
+        buy.AddChild(_quickBuyButton);
         _buyColumn = buy;
         row.AddChild(buy);
 
@@ -381,7 +390,6 @@ public partial class ShopWindow : HudWindow
     {
         ShopSection.Ships when state.Owns((ShipType)entry.Type) => "Hangarında",
         ShopSection.Formations when state.OwnsFormation((FormationType)entry.Type) => "Sende",
-        ShopSection.LaserAmmo or ShopSection.Rockets when AmmoCatalog.Get((AmmoType)entry.Type).IsUnlimited => "Bedava",
         ShopSection.LaserAmmo or ShopSection.Rockets => $"{UnitPrice(entry):N0} / adet",
         _ => UiKit.Money(UnitPrice(entry), CurrencyOf(entry)),
     };
@@ -476,6 +484,7 @@ public partial class ShopWindow : HudWindow
         _quantity.MaxValue = Math.Max(maxCount, 1);
         _quantity.Value = Math.Clamp(keep, 1, Math.Max(maxCount, 1));
         _settingQuantity = false;
+        _quickBuyButton.Visible = entry.Section is ShopSection.LaserAmmo or ShopSection.Rockets;
         UpdateTotal(state, unit, maxCount);
     }
 
@@ -525,11 +534,11 @@ public partial class ShopWindow : HudWindow
                     Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
                 }
                 else Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
-                Stat("Elinde", ammo.IsUnlimited ? "Sınırsız" : state.AmmoCount(type).ToString("N0"));
-                Stat("Fiyat", ammo.IsUnlimited ? "Bedava" : $"{ammo.PricePerRound:N0} kredi / adet");
+                Stat("Elinde", state.AmmoCount(type).ToString("N0"));
+                Stat("Fiyat", $"{ammo.PricePerRound:N0} kredi / adet");
                 var room = HangarRules.MaxAmmo - (long)state.AmmoCount(type);
                 return (ammo.IsRocket ? "Roket" : "Lazer cephanesi",
-                    ammo.IsUnlimited ? 0 : (int)Math.Clamp(room, 0, HangarRules.MaxAmmoPerPurchase), 100);
+                    (int)Math.Clamp(room, 0, HangarRules.MaxAmmoPerPurchase), 100);
             }
             default:
             {
@@ -607,6 +616,13 @@ public partial class ShopWindow : HudWindow
     }
 
     private int Quantity() => _quantity.Visible ? (int)_quantity.Value : 1;
+
+    private void OnQuickBuyPressed()
+    {
+        if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets } entry) return;
+        var count = (int)_quantity.Value;
+        QuickBuyAdded?.Invoke((AmmoType)entry.Type, count);
+    }
 
     private void OnBuyPressed()
     {

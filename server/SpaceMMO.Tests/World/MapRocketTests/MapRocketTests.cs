@@ -102,6 +102,47 @@ public class MapRocketTests
     }
 
     [Fact]
+    public void Without_automation_launchers_fire_only_when_the_pilot_launches()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
+        HangarRules.BuyItem(hangar, ItemType.MultiLauncher1);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        HangarRules.SetAutomation(hangar, 1, false);
+        HangarRules.SetAutomation(hangar, 2, false);
+        var (map, player, _) = Setup(hangar);
+
+        Run(map, 0, 7000); // the multi launcher is full (4) by 4500, but waits
+        Assert.Empty(_events.Rockets);
+
+        map.LaunchRockets(player);
+        map.Update(7050);
+        Assert.Equal([1, 4], _events.Rockets.Select(r => r.count).Order().ToList());
+
+        map.LaunchRockets(player);
+        map.Update(7100); // the launcher is reloading and nothing is loaded yet
+        Assert.Equal(2, _events.Rockets.Count);
+
+        Run(map, 7150, 8700); // one rocket loaded at 8550
+        map.LaunchRockets(player);
+        map.Update(8750);
+        Assert.Equal(1, _events.Rockets.Last().count);
+    }
+
+    [Fact]
+    public void Launching_needs_no_laser_attack()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 2);
+        var (map, player, npc) = Setup(hangar);
+        map.SetAttacking(player, false, 0);
+        Run(map, 0, 1000);
+        Assert.Empty(_events.Rockets);
+        map.LaunchRockets(player);
+        map.Update(1050);
+        Assert.Single(_events.Rockets, r => r.attacker == player.Id);
+        Assert.Equal(npc.Id, player.TargetId);
+    }
+
+    [Fact]
     public void Rockets_follow_a_target_that_flies_away()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 1);

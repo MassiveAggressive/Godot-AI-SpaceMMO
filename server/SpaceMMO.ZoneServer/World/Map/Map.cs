@@ -261,6 +261,15 @@ public sealed class Map
             multiplier = HangarRules.ConsumeAmmo(hangar, lasers);
             if ((hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo)) != before)
                 _events.AmmoChanged(ship, before.SelectedAmmo);
+            if (hangar.SelectedAmmo != before.SelectedAmmo)
+                _events.AmmoChanged(ship, hangar.SelectedAmmo); // switched to another in stock: its rounds too
+            if (multiplier <= 0f)
+            {
+                // Out of laser ammunition: stops firing (the target stays locked).
+                ship.Attacking = false;
+                _events.CombatStateChanged(ship);
+                return;
+            }
             multiplier *= HangarRules.ConsumeLaserBoost(hangar, lasers, out var used);
             if (used) _events.MaterialsUsed(ship);
         }
@@ -319,13 +328,27 @@ public sealed class Map
         IsInSafeZone(ship, nowMs) || (target.IsPlayer && IsInSafeZone(target, nowMs));
 
     /// <summary>
+    /// The pilot launches rockets at its locked target (Space): handled in the next tick, when the rocket launcher
+    /// fires if it has reloaded and the multi rocket launcher fires whatever it has loaded.
+    /// </summary>
+    public void LaunchRockets(ShipEntity ship)
+    {
+        if (!ship.IsDead && ship.Hangar is not null) ship.RocketsRequested = true;
+    }
+
+    /// <summary>
     /// A player's rocket launchers (<see cref="LoadoutMath.Launchers"/>, selected rockets): the multi rocket launcher
-    /// loads one rocket every reload time whether or not the ship fights (as many as there are rockets); while it
-    /// attacks a target in <see cref="CombatMath.RocketRange"/>, the rocket launcher fires one rocket every reload
-    /// time and the full multi rocket launcher fires its salvo. Without rockets they wait.
+    /// loads one rocket every reload time whether or not the ship fights (as many as there are rockets). At a target
+    /// in <see cref="CombatMath.RocketRange"/>, while the ship attacks it, the rocket launcher fires one rocket every
+    /// reload time and the full multi rocket launcher fires its salvo, each unless the pilot turned its automation
+    /// off (<see cref="HangarState.AutoRockets"/>, <see cref="HangarState.AutoSalvo"/>); when the pilot launches
+    /// (<see cref="LaunchRockets"/>) the reloaded rocket launcher fires, and the multi rocket launcher fires what it
+    /// has loaded. Without rockets they wait.
     /// </summary>
     private void FireRockets(ShipEntity ship, long nowMs)
     {
+        var asked = ship.RocketsRequested;
+        ship.RocketsRequested = false;
         if (ship.Hangar is not { } hangar) return;
         OwnedItem? single = null, multi = null;
         foreach (var item in LoadoutMath.Launchers(hangar))
@@ -344,18 +367,21 @@ public sealed class Map
             ship.NextLoadMs = nowMs + launcher.ReloadMs;
         }
 
-        if (!ship.Attacking || (single is null && multi is null)) return;
+        var autoSingle = ship.Attacking && hangar.AutoRockets;
+        var autoMulti = ship.Attacking && hangar.AutoSalvo;
+        if (!(asked || autoSingle || autoMulti) || (single is null && multi is null)) return;
         var target = Find(ship.TargetId);
         if (target is null || target.IsDead || !MayAttack(ship, target)) return; // Fire() clears the lock
         if (Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) > CombatMath.RocketRange) return;
         if (IsSheltered(ship, target, nowMs)) return;
 
-        if (single is not null && nowMs >= ship.NextRocketMs && stock > 0)
+        if (single is not null && (asked || autoSingle) && nowMs >= ship.NextRocketMs && stock > 0)
         {
             ship.NextRocketMs = nowMs + ItemCatalog.Get(single.Type).ReloadMs;
             Launch(ship, target, single, 1, nowMs);
         }
-        if (multi is not null && ship.RocketsLoaded >= ItemCatalog.Get(multi.Type).Salvo)
+        if (multi is not null && ship.RocketsLoaded > 0
+            && (asked || (autoMulti && ship.RocketsLoaded >= ItemCatalog.Get(multi.Type).Salvo)))
         {
             var count = ship.RocketsLoaded;
             ship.RocketsLoaded = 0;

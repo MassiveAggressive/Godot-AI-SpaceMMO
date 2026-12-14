@@ -3,7 +3,7 @@ namespace SpaceMMO.Shared.Economy;
 /// <summary>
 /// An ammunition type. Laser ammunition: shots do <see cref="DamageMultiplier"/> times the damage, and each shot
 /// uses one round per equipped laser. Rockets (<see cref="Kind"/>): each one does <see cref="Damage"/> (raised by
-/// the launcher's level). Rounds cost <see cref="PricePerRound"/>; 0 means free and unlimited.
+/// the launcher's level). Rounds cost <see cref="PricePerRound"/>; none is free.
 /// </summary>
 public sealed record AmmoStats(
     string Name,
@@ -13,7 +13,5 @@ public sealed record AmmoStats(
     AmmoKind Kind = AmmoKind.Laser,
     int Damage = 0)
 {
-    public bool IsUnlimited => PricePerRound == 0;
-
     public bool IsRocket => Kind == AmmoKind.Rocket;
 }

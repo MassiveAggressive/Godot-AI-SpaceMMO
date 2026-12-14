@@ -46,7 +46,7 @@ public class MapEconomyTests
         Place(player, npc.PositionAt(0) + new Vector2(30, 0), 0);
         Attack(map, player, npc, 0);
 
-        Run(map, 0, 2999); // shots at 0, 1000 (plasma) and 2000 (standard)
+        Run(map, 0, 2999); // shots at 0, 1000 (plasma) and 2000 (standard, the starter rounds)
 
         var shots = _events.Shots.Where(s => s.attacker == player.Id).ToList();
         Assert.Equal(3, shots.Count);
@@ -55,6 +55,24 @@ public class MapEconomyTests
         Assert.Equal(AmmoType.Standard, hangar.SelectedAmmo);
         Assert.Equal(0, hangar.AmmoCount(AmmoType.Plasma));
         Assert.Contains($"ammo {player.Id} {AmmoType.Plasma}", _events.Log);
+    }
+
+    [Fact]
+    public void A_player_out_of_laser_ammunition_stops_firing()
+    {
+        var (map, npc) = MapWithNpc(ShipType.Marauder, new Vector2(1500, 300));
+        var hangar = HangarState.CreateStarter();
+        hangar.Ammo.Clear();
+        hangar.Ammo[AmmoType.Standard] = 2; // one shot with two lasers
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
+        Place(player, npc.PositionAt(0) + new Vector2(30, 0), 0);
+        Attack(map, player, npc, 0);
+
+        Run(map, 0, 3000);
+
+        Assert.Single(_events.Shots, s => s.attacker == player.Id);
+        Assert.False(player.Attacking);
+        Assert.Equal(npc.Id, player.TargetId);
     }
 
     [Fact]

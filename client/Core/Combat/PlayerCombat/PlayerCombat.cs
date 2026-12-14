@@ -77,6 +77,16 @@ public partial class PlayerCombat : Node
 
     public void ToggleAttack() => SetAttack(!Attacking);
 
+    /// <summary>
+    /// Launches rockets at the locked target (Space): the reloaded rocket launcher fires, the multi rocket launcher
+    /// fires what it has loaded. The server decides; lasers are not touched.
+    /// </summary>
+    public void LaunchRockets()
+    {
+        if (!CanAct() || Target is null) return;
+        NetworkClient.Instance.Send(new LaunchRocketsPacket());
+    }
+
     /// <summary>A click on a ship: the first click locks on, a click on the locked target opens fire.</summary>
     public void OnShipClicked(int entityId)
     {

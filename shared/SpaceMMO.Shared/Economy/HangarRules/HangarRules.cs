@@ -382,7 +382,7 @@ public static class HangarRules
 
     public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
     {
-        if (!AmmoCatalog.IsKnown(type) || AmmoCatalog.Get(type).IsUnlimited) return HangarError.UnknownAmmo;
+        if (!AmmoCatalog.IsKnown(type)) return HangarError.UnknownAmmo;
         if (count < 1 || count > MaxAmmoPerPurchase || state.AmmoCount(type) + (long)count > MaxAmmo)
             return HangarError.InvalidCount;
         var price = AmmoCatalog.Get(type).PricePerRound * count;
@@ -394,7 +394,7 @@ public static class HangarRules
 
     /// <summary>
     /// Chooses the laser ammunition for the next shots, or the rockets for the launchers. Allowed with none left:
-    /// lasers then fall back to standard, launchers wait.
+    /// lasers then take another ammunition in stock, launchers wait.
     /// </summary>
     public static HangarResult SelectAmmo(HangarState state, AmmoType type)
     {
@@ -418,24 +418,36 @@ public static class HangarRules
 
     /// <summary>
     /// Takes <paramref name="rounds"/> of the selected ammunition for one shot and returns its damage multiplier.
-    /// When there are not enough, switches to standard ammunition (and returns its multiplier).
+    /// When there are not enough, selects another laser ammunition that has enough (the weakest first) and takes
+    /// those; when none has, returns 0: no shot.
     /// </summary>
     public static float ConsumeAmmo(HangarState state, int rounds)
     {
-        var type = state.SelectedAmmo;
-        if (AmmoCatalog.IsRocket(type)) type = state.SelectedAmmo = AmmoType.Standard; // only from a tampered save
-        var stats = AmmoCatalog.Get(type);
-        if (stats.IsUnlimited || rounds <= 0) return stats.DamageMultiplier;
-
-        var left = state.AmmoCount(type);
-        if (left < rounds)
+        if (AmmoCatalog.IsRocket(state.SelectedAmmo)) state.SelectedAmmo = AmmoType.Standard; // only from a tampered save
+        if (rounds <= 0) return AmmoCatalog.Get(state.SelectedAmmo).DamageMultiplier;
+        if (state.AmmoCount(state.SelectedAmmo) < rounds)
         {
-            state.SelectedAmmo = AmmoType.Standard;
-            return AmmoCatalog.Get(AmmoType.Standard).DamageMultiplier;
+            var other = AmmoCatalog.Lasers.FirstOrDefault(type => state.AmmoCount(type) >= rounds);
+            if (other == default) return 0f;
+            state.SelectedAmmo = other;
         }
+        var type = state.SelectedAmmo;
+        var left = state.AmmoCount(type);
         if (left == rounds) state.Ammo.Remove(type);
         else state.Ammo[type] = left - rounds;
-        return stats.DamageMultiplier;
+        return AmmoCatalog.Get(type).DamageMultiplier;
+    }
+
+    /// <summary>
+    /// Turns firing on its own while attacking on or off for the rocket launcher (<paramref name="launcher"/> 1) or
+    /// the multi rocket launcher (2). Off, it fires only when the pilot launches (Space).
+    /// </summary>
+    public static HangarResult SetAutomation(HangarState state, int launcher, bool on)
+    {
+        if (launcher == 1) state.AutoRockets = on;
+        else if (launcher == 2) state.AutoSalvo = on;
+        else return HangarError.UnknownItem;
+        return HangarError.None;
     }
 
     /// <summary>Text for the player, in Turkish.</summary>

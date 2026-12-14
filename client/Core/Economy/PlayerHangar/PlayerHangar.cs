@@ -38,8 +38,8 @@ public partial class PlayerHangar : Node
     /// <summary>The server refused a command; carries the text to show.</summary>
     public event Action<string>? Refused;
 
-    /// <summary>The selected ammunition ran out and firing fell back to standard.</summary>
-    public event Action<AmmoType>? AmmoRanOut;
+    /// <summary>The selected laser ammunition ran out: firing took another in stock (or stopped, null).</summary>
+    public event Action<AmmoType, AmmoType?>? AmmoRanOut;
 
     public override void _Ready()
     {
@@ -123,6 +123,16 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Turns a launcher's firing on its own on or off (1 the rocket launcher, 2 the multi rocket launcher).</summary>
+    public void SetAutomation(int launcher, bool on)
+    {
+        if (State is null) return;
+        if (launcher == 1) State.AutoRockets = on;
+        else State.AutoSalvo = on;
+        Send(HangarActionType.SetAutomation, launcher, on ? 1 : 0);
+        Changed?.Invoke();
+    }
+
     /// <summary>Asks the server to use the other configuration (anywhere; the server limits how often).</summary>
     public void ToggleConfig()
     {
@@ -141,20 +151,15 @@ public partial class PlayerHangar : Node
     private void OnAmmo(AmmoPacket ammo)
     {
         if (State is null) return;
-        var ranOut = State.SelectedAmmo != ammo.Selected && ammo.Selected == AmmoType.Standard;
         var previous = State.SelectedAmmo;
+        var switched = previous != ammo.Selected && ammo.Type == previous;
         State.SelectedAmmo = ammo.Selected;
         if (AmmoCatalog.IsRocket(ammo.SelectedRocket)) State.SelectedRocket = ammo.SelectedRocket;
-        if (!AmmoCatalog.Get(ammo.Type).IsUnlimited)
-        {
-            if (ammo.Count > 0) State.Ammo[ammo.Type] = ammo.Count;
-            else State.Ammo.Remove(ammo.Type);
-        }
-        if (ranOut)
-        {
-            State.Ammo.Remove(previous);
-            AmmoRanOut?.Invoke(previous);
-        }
+        if (ammo.Count > 0) State.Ammo[ammo.Type] = ammo.Count;
+        else State.Ammo.Remove(ammo.Type);
+        if (switched) AmmoRanOut?.Invoke(previous, ammo.Selected);
+        else if (ammo.Count == 0 && ammo.Type == ammo.Selected && !AmmoCatalog.IsRocket(ammo.Type))
+            AmmoRanOut?.Invoke(ammo.Type, null); // the last laser rounds: firing stops
         Changed?.Invoke();
     }
 

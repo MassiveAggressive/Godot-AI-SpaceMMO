@@ -16,6 +16,10 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item>A slot with laser ammunition loads it and, with a target locked, opens fire with it; pressing it again
 /// while firing with it ceases fire. Without a target it only loads it.</item>
+/// <item>A rocket slot chooses the rockets the launchers fire and, with a target locked, launches them (as Space).</item>
+/// <item>An automation slot switches a launcher's firing on its own (lit while on).</item>
+/// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
+/// right press removes it.</item>
 /// <item>The arrow at the end opens the palette above the bar: a row of category buttons right above it and the
 /// chosen category's actions above that. Each row shows <see cref="SlotCount"/> at a time; the arrows at its ends
 /// scroll it when there are more. Actions are dragged from there into any slot; while it is open, slots are dragged
@@ -160,6 +164,7 @@ public partial class QuickBar : VBoxContainer
         _combat = combat;
         _notify = notify;
         _hangar.Changed += OnHangarChanged;
+        foreach (var slot in _paletteSlots) slot.Cleared += OnPaletteCleared;
         NetworkClient.Instance.Joined += OnJoined;
         if (NetworkClient.Instance.Welcome is { } welcome) OnJoined(welcome);
     }
@@ -175,6 +180,13 @@ public partial class QuickBar : VBoxContainer
     public void Activate(int index)
     {
         if (index is >= 0 and < SlotCount && _slots[index].Action is { } action) Use(action);
+    }
+
+    /// <summary>Shows the palette's category at <paramref name="index"/> (of those shown now), if there is one.</summary>
+    public void ShowCategoryAt(int index)
+    {
+        var categories = Categories();
+        if (index >= 0 && index < categories.Count) ShowCategory(categories[index]);
     }
 
     public void TogglePalette()
@@ -202,6 +214,16 @@ public partial class QuickBar : VBoxContainer
             slot.SetState("", owner.ActiveFormation == formation, false);
             return;
         }
+        if (slot.Action?.Launcher is { } launcher && _hangar.State is { } pilot)
+        {
+            slot.SetState("", launcher == 1 ? pilot.AutoRockets : pilot.AutoSalvo, false);
+            return;
+        }
+        if (slot.Action is { BuyCount: not null, Ammo: { } bought } && _hangar.State is { } buyer)
+        {
+            slot.SetState(Short(buyer.AmmoCount(bought)), false, false);
+            return;
+        }
         if (slot.Action?.Ammo is not { } type || _hangar.State is not { } state)
         {
             slot.SetState("", false, false);
@@ -209,7 +231,7 @@ public partial class QuickBar : VBoxContainer
         }
         var ammo = AmmoCatalog.Get(type);
         var loaded = (ammo.IsRocket ? state.SelectedRocket : state.SelectedAmmo) == type;
-        slot.SetState(ammo.IsUnlimited ? "∞" : Short(state.AmmoCount(type)), loaded, loaded && _combat.Attacking);
+        slot.SetState(Short(state.AmmoCount(type)), loaded, loaded && !ammo.IsRocket && _combat.Attacking);
     }
 
     private void Use(QuickAction action)
@@ -219,9 +241,23 @@ public partial class QuickBar : VBoxContainer
             UseFormation(formation);
             return;
         }
+        if (action.Launcher is { } launcher && _hangar.State is { } pilot)
+        {
+            var on = !(launcher == 1 ? pilot.AutoRockets : pilot.AutoSalvo);
+            _hangar.SetAutomation(launcher, on);
+            _notify($"{(launcher == 1 ? "Roketatar" : "Çoklu roketatar")} otomatik atışı {(on ? "açık" : "kapalı")}.");
+            _untilRefresh = 0;
+            return;
+        }
+        if (action is { BuyCount: { } count, Ammo: { } bought })
+        {
+            _hangar.Send(HangarActionType.BuyAmmo, (int)bought, count);
+            _notify($"{count:N0} {AmmoCatalog.Get(bought).Name} satın alınıyor.");
+            return;
+        }
         if (action.Ammo is not { } type || _hangar.State is not { } state || _combat.IsDead) return;
         var ammo = AmmoCatalog.Get(type);
-        if (!ammo.IsUnlimited && state.AmmoCount(type) == 0)
+        if (state.AmmoCount(type) == 0)
         {
             _notify(ammo.IsRocket
                 ? $"{ammo.Name} kalmadı. Mağazanın Cephane bölümünden alabilirsin."
@@ -230,9 +266,9 @@ public partial class QuickBar : VBoxContainer
         }
         if (ammo.IsRocket)
         {
-            // Rockets: the launchers fire them while attacking; choosing them opens fire on a locked target.
+            // Rockets: chosen for the launchers, and launched at a locked target (as Space).
             _hangar.SelectAmmo(type);
-            if (_combat.Target is not null && !_combat.Attacking) _combat.SetAttack(true);
+            _combat.LaunchRockets();
             _untilRefresh = 0;
             return;
         }
@@ -272,11 +308,53 @@ public partial class QuickBar : VBoxContainer
     private List<QuickCategory> Categories() =>
         QuickAction.Categories.Where(c => c != QuickCategory.Formations || _hangar?.State?.Formations.Count > 0).ToList();
 
-    /// <summary>A category's actions in the palette: of the formations, only the default and those bought.</summary>
-    private List<QuickAction> Actions(QuickCategory category) =>
-        QuickAction.In(category)
+    /// <summary>
+    /// A category's actions in the palette: of the formations, only the default and those bought; the quick
+    /// purchases this pilot added.
+    /// </summary>
+    private List<QuickAction> Actions(QuickCategory category)
+    {
+        if (category == QuickCategory.QuickBuy)
+            return _pilot is null
+                ? []
+                : ClientSettings.QuickBuys(_pilot).Select(QuickAction.Find).OfType<QuickAction>().ToList();
+        return QuickAction.In(category)
             .Where(a => a.Formation is not { } formation || _hangar?.State?.OwnsFormation(formation) == true)
             .ToList();
+    }
+
+    /// <summary>
+    /// Adds buying <paramref name="count"/> rounds of <paramref name="type"/> to the quick purchases (the palette's
+    /// tab), and to the first empty slot of the bar if there is one.
+    /// </summary>
+    public void AddPurchase(AmmoType type, int count)
+    {
+        if (_pilot is null) return;
+        var action = QuickAction.Purchase(type, count);
+        var list = ClientSettings.QuickBuys(_pilot).ToList();
+        if (!list.Contains(action.Id)) list.Add(action.Id);
+        ClientSettings.SetQuickBuys(_pilot, list.ToArray());
+        var placed = _slots.Any(slot => slot.Action?.Id == action.Id);
+        if (!placed && _slots.FirstOrDefault(slot => slot.Action is null) is { } empty)
+        {
+            empty.SetAction(action);
+            placed = true;
+            Save();
+        }
+        if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
+        _notify(placed
+            ? $"{action.Name} hızlı erişim çubuğunda."
+            : "Hızlı satın alma eklendi; çubukta boş slot yok, paletin Hızlı cephane satın alma sekmesinden sürükle.");
+        _untilRefresh = 0;
+    }
+
+    /// <summary>A right press on a quick purchase in the palette removes it (slots that hold it keep it).</summary>
+    private void OnPaletteCleared(QuickSlot slot)
+    {
+        if (_pilot is null || slot.Action is not { Category: QuickCategory.QuickBuy } action) return;
+        ClientSettings.SetQuickBuys(_pilot, ClientSettings.QuickBuys(_pilot).Where(id => id != action.Id).ToArray());
+        ShowCategory(QuickCategory.QuickBuy);
+    }
 
     private void OnUsed(QuickSlot slot)
     {
@@ -363,6 +441,7 @@ public partial class QuickBar : VBoxContainer
     {
         if (welcome.PilotName == _pilot) return;
         _pilot = welcome.PilotName;
+        if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
         Load(ClientSettings.QuickBar(_pilot) ?? QuickAction.DefaultBar(SlotCount));
     }
 
@@ -384,13 +463,8 @@ public partial class QuickBar : VBoxContainer
     /// <summary>The key of slot <paramref name="index"/>: 1-9, then 0.</summary>
     private static string KeyText(int index) => ((index + 1) % 10).ToString();
 
-    /// <summary>A count that fits in the corner of a slot (12.500, 125k, 1,2M).</summary>
-    private static string Short(int count) => count switch
-    {
-        >= 1_000_000 => $"{count / 1_000_000f:0.#}M",
-        >= 100_000 => $"{count / 1000}k",
-        _ => count.ToString("N0"),
-    };
+    /// <summary>A count that fits in the corner of a slot (950, 9,5k, 125k, 1,2M).</summary>
+    private static string Short(int count) => QuickAction.ShortCount(count);
 
     private static Button Arrow(string text, string tooltip, Action scroll)
     {

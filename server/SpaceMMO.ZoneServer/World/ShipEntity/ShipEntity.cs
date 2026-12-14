@@ -60,6 +60,8 @@ public sealed class ShipEntity
     /// <summary>Rockets loaded in the multi rocket launcher, and when the next one is loaded.</summary>
     internal int RocketsLoaded { get; set; }
     internal long NextLoadMs { get; set; }
+    /// <summary>The pilot launched rockets (Space); handled in the next tick.</summary>
+    internal bool RocketsRequested { get; set; }
 
     internal long LastDamagedMs { get; set; } = long.MinValue / 2;
     internal long NextRegenMs { get; set; }

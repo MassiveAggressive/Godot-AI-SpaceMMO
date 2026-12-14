@@ -76,6 +76,7 @@ public partial class Hud : Control
     private bool _openSettings;
     /// <summary>Debug builds with <c>--open-quickbar</c> open the quick bar's palette once in game (screenshot tests).</summary>
     private bool _openQuickBar;
+    private int _openQuickBarTab;
     /// <summary>Debug builds with <c>--open-materials</c> / <c>--open-upgrade</c> open those windows once in game.</summary>
     private bool _openMaterials;
     private int _openUpgrade = -1;
@@ -93,6 +94,7 @@ public partial class Hud : Control
         Chat.Setup(Social);
         SocialWindow.Setup(Social, Chat);
         QuickBar.Setup(Hangar, Combat, ShowNotice);
+        ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
         MaterialsWindow.Setup(Hangar, IsDocked);
@@ -113,7 +115,8 @@ public partial class Hud : Control
         if (OS.IsDebugBuild() && (CommandLine.Has("open-social") || CommandLine.Value("open-social") is not null))
             _openSocialTab = int.TryParse(CommandLine.Value("open-social"), out var socialTab) ? socialTab : 0;
         _openSettings = OS.IsDebugBuild() && CommandLine.Has("open-settings");
-        _openQuickBar = OS.IsDebugBuild() && CommandLine.Has("open-quickbar");
+        _openQuickBar = OS.IsDebugBuild() && (CommandLine.Has("open-quickbar") || CommandLine.Value("open-quickbar") is not null);
+        _openQuickBarTab = int.TryParse(CommandLine.Value("open-quickbar"), out var quickTab) ? quickTab : 0;
         _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
         if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
             _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
@@ -237,6 +240,7 @@ public partial class Hud : Control
         if (_openQuickBar)
         {
             if (!QuickBar.PaletteOpen) QuickBar.TogglePalette();
+            QuickBar.ShowCategoryAt(_openQuickBarTab);
             _openQuickBar = false;
         }
         if (_openSettings)
@@ -285,8 +289,10 @@ public partial class Hud : Control
         if (!HangarWindow.Visible && !ShopWindow.Visible && !UpgradeWindow.Visible) ShowNotice(message); // an open window shows it itself
     }
 
-    private void OnAmmoRanOut(AmmoType type) =>
-        ShowNotice($"{AmmoCatalog.Get(type).Name} cephane bitti, standart cephaneye geçildi.");
+    private void OnAmmoRanOut(AmmoType type, AmmoType? next) =>
+        ShowNotice(next is { } other
+            ? $"{AmmoCatalog.Get(type).Name} cephane bitti, {AmmoCatalog.Get(other).Name} cephaneye geçildi."
+            : "Lazer cephanen bitti. Mağazanın Cephane bölümünden alabilirsin.");
 
     private void ShowNotice(string text)
     {

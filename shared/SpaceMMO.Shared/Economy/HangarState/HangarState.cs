@@ -26,7 +26,7 @@ public sealed class HangarState
     public List<ShipType> Ships { get; set; } = [];
     public List<OwnedItem> Items { get; set; } = [];
     public List<OwnedDrone> Drones { get; set; } = [];
-    /// <summary>Rounds of each paid ammunition type and rockets (standard ammunition is unlimited and not listed).</summary>
+    /// <summary>Rounds of each ammunition type and rockets (none is unlimited).</summary>
     public Dictionary<AmmoType, int> Ammo { get; set; } = new();
     public AmmoType SelectedAmmo { get; set; } = AmmoType.Standard;
     /// <summary>The rockets the launchers fire.</summary>
@@ -49,11 +49,32 @@ public sealed class HangarState
     public List<FormationType> Formations { get; set; } = [];
     /// <summary>How the drones fly around the ship.</summary>
     public FormationType ActiveFormation { get; set; } = FormationType.Default;
+    /// <summary>Whether the rocket launcher fires on its own while the ship attacks (otherwise only with Space).</summary>
+    public bool AutoRockets { get; set; } = true;
+    /// <summary>Whether the full multi rocket launcher fires on its own while the ship attacks.</summary>
+    public bool AutoSalvo { get; set; } = true;
+    /// <summary>
+    /// Whether the pilot got its <see cref="StarterAmmo"/> rounds (standard ammunition was once free; older saves get
+    /// them once, in <see cref="Normalize"/>).
+    /// </summary>
+    public bool StarterAmmoGiven { get; set; }
 
-    /// <summary>A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator (in configuration 1).</summary>
+    /// <summary>Standard rounds a new pilot starts with.</summary>
+    public const int StarterAmmo = 10_000;
+
+    /// <summary>
+    /// A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator (in configuration 1)
+    /// and <see cref="StarterAmmo"/> standard rounds.
+    /// </summary>
     public static HangarState CreateStarter(long credits = 0)
     {
-        var state = new HangarState { Credits = credits, Ships = [ShipType.Starter] };
+        var state = new HangarState
+        {
+            Credits = credits,
+            Ships = [ShipType.Starter],
+            Ammo = { [AmmoType.Standard] = StarterAmmo },
+            StarterAmmoGiven = true,
+        };
         state.AddItem(ItemType.Laser1).Ships1.Add(ShipType.Starter);
         state.AddItem(ItemType.Laser1).Ships1.Add(ShipType.Starter);
         state.AddItem(ItemType.Shield1).Ships1.Add(ShipType.Starter);
@@ -103,9 +124,8 @@ public sealed class HangarState
     /// <summary>The amount of a currency the pilot has.</summary>
     public long Balance(Currency currency) => currency == Currency.Eter ? Eter : Credits;
 
-    /// <summary>Rounds left; <see cref="int.MaxValue"/> for unlimited ammunition.</summary>
-    public int AmmoCount(AmmoType type) =>
-        AmmoCatalog.Get(type).IsUnlimited ? int.MaxValue : Ammo.GetValueOrDefault(type);
+    /// <summary>Rounds left.</summary>
+    public int AmmoCount(AmmoType type) => Ammo.GetValueOrDefault(type);
 
     public static bool IsValidConfig(int config) => config is >= 1 and <= ConfigCount;
 
@@ -122,6 +142,13 @@ public sealed class HangarState
         Formations = Formations.Where(type => type != FormationType.Default && FormationCatalog.IsKnown(type)).Distinct().ToList();
         if (!OwnsFormation(ActiveFormation)) ActiveFormation = FormationType.Default;
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
+        foreach (var type in Ammo.Keys.Where(type => !AmmoCatalog.IsKnown(type) || Ammo[type] <= 0).ToList())
+            Ammo.Remove(type);
+        if (!StarterAmmoGiven)
+        {
+            Ammo[AmmoType.Standard] = (int)Math.Min(HangarRules.MaxAmmo, (long)AmmoCount(AmmoType.Standard) + StarterAmmo);
+            StarterAmmoGiven = true;
+        }
     }
 
     /// <summary>
@@ -193,6 +220,7 @@ public sealed class HangarState
         writer.Put((byte)Formations.Count);
         foreach (var formation in Formations) writer.Put((byte)formation);
         writer.Put((byte)ActiveFormation);
+        writer.Put((byte)((AutoRockets ? 1 : 0) | (AutoSalvo ? 2 : 0)));
         SerializeMaterials(writer);
         writer.Put(SavedLayout is not null);
         if (SavedLayout is null) return;
@@ -280,6 +308,9 @@ public sealed class HangarState
         int formations = reader.GetByte();
         for (var i = 0; i < formations; i++) state.Formations.Add((FormationType)reader.GetByte());
         state.ActiveFormation = (FormationType)reader.GetByte();
+        var automation = reader.GetByte();
+        state.AutoRockets = (automation & 1) != 0;
+        state.AutoSalvo = (automation & 2) != 0;
         state.ReadMaterials(reader);
         if (!reader.GetBool()) return state;
         var saved = reader.GetInt();

@@ -107,10 +107,10 @@ public class HangarRulesTests
     }
 
     [Fact]
-    public void Ammunition_is_used_per_laser_and_falls_back_to_standard()
+    public void Ammunition_is_used_per_laser_and_falls_back_to_another_in_stock()
     {
         var state = HangarState.CreateStarter(credits: 100);
-        Assert.Equal(HangarError.UnknownAmmo, HangarRules.BuyAmmo(state, AmmoType.Standard, 10).Error);
+        Assert.Equal(HangarState.StarterAmmo, state.AmmoCount(AmmoType.Standard));
         Assert.Equal(HangarError.InvalidCount, HangarRules.BuyAmmo(state, AmmoType.Dense, 0).Error);
         Assert.True(HangarRules.BuyAmmo(state, AmmoType.Dense, 5).Ok);
         Assert.Equal(90, state.Credits);
@@ -123,8 +123,36 @@ public class HangarRulesTests
         Assert.Equal(1, state.AmmoCount(AmmoType.Dense));
         Assert.Equal(1f, HangarRules.ConsumeAmmo(state, lasers)); // one round left, two needed
         Assert.Equal(AmmoType.Standard, state.SelectedAmmo);
-        Assert.Equal(1f, HangarRules.ConsumeAmmo(state, lasers));
-        Assert.Equal(int.MaxValue, state.AmmoCount(AmmoType.Standard));
+        Assert.Equal(HangarState.StarterAmmo - 2, state.AmmoCount(AmmoType.Standard));
+    }
+
+    [Fact]
+    public void No_ammunition_is_free_and_without_any_there_is_no_shot()
+    {
+        var state = HangarState.CreateStarter(credits: 100);
+        Assert.True(HangarRules.BuyAmmo(state, AmmoType.Standard, 10).Ok);
+        Assert.Equal(90, state.Credits);
+        Assert.All(AmmoCatalog.All, type => Assert.True(AmmoCatalog.Get(type).PricePerRound > 0));
+
+        state.Ammo.Clear();
+        state.Ammo[AmmoType.Plasma] = 2;
+        Assert.Equal(3f, HangarRules.ConsumeAmmo(state, 2)); // standard ran out: takes plasma
+        Assert.Equal(AmmoType.Plasma, state.SelectedAmmo);
+        Assert.Equal(0f, HangarRules.ConsumeAmmo(state, 2));
+    }
+
+    [Fact]
+    public void Older_hangars_get_the_starter_ammunition_once()
+    {
+        var state = new HangarState { Ships = [ShipType.Starter] };
+        state.Ammo[AmmoType.Standard] = 5;
+        state.Normalize();
+        Assert.Equal(HangarState.StarterAmmo + 5, state.AmmoCount(AmmoType.Standard));
+        state.Normalize();
+        Assert.Equal(HangarState.StarterAmmo + 5, state.AmmoCount(AmmoType.Standard));
+        var fresh = HangarState.CreateStarter();
+        fresh.Normalize();
+        Assert.Equal(HangarState.StarterAmmo, fresh.AmmoCount(AmmoType.Standard));
     }
 
     [Fact]

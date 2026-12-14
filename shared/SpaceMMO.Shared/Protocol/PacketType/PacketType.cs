@@ -19,6 +19,7 @@ public enum PacketType : byte
     UnlockSelling = 10,
     HangarBulk = 11,
     CollectLoot = 12,
+    LaunchRockets = 13,
 
     // Server -> client: 100..199
     Welcome = 100,

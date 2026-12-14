@@ -76,6 +76,15 @@ public static class ClientSettings
 
     public static void SetQuickBar(string pilot, string[] slots) => Set("quickbar", pilot, slots);
 
+    /// <summary>
+    /// The quick purchases pilot <paramref name="pilot"/> added from the shop (quick bar action ids), shown in the
+    /// palette's quick buy tab; empty if none.
+    /// </summary>
+    public static string[] QuickBuys(string pilot) =>
+        File.HasSectionKey("quickbuy", pilot) ? File.GetValue("quickbuy", pilot).AsStringArray() : [];
+
+    public static void SetQuickBuys(string pilot, string[] ids) => Set("quickbuy", pilot, ids);
+
     private static bool Get(string section, string key, bool fallback) =>
         File.GetValue(section, key, fallback).AsBool();
 
