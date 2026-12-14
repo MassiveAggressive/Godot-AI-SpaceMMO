@@ -368,3 +368,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Hammadde artık adet seçilerek yatırılıyor (1-1000 ya da hepsi; protokol 17); güçlendirmeye tıklamak onu kapatmıyor.
 - Kutular düzlemin biraz altında, üstlerinde el imleci, toplayınca patlama yok. Yükseltme penceresinde dronlar eşya kutusu gibi. "Boş slot yok" uyarısı kaldırıldı.
 
+### Toplu çizim (dal `faz-multimesh`, 2026-12-14)
+- Gemiler, yaratıklar, dronlar, lazerler, roketler, patlamalar ve ganimet kutuları mesh ve malzeme başına bir MultiMesh ile çiziliyor (`SpaceRenderer`, `InstanceBatch`, `ModelParts`); görüş dışındakiler nesne nesne atılıyor.
+- Can ve kalkan çubukları, isimler ve hasar sayıları 2D katmanda (`SpaceOverlay`).
+- FPS testine savaş aşamaları, oyun kodu, çizim CPU ve GPU süreleri ve `--stages` eklendi.
+- Sonuç (RTX 4080, en kötü durum): 150 gemi ve 1500 dronda 2416'dan 51'e çizim çağrısı, 324'ten 434'e FPS; savaşta 61'den 277'ye FPS. Ayrıntılar, karmaşıklık ve kısıtlar `docs/TOPLU-CIZIM-RAPORU.md`'de.
