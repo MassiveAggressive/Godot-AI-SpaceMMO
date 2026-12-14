@@ -386,3 +386,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Formasyon editörü (paneldeki "Formasyon Editörü"): her formasyonun her dron sayısı için dronların yeri 2D düzlemde sürüklenerek ya da koordinat yazılarak ayarlanır; `Assets/Formations/FormationLayouts.json`'a hemen yazılır, açık oyun bir saniye içinde gösterir.
 - Yarasa formasyonu kaldırıldı (değeri saklı; alanların hangarından yüklenirken düşer). Dizilimin dönüşü biraz yavaşladı (yarım tur 0,5 sn).
 - Dron dizilimi gemiden en fazla 90° geride kalır; gemi hızlı dönünce dizilim ters yöne dönmüyor.
+- Dron dizilimi yumuşakça hızlanıp yavaşlayarak döner; geride kaldıkça bütün dizilim şeklini koruyarak gemiye yaklaşır (90°'de %75).
