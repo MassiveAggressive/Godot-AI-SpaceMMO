@@ -30,6 +30,14 @@ public static class FormationGuides
         return new Vector2(Mathf.Sin(radians), Mathf.Cos(radians));
     }
 
+    /// <summary><paramref name="offset"/> turned clockwise by <paramref name="degrees"/> (the way compass angles grow).</summary>
+    public static Vector2 Turn(Vector2 offset, float degrees)
+    {
+        var radians = Mathf.DegToRad(degrees);
+        var (sin, cos) = (Mathf.Sin(radians), Mathf.Cos(radians));
+        return new Vector2(offset.X * cos + offset.Y * sin, -offset.X * sin + offset.Y * cos);
+    }
+
     /// <summary>
     /// <paramref name="place"/> with its angle and distance from <paramref name="origin"/> rounded to the steps
     /// (0 leaves that one as it is).

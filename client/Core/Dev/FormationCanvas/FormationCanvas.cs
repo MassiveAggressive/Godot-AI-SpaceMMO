@@ -6,27 +6,37 @@ using Godot;
 namespace SpaceMMO.Client.Dev;
 
 /// <summary>
-/// The formation editor's drawing board: a top view in metres (X to the right, Y forward, the ship's nose up) with
-/// a 1 m grid, the ship's outline and centre, and the drones as numbered discs. Drag a drone to move it: it is
-/// pulled onto the lines it shares with other drones and the ship's centre (same X, same Y, or the line through two
-/// of them; <see cref="Align"/>), shown as glowing guides, otherwise snapped to <see cref="Snap"/>. With a
-/// <see cref="Reference"/> (right click a drone or the centre) and an angle or distance step, the drone moves in
-/// those steps around the reference instead. Alt held moves freely. With <see cref="Mirror"/> its mirror image on
-/// the other side follows. Arrow keys nudge the selected drone; Shift+arrows turn it around the reference
-/// (left/right) or move it nearer/farther (down/up). The wheel zooms. Reports each finished change with
-/// <see cref="Edited"/>.
+/// The formation editor's drawing board: a top view in metres (X to the right, Y forward, the ship's nose up) with a
+/// grid, the ship's outline and centre, and the drones as numbered discs.
+/// <para>Selecting: click a drone; Ctrl+click adds or removes one, Shift+click adds; drag a box on empty space (with
+/// Ctrl or Shift to add); Ctrl+A all, Esc none. The last one picked is the primary (white ring).</para>
+/// <para>Dragging a selected drone does what <see cref="Tool"/> says: moves the selection (the grabbed drone is pulled
+/// onto the lines it shares with other drones and the ship's centre, <see cref="Align"/>, else snapped to
+/// <see cref="Snap"/>; with a fixed <see cref="Pivot"/> it moves in angle and distance steps around it), turns it
+/// around the pivot in <see cref="AngleStep"/>s, or scales it from the pivot in <see cref="ScaleStep"/> percents.
+/// Alt held drags freely. With <see cref="Mirror"/> each moved drone's mirror twin follows on the other side.</para>
+/// <para>The pivot is the selection's centre, the ship's centre, a drone, or a free point (right click: on a drone,
+/// the centre, or empty space; the free point can be dragged). Keys: arrows move the selection (the view when
+/// nothing is selected), Shift+left/right turn it, Shift+up/down scale it (or, for one drone with a fixed pivot,
+/// move it farther/nearer); G/R/S pick the tool; Home resets the view. The wheel zooms at the pointer, Shift+wheel
+/// moves the view up and down, the middle button (or Space+left) drags it.</para>
+/// Reports each finished change with <see cref="Edited"/>.
 /// </summary>
 [GlobalClass]
 public partial class FormationCanvas : Control
 {
-    public const int NoReference = -2;
-    public const int CentreReference = -1;
+    public const int SelectionPivot = -2;
+    public const int CentrePivot = -1;
+    public const int PointPivot = -3;
 
-    private const float MinReach = 5f;
-    private const float MaxReach = 32f;
+    private const float DefaultReach = 16f;
+    private const float MinReach = 1f;
+    private const float MaxReach = 1000f;
     private const float DroneRadius = 1.1f;
     /// <summary>Screen pixels within which a dragged drone is pulled onto a guide.</summary>
     private const float PullPixels = 10f;
+    /// <summary>Screen pixels the pointer moves before a press becomes a drag.</summary>
+    private const float DragPixels = 4f;
     /// <summary>The showroom's goliath_solace, the ship the distances are made for: 6 m wide, 7.9 m long.</summary>
     private static readonly Vector2 ShipSize = new(6f, 7.9f);
 
@@ -39,19 +49,38 @@ public partial class FormationCanvas : Control
     private static readonly Color Drone = new(1f, 0.72f, 0.3f);
     private static readonly Color Picked = new(0.45f, 0.95f, 1f);
     private static readonly Color Guide = new(1f, 0.35f, 0.85f);
-    private static readonly Color ReferenceColor = new(0.45f, 1f, 0.55f);
+    private static readonly Color PivotColor = new(0.45f, 1f, 0.55f);
     private static readonly Color TextBack = new(0f, 0f, 0f, 0.7f);
 
     private Vector2[] _places = [];
-    private int _dragPartner = -1;
-    private Vector2 _grab;
-    private bool _dragging;
-    private float _reach = 16f;
-    private int _reference = NoReference;
+    private readonly List<int> _selection = new();
+    private float _reach = DefaultReach;
+    /// <summary>The point (metres) at the board's centre.</summary>
+    private Vector2 _view;
+    private int _pivot = SelectionPivot;
+    private Vector2 _point;
+    private FormationTool _tool;
     /// <summary>1 right after the dragged drone lines up with something new, fading to 0 (the "lined up" flash).</summary>
     private float _flash;
-    /// <summary>What the selected drone is lined up with now, to flash only when that changes.</summary>
+    /// <summary>What the primary drone is lined up with now, to flash only when that changes.</summary>
     private string _alignedWith = "";
+
+    // The drag going on.
+    private CanvasDrag _drag;
+    private Vector2 _pressAt;
+    private Vector2 _pressMetres;
+    private Vector2 _pointer;
+    private bool _additive;
+    private bool _moved;
+    private int _pressedDrone = -1;
+    private Vector2 _grab;
+    private string _dragLabel = "";
+    // The selection's transform going on: where everything started, what moves, and the pivot.
+    private Vector2[] _start = [];
+    private int[] _moving = [];
+    private (int Drone, int Partner)[] _partners = [];
+    private HashSet<int> _movingSet = new();
+    private Vector2 _transformPivot;
 
     /// <summary>The drones' places in metres; set to show another layout.</summary>
     public Vector2[] Places
@@ -60,43 +89,77 @@ public partial class FormationCanvas : Control
         set
         {
             _places = value;
-            Selected = Math.Min(Selected, _places.Length - 1);
-            if (_reference >= _places.Length) Reference = NoReference;
+            _selection.RemoveAll(i => i >= _places.Length);
+            _drag = CanvasDrag.None;
+            if (_pivot >= _places.Length) Pivot = SelectionPivot;
+            SelectionChanged?.Invoke();
             QueueRedraw();
         }
     }
 
-    public int Selected { get; private set; } = -1;
+    /// <summary>The primary selected drone (the last one picked), or -1.</summary>
+    public int Selected => _selection.Count > 0 ? _selection[^1] : -1;
+    public IReadOnlyList<int> Selection => _selection;
+
     /// <summary>Grid step (m) drones snap to when moved; 0 moves them freely.</summary>
     public float Snap { get; set; } = 0.25f;
     public bool Mirror { get; set; } = true;
     /// <summary>Whether a dragged drone is pulled onto the lines it shares with other drones and the ship's centre.</summary>
     public bool Align { get; set; } = true;
-    /// <summary>Angle step (degrees) around the reference; 0 leaves the angle free.</summary>
+    /// <summary>Angle step (degrees) for turning and for moving around a fixed pivot; 0 leaves angles free.</summary>
     public float AngleStep { get; set; } = 15f;
-    /// <summary>Distance step (m) from the reference; 0 leaves the distance free.</summary>
+    /// <summary>Distance step (m) from a fixed pivot when moving; 0 leaves the distance free.</summary>
     public float DistanceStep { get; set; } = 0.5f;
+    /// <summary>Scale step in percent when scaling; 0 scales freely.</summary>
+    public float ScaleStep { get; set; } = 5f;
 
-    /// <summary>The drone angles and distances are measured from, <see cref="CentreReference"/> or <see cref="NoReference"/>.</summary>
-    public int Reference
+    public FormationTool Tool
     {
-        get => _reference;
+        get => _tool;
         set
         {
-            _reference = value;
-            ReferenceChanged?.Invoke();
+            _tool = value;
+            ToolChanged?.Invoke();
             QueueRedraw();
         }
     }
 
-    /// <summary>Where the selected drone's angle and distance are measured from, if it has a reference other than itself (or its mirror twin).</summary>
-    public Vector2? ReferencePoint => Selected < 0 ? null : ReferenceFor(Selected, CurrentPartner());
+    /// <summary>What the selection turns and scales around: <see cref="SelectionPivot"/>, <see cref="CentrePivot"/>, <see cref="PointPivot"/> or a drone.</summary>
+    public int Pivot
+    {
+        get => _pivot;
+        set
+        {
+            _pivot = value;
+            PivotChanged?.Invoke();
+            QueueRedraw();
+        }
+    }
 
-    /// <summary>A drone was moved (drag finished, or a nudge).</summary>
+    /// <summary>The free pivot point (metres), used when <see cref="Pivot"/> is <see cref="PointPivot"/>.</summary>
+    public Vector2 PivotPoint
+    {
+        get => _point;
+        set
+        {
+            _point = value;
+            PivotChanged?.Invoke();
+            QueueRedraw();
+        }
+    }
+
+    /// <summary>
+    /// Where the primary drone's angle and distance are measured from: a fixed pivot (not the selection's centre, and
+    /// not a drone that moves with the selection), when exactly one drone is selected.
+    /// </summary>
+    public Vector2? ReferencePoint => _selection.Count == 1 ? FixedPivot(MovingSet()) : null;
+
+    /// <summary>The drones were moved (drag finished, a nudge, or a typed change).</summary>
     public event Action? Edited;
-    /// <summary>The selection or the selected drone's place changed (also while dragging).</summary>
+    /// <summary>The selection or the selected drones' places changed (also while dragging).</summary>
     public event Action? SelectionChanged;
-    public event Action? ReferenceChanged;
+    public event Action? PivotChanged;
+    public event Action? ToolChanged;
 
     public override void _Ready()
     {
@@ -112,35 +175,137 @@ public partial class FormationCanvas : Control
         QueueRedraw();
     }
 
-    /// <summary>
-    /// Moves the selected drone to <paramref name="place"/> (its mirror image follows when mirroring), snapped to the
-    /// grid unless <paramref name="snap"/> is false (typed coordinates stay as typed).
-    /// </summary>
-    public void MoveSelected(Vector2 place, bool snap = true)
+    // ---- Selection and transforms (also used by the editor's typed values) ----
+
+    public void SelectOnly(int index)
     {
-        if (Selected < 0) return;
-        if (snap && Snap > 0) place = place.Snapped(new Vector2(Snap, Snap));
-        Put(Selected, Mirror ? PartnerOf(Selected) : -1, place);
+        _selection.Clear();
+        if (index >= 0 && index < _places.Length) _selection.Add(index);
+        OnSelectionChanged();
+    }
+
+    public void SelectAll()
+    {
+        _selection.Clear();
+        _selection.AddRange(Enumerable.Range(0, _places.Length));
+        OnSelectionChanged();
+    }
+
+    /// <summary>Moves the selected drones by <paramref name="by"/> metres.</summary>
+    public void MoveSelectionBy(Vector2 by) => Transform(place => place + by);
+
+    /// <summary>Moves the selected drones so the primary one lands on <paramref name="place"/>.</summary>
+    public void MovePrimaryTo(Vector2 place)
+    {
+        if (Selected >= 0) MoveSelectionBy(place - _places[Selected]);
+    }
+
+    /// <summary>Turns the selected drones clockwise by <paramref name="degrees"/> around the pivot.</summary>
+    public void TurnSelection(float degrees)
+    {
+        var pivot = PivotOf();
+        Transform(place => pivot + FormationGuides.Turn(place - pivot, degrees));
+    }
+
+    /// <summary>Scales the selected drones' distances from the pivot by <paramref name="factor"/>.</summary>
+    public void ScaleSelection(float factor)
+    {
+        var pivot = PivotOf();
+        Transform(place => pivot + (place - pivot) * factor);
+    }
+
+    public void ResetView()
+    {
+        _view = Vector2.Zero;
+        _reach = DefaultReach;
+        QueueRedraw();
+    }
+
+    private void Transform(Func<Vector2, Vector2> change)
+    {
+        if (_selection.Count == 0) return;
+        Begin();
+        Apply(change);
         Edited?.Invoke();
     }
 
-    public void Select(int index)
+    /// <summary>Starts a change of the selection: remembers where everything is, what moves, and the pivot.</summary>
+    private void Begin()
     {
-        Selected = index;
-        _alignedWith = index >= 0 ? AlignedWith(index, CurrentPartner()) : "";
+        _start = (Vector2[])_places.Clone();
+        _moving = _selection.ToArray();
+        _partners = Mirror
+            ? _moving.Select(i => (Drone: i, Partner: PartnerOf(i))).Where(p => p.Partner >= 0 && !_selection.Contains(p.Partner)).ToArray()
+            : [];
+        _movingSet = MovingSet(_moving, _partners);
+        _transformPivot = PivotOf();
+    }
+
+    /// <summary>Puts each moving drone at <paramref name="change"/> of where it started, and its mirror twin across.</summary>
+    private void Apply(Func<Vector2, Vector2> change)
+    {
+        foreach (var i in _moving) _places[i] = change(_start[i]);
+        foreach (var (drone, partner) in _partners) _places[partner] = new Vector2(-_places[drone].X, _places[drone].Y);
+        var aligned = AlignedWith(Selected, _movingSet);
+        if (aligned.Length > 0 && aligned != _alignedWith) _flash = 1f;
+        _alignedWith = aligned;
         SelectionChanged?.Invoke();
         QueueRedraw();
     }
 
+    private void OnSelectionChanged()
+    {
+        _alignedWith = Selected >= 0 ? AlignedWith(Selected, MovingSet()) : "";
+        SelectionChanged?.Invoke();
+        QueueRedraw();
+    }
+
+    // ---- Pivot ----
+
+    /// <summary>The pivot as a point: fixed ones where they are, else the centre of the selection.</summary>
+    private Vector2 PivotOf() => _pivot switch
+    {
+        CentrePivot => Vector2.Zero,
+        PointPivot => _point,
+        >= 0 when _pivot < _places.Length => _places[_pivot],
+        _ => SelectionCentre(),
+    };
+
+    /// <summary>The pivot if it stays put while <paramref name="moving"/> move (so places can be measured from it).</summary>
+    private Vector2? FixedPivot(HashSet<int> moving) => _pivot switch
+    {
+        CentrePivot => Vector2.Zero,
+        PointPivot => _point,
+        >= 0 when _pivot < _places.Length && !moving.Contains(_pivot) => _places[_pivot],
+        _ => null,
+    };
+
+    private Vector2 SelectionCentre()
+    {
+        if (_selection.Count == 0) return Vector2.Zero;
+        var min = _places[_selection[0]];
+        var max = min;
+        foreach (var i in _selection)
+        {
+            min = min.Min(_places[i]);
+            max = max.Max(_places[i]);
+        }
+        return (min + max) / 2f;
+    }
+
+    // ---- View ----
+
     private float Scale => Mathf.Min(Size.X, Size.Y) / (2f * _reach);
 
-    private Vector2 ToScreen(Vector2 metres) => Size / 2f + new Vector2(metres.X, -metres.Y) * Scale;
+    private Vector2 ToScreen(Vector2 metres) => Size / 2f + new Vector2(metres.X - _view.X, _view.Y - metres.Y) * Scale;
 
     private Vector2 ToMetres(Vector2 screen)
     {
         var local = (screen - Size / 2f) / Scale;
-        return new Vector2(local.X, -local.Y);
+        return _view + new Vector2(local.X, -local.Y);
     }
+
+    // ---- Drawing ----
 
     public override void _Draw()
     {
@@ -148,17 +313,17 @@ public partial class FormationCanvas : Control
         DrawRect(new Rect2(Vector2.Zero, Size), Back);
         var font = GetThemeDefaultFont();
         DrawGrid(font);
-        DrawShip(font);
+        DrawShip();
 
-        var partner = Selected >= 0 ? CurrentPartner() : -1;
-        if (Selected >= 0) DrawGuides(FormationGuides.Find(_places[Selected], Anchors(Selected, partner)));
-        if (Selected >= 0 && ReferenceFor(Selected, partner) is { } origin) DrawMeasure(font, origin, _places[Selected]);
-        DrawReference(font);
+        var moving = _drag == CanvasDrag.Drones ? _movingSet : MovingSet();
+        if (Selected >= 0) DrawGuides(FormationGuides.Find(_places[Selected], Anchors(moving)));
+        if (_selection.Count == 1 && FixedPivot(moving) is { } origin) DrawMeasure(font, origin, _places[Selected]);
+        DrawSelectionBox();
 
         for (var i = 0; i < _places.Length; i++)
         {
             var at = ToScreen(_places[i]);
-            var color = i == Selected ? Picked : Drone;
+            var color = _selection.Contains(i) ? Picked : Drone;
             DrawCircle(at, DroneRadius * Scale, color with { A = 0.85f });
             if (i == Selected) DrawArc(at, DroneRadius * Scale + 3f, 0, Mathf.Tau, 32, Colors.White, 2f);
             var label = (i + 1).ToString();
@@ -166,33 +331,69 @@ public partial class FormationCanvas : Control
             DrawString(font, at + new Vector2(-size.X / 2f, 5f), label, HorizontalAlignment.Left, -1, 14, Colors.Black);
         }
 
-        if (Selected < 0) return;
-        var selected = ToScreen(_places[Selected]);
-        if (_flash > 0)
-            DrawArc(selected, DroneRadius * Scale + 4f + (1f - _flash) * 24f, 0, Mathf.Tau, 48, Guide with { A = _flash }, 3f);
-        var place = _places[Selected];
-        Tag(font, selected + new Vector2(0, DroneRadius * Scale + 16f), $"X {place.X:0.00}   Y {place.Y:0.00}", Colors.White);
+        DrawPivot(font);
+        if (_drag == CanvasDrag.Drones && _moved && _tool != FormationTool.Move)
+        {
+            DrawDashedLine(ToScreen(_transformPivot), _pointer, PivotColor, 1.5f, 5f);
+            Tag(font, _pointer + new Vector2(0, -18f), _dragLabel, PivotColor);
+        }
+        if (_drag == CanvasDrag.Box && _moved)
+        {
+            var box = new Rect2(_pressAt, _pointer - _pressAt).Abs();
+            DrawRect(box, Picked with { A = 0.1f });
+            DrawRect(box, Picked, false, 1f);
+        }
+
+        if (Selected >= 0)
+        {
+            var selected = ToScreen(_places[Selected]);
+            if (_flash > 0)
+                DrawArc(selected, DroneRadius * Scale + 4f + (1f - _flash) * 24f, 0, Mathf.Tau, 48, Guide with { A = _flash }, 3f);
+            var place = _places[Selected];
+            Tag(font, selected + new Vector2(0, DroneRadius * Scale + 16f), $"X {place.X:0.00}   Y {place.Y:0.00}", Colors.White);
+        }
+
+        var tool = _tool switch { FormationTool.Rotate => "Döndür (R)", FormationTool.Scale => "Ölçekle (S)", _ => "Taşı (G)" };
+        DrawString(font, new Vector2(8f, 18f), $"Araç: {tool}   ·   {_reach * 2f:0.#} m görünüyor",
+            HorizontalAlignment.Left, -1, 12, Colors.White with { A = 0.55f });
     }
 
     private void DrawGrid(Font font)
     {
-        var half = Size / 2f / Scale; // metres from the centre to each edge
-        for (var m = -Mathf.Ceil(half.X); m <= half.X; m++)
+        var low = ToMetres(new Vector2(0, Size.Y));
+        var high = ToMetres(new Vector2(Size.X, 0));
+        var step = 1f;
+        foreach (var candidate in new[] { 1f, 5f, 10f, 50f, 100f, 500f, 1000f })
         {
-            DrawLine(ToScreen(new Vector2(m, -half.Y)), ToScreen(new Vector2(m, half.Y)), m == 0 ? Axis : (int)m % 5 == 0 ? Major : Minor);
-            if (m != 0 && (int)m % 5 == 0)
-                DrawString(font, ToScreen(new Vector2(m, 0)) + new Vector2(3f, 14f), $"{m}", HorizontalAlignment.Left, -1, 11, Major with { A = 0.5f });
+            step = candidate;
+            if (candidate * Scale >= 8f) break;
         }
-        for (var m = -Mathf.Ceil(half.Y); m <= half.Y; m++)
+        var major = step * 5f;
+        var origin = ToScreen(Vector2.Zero);
+        var labelY = Mathf.Clamp(origin.Y + 14f, 14f, Size.Y - 4f);
+        var labelX = Mathf.Clamp(origin.X + 4f, 4f, Size.X - 34f);
+        for (var m = Mathf.Floor(low.X / step) * step; m <= high.X; m += step)
         {
-            DrawLine(ToScreen(new Vector2(-half.X, m)), ToScreen(new Vector2(half.X, m)), m == 0 ? Axis : (int)m % 5 == 0 ? Major : Minor);
-            if (m != 0 && (int)m % 5 == 0)
-                DrawString(font, ToScreen(new Vector2(0, m)) + new Vector2(4f, -3f), $"{m}", HorizontalAlignment.Left, -1, 11, Major with { A = 0.5f });
+            var isMajor = Mathf.IsZeroApprox(Mathf.PosMod(m, major));
+            DrawLine(ToScreen(new Vector2(m, low.Y)), ToScreen(new Vector2(m, high.Y)),
+                Mathf.IsZeroApprox(m) ? Axis : isMajor ? Major : Minor);
+            if (isMajor && !Mathf.IsZeroApprox(m))
+                DrawString(font, new Vector2(ToScreen(new Vector2(m, 0)).X + 3f, labelY), $"{m:0.#}",
+                    HorizontalAlignment.Left, -1, 11, Major with { A = 0.5f });
+        }
+        for (var m = Mathf.Floor(low.Y / step) * step; m <= high.Y; m += step)
+        {
+            var isMajor = Mathf.IsZeroApprox(Mathf.PosMod(m, major));
+            DrawLine(ToScreen(new Vector2(low.X, m)), ToScreen(new Vector2(high.X, m)),
+                Mathf.IsZeroApprox(m) ? Axis : isMajor ? Major : Minor);
+            if (isMajor && !Mathf.IsZeroApprox(m))
+                DrawString(font, new Vector2(labelX, ToScreen(new Vector2(0, m)).Y - 3f), $"{m:0.#}",
+                    HorizontalAlignment.Left, -1, 11, Major with { A = 0.5f });
         }
     }
 
     /// <summary>The ship: its outline, an arrow to the nose, and a clear mark on its centre (0, 0).</summary>
-    private void DrawShip(Font font)
+    private void DrawShip()
     {
         var corner = ToScreen(new Vector2(-ShipSize.X / 2f, ShipSize.Y / 2f));
         DrawRect(new Rect2(corner, ShipSize * Scale), Ship with { A = 0.12f });
@@ -211,10 +412,10 @@ public partial class FormationCanvas : Control
         DrawLine(ToScreen(new Vector2(0, -along)), ToScreen(new Vector2(0, along)), Centre with { A = 0.7f }, 1.5f);
         DrawCircle(centre, 4f, Centre);
         DrawArc(centre, 9f, 0, Mathf.Tau, 32, Centre, 1.5f);
-        DrawString(font, centre + new Vector2(11f, -9f), "Merkez", HorizontalAlignment.Left, -1, 12, Centre);
+        DrawString(GetThemeDefaultFont(), centre + new Vector2(11f, -9f), "Merkez", HorizontalAlignment.Left, -1, 12, Centre);
     }
 
-    /// <summary>The lines the selected drone is on, glowing (more right after it lines up), with rings on the anchors.</summary>
+    /// <summary>The lines the primary drone is on, glowing (more right after it lines up), with rings on the anchors.</summary>
     private void DrawGuides(List<FormationGuide> guides)
     {
         foreach (var guide in guides)
@@ -225,11 +426,11 @@ public partial class FormationCanvas : Control
             DrawLine(from, to, Guide with { A = 0.18f + 0.4f * _flash }, 8f);
             DrawLine(from, to, Guide, 2f);
             foreach (var anchor in guide.Anchors)
-                DrawArc(ToScreen(anchor), anchor == Vector2.Zero ? 13f : DroneRadius * Scale + 5f, 0, Mathf.Tau, 32, Guide, 2f);
+                DrawArc(ToScreen(anchor), IsDroneAt(anchor) ? DroneRadius * Scale + 5f : 13f, 0, Mathf.Tau, 32, Guide, 2f);
         }
     }
 
-    /// <summary>The selected drone's angle and distance from the reference: a line, a circle with step ticks, and an arc from straight ahead.</summary>
+    /// <summary>The primary drone's angle and distance from a fixed pivot: a line, a circle with step ticks, and an arc from straight ahead.</summary>
     private void DrawMeasure(Font font, Vector2 origin, Vector2 place)
     {
         var offset = place - origin;
@@ -239,141 +440,334 @@ public partial class FormationCanvas : Control
         var centre = ToScreen(origin);
         var radius = distance * Scale;
 
-        DrawArc(centre, radius, 0, Mathf.Tau, 96, ReferenceColor with { A = 0.22f }, 1f);
-        if (AngleStep > 0 && radius > 24f)
+        DrawArc(centre, radius, 0, Mathf.Tau, 96, PivotColor with { A = 0.22f }, 1f);
+        if (AngleStep > 0 && radius > 24f && 360f / AngleStep <= 720f)
             for (var a = 0f; a < 360f; a += AngleStep)
             {
-                var tick = (int)a % 45 == 0 ? 0.45f : 0.2f;
+                var tick = Mathf.IsZeroApprox(Mathf.PosMod(a, 45f)) ? 0.45f : 0.2f;
                 DrawLine(ToScreen(origin + FormationGuides.Direction(a) * (distance - tick)),
-                    ToScreen(origin + FormationGuides.Direction(a) * (distance + tick)), ReferenceColor with { A = 0.45f }, 1f);
+                    ToScreen(origin + FormationGuides.Direction(a) * (distance + tick)), PivotColor with { A = 0.45f }, 1f);
             }
-        DrawDashedLine(centre, ToScreen(origin + new Vector2(0, distance)), ReferenceColor with { A = 0.5f }, 1f, 4f);
-        DrawLine(centre, ToScreen(place), ReferenceColor, 2f);
+        DrawDashedLine(centre, ToScreen(origin + new Vector2(0, distance)), PivotColor with { A = 0.5f }, 1f, 4f);
+        DrawLine(centre, ToScreen(place), PivotColor, 2f);
 
         // Screen angles run clockwise from the screen's right; compass 0° is up, so screen = compass - 90°.
         var signed = angle > 180f ? angle - 360f : angle;
         var arc = Mathf.Min(radius * 0.4f, 46f);
         if (arc > 6f)
-            DrawArc(centre, arc, Mathf.DegToRad(-90f), Mathf.DegToRad(signed - 90f), 48, ReferenceColor, 2f);
+            DrawArc(centre, arc, Mathf.DegToRad(-90f), Mathf.DegToRad(signed - 90f), 48, PivotColor, 2f);
 
         var middle = (centre + ToScreen(place)) / 2f;
-        Tag(font, middle + new Vector2(0, -14f), $"{angle:0.#}°  ·  {distance:0.00} m", ReferenceColor);
+        Tag(font, middle + new Vector2(0, -14f), $"{angle:0.#}°  ·  {distance:0.00} m", PivotColor);
     }
 
-    private void DrawReference(Font font)
+    /// <summary>A dashed box around two or more selected drones.</summary>
+    private void DrawSelectionBox()
     {
-        if (_reference == CentreReference)
+        if (_selection.Count < 2) return;
+        var min = _places[_selection[0]];
+        var max = min;
+        foreach (var i in _selection)
         {
-            DrawArc(ToScreen(Vector2.Zero), 17f, 0, Mathf.Tau, 32, ReferenceColor, 2.5f);
-            return;
+            min = min.Min(_places[i]);
+            max = max.Max(_places[i]);
         }
-        if (_reference < 0 || _reference >= _places.Length) return;
-        var at = ToScreen(_places[_reference]);
-        DrawArc(at, DroneRadius * Scale + 8f, 0, Mathf.Tau, 32, ReferenceColor, 2.5f);
-        DrawString(font, at + new Vector2(DroneRadius * Scale + 8f, -DroneRadius * Scale - 2f), "R",
-            HorizontalAlignment.Left, -1, 13, ReferenceColor);
+        var pad = new Vector2(DroneRadius + 0.5f, -(DroneRadius + 0.5f)) * Scale;
+        var a = ToScreen(new Vector2(min.X, max.Y)) - pad;
+        var b = ToScreen(new Vector2(max.X, min.Y)) + pad;
+        var colour = Picked with { A = 0.45f };
+        DrawDashedLine(a, new Vector2(b.X, a.Y), colour, 1f, 5f);
+        DrawDashedLine(new Vector2(b.X, a.Y), b, colour, 1f, 5f);
+        DrawDashedLine(b, new Vector2(a.X, b.Y), colour, 1f, 5f);
+        DrawDashedLine(new Vector2(a.X, b.Y), a, colour, 1f, 5f);
+    }
+
+    private void DrawPivot(Font font)
+    {
+        switch (_pivot)
+        {
+            case CentrePivot:
+                DrawArc(ToScreen(Vector2.Zero), 17f, 0, Mathf.Tau, 32, PivotColor, 2.5f);
+                break;
+            case PointPivot:
+            {
+                var at = ToScreen(_point);
+                DrawColoredPolygon([at + new Vector2(0, -8), at + new Vector2(8, 0), at + new Vector2(0, 8), at + new Vector2(-8, 0)],
+                    PivotColor with { A = 0.35f });
+                DrawPolyline([at + new Vector2(0, -8), at + new Vector2(8, 0), at + new Vector2(0, 8), at + new Vector2(-8, 0), at + new Vector2(0, -8)],
+                    PivotColor, 2f);
+                DrawString(font, at + new Vector2(11f, -6f), "Pivot", HorizontalAlignment.Left, -1, 12, PivotColor);
+                break;
+            }
+            case >= 0 when _pivot < _places.Length:
+            {
+                var at = ToScreen(_places[_pivot]);
+                DrawArc(at, DroneRadius * Scale + 8f, 0, Mathf.Tau, 32, PivotColor, 2.5f);
+                DrawString(font, at + new Vector2(DroneRadius * Scale + 8f, -DroneRadius * Scale - 2f), "P",
+                    HorizontalAlignment.Left, -1, 13, PivotColor);
+                break;
+            }
+            default:
+                if (_selection.Count < 2) break;
+                var centre = ToScreen(SelectionCentre());
+                DrawLine(centre + new Vector2(-7, 0), centre + new Vector2(7, 0), PivotColor, 2f);
+                DrawLine(centre + new Vector2(0, -7), centre + new Vector2(0, 7), PivotColor, 2f);
+                break;
+        }
     }
 
     /// <summary>A small label centred on <paramref name="at"/> on a dark backing.</summary>
     private void Tag(Font font, Vector2 at, string text, Color color)
     {
+        if (text.Length == 0) return;
         var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, 12);
         DrawRect(new Rect2(at - new Vector2(size.X / 2f + 4f, 12f), size + new Vector2(8f, 4f)), TextBack);
         DrawString(font, at + new Vector2(-size.X / 2f, 0f), text, HorizontalAlignment.Left, -1, 12, color);
     }
 
+    // ---- Input ----
+
     public override void _GuiInput(InputEvent @event)
     {
         switch (@event)
         {
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when button.Pressed:
-            {
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } button:
                 GrabFocus();
-                var at = ToMetres(button.Position);
-                var hit = DroneAt(at);
-                Select(hit);
-                if (hit >= 0)
-                {
-                    _dragging = true;
-                    _grab = _places[hit] - at;
-                    _dragPartner = Mirror ? PartnerOf(hit) : -1;
-                }
-                AcceptEvent();
+                PressLeft(button);
                 break;
-            }
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left } button when !button.Pressed && _dragging:
-                _dragging = false;
-                Edited?.Invoke();
-                AcceptEvent();
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle, Pressed: false } button:
+                Release(button);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Middle, Pressed: true } button:
+                GrabFocus();
+                _drag = CanvasDrag.Pan;
+                _pressAt = button.Position;
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } button:
+                GrabFocus();
+                PressRight(button.Position);
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel:
             {
-                var at = ToMetres(button.Position);
-                var hit = DroneAt(at);
-                Reference = hit >= 0 ? hit : at.Length() < 1.5f ? CentreReference : NoReference;
-                AcceptEvent();
+                var up = wheel.ButtonIndex == MouseButton.WheelUp;
+                if (wheel.ShiftPressed)
+                    _view.Y += (up ? 1f : -1f) * _reach * 0.1f;
+                else
+                {
+                    var before = ToMetres(wheel.Position);
+                    _reach = Mathf.Clamp(_reach * (up ? 0.9f : 1f / 0.9f), MinReach, MaxReach);
+                    _view += before - ToMetres(wheel.Position);
+                }
+                QueueRedraw();
                 break;
             }
-            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown, Pressed: true } wheel:
-                _reach = Mathf.Clamp(_reach * (wheel.ButtonIndex == MouseButton.WheelUp ? 0.9f : 1f / 0.9f), MinReach, MaxReach);
-                QueueRedraw();
-                AcceptEvent();
+            case InputEventMouseMotion motion:
+                Move(motion);
+                return; // plain hovering should not swallow anything
+            case InputEventKey { Pressed: true } key:
+                if (!HandleKey(key)) return;
                 break;
-            case InputEventMouseMotion motion when _dragging && Selected >= 0:
-                Put(Selected, _dragPartner, Place(ToMetres(motion.Position) + _grab, motion.AltPressed));
-                AcceptEvent();
+            default:
+                return;
+        }
+        AcceptEvent();
+    }
+
+    private void PressLeft(InputEventMouseButton button)
+    {
+        _pressAt = _pointer = button.Position;
+        _pressMetres = ToMetres(button.Position);
+        _moved = false;
+        _pressedDrone = -1;
+        _drag = CanvasDrag.None;
+        if (Input.IsKeyPressed(Godot.Key.Space))
+        {
+            _drag = CanvasDrag.Pan;
+            return;
+        }
+        if (_pivot == PointPivot && ToScreen(_point).DistanceTo(button.Position) < 10f)
+        {
+            _drag = CanvasDrag.Point;
+            return;
+        }
+        var hit = DroneAt(_pressMetres);
+        if (hit < 0)
+        {
+            _drag = CanvasDrag.Box;
+            _additive = button.CtrlPressed || button.ShiftPressed;
+            return;
+        }
+        if (button.CtrlPressed)
+        {
+            if (!_selection.Remove(hit)) _selection.Add(hit);
+            OnSelectionChanged();
+            return;
+        }
+        if (!button.ShiftPressed && !_selection.Contains(hit)) _selection.Clear();
+        _selection.Remove(hit);
+        _selection.Add(hit); // the grabbed drone becomes the primary one
+        _pressedDrone = button.ShiftPressed ? -1 : hit;
+        OnSelectionChanged();
+        Begin();
+        _grab = _start[hit] - _pressMetres;
+        _dragLabel = "";
+        _drag = CanvasDrag.Drones;
+    }
+
+    private void Release(InputEventMouseButton button)
+    {
+        switch (_drag)
+        {
+            case CanvasDrag.Drones when _moved:
+                Edited?.Invoke();
                 break;
-            case InputEventKey { Pressed: true } key when Selected >= 0:
-                if (key.ShiftPressed ? NudgeAround(key.Keycode) : Nudge(key.Keycode)) AcceptEvent();
+            case CanvasDrag.Drones when _pressedDrone >= 0 && _selection.Count > 1:
+                SelectOnly(_pressedDrone); // a plain click on one of several picks just that one
                 break;
+            case CanvasDrag.Box:
+            {
+                if (!_additive) _selection.Clear();
+                if (_moved)
+                {
+                    var box = new Rect2(_pressAt, button.Position - _pressAt).Abs();
+                    for (var i = 0; i < _places.Length; i++)
+                        if (box.HasPoint(ToScreen(_places[i])) && !_selection.Contains(i)) _selection.Add(i);
+                }
+                OnSelectionChanged();
+                break;
+            }
+        }
+        _drag = CanvasDrag.None;
+        QueueRedraw();
+    }
+
+    private void PressRight(Vector2 position)
+    {
+        var at = ToMetres(position);
+        var hit = DroneAt(at);
+        if (hit >= 0) Pivot = hit == _pivot ? SelectionPivot : hit;
+        else if (_pivot == PointPivot && ToScreen(_point).DistanceTo(position) < 10f) Pivot = SelectionPivot;
+        else if (ToScreen(Vector2.Zero).DistanceTo(position) < 14f) Pivot = _pivot == CentrePivot ? SelectionPivot : CentrePivot;
+        else
+        {
+            _point = Snap > 0 ? at.Snapped(new Vector2(Snap, Snap)) : at;
+            Pivot = PointPivot;
         }
     }
 
-    private bool Nudge(Key key)
+    private void Move(InputEventMouseMotion motion)
     {
-        var step = Snap > 0 ? Snap : 0.1f;
-        var by = key switch
+        _pointer = motion.Position;
+        if (_drag == CanvasDrag.None) return;
+        if (!_moved && motion.Position.DistanceTo(_pressAt) < DragPixels && _drag != CanvasDrag.Pan) return;
+        _moved = true;
+        switch (_drag)
         {
-            Key.Left => new Vector2(-step, 0),
-            Key.Right => new Vector2(step, 0),
-            Key.Up => new Vector2(0, step),
-            Key.Down => new Vector2(0, -step),
+            case CanvasDrag.Pan:
+                _view -= new Vector2(motion.Relative.X, -motion.Relative.Y) / Scale;
+                break;
+            case CanvasDrag.Point:
+            {
+                var at = ToMetres(motion.Position);
+                PivotPoint = motion.AltPressed || Snap <= 0 ? at : at.Snapped(new Vector2(Snap, Snap));
+                break;
+            }
+            case CanvasDrag.Drones:
+                DragDrones(ToMetres(motion.Position), motion.AltPressed);
+                break;
+        }
+        QueueRedraw();
+        AcceptEvent();
+    }
+
+    private void DragDrones(Vector2 at, bool free)
+    {
+        var pivot = _transformPivot;
+        switch (_tool)
+        {
+            case FormationTool.Move:
+            {
+                var by = Place(at + _grab, free) - _start[Selected];
+                Apply(place => place + by);
+                break;
+            }
+            case FormationTool.Rotate:
+            {
+                var angle = Mathf.Wrap(FormationGuides.Compass(at - pivot) - FormationGuides.Compass(_pressMetres - pivot), -180f, 180f);
+                if (!free && AngleStep > 0) angle = Mathf.Snapped(angle, AngleStep);
+                Apply(place => pivot + FormationGuides.Turn(place - pivot, angle));
+                _dragLabel = $"{angle:0.##}°";
+                break;
+            }
+            case FormationTool.Scale:
+            {
+                var from = (_pressMetres - pivot).Length();
+                if (from < 0.05f) return;
+                var factor = (at - pivot).Length() / from;
+                if (!free && ScaleStep > 0) factor = Mathf.Max(ScaleStep / 100f, Mathf.Snapped(factor, ScaleStep / 100f));
+                Apply(place => pivot + (place - pivot) * factor);
+                _dragLabel = $"%{factor * 100f:0.##}";
+                break;
+            }
+        }
+    }
+
+    /// <summary>Handles a key; false if it is not one of the board's.</summary>
+    private bool HandleKey(InputEventKey key)
+    {
+        if (key.CtrlPressed)
+        {
+            if (key.Keycode != Godot.Key.A) return false;
+            SelectAll();
+            return true;
+        }
+        switch (key.Keycode)
+        {
+            case Godot.Key.G: Tool = FormationTool.Move; return true;
+            case Godot.Key.R: Tool = FormationTool.Rotate; return true;
+            case Godot.Key.S: Tool = FormationTool.Scale; return true;
+            case Godot.Key.Home: ResetView(); return true;
+            case Godot.Key.Escape:
+                SelectOnly(-1);
+                return true;
+        }
+        var direction = key.Keycode switch
+        {
+            Godot.Key.Left => new Vector2(-1, 0),
+            Godot.Key.Right => new Vector2(1, 0),
+            Godot.Key.Up => new Vector2(0, 1),
+            Godot.Key.Down => new Vector2(0, -1),
             _ => Vector2.Zero,
         };
-        if (by == Vector2.Zero) return false;
-        MoveSelected(_places[Selected] + by);
-        return true;
-    }
-
-    /// <summary>Turns the selected drone around the reference (left/right) or moves it nearer/farther (down/up), one step.</summary>
-    private bool NudgeAround(Key key)
-    {
-        if (ReferencePoint is not { } origin) return false;
-        var offset = _places[Selected] - origin;
-        var angle = FormationGuides.Compass(offset);
-        var distance = offset.Length();
-        var turn = AngleStep > 0 ? AngleStep : 5f;
-        var step = DistanceStep > 0 ? DistanceStep : 0.25f;
-        switch (key)
+        if (direction == Vector2.Zero) return false;
+        if (_selection.Count == 0)
         {
-            case Key.Left: angle -= turn; break;
-            case Key.Right: angle += turn; break;
-            case Key.Up: distance += step; break;
-            case Key.Down: distance = Mathf.Max(step, distance - step); break;
-            default: return false;
+            _view += direction * _reach * 0.1f;
+            QueueRedraw();
         }
-        MoveSelected(origin + FormationGuides.Direction(angle) * distance, snap: false);
+        else if (!key.ShiftPressed) MoveSelectionBy(direction * (Snap > 0 ? Snap : 0.1f));
+        else if (direction.X != 0) TurnSelection(direction.X * (AngleStep > 0 ? AngleStep : 5f));
+        else if (ReferencePoint is { } origin)
+        {
+            var offset = _places[Selected] - origin;
+            var step = DistanceStep > 0 ? DistanceStep : 0.25f;
+            var distance = Mathf.Max(step, offset.Length() + direction.Y * step);
+            MovePrimaryTo(origin + FormationGuides.Direction(FormationGuides.Compass(offset)) * distance);
+        }
+        else ScaleSelection(1f + direction.Y * (ScaleStep > 0 ? ScaleStep : 5f) / 100f);
         return true;
     }
 
-    /// <summary>Where a dragged drone goes for the pointer at <paramref name="raw"/>: in steps around the reference, or onto guides and the grid.</summary>
+    // ---- Snapping ----
+
+    /// <summary>Where the grabbed drone goes for the pointer at <paramref name="raw"/>: in steps around a fixed pivot, or onto guides and the grid.</summary>
     private Vector2 Place(Vector2 raw, bool free)
     {
         if (free) return raw;
-        if (ReferenceFor(Selected, _dragPartner) is { } origin && (AngleStep > 0 || DistanceStep > 0))
+        if (_selection.Count == 1 && FixedPivot(_movingSet) is { } origin && (AngleStep > 0 || DistanceStep > 0))
             return FormationGuides.Polar(raw, origin, AngleStep, DistanceStep);
         var (place, lockedX, lockedY) = Align
-            ? FormationGuides.Snap(raw, Anchors(Selected, _dragPartner), PullPixels / Scale)
+            ? FormationGuides.Snap(raw, Anchors(_movingSet), PullPixels / Scale)
             : (raw, false, false);
         if (Snap > 0)
         {
@@ -383,43 +777,40 @@ public partial class FormationCanvas : Control
         return place;
     }
 
-    /// <summary>Puts drone <paramref name="index"/> at <paramref name="place"/>, and <paramref name="partner"/> at its mirror image.</summary>
-    private void Put(int index, int partner, Vector2 place)
-    {
-        _places[index] = place;
-        if (partner >= 0) _places[partner] = new Vector2(-place.X, place.Y);
-        var aligned = AlignedWith(index, partner);
-        if (aligned.Length > 0 && aligned != _alignedWith) _flash = 1f;
-        _alignedWith = aligned;
-        SelectionChanged?.Invoke();
-        QueueRedraw();
-    }
-
-    /// <summary>What drone <paramref name="index"/> lines up with, as text (to notice when it changes).</summary>
-    private string AlignedWith(int index, int partner) =>
-        string.Join("|", FormationGuides.Find(_places[index], Anchors(index, partner))
+    /// <summary>What the primary drone lines up with, as text (to notice when it changes).</summary>
+    private string AlignedWith(int index, HashSet<int> moving) =>
+        index < 0 ? "" : string.Join("|", FormationGuides.Find(_places[index], Anchors(moving))
             .Select(g => string.Join(";", g.Anchors.Select(a => $"{a.X:0.00},{a.Y:0.00}"))));
 
-    /// <summary>What a drone lines up with: the ship's centre and the other drones, but not its own mirror twin.</summary>
-    private List<Vector2> Anchors(int index, int partner)
+    /// <summary>What moving drones line up with: the ship's centre, the free pivot, and the drones that stay put.</summary>
+    private List<Vector2> Anchors(HashSet<int> moving)
     {
         var anchors = new List<Vector2> { Vector2.Zero };
+        if (_pivot == PointPivot) anchors.Add(_point);
         for (var i = 0; i < _places.Length; i++)
-            if (i != index && i != partner) anchors.Add(_places[i]);
+            if (!moving.Contains(i)) anchors.Add(_places[i]);
         return anchors;
     }
 
-    private Vector2? ReferenceFor(int index, int partner) =>
-        _reference == CentreReference ? Vector2.Zero
-        : _reference >= 0 && _reference < _places.Length && _reference != index && _reference != partner ? _places[_reference]
-        : null;
+    /// <summary>The selected drones and, when mirroring, their mirror twins that follow them.</summary>
+    private HashSet<int> MovingSet()
+    {
+        var moving = _selection.ToArray();
+        var partners = Mirror
+            ? moving.Select(i => (Drone: i, Partner: PartnerOf(i))).Where(p => p.Partner >= 0).ToArray()
+            : [];
+        return MovingSet(moving, partners);
+    }
 
-    private int CurrentPartner() => _dragging ? _dragPartner : Mirror ? PartnerOf(Selected) : -1;
+    private static HashSet<int> MovingSet(int[] moving, (int Drone, int Partner)[] partners) =>
+        moving.Concat(partners.Select(p => p.Partner)).ToHashSet();
+
+    private bool IsDroneAt(Vector2 place) => _places.Any(p => p.DistanceTo(place) < 0.001f);
 
     private int DroneAt(Vector2 metres)
     {
         var hit = -1;
-        var best = DroneRadius * 1.4f;
+        var best = Mathf.Max(DroneRadius * 1.4f, 8f / Scale);
         for (var i = 0; i < _places.Length; i++)
         {
             var distance = _places[i].DistanceTo(metres);
