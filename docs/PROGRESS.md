@@ -365,4 +365,6 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Kazanılanlar ekranın üstünde, arkasında panel olmadan alt alta yazılıp kayboluyor.
 - Hammadde penceresi sürükle-bırak: üstte hammaddeler, altta lazer/roket/kalkan/hız; hammadde ilgili kutuya bırakılınca kullanılır.
 - Hangarda eşyalar panelin herhangi bir yerine bırakılınca takılır/çıkarılır; dronlara toplu takma bütün dronlara dağılır. Yükseltme penceresinde dronlar ızgarada. Hangarda kredi ve Eter yazmıyor.
+- Hammadde artık adet seçilerek yatırılıyor (1-1000 ya da hepsi; protokol 17); güçlendirmeye tıklamak onu kapatmıyor.
+- Kutular düzlemin biraz altında, üstlerinde el imleci, toplayınca patlama yok. Yükseltme penceresinde dronlar eşya kutusu gibi. "Boş slot yok" uyarısı kaldırıldı.
 
