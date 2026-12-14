@@ -60,15 +60,25 @@ public partial class ShopWindow : HudWindow
     private Label _infoName = null!;
     private Label _infoKind = null!;
     private GridContainer _infoStats = null!;
+    /// <summary>Long values, wrapped under the grid: in the grid they would make the window wider.</summary>
+    private VBoxContainer _infoNotes = null!;
+    private const int LongValue = 22;
     private Control _buyColumn = null!;
     private Label _quantityLabel = null!;
     private SpinBox _quantity = null!;
     private Button _quickBuyButton = null!;
+    private Button _quickRemoveButton = null!;
 
     /// <summary>
     /// The player added buying this many rounds of an ammunition to the quick bar ("Hızlı erişime ekle").
     /// </summary>
     public event Action<AmmoType, int>? QuickBuyAdded;
+
+    /// <summary>The player took buying this many rounds off the quick bar ("Hızlı erişimden çıkar").</summary>
+    public event Action<AmmoType, int>? QuickBuyRemoved;
+
+    /// <summary>Whether buying this many rounds is on the quick bar (set by the HUD).</summary>
+    public Func<AmmoType, int, bool> HasQuickBuy { get; set; } = (_, _) => false;
     private Label _total = null!;
     private Button _buyButton = null!;
 
@@ -211,6 +221,8 @@ public partial class ShopWindow : HudWindow
         _infoStats.AddThemeConstantOverride("h_separation", 16);
         _infoStats.AddThemeConstantOverride("v_separation", 3);
         left.AddChild(_infoStats);
+        _infoNotes = UiKit.Column(3);
+        left.AddChild(_infoNotes);
         row.AddChild(UiKit.Scroll(left));
 
         // Quantity above the buy button, at the bottom right.
@@ -231,6 +243,9 @@ public partial class ShopWindow : HudWindow
         _quickBuyButton = UiKit.Button("Hızlı erişime ekle", OnQuickBuyPressed, 30);
         _quickBuyButton.TooltipText = "Bu miktarda satın almayı hızlı erişim çubuğuna ekler";
         buy.AddChild(_quickBuyButton);
+        _quickRemoveButton = UiKit.Button("Hızlı erişimden çıkar", OnQuickRemovePressed, 30);
+        _quickRemoveButton.TooltipText = "Bu miktarda satın almayı hızlı erişim çubuğundan ve paletinden kaldırır";
+        buy.AddChild(_quickRemoveButton);
         _buyColumn = buy;
         row.AddChild(buy);
 
@@ -478,6 +493,7 @@ public partial class ShopWindow : HudWindow
     private void FillInfo(HangarState state)
     {
         UiKit.Clear(_infoStats);
+        UiKit.Clear(_infoNotes);
         if (_selected is not { } entry)
         {
             _infoIcon.Texture = null;
@@ -505,7 +521,6 @@ public partial class ShopWindow : HudWindow
         _quantity.MaxValue = Math.Max(maxCount, 1);
         _quantity.Value = Math.Clamp(keep, 1, Math.Max(maxCount, 1));
         _settingQuantity = false;
-        _quickBuyButton.Visible = entry.Section is ShopSection.LaserAmmo or ShopSection.Rockets;
         UpdateTotal(state, unit, maxCount);
     }
 
@@ -619,7 +634,20 @@ public partial class ShopWindow : HudWindow
         }
     }
 
-    private void Stat(string name, string value) => UiKit.AddStat(_infoStats, name, value);
+    /// <summary>
+    /// A name and value of the selected entry. Long values go under the grid as wrapped text, so the window keeps the
+    /// size the player gave it whatever is selected.
+    /// </summary>
+    private void Stat(string name, string value)
+    {
+        if (value.Length <= LongValue)
+        {
+            UiKit.AddStat(_infoStats, name, value);
+            return;
+        }
+        var note = UiKit.Label($"{name}: {value}", 14, UiStyle.Text, wrap: true);
+        _infoNotes.AddChild(note);
+    }
 
     private void OnQuantityChanged()
     {
@@ -627,8 +655,18 @@ public partial class ShopWindow : HudWindow
         UpdateTotal(state, UnitPrice(entry), (int)_quantity.MaxValue);
     }
 
+    /// <summary>For ammunition: add this purchase to the quick bar, or take it off when it is there.</summary>
+    private void UpdateQuickButtons()
+    {
+        var ammo = _selected is { Section: ShopSection.LaserAmmo or ShopSection.Rockets };
+        var listed = ammo && HasQuickBuy((AmmoType)_selected!.Value.Type, Quantity());
+        _quickBuyButton.Visible = ammo && !listed;
+        _quickRemoveButton.Visible = listed;
+    }
+
     private void UpdateTotal(HangarState state, long unit, int maxCount)
     {
+        UpdateQuickButtons();
         var entry = _selected!.Value;
         var count = Quantity();
         var total = unit * count;
@@ -664,6 +702,14 @@ public partial class ShopWindow : HudWindow
         if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets } entry) return;
         var count = (int)_quantity.Value;
         QuickBuyAdded?.Invoke((AmmoType)entry.Type, count);
+        UpdateQuickButtons();
+    }
+
+    private void OnQuickRemovePressed()
+    {
+        if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets } entry) return;
+        QuickBuyRemoved?.Invoke((AmmoType)entry.Type, Quantity());
+        UpdateQuickButtons();
     }
 
     private void OnBuyPressed()

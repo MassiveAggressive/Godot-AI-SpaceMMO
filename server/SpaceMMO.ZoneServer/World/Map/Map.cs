@@ -159,7 +159,7 @@ public sealed class Map
         {
             Faction = owner.Faction,
             OwnerId = owner.Id,
-            PetBrain = new PetBrain(),
+            PetBrain = new PetBrain(Random.Next()),
         };
         owner.PetId = pet.Id;
         _ships.Add(pet.Id, pet);
@@ -439,8 +439,8 @@ public sealed class Map
         IsInSafeZone(ship, nowMs) || (target.IsPlayerSide && IsInSafeZone(target, nowMs));
 
     /// <summary>
-    /// The pilot launches rockets at its locked target (Space): handled in the next tick, when the rocket launcher
-    /// fires if it has reloaded and the multi rocket launcher fires whatever it has loaded.
+    /// The pilot launches a rocket at its locked target (Space): handled in the next tick, when the rocket launcher
+    /// fires if it has reloaded. The multi rocket launcher is left alone: only its automation fires it.
     /// </summary>
     public void LaunchRockets(ShipEntity ship)
     {
@@ -453,8 +453,7 @@ public sealed class Map
     /// in <see cref="CombatMath.RocketRange"/>, while the ship attacks it, the rocket launcher fires one rocket every
     /// reload time and the full multi rocket launcher fires its salvo, each unless the pilot turned its automation
     /// off (<see cref="HangarState.AutoRockets"/>, <see cref="HangarState.AutoSalvo"/>); when the pilot launches
-    /// (<see cref="LaunchRockets"/>) the reloaded rocket launcher fires, and the multi rocket launcher fires what it
-    /// has loaded. Without rockets they wait.
+    /// (<see cref="LaunchRockets"/>) the reloaded rocket launcher fires. Without rockets they wait.
     /// </summary>
     private void FireRockets(ShipEntity ship, long nowMs)
     {
@@ -480,7 +479,7 @@ public sealed class Map
 
         var autoSingle = ship.Attacking && hangar.AutoRockets;
         var autoMulti = ship.Attacking && hangar.AutoSalvo;
-        if (!(asked || autoSingle || autoMulti) || (single is null && multi is null)) return;
+        if (!((asked && single is not null) || autoSingle || autoMulti) || (single is null && multi is null)) return;
         var target = Find(ship.TargetId);
         if (target is null || target.IsDead || !MayAttack(ship, target)) return; // Fire() clears the lock
         if (Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) > CombatMath.RocketRange) return;
@@ -492,7 +491,7 @@ public sealed class Map
             Launch(ship, target, single, 1, nowMs);
         }
         if (multi is not null && ship.RocketsLoaded > 0
-            && (asked || (autoMulti && ship.RocketsLoaded >= ItemCatalog.Get(multi.Type).Salvo)))
+            && autoMulti && ship.RocketsLoaded >= ItemCatalog.Get(multi.Type).Salvo)
         {
             var count = ship.RocketsLoaded;
             ship.RocketsLoaded = 0;

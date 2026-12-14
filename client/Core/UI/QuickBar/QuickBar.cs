@@ -397,6 +397,24 @@ public partial class QuickBar : VBoxContainer
         _untilRefresh = 0;
     }
 
+    /// <summary>Whether buying <paramref name="count"/> rounds of <paramref name="type"/> is a quick purchase.</summary>
+    public bool HasPurchase(AmmoType type, int count) =>
+        _pilot is not null && ClientSettings.QuickBuys(_pilot).Contains(QuickAction.Purchase(type, count).Id);
+
+    /// <summary>Takes a quick purchase away: off the palette's tab and out of the slots that hold it.</summary>
+    public void RemovePurchase(AmmoType type, int count)
+    {
+        if (_pilot is null) return;
+        var action = QuickAction.Purchase(type, count);
+        ClientSettings.SetQuickBuys(_pilot, ClientSettings.QuickBuys(_pilot).Where(id => id != action.Id).ToArray());
+        var held = _slots.Where(slot => slot.Action?.Id == action.Id).ToList();
+        foreach (var slot in held) slot.SetAction(null);
+        if (held.Count > 0) Save();
+        if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
+        _notify($"{action.Name} hızlı erişimden çıkarıldı.");
+        _untilRefresh = 0;
+    }
+
     /// <summary>A right press on a quick purchase in the palette removes it (slots that hold it keep it).</summary>
     private void OnPaletteCleared(QuickSlot slot)
     {

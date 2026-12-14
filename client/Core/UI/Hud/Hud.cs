@@ -106,6 +106,8 @@ public partial class Hud : Control
         PetWindow.Setup(Hangar, _pet, IsDocked);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
         ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
+        ShopWindow.QuickBuyRemoved += QuickBar.RemovePurchase;
+        ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
         MaterialsWindow.Setup(Hangar, IsDocked);

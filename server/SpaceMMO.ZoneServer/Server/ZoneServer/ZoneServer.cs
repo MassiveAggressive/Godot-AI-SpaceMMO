@@ -805,6 +805,8 @@ public sealed class ZoneServer
                     HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Config),
                     HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id,
                         HangarRules.DroneWithRoom(hangar, bulk.Config, bulk.Target), bulk.Config),
+                    HangarActionType.EquipPet => HangarRules.EquipPet(hangar, id, bulk.Config),
+                    HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, id, bulk.Config),
                     HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
                     _ => HangarError.UnknownItem,
                 };

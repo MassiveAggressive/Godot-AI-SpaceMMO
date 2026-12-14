@@ -102,7 +102,7 @@ public class MapRocketTests
     }
 
     [Fact]
-    public void Without_automation_launchers_fire_only_when_the_pilot_launches()
+    public void Without_automation_only_the_rocket_launcher_fires_when_the_pilot_launches()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
         HangarRules.BuyItem(hangar, ItemType.MultiLauncher1);
@@ -116,16 +116,14 @@ public class MapRocketTests
 
         map.LaunchRockets(player);
         map.Update(7050);
-        Assert.Equal([1, 4], _events.Rockets.Select(r => r.count).Order().ToList());
+        Assert.Equal([1], _events.Rockets.Select(r => r.count).ToList()); // the rocket launcher only
 
         map.LaunchRockets(player);
-        map.Update(7100); // the launcher is reloading and nothing is loaded yet
-        Assert.Equal(2, _events.Rockets.Count);
+        map.Update(7100); // the launcher is reloading
+        Assert.Single(_events.Rockets);
 
-        Run(map, 7150, 8700); // one rocket loaded at 8550
-        map.LaunchRockets(player);
-        map.Update(8750);
-        Assert.Equal(1, _events.Rockets.Last().count);
+        Run(map, 7150, 20000); // the full multi launcher never fires without its automation
+        Assert.Single(_events.Rockets);
     }
 
     [Fact]

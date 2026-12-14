@@ -60,6 +60,36 @@ public class MapPetTests
     }
 
     [Fact]
+    public void An_idle_pet_moves_a_second_after_its_pilot_and_picks_new_spots_behind_it()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Drifter);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        Run(map, 0, 3000); // settles on a spot near the pilot
+        var settled = pet.PositionAt(3000);
+
+        map.MoveTo(player, player.PositionAt(3000) + new Vector2(0, 300), 3000);
+        Run(map, 3050, 3800); // within the first second the pet keeps its spot
+        Assert.Equal(settled, pet.PositionAt(3800));
+
+        var spots = new HashSet<Vector2>();
+        for (var t = 3850L; t <= 9000; t += TickMs)
+        {
+            map.Update(t);
+            spots.Add(pet.Move.To);
+        }
+        Assert.True(spots.Count >= 4); // a new spot every second while the pilot flies
+        var behind = Vector2.Dot(pet.PositionAt(9000) - player.PositionAt(9000), player.Move.Direction);
+        Assert.True(behind < 0); // it trails the pilot
+
+        Run(map, 9050, 25_000); // the pilot has stopped; the pet comes to rest near it
+        var distance = Vector2.Distance(pet.PositionAt(25_000), player.PositionAt(25_000));
+        Assert.InRange(distance, PetBrain.WanderMinDistance - 1f, PetBrain.WanderMaxDistance + 1f);
+        Assert.False(pet.Move.IsMovingAt(25_000));
+    }
+
+    [Fact]
     public void A_defending_pet_fires_at_the_pilots_target_and_its_kills_pay_the_pilot()
     {
         var (map, player, npc) = Setup(PetModule.Defense, ShipType.Drifter);
