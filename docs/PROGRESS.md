@@ -381,3 +381,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Test için kendine Eter verme: mağazada "+1.000.000 Eter" (yalnızca `--dev` sunucularda); test kredisi düğmesi de 1.000.000.
 - Kalkanı olmayan konfigürasyonda gemi üstünde kalkan çubuğu çizilmiyor; can çubuğu yerinde kalıyor.
 - Dronlar gemiye yaklaştırıldı ve sıklaştırıldı (referans ekran görüntüleri, goliath_solace boyunda gemi): varsayılan dizilimde arka grup 8,4 m, yanlar 8,6 m; satın alınan formasyonlar ~%72'ye küçüldü, hiçbir dron gemi merkezine 6 m'den yakın değil.
+- Formasyonlar 3,2 m'lik kare ızgaraya dizildi (dronlar hizalı, eşit aralıklı); varsayılan dizilimde üç grup da 8,6 m uzakta. Dron takibi değişti: bütün dizilim tek parça halinde sabit açısal hızla (saniyede yarım tur) gemiyi izler; yaylar, içeri çekilme ve dronların tek tek gemiye dönmesi kaldırıldı.
