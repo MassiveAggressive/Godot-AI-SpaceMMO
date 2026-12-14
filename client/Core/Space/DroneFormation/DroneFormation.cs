@@ -14,7 +14,8 @@ namespace SpaceMMO.Client.Space;
 /// instead. A layout made in the formation editor (<see cref="FormationLayouts"/>) replaces either for its drone
 /// count (<see cref="Layout"/>). Each place is a fixed offset in the formation's frame,
 /// so the drones move with the ship and keep their shape. When the ship turns, the whole formation turns after it as
-/// one rigid piece at a fixed angular speed (<see cref="TurnSpeed"/>): no drone moves on its own, none draws in, and
+/// one rigid piece at a fixed angular speed (<see cref="TurnSpeed"/>), never more than <see cref="MaxLag"/> behind
+/// (a quicker turn drags it along, so it never turns back the other way): no drone moves on its own, none draws in, and
 /// every drone points where the formation points (not where the ship points). Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan darts; heavy ones (Sentinel) the amber Iris model (<see cref="SentinelModelPath"/>).
@@ -28,6 +29,11 @@ public partial class DroneFormation : Node3D
     private const float BobHeight = 0.25f;
     /// <summary>How fast (rad/s) the formation turns after the ship: half a turn in 0.5 s.</summary>
     private const float TurnSpeed = 2f * Mathf.Pi;
+    /// <summary>
+    /// The furthest (rad) the formation may lag behind the ship's heading; a quicker turn drags it along at this
+    /// angle. Kept well under half a turn, so the shortest way round never flips and the formation never turns back.
+    /// </summary>
+    private const float MaxLag = Mathf.Pi / 2f;
     /// <summary>
     /// The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for (an 8 m long, 6 m wide
     /// ship such as the showroom's goliath_solace).
@@ -116,8 +122,14 @@ public partial class DroneFormation : Node3D
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
         if (_lastTime < 0) _yaw = yaw; // first frame: start in place
         _lastTime = timeSeconds;
-        // The whole formation turns towards the ship's heading at a fixed speed, the shortest way round.
+        // The whole formation turns towards the ship's heading at a fixed speed, the shortest way round, but never
+        // lags more than MaxLag behind: past that it is dragged along with the ship.
         var left = Mathf.AngleDifference(_yaw, yaw);
+        if (Mathf.Abs(left) > MaxLag)
+        {
+            _yaw = Mathf.Wrap(yaw - Mathf.Sign(left) * MaxLag, -Mathf.Pi, Mathf.Pi);
+            left = Mathf.Sign(left) * MaxLag;
+        }
         var step = TurnSpeed * dt;
         _yaw = Mathf.Abs(left) <= step ? yaw : Mathf.Wrap(_yaw + Mathf.Sign(left) * step, -Mathf.Pi, Mathf.Pi);
         Rotation = new Vector3(0f, _yaw, 0f);
