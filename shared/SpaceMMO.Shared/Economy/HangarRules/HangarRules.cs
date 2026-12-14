@@ -222,6 +222,28 @@ public static class HangarRules
             LoadoutChanged: true);
     }
 
+    /// <summary>Buys a drone formation (once; it is chosen with <see cref="SelectFormation"/>).</summary>
+    public static HangarResult BuyFormation(HangarState state, FormationType type)
+    {
+        if (type == FormationType.Default || !FormationCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (state.OwnsFormation(type)) return HangarError.AlreadyOwned;
+        var stats = FormationCatalog.Get(type);
+        if (state.Balance(stats.Currency) < stats.Price) return NotEnough(stats.Currency);
+        var credits = Pay(state, stats.Currency, stats.Price);
+        state.Formations.Add(type);
+        return new HangarResult(HangarError.None, credits, $"formation:{type}");
+    }
+
+    /// <summary>Flies the drones in <paramref name="type"/> from now on (bought, or the default).</summary>
+    public static HangarResult SelectFormation(HangarState state, FormationType type)
+    {
+        if (!FormationCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (!state.OwnsFormation(type)) return HangarError.NotOwned;
+        if (state.ActiveFormation == type) return HangarError.None;
+        state.ActiveFormation = type;
+        return new HangarResult(HangarError.None, LoadoutChanged: true);
+    }
+
     /// <summary>Uses configuration <paramref name="config"/> from now on (how often is the server's check).</summary>
     public static HangarResult SwitchConfig(HangarState state, int config)
     {

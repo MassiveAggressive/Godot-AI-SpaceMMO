@@ -79,7 +79,7 @@ public sealed class ShipEntity
     public Vector2 PositionAt(long timeMs) => Move.PositionAt(timeMs);
 
     /// <summary>The player's drones as others see them (<see cref="DroneLook"/>); 0 for NPCs.</summary>
-    public int Drones => Hangar is { } hangar ? DroneLook.Pack(hangar.Drones) : 0;
+    public int Drones => Hangar is { } hangar ? DroneLook.Pack(hangar.Drones, hangar.ActiveFormation) : 0;
 
     public EntitySpawnPacket ToSpawnPacket() =>
         new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield, Faction, ClanTag, Drones);

@@ -373,3 +373,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Can ve kalkan çubukları, isimler ve hasar sayıları 2D katmanda (`SpaceOverlay`).
 - FPS testine savaş aşamaları, oyun kodu, çizim CPU ve GPU süreleri ve `--stages` eklendi.
 - Sonuç (RTX 4080, en kötü durum): 150 gemi ve 1500 dronda 2416'dan 51'e çizim çağrısı, 324'ten 434'e FPS; savaşta 61'den 277'ye FPS. Ayrıntılar, karmaşıklık ve kısıtlar `docs/TOPLU-CIZIM-RAPORU.md`'de.
+
+### Dron formasyonları (dal `faz-formasyonlar`, 2026-12-14)
+- 13 formasyon mağazanın Dronlar ▾ Formasyonlar bölümünde: Halka, Ok Ucu, Kama, Mızrak, Elmas, Yıldız, Çift Ok, Kıskaç, Yengeç, Güve (kredi), Yarasa, Kalp, Kalkan Duvarı (Eter). Yalnızca görünüş; bir kez alınır (`FormationCatalog`, `HangarRules.BuyFormation`/`SelectFormation`).
+- İlk formasyon alınınca hızlı erişim çubuğunun paletinde "Dron formasyonları" sekmesi açılır: varsayılan (Standart) ve alınanlar; slottan basınca seçilir, kullanılan yanar. İkonları formasyonun kendi çiziminden üretilir (`FormationIcon`).
+- Seçilen formasyon `DroneLook`'un üst bitlerinde gider, herkes görür. Az dronla en simetrik yerler dolar (önce gemiye en yakın aynalı çiftler, tek sayıda ortadaki yer). Protokol 19.
+- Test için kendine Eter verme: mağazada "+1.000.000 Eter" (yalnızca `--dev` sunucularda); test kredisi düğmesi de 1.000.000.
+- Kalkanı olmayan konfigürasyonda gemi üstünde kalkan çubuğu çizilmiyor; can çubuğu yerinde kalıyor.

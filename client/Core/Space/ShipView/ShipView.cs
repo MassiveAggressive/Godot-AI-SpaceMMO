@@ -203,7 +203,7 @@ public partial class ShipView : Node3D
             _drones = new DroneFormation { Name = "Drones" };
             AddChild(_drones);
         }
-        _drones.SetDrones(drones, _idlePhase);
+        _drones.SetDrones(drones, DroneLook.Formation(look), _idlePhase);
     }
 
     /// <summary>The player's own ship: all its values, worked out from its hangar.</summary>
