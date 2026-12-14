@@ -693,6 +693,8 @@ public sealed class ZoneServer
             result = HangarRules.SelectAmmo(hangar, (AmmoType)action.Arg);
         else if (action.Action == HangarActionType.DevGrantCredits)
             result = DevGrant(session, action.Arg);
+        else if (action.Action == HangarActionType.DevGrantEter)
+            result = DevGrantEter(session, action.Arg);
         else if (ship.IsDead)
             result = HangarError.ShipDestroyed;
         else if (action.Action == HangarActionType.SwitchConfig)
@@ -818,6 +820,15 @@ public sealed class ZoneServer
         session.Hangar.Credits += credits;
         session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.DevGrant, credits, "dev"));
         Log.Info($"Development grant: '{session.PlayerName}' +{credits} credits.");
+        return HangarError.None;
+    }
+
+    private HangarResult DevGrantEter(Session session, int eter)
+    {
+        if (!_options.DevMode) return HangarError.NotAllowed;
+        if (eter < 1 || eter > MaxDevGrant) return HangarError.InvalidCount;
+        session.Hangar.Eter += eter;
+        Log.Info($"Development grant: '{session.PlayerName}' +{eter} Eter.");
         return HangarError.None;
     }
 

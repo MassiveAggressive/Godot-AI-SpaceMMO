@@ -144,6 +144,8 @@ public class ProtocolTests
         Assert.Equal(action, HangarActionPacket.Read(RoundTrip(action, PacketType.HangarAction)));
         var switchConfig = new HangarActionPacket(HangarActionType.EquipDrone, 12, 2, 40);
         Assert.Equal(switchConfig, HangarActionPacket.Read(RoundTrip(switchConfig, PacketType.HangarAction)));
+        var eter = new HangarActionPacket(HangarActionType.DevGrantEter, 1_000_000);
+        Assert.Equal(eter, HangarActionPacket.Read(RoundTrip(eter, PacketType.HangarAction)));
         var unequipAll = new HangarActionPacket(HangarActionType.UnequipAll, 0, 2);
         Assert.Equal(unequipAll, HangarActionPacket.Read(RoundTrip(unequipAll, PacketType.HangarAction)));
 

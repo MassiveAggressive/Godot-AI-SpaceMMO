@@ -28,7 +28,9 @@ public partial class ShopWindow : HudWindow
     public const int GeneratorsTab = 3;
     public const int AmmoTab = 4;
 
-    private const int DevGrantCredits = 50_000;
+    /// <summary>What the test buttons give (development servers only).</summary>
+    private const int DevGrantCredits = 1_000_000;
+    private const int DevGrantEter = 1_000_000;
     private const float CardWidth = 118;
     private const float CardHeight = 118;
 
@@ -80,8 +82,12 @@ public partial class ShopWindow : HudWindow
         _credits = UiKit.Label("", 17, UiStyle.Amber);
         header.AddChild(_stationNote);
         if (OS.IsDebugBuild())
+        {
             header.AddChild(UiKit.Button($"Test: +{DevGrantCredits:N0} kredi",
                 () => _hangar.Send(HangarActionType.DevGrantCredits, DevGrantCredits)));
+            header.AddChild(UiKit.Button($"Test: +{DevGrantEter:N0} Eter",
+                () => _hangar.Send(HangarActionType.DevGrantEter, DevGrantEter)));
+        }
         header.AddChild(_credits);
         main.AddChild(header);
 

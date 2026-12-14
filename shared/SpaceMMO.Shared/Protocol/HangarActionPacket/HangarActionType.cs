@@ -19,7 +19,7 @@ public enum HangarActionType : byte
     BuyAmmo = 7,
     /// <summary>Arg: ammo type: laser ammunition, or rockets for the launchers. Works anywhere, not only at the station.</summary>
     SelectAmmo = 8,
-    /// <summary>Development servers only: free credits for testing.</summary>
+    /// <summary>Development servers only: free credits for testing. Arg: how many.</summary>
     DevGrantCredits = 9,
     /// <summary>Arg: configuration (1 or 2) to use. Works anywhere, not only at the station.</summary>
     SwitchConfig = 10,
@@ -43,4 +43,6 @@ public enum HangarActionType : byte
     SellMaterials = 19,
     /// <summary>Arg: material type, Count: how many units to put in (at most all). Works anywhere.</summary>
     UseMaterial = 20,
+    /// <summary>Development servers only: free Eter for testing. Arg: how much.</summary>
+    DevGrantEter = 21,
 }

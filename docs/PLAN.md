@@ -205,7 +205,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
   - Envanter (gemiler, eşyalar, cephane) pilot satırında tek bir `jsonb` sütununda durur. Kredi ayrı sütunda kalır.
   - Satın alma ve yükseltme hemen kaydedilir ve her biri `credit_transactions`'a bir satır yazar. Cephane harcaması 30 sn'lik düzenli kayıtla gider.
   - Ayrı tablolar ancak eşyalar oyuncular arasında el değiştirmeye başlayınca (ticaret) gerekir.
-- **Test kolaylığı:** Debug istemcide hangarda "+50.000 test kredisi" düğmesi var. Sunucu bunu yalnızca `--dev` ile başlatıldıysa kabul eder; panel sunucuyu böyle başlatır.
+- **Test kolaylığı:** Debug istemcide mağazada "Test: +1.000.000 kredi" ve "Test: +1.000.000 Eter" düğmeleri var. Sunucu bunları yalnızca `--dev` ile başlatıldıysa kabul eder; panel sunucuyu böyle başlatır.
 - **Kapsam dışı (sonraya):** Eşya satma, premium para, düşen ganimet, ölüm cezası, gemi görünüm farkları (yalnızca boyut ve renk).
 
 ### Faz 6: Çoklu harita
