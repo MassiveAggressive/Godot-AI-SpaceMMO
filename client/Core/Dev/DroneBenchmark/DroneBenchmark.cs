@@ -20,7 +20,8 @@ namespace SpaceMMO.Client.Dev;
 /// GPU time and draw calls. The battle stages also fire lasers and rockets between the ships (with damage numbers),
 /// set off explosions and lay out loot boxes. All ships are kept in view so every drone is drawn. Results go on screen and to <c>.dev/benchmark.log</c>, which the editor's "Sunucu" panel shows.
 /// Started from that panel (or <c>--path client res://Core/Dev/DroneBenchmark/DroneBenchmark.tscn</c>);
-/// <c>--quit-when-done</c> closes the window at the end.
+/// <c>--quit-when-done</c> closes the window at the end, <c>--stage=N</c> starts at stage N (from 1) and
+/// <c>--stages=2,5</c> runs only those.
 /// </summary>
 [GlobalClass]
 public partial class DroneBenchmark : Node3D
@@ -79,6 +80,9 @@ public partial class DroneBenchmark : Node3D
     private double _lastProcessMs;
     private readonly RandomNumberGenerator _random = new();
     private int _stage = -1;
+    /// <summary>The stages to run (indexes into <see cref="Stages"/>), in order.</summary>
+    private List<int> _plan = [];
+    private int _planStep = -1;
     private double _stageTime;
     private double _lastUsec;
     private float _area;
@@ -106,6 +110,17 @@ public partial class DroneBenchmark : Node3D
         var size = GetViewport().GetVisibleRect().Size;
         Log($"[FPS testi] Başladı: {RenderingServer.GetVideoAdapterName()}, {size.X}x{size.Y}, V-Sync kapalı. " +
             $"Her aşama {WarmupSeconds} sn ısınma + {MeasureSeconds} sn ölçüm; bütün gemiler ekranda.");
+        _plan = Enumerable.Range(0, Stages.Length).ToList();
+        foreach (var arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg.StartsWith("--stage=") && int.TryParse(arg["--stage=".Length..], out var first))
+                _plan = Enumerable.Range(Math.Clamp(first, 1, Stages.Length) - 1, Stages.Length - Math.Clamp(first, 1, Stages.Length) + 1).ToList();
+            if (arg.StartsWith("--stages="))
+                _plan = arg["--stages=".Length..].Split(',')
+                    .Select(part => int.TryParse(part, out var n) ? n - 1 : -1)
+                    .Where(n => n >= 0 && n < Stages.Length).ToList();
+        }
+        if (_plan.Count == 0) _plan = Enumerable.Range(0, Stages.Length).ToList();
         NextStage();
     }
 
@@ -140,7 +155,7 @@ public partial class DroneBenchmark : Node3D
         _stageTime += delta;
 
         var stage = Stages[_stage];
-        Status.Text = $"FPS testi  {_stage + 1}/{Stages.Length}: {stage.Ships} gemi, {stage.Label}  " +
+        Status.Text = $"FPS testi  {_planStep + 1}/{_plan.Count}: {stage.Ships} gemi, {stage.Label}  " +
                       $"({(_stageTime < WarmupSeconds ? "ısınma" : "ölçülüyor")})   FPS {Engine.GetFramesPerSecond():0}\n" +
                       string.Join("\n", _results);
         if (_stageTime >= WarmupSeconds + MeasureSeconds) FinishStage();
@@ -148,7 +163,7 @@ public partial class DroneBenchmark : Node3D
 
     private void NextStage()
     {
-        _stage++;
+        _stage = _plan[++_planStep];
         ClearStage();
         var stage = Stages[_stage];
         _area = Mathf.Sqrt(stage.Ships) * SpacingPerShip / 2f;
@@ -189,7 +204,7 @@ public partial class DroneBenchmark : Node3D
                    $"{drawCalls} çizim çağrısı, {objects} nesne, {triangles / 1000} bin üçgen";
         _results.Add(line);
         Log($"[FPS testi] {line}");
-        if (_stage + 1 < Stages.Length)
+        if (_planStep + 1 < _plan.Count)
         {
             NextStage();
             return;

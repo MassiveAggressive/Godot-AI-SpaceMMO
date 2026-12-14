@@ -12,42 +12,11 @@ outer_radius = 4.8
 rings = 48
 ring_segments = 6
 
-[sub_resource type="QuadMesh" id="QuadMesh_back"]
-size = Vector2(6.3, 0.7)
-
-[sub_resource type="QuadMesh" id="QuadMesh_fill"]
-size = Vector2(6, 0.45)
-
-[sub_resource type="StandardMaterial3D" id="Material_back"]
-render_priority = 1
-transparency = 1
-no_depth_test = true
-shading_mode = 0
-albedo_color = Color(0, 0, 0, 0.7)
-
-[sub_resource type="StandardMaterial3D" id="Material_hull"]
-render_priority = 2
-transparency = 1
-no_depth_test = true
-shading_mode = 0
-albedo_color = Color(0.35, 0.9, 0.35, 1)
-
-[sub_resource type="StandardMaterial3D" id="Material_shield"]
-render_priority = 2
-transparency = 1
-no_depth_test = true
-shading_mode = 0
-albedo_color = Color(0.3, 0.65, 1, 1)
-
-[node name="ShipView" type="Node3D" node_paths=PackedStringArray("Model", "Hull", "NameLabel", "SelectionRing", "HullBarFill", "ShieldBarFill", "Bars")]
+[node name="ShipView" type="Node3D" node_paths=PackedStringArray("Model", "Hull", "SelectionRing")]
 script = ExtResource("1_ship")
 Model = NodePath("Model")
 Hull = NodePath("Model/Hull")
-NameLabel = NodePath("NameLabel")
 SelectionRing = NodePath("SelectionRing")
-HullBarFill = NodePath("Bars/HullFill")
-ShieldBarFill = NodePath("Bars/ShieldFill")
-Bars = NodePath("Bars")
 StarterModel = ExtResource("2_cyborg")
 metadata/_custom_type_script = "uid://dtrl8p1klcdqq"
 
@@ -55,6 +24,7 @@ metadata/_custom_type_script = "uid://dtrl8p1klcdqq"
 
 [node name="Hull" type="MeshInstance3D" parent="Model"]
 transform = Transform3D(1, 0, 0, 0, 0, 1, 0, -1, 0, 0, 0, 0)
+visible = false
 mesh = SubResource("PrismMesh_hull")
 
 [node name="SelectionRing" type="MeshInstance3D" parent="."]
@@ -62,40 +32,3 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
 visible = false
 cast_shadow = 0
 mesh = SubResource("TorusMesh_ring")
-
-[node name="Bars" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 0.5, 0.866025, 0, -0.866025, 0.5, 0, 1, -5.5)
-
-[node name="HullBack" type="MeshInstance3D" parent="Bars"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
-cast_shadow = 0
-mesh = SubResource("QuadMesh_back")
-surface_material_override/0 = SubResource("Material_back")
-
-[node name="HullFill" type="MeshInstance3D" parent="Bars"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0.02)
-cast_shadow = 0
-mesh = SubResource("QuadMesh_fill")
-surface_material_override/0 = SubResource("Material_hull")
-
-[node name="ShieldBack" type="MeshInstance3D" parent="Bars"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0)
-cast_shadow = 0
-mesh = SubResource("QuadMesh_back")
-surface_material_override/0 = SubResource("Material_back")
-
-[node name="ShieldFill" type="MeshInstance3D" parent="Bars"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.4, 0.02)
-cast_shadow = 0
-mesh = SubResource("QuadMesh_fill")
-surface_material_override/0 = SubResource("Material_shield")
-
-[node name="NameLabel" type="Label3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 5)
-pixel_size = 0.04
-billboard = 1
-no_depth_test = true
-modulate = Color(0.85, 0.92, 1, 1)
-outline_modulate = Color(0, 0, 0, 0.8)
-font_size = 40
-outline_size = 10

@@ -5,6 +5,8 @@
 [ext_resource type="PackedScene" path="res://Core/Combat/LaserBolt/LaserBolt.tscn" id="3_laser"]
 [ext_resource type="PackedScene" path="res://Core/Combat/DamageNumber/DamageNumber.tscn" id="4_number"]
 [ext_resource type="PackedScene" path="res://Core/Combat/Explosion/Explosion.tscn" id="5_explosion"]
+[ext_resource type="Script" uid="uid://cdbb4lpu0etpw" path="res://Core/Space/SpaceRenderer/SpaceRenderer.cs" id="18_renderer"]
+[ext_resource type="Script" uid="uid://bqkvidn4kmt1u" path="res://Core/Space/SpaceOverlay/SpaceOverlay.cs" id="19_overlay"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -42,6 +44,17 @@ transform = Transform3D(-0.9359, 0.0526, -0.3483, 0.0000, 0.9888, 0.1493, 0.3522
 light_color = Color(0.45, 0.65, 1, 1)
 light_energy = 1.4
 light_specular = 0.8
+
+[node name="SpaceRenderer" type="Node3D" parent="."]
+script = ExtResource("18_renderer")
+metadata/_custom_type_script = "uid://cdbb4lpu0etpw"
+
+[node name="OverlayLayer" type="CanvasLayer" parent="."]
+layer = 0
+
+[node name="Overlay" type="Node2D" parent="OverlayLayer"]
+script = ExtResource("19_overlay")
+metadata/_custom_type_script = "uid://bqkvidn4kmt1u"
 
 [node name="Camera" type="Camera3D" parent="."]
 current = true

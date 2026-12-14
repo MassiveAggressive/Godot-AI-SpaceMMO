@@ -2,14 +2,6 @@
 
 [ext_resource type="Script" uid="uid://btsko0aqmitvi" path="res://Core/Combat/DamageNumber/DamageNumber.cs" id="1_number"]
 
-[node name="DamageNumber" type="Label3D"]
-pixel_size = 0.04
-billboard = 1
-no_depth_test = true
-render_priority = 3
-outline_render_priority = 2
-outline_modulate = Color(0, 0, 0, 0.85)
-font_size = 44
-outline_size = 12
+[node name="DamageNumber" type="Node3D"]
 script = ExtResource("1_number")
 metadata/_custom_type_script = "uid://btsko0aqmitvi"

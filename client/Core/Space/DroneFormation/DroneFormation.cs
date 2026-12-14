@@ -20,6 +20,8 @@ namespace SpaceMMO.Client.Space;
 /// eases into each turn instead of snapping. Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan darts; heavy ones (Sentinel) the amber Iris model (<see cref="SentinelModelPath"/>).
+/// The drones are not nodes: <see cref="Draw"/> puts them in the <see cref="SpaceRenderer"/>'s batches every frame,
+/// one batch (one draw call) per drone type for all ships.
 /// </summary>
 [GlobalClass]
 public partial class DroneFormation : Node3D
@@ -58,6 +60,7 @@ public partial class DroneFormation : Node3D
     private const string SentinelModelPath = "res://Assets/Drones/Iris/Iris.glb";
     /// <summary>Scales the Iris model to about 2.9 m long, the size the Sentinel has always had.</summary>
     private const float SentinelModelScale = 0.58f;
+    private const float SparkScale = 1.55f;
 
     private static readonly Color SparkColor = new(0.35f, 0.9f, 1f);
     private static readonly Color SentinelColor = new(1f, 0.72f, 0.3f);
@@ -66,8 +69,12 @@ public partial class DroneFormation : Node3D
     private static StandardMaterial3D? _sentinelMaterial;
     private static PackedScene? _sentinelModel;
 
-    private readonly List<Node3D> _drones = new();
     private readonly List<DroneType> _types = new();
+    /// <summary>Each drone's place in the formation (scale included), set by <see cref="Place"/>.</summary>
+    private Transform3D[] _places = [];
+    /// <summary>Per drone type: its batches and where each sits in the drone.</summary>
+    private (InstanceBatch Batch, Transform3D Local)[] _sparkParts = [];
+    private (InstanceBatch Batch, Transform3D Local)[] _sentinelParts = [];
     private float _phase;
     private float _yaw;          // the formation's
     private float _yawSpeed;     // rad/s
@@ -82,15 +89,29 @@ public partial class DroneFormation : Node3D
         var same = drones.Count == _types.Count;
         for (var i = 0; same && i < drones.Count; i++) same = drones[i] == _types[i];
         if (same) return;
-        foreach (var drone in _drones) drone.QueueFree();
-        _drones.Clear();
         _types.Clear();
-        foreach (var type in drones)
+        _types.AddRange(drones);
+        _places = new Transform3D[drones.Count];
+        if (SpaceRenderer.Current is not { } renderer) return;
+        if (_sparkParts.Length == 0) _sparkParts = SparkParts(renderer);
+        if (_sentinelParts.Length == 0) _sentinelParts = SentinelParts(renderer);
+    }
+
+    /// <summary>Puts this frame's drones in their batches (after <see cref="Place"/>).</summary>
+    public void Draw()
+    {
+        if (_types.Count == 0) return;
+        var formation = GlobalTransform;
+        for (var i = 0; i < _types.Count; i++)
         {
-            var drone = Create(type);
-            AddChild(drone);
-            _drones.Add(drone);
-            _types.Add(type);
+            var drone = formation * _places[i];
+            var parts = _types[i] == DroneType.Sentinel ? _sentinelParts : _sparkParts;
+            if (parts.Length == 1 && parts[0].Local == Transform3D.Identity)
+            {
+                parts[0].Batch.Add(drone); // a one-mesh drone: no extra product
+                continue;
+            }
+            foreach (var (batch, local) in parts) batch.Add(drone * local);
         }
     }
 
@@ -104,7 +125,7 @@ public partial class DroneFormation : Node3D
         Spring(ref _noseYaw, ref _noseYawSpeed, yaw, NoseFrequency, dt);
         Rotation = new Vector3(0f, _yaw, 0f);
 
-        var count = _drones.Count;
+        var count = _types.Count;
         if (count == 0) return;
         var slots = Slots(count);
         // The formation is turned by _yaw; this turns each drone the rest of the way to where its nose points.
@@ -119,8 +140,9 @@ public partial class DroneFormation : Node3D
             var place = (group * pull + offset) * size;
             var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
             // The ship's nose is -Z, its right +X; the drone mesh points -Z too.
-            _drones[i].Position = new Vector3(place.X, Height + bob, -place.Y);
-            _drones[i].Rotation = new Vector3(0f, heading, 0f);
+            var scale = _types[i] == DroneType.Sentinel ? SentinelModelScale : SparkScale;
+            _places[i] = new Transform3D(new Basis(Vector3.Up, heading).Scaled(Vector3.One * scale),
+                new Vector3(place.X, Height + bob, -place.Y));
         }
     }
 
@@ -174,31 +196,19 @@ public partial class DroneFormation : Node3D
         return SlotCache[count] = slots.ToArray();
     }
 
-    /// <summary>A new drone of this type: a cyan dart about 2.3 m long, or the amber Iris model for a Sentinel.</summary>
-    private static Node3D Create(DroneType type)
+    /// <summary>The Spark: a cyan dart about 2.3 m long.</summary>
+    private static (InstanceBatch, Transform3D)[] SparkParts(SpaceRenderer renderer) =>
+        [(renderer.Batch(Mesh(), _sparkMaterial ??= Material(SparkColor)), Transform3D.Identity)];
+
+    /// <summary>The Sentinel: the amber Iris model. It comes without materials; its thin fins are seen from both sides.</summary>
+    private static (InstanceBatch, Transform3D)[] SentinelParts(SpaceRenderer renderer)
     {
-        if (type == DroneType.Sentinel)
-        {
-            _sentinelModel ??= GD.Load<PackedScene>(SentinelModelPath);
-            var model = _sentinelModel.Instantiate<Node3D>();
-            model.Scale = Vector3.One * SentinelModelScale;
-            // The model comes without materials; its thin fins are seen from both sides.
-            _sentinelMaterial ??= Material(SentinelColor, BaseMaterial3D.CullModeEnum.Disabled);
-            foreach (var node in model.FindChildren("*", nameof(MeshInstance3D), true, false))
-            {
-                var mesh = (MeshInstance3D)node;
-                mesh.MaterialOverride = _sentinelMaterial;
-                mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            }
-            return model;
-        }
-        return new MeshInstance3D
-        {
-            Mesh = Mesh(),
-            MaterialOverride = _sparkMaterial ??= Material(SparkColor),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-            Scale = Vector3.One * 1.55f,
-        };
+        _sentinelModel ??= GD.Load<PackedScene>(SentinelModelPath);
+        _sentinelMaterial ??= Material(SentinelColor, BaseMaterial3D.CullModeEnum.Disabled);
+        var parts = ModelParts.Of(_sentinelModel);
+        var result = new (InstanceBatch, Transform3D)[parts.Length];
+        for (var i = 0; i < parts.Length; i++) result[i] = (renderer.Batch(parts[i].Mesh, _sentinelMaterial), parts[i].Local);
+        return result;
     }
 
     /// <summary>A slim flat dart with its nose to -Z and a notched tail, 1.5 m long and 0.85 m across.</summary>

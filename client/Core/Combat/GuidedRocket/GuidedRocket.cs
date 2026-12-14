@@ -1,4 +1,5 @@
 using Godot;
+using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Combat;
 
 namespace SpaceMMO.Client.Combat;
@@ -7,7 +8,8 @@ namespace SpaceMMO.Client.Combat;
 /// A guided rocket flying from the attacker to its target: it leaves at an angle and turns towards the target
 /// ship as it flies, at the server's rocket speed (<see cref="CombatMath.RocketSpeed"/>). Purely visual: the hit
 /// and its damage come from the server (<c>RocketHitPacket</c>). It burns out on arrival, when the target is gone
-/// or after <see cref="CombatMath.RocketLifetimeMs"/>.
+/// or after <see cref="CombatMath.RocketLifetimeMs"/>. Its body and flame are drawn in two batches shared by all
+/// rockets (<see cref="SpaceRenderer"/>).
 /// </summary>
 [GlobalClass]
 public partial class GuidedRocket : Node3D
@@ -21,6 +23,13 @@ public partial class GuidedRocket : Node3D
     private static Mesh? _flameMesh;
     private static StandardMaterial3D? _bodyMaterial;
     private static StandardMaterial3D? _flameMaterial;
+    /// <summary>The capsule stands along Y: laid along Z.</summary>
+    private static readonly Transform3D BodyPlace = new(Basis.FromEuler(new Vector3(Mathf.Pi / 2f, 0f, 0f)), Vector3.Zero);
+    private static readonly Transform3D FlamePlace =
+        new(Basis.FromScale(new Vector3(0.8f, 0.8f, 1.6f)), new Vector3(0f, 0f, 1.15f));
+
+    private InstanceBatch? _body;
+    private InstanceBatch? _flame;
 
     private Node3D? _target;
     private Vector3 _lastTargetPosition;
@@ -80,6 +89,9 @@ public partial class GuidedRocket : Node3D
         _velocity = _velocity.Lerp(want, 1f - Mathf.Exp(-sharpness * dt)).Normalized() * CombatMath.RocketSpeed;
         GlobalPosition += _velocity * dt;
         Face();
+        var at = GlobalTransform;
+        _body?.Add(at * BodyPlace);
+        _flame?.Add(at * FlamePlace);
     }
 
     private void Face()
@@ -105,21 +117,7 @@ public partial class GuidedRocket : Node3D
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             AlbedoColor = new Color(1f, 0.6f, 0.2f),
         };
-        // The capsule stands along Y: lay it along Z.
-        AddChild(new MeshInstance3D
-        {
-            Mesh = _bodyMesh,
-            MaterialOverride = _bodyMaterial,
-            RotationDegrees = new Vector3(90f, 0f, 0f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
-        AddChild(new MeshInstance3D
-        {
-            Mesh = _flameMesh,
-            MaterialOverride = _flameMaterial,
-            Position = new Vector3(0f, 0f, 1.15f),
-            Scale = new Vector3(0.8f, 0.8f, 1.6f),
-            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
-        });
+        _body = SpaceRenderer.Current?.Batch(_bodyMesh, _bodyMaterial);
+        _flame = SpaceRenderer.Current?.Batch(_flameMesh, _flameMaterial);
     }
 }
