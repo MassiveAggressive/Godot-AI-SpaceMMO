@@ -16,8 +16,8 @@ namespace SpaceMMO.Client.Space;
 /// so the drones move with the ship and keep their shape. When the ship turns, the whole formation turns after it as
 /// one rigid piece, easing in and out (<see cref="FollowGain"/>, <see cref="TurnSharpness"/>, at most
 /// <see cref="TurnSpeed"/>), never more than <see cref="MaxLag"/> behind (a quicker turn drags it along, so it never
-/// turns back the other way); while it lags, the whole formation draws in towards the ship (<see cref="LagPull"/>),
-/// keeping its shape: no drone moves on its own, and
+/// turns back the other way); while it lags after a fast turn, the whole formation draws in towards the ship, the more
+/// the faster the ship turned (<see cref="LagPull"/>, <see cref="FullPullTurnRate"/>), keeping its shape: no drone moves on its own, and
 /// every drone points where the formation points (not where the ship points). Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan darts; heavy ones (Sentinel) the amber Iris model (<see cref="SentinelModelPath"/>).
@@ -40,8 +40,19 @@ public partial class DroneFormation : Node3D
     private const float FollowGain = 4f;
     /// <summary>How quickly (1/s) the turning speed reaches the speed wanted: what eases the turn in and out.</summary>
     private const float TurnSharpness = 12f;
-    /// <summary>How far out the whole formation sits (share of its distances) while it lags <see cref="MaxLag"/> behind; 1 when in place.</summary>
-    private const float LagPull = 0.75f;
+    /// <summary>
+    /// How far out the whole formation sits (share of its distances) at the strongest pull: after the ship turned at
+    /// <see cref="FullPullTurnRate"/> or faster, while the formation lags <see cref="FullPullLag"/> or more.
+    /// </summary>
+    private const float LagPull = 0.6f;
+    /// <summary>The ship's turning speed (rad/s) that pulls the formation in fully; slower turns pull less, in proportion.</summary>
+    private const float FullPullTurnRate = 12f;
+    /// <summary>The lag (rad) from which the pull is full; a smaller lag pulls less, so the drones open up as they settle.</summary>
+    private const float FullPullLag = Mathf.Pi / 6f;
+    /// <summary>How quickly (1/s) the remembered strength of the last fast turn fades.</summary>
+    private const float PullFade = 1.5f;
+    /// <summary>How quickly (1/s) the formation's size follows the pull, so it never jumps.</summary>
+    private const float PullSharpness = 8f;
     /// <summary>
     /// The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for (an 8 m long, 6 m wide
     /// ship such as the showroom's goliath_solace).
@@ -87,6 +98,9 @@ public partial class DroneFormation : Node3D
     private float _phase;
     private float _yaw;          // the formation's
     private float _yawSpeed;     // rad/s
+    private float _shipYaw;      // the ship's, last frame
+    private float _turnStrength; // 0..1: how fast the ship turned lately (FullPullTurnRate is 1), fading
+    private float _pull = 1f;    // the formation's size now (share of its distances)
     private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
@@ -131,8 +145,9 @@ public partial class DroneFormation : Node3D
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
         if (_lastTime < 0) // first frame: start in place
         {
-            _yaw = yaw;
-            _yawSpeed = 0f;
+            _yaw = _shipYaw = yaw;
+            _yawSpeed = _turnStrength = 0f;
+            _pull = 1f;
         }
         _lastTime = timeSeconds;
         // The whole formation turns towards the ship's heading the shortest way round, easing in and out: the speed it
@@ -153,8 +168,18 @@ public partial class DroneFormation : Node3D
             _yawSpeed = 0f;
         }
         _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
-        // While it lags, the whole formation draws in towards the ship, keeping its shape.
-        var pull = Mathf.Lerp(1f, LagPull, Mathf.Clamp(Mathf.Abs(Mathf.AngleDifference(_yaw, yaw)) / MaxLag, 0f, 1f));
+        // While it lags after a fast turn, the whole formation draws in towards the ship, keeping its shape: the faster
+        // the ship turned, the more. A slow or small turn hardly pulls it in.
+        if (dt > 0f)
+        {
+            var shipRate = Mathf.Abs(Mathf.AngleDifference(_shipYaw, yaw)) / dt;
+            _turnStrength = Mathf.Max(_turnStrength * Mathf.Exp(-PullFade * dt), Mathf.Min(shipRate / FullPullTurnRate, 1f));
+        }
+        _shipYaw = yaw;
+        var lag = Mathf.Clamp(Mathf.Abs(Mathf.AngleDifference(_yaw, yaw)) / FullPullLag, 0f, 1f);
+        var pullWanted = Mathf.Lerp(1f, LagPull, _turnStrength * lag);
+        _pull = Mathf.Lerp(_pull, pullWanted, 1f - Mathf.Exp(-PullSharpness * dt));
+        var pull = _pull;
         Rotation = new Vector3(0f, _yaw, 0f);
 
         var count = _types.Count;

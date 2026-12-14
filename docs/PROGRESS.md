@@ -387,3 +387,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yarasa formasyonu kaldırıldı (değeri saklı; alanların hangarından yüklenirken düşer). Dizilimin dönüşü biraz yavaşladı (yarım tur 0,5 sn).
 - Dron dizilimi gemiden en fazla 90° geride kalır; gemi hızlı dönünce dizilim ters yöne dönmüyor.
 - Dron dizilimi yumuşakça hızlanıp yavaşlayarak döner; geride kaldıkça bütün dizilim şeklini koruyarak gemiye yaklaşır (90°'de %75).
+- Dronların gemiye yaklaşması geminin dönüş hızına bağlı: küçük/yavaş dönüşte neredeyse hiç (15°: %98), hızlı ve büyük dönüşte çok (90°: %71, 180°: %67).
