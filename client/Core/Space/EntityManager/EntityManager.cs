@@ -125,7 +125,7 @@ public partial class EntityManager : Node3D
         var bestDistance = float.MaxValue;
         foreach (var box in _loot.Values)
         {
-            var middle = box.GlobalPosition + Vector3.Up;
+            var middle = box.GlobalPosition;
             if (Camera.IsPositionBehind(middle)) continue;
             var distance = Camera.UnprojectPosition(middle).DistanceTo(screenPoint);
             if (distance > radius || distance >= bestDistance) continue;
@@ -315,19 +315,13 @@ public partial class EntityManager : Node3D
         var at = new GameVector(loot.X, loot.Y);
         var box = new LootBox { LootId = loot.LootId, GamePosition = at, Name = $"Loot{loot.LootId}" };
         AddChild(box);
-        box.Position = WorldCoords.ToGodot(at);
+        box.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
         _loot[loot.LootId] = box;
     }
 
     private void OnLootGone(LootGonePacket gone)
     {
         if (!_loot.Remove(gone.LootId, out var box)) return;
-        if (gone.Collected)
-        {
-            var flash = ExplosionScene.Instantiate<Explosion>();
-            AddChild(flash);
-            flash.Play(box.GlobalPosition, 2.5f);
-        }
         box.QueueFree();
     }
 

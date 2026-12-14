@@ -727,7 +727,6 @@ public partial class HangarWindow : HudWindow
             : ShowsDrones ? HangarActionType.EquipDrone
             : HangarActionType.Equip;
         _hangar.SendBulk(action, taken, _editConfig, droneId);
-        if (taken.Count < ids.Count && zone != CellZone.Inventory) _message.Text = "Bazı eşyalar için boş slot yok.";
     }
 
     private bool ShowsDrones => _equipmentTabs.CurrentTab != ShipEquipmentTab;
@@ -823,7 +822,6 @@ public partial class HangarWindow : HudWindow
         _message.Text = "";
         var fits = ShowsDrones ? FitsOnDrones(state, free) : FitsOnShip(state, free);
         _hangar.SendBulk(ShowsDrones ? HangarActionType.EquipDrone : HangarActionType.Equip, fits, _editConfig);
-        if (fits.Count < free.Count) _message.Text = "Bazı eşyalar için boş slot yok.";
     }
 
     private void OnRemovePressed()
@@ -887,8 +885,7 @@ public partial class HangarWindow : HudWindow
             _hangar.Send(HangarActionType.Equip, item.Id, _editConfig);
         else if (FreeDroneFor(state, stats) is { } drone)
             _hangar.Send(HangarActionType.EquipDrone, item.Id, _editConfig, drone.Id);
-        else
-            _message.Text = "Bu eşya için boş slot yok; önce gemiden bir eşya çıkar.";
+        // no free slot: nothing happens
     }
 
     private IEnumerable<ItemCell> AllCells() => Cells(_inventorySections).Concat(Cells(_sections));

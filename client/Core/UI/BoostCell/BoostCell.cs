@@ -6,8 +6,7 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// Something a raw material strengthens (laser ammunition, rockets, shield, speed) in the materials window. Dropping
-/// its material on it puts the material to use; pressing it while in use stops using it. Shows how much of the boost
-/// is left (laser shots or minutes).
+/// its material on it asks how many units to put in. Shows how much of the boost is left (rounds, rockets or time).
 /// </summary>
 [GlobalClass]
 public partial class BoostCell : Control
@@ -16,12 +15,13 @@ public partial class BoostCell : Control
 
     /// <summary>The material that strengthens this.</summary>
     public MaterialType Material { get; private set; }
+    /// <summary>Some of the boost is left.</summary>
     public bool InUse { get; set; }
     /// <summary>What is left of the boost ("10 atış", "9:41"), or empty.</summary>
     public string Left { get; set; } = "";
 
-    /// <summary>The material was dropped on it, or it was pressed while in use (false: stop).</summary>
-    public event Action<BoostCell, bool>? UseChanged;
+    /// <summary>Its material was dropped on it.</summary>
+    public event Action<BoostCell>? MaterialDropped;
 
     private string _icon = "";
     private string _name = "";
@@ -77,17 +77,10 @@ public partial class BoostCell : Control
             HorizontalAlignment.Center, Size.X - 8, 11, InUse ? color : UiStyle.TextDim);
     }
 
-    public override void _GuiInput(InputEvent @event)
-    {
-        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } || !InUse) return;
-        UseChanged?.Invoke(this, false);
-        AcceptEvent();
-    }
-
     public override bool _CanDropData(Vector2 atPosition, Variant data) => MaterialCell.DraggedMaterial(data) == Material;
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
-        if (MaterialCell.DraggedMaterial(data) == Material) UseChanged?.Invoke(this, true);
+        if (MaterialCell.DraggedMaterial(data) == Material) MaterialDropped?.Invoke(this);
     }
 }

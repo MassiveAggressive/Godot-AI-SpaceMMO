@@ -10,7 +10,7 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The raw materials (K): on top the materials side by side with how many the pilot carries, below them what they
 /// strengthen (laser ammunition, rockets, shield, speed; <see cref="MaterialCatalog"/>). Dragging a material onto
-/// its use puts it to use; pressing a use in use stops it. At the station "Tümünü Sat" sells them all.
+/// its use asks how many units to put in (1, 5, 10, 50, 100, 1000 or all). At the station "Tümünü Sat" sells them all.
 /// </summary>
 [GlobalClass]
 public partial class MaterialsWindow : HudWindow
@@ -24,6 +24,10 @@ public partial class MaterialsWindow : HudWindow
     private readonly Dictionary<MaterialType, MaterialCell> _materials = new();
     private readonly Dictionary<MaterialType, BoostCell> _boosts = new();
     private Button _sell = null!;
+    private static readonly int[] Amounts = [1, 5, 10, 50, 100, 1000];
+    private ConfirmationDialog? _amountDialog;
+    private OptionButton _amount = null!;
+    private MaterialType _dropped;
 
     public override void _Ready()
     {
@@ -39,7 +43,7 @@ public partial class MaterialsWindow : HudWindow
             materials.AddChild(material);
             _materials[type] = material;
             var boost = BoostCell.Create(type);
-            boost.UseChanged += OnUseChanged;
+            boost.MaterialDropped += OnMaterialDropped;
             boosts.AddChild(boost);
             _boosts[type] = boost;
         }
@@ -83,7 +87,34 @@ public partial class MaterialsWindow : HudWindow
         _ => new Color(0.55f, 1f, 0.6f),
     };
 
-    private void OnUseChanged(BoostCell cell, bool on) => _hangar?.UseMaterial(cell.Material, on);
+    /// <summary>A material dropped on its use: how many units to put in.</summary>
+    private void OnMaterialDropped(BoostCell cell)
+    {
+        if (_hangar?.State is not { } state) return;
+        var owned = state.MaterialCount(cell.Material);
+        if (owned <= 0) return;
+        if (_amountDialog is null)
+        {
+            _amountDialog = new ConfirmationDialog { OkButtonText = "Güçlendir", CancelButtonText = "Vazgeç" };
+            _amount = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(220, 0) };
+            _amountDialog.AddChild(_amount);
+            _amountDialog.Confirmed += OnAmountConfirmed;
+            AddChild(_amountDialog);
+        }
+        _dropped = cell.Material;
+        _amountDialog.Title = $"{MaterialCatalog.Get(cell.Material).Name}: kaç adet?";
+        _amount.Clear();
+        foreach (var amount in Amounts)
+            if (amount < owned) _amount.AddItem(amount.ToString("N0"), amount);
+        _amount.AddItem($"Tümü ({owned:N0})", owned);
+        _amount.Select(0);
+        _amountDialog.PopupCentered();
+    }
+
+    private void OnAmountConfirmed()
+    {
+        if (_amount.Selected >= 0) _hangar.UseMaterial(_dropped, _amount.GetItemId(_amount.Selected));
+    }
 
     private void Refresh()
     {
@@ -95,12 +126,15 @@ public partial class MaterialsWindow : HudWindow
         }
         foreach (var (type, cell) in _boosts)
         {
-            cell.InUse = state.IsInUse(type);
             var left = _hangar.BoostLeftMs(type);
-            cell.Left = MaterialCatalog.IsTimed(type)
-                ? left > 0 ? $"{left / 60_000}:{left / 1000 % 60:00}" : ""
-                : type == MaterialType.Lumen && state.LaserBoostRounds > 0 ? $"{state.LaserBoostRounds} atış" : "";
-            cell.TooltipText = cell.InUse ? "Durdurmak için tıkla." : $"{MaterialCatalog.Get(type).Name} sürükle.";
+            cell.InUse = MaterialCatalog.IsTimed(type) ? left > 0 : state.IsActive(type);
+            cell.Left = MaterialCatalog.Get(type).Use switch
+            {
+                MaterialUse.LaserAmmo => $"{state.LaserBoostRounds:N0} atış",
+                MaterialUse.Rocket => $"{state.RocketBoostRounds:N0} roket",
+                _ => $"{left / 60_000}:{left / 1000 % 60:00}",
+            };
+            cell.TooltipText = $"{MaterialCatalog.Get(type).Name} sürükle.";
             cell.QueueRedraw();
         }
         var value = HangarRules.MaterialsValue(state);

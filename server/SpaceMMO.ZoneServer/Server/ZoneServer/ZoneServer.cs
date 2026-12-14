@@ -716,7 +716,7 @@ public sealed class ZoneServer
         else if (action.Action == HangarActionType.UpgradeDrone)
             result = HangarRules.UpgradeDrone(hangar, action.Arg);
         else if (action.Action == HangarActionType.UseMaterial)
-            result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count != 0);
+            result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.SaveLayout)
             result = HangarRules.SaveLayout(hangar);
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
@@ -742,9 +742,8 @@ public sealed class ZoneServer
                     result.CreditsSpent > 0 ? CreditTransactionKinds.Purchase : CreditTransactionKinds.Sale,
                     -result.CreditsSpent, result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
-            if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig
-                or HangarActionType.UseMaterial))
-                Save(session, now); // purchases are kept at once
+            if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig))
+                Save(session, now); // purchases and used materials are kept at once
         }
         Send(session, new HangarPacket(result.Error, hangar));
     }
@@ -925,10 +924,10 @@ public sealed class ZoneServer
             if (elapsed < 1000) continue;
             session.LastBoostTickMs = now;
             var hangar = session.Hangar;
-            if (hangar.MaterialsInUse.Count == 0 && hangar.BoostLeftMs.Count == 0) continue;
-            var statsChanged = HangarRules.TickBoosts(hangar, (int)Math.Min(elapsed, 60_000), out var used);
-            if (statsChanged && session.Ship is { } ship && session.Host is { } host) host.Map.ApplyLoadout(ship, now);
-            if (statsChanged || used)
+            if (hangar.BoostLeftMs.Count == 0) continue;
+            var ended = HangarRules.TickBoosts(hangar, (int)Math.Min(elapsed, 60_000));
+            if (ended && session.Ship is { } ship && session.Host is { } host) host.Map.ApplyLoadout(ship, now);
+            if (ended)
             {
                 session.HangarDirty = true;
                 Enqueue(session, new MaterialsPacket(hangar));

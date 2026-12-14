@@ -95,14 +95,11 @@ public partial class PlayerHangar : Node
         return left > 0 ? (int)left : 0;
     }
 
-    /// <summary>Switches a material on or off.</summary>
-    public void UseMaterial(MaterialType type, bool on)
+    /// <summary>Puts <paramref name="count"/> units of a material into what it strengthens (the server answers with the hangar).</summary>
+    public void UseMaterial(MaterialType type, int count)
     {
-        if (State is null) return;
-        if (on && !State.IsInUse(type)) State.MaterialsInUse.Add(type);
-        if (!on) State.MaterialsInUse.Remove(type);
-        Send(HangarActionType.UseMaterial, (int)type, on ? 1 : 0);
-        Changed?.Invoke();
+        if (State is null || count <= 0) return;
+        Send(HangarActionType.UseMaterial, (int)type, count);
     }
 
     /// <summary>Chooses the laser ammunition, or the rockets the launchers fire.</summary>
@@ -168,10 +165,10 @@ public partial class PlayerHangar : Node
             .Where(change => change.count > 0)
             .ToList();
         State.Materials = packet.State.Materials;
-        State.MaterialsInUse = packet.State.MaterialsInUse;
         State.BoostLeftMs = packet.State.BoostLeftMs;
         _boostsAtMs = NetworkClient.LocalNowMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;
+        State.RocketBoostRounds = packet.State.RocketBoostRounds;
         foreach (var (type, count) in gained) MaterialsGained?.Invoke(type, count); // only a collected box adds any
         Changed?.Invoke();
     }

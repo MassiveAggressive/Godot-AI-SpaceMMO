@@ -3,7 +3,7 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Raw materials: what they strengthen while in use (<see cref="HangarState.MaterialsInUse"/>) and what NPCs leave
+/// Raw materials: what they strengthen when put in (<see cref="HangarRules.UseMaterial"/>) and what NPCs leave
 /// behind. Each strengthens by <see cref="BoostFactor"/>: Lumen the laser ammunition (one unit for
 /// <see cref="LaserRoundsPerUnit"/> rounds), Pyrox the rockets (one unit per rocket), Aegit the shield and Velox the
 /// speed generators (one unit for <see cref="GeneratorBoostMs"/> of play). Stations buy them all.

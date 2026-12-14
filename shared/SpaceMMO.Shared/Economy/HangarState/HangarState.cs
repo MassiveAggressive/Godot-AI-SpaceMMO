@@ -39,12 +39,12 @@ public sealed class HangarState
     public List<ItemPlacement>? SavedLayout { get; set; }
     /// <summary>Raw materials carried.</summary>
     public Dictionary<MaterialType, int> Materials { get; set; } = new();
-    /// <summary>The materials the pilot has switched on: they are used up as they strengthen (<see cref="MaterialCatalog"/>).</summary>
-    public List<MaterialType> MaterialsInUse { get; set; } = [];
-    /// <summary>Play time left (ms) of each generator boost already paid for with a unit of Aegit or Velox.</summary>
+    /// <summary>Play time left (ms) of each generator boost paid for with Aegit or Velox.</summary>
     public Dictionary<MaterialType, int> BoostLeftMs { get; set; } = new();
-    /// <summary>Laser rounds still strengthened by Lumen already used up (one unit covers <see cref="MaterialCatalog.LaserRoundsPerUnit"/>).</summary>
+    /// <summary>Laser rounds still strengthened by the Lumen put in (one unit covers <see cref="MaterialCatalog.LaserRoundsPerUnit"/>).</summary>
     public int LaserBoostRounds { get; set; }
+    /// <summary>Rockets still strengthened by the Pyrox put in (one each).</summary>
+    public int RocketBoostRounds { get; set; }
 
     /// <summary>A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator (in configuration 1).</summary>
     public static HangarState CreateStarter(long credits = 0)
@@ -82,7 +82,13 @@ public sealed class HangarState
 
     public int MaterialCount(MaterialType type) => Materials.GetValueOrDefault(type);
 
-    public bool IsInUse(MaterialType type) => MaterialsInUse.Contains(type);
+    /// <summary>Whether what a material strengthens is strengthened now (some of the boost is left).</summary>
+    public bool IsActive(MaterialType type) => MaterialCatalog.Get(type).Use switch
+    {
+        MaterialUse.LaserAmmo => LaserBoostRounds > 0,
+        MaterialUse.Rocket => RocketBoostRounds > 0,
+        _ => IsBoosted(type),
+    };
 
     /// <summary>Whether a generator boost (Aegit, Velox) is running.</summary>
     public bool IsBoosted(MaterialType type) => BoostLeftMs.GetValueOrDefault(type) > 0;
@@ -102,7 +108,6 @@ public sealed class HangarState
         foreach (var item in Items) item.MigrateLegacy();
         if (!IsValidConfig(ActiveConfig)) ActiveConfig = 1;
         if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
-        MaterialsInUse = MaterialsInUse.Where(MaterialCatalog.IsKnown).Distinct().ToList();
         foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
             Materials.Remove(type);
         foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
@@ -199,8 +204,6 @@ public sealed class HangarState
             writer.Put((byte)type);
             writer.Put(count);
         }
-        writer.Put((byte)MaterialsInUse.Count);
-        foreach (var type in MaterialsInUse) writer.Put((byte)type);
         writer.Put((byte)BoostLeftMs.Count);
         foreach (var (type, left) in BoostLeftMs)
         {
@@ -208,6 +211,7 @@ public sealed class HangarState
             writer.Put(left);
         }
         writer.Put(LaserBoostRounds);
+        writer.Put(RocketBoostRounds);
     }
 
     /// <summary>Replaces the materials part with what <see cref="SerializeMaterials"/> wrote.</summary>
@@ -216,13 +220,11 @@ public sealed class HangarState
         Materials.Clear();
         int count = reader.GetByte();
         for (var i = 0; i < count; i++) Materials[(MaterialType)reader.GetByte()] = reader.GetInt();
-        MaterialsInUse.Clear();
-        count = reader.GetByte();
-        for (var i = 0; i < count; i++) MaterialsInUse.Add((MaterialType)reader.GetByte());
         BoostLeftMs.Clear();
         count = reader.GetByte();
         for (var i = 0; i < count; i++) BoostLeftMs[(MaterialType)reader.GetByte()] = reader.GetInt();
         LaserBoostRounds = reader.GetInt();
+        RocketBoostRounds = reader.GetInt();
     }
 
     public static HangarState Read(NetDataReader reader)

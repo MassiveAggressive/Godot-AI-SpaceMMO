@@ -152,37 +152,21 @@ public partial class UpgradeWindow : HudWindow
     private void FillDrones(HangarState state)
     {
         if (_selectedDrone is not { } id || state.FindDrone(id) is null) _selectedDrone = state.Drones.FirstOrDefault()?.Id;
-        for (var n = 0; n < state.Drones.Count; n++)
+        foreach (var drone in state.Drones)
         {
-            var drone = state.Drones[n];
-            var kind = DroneCatalog.Get(drone.Type);
-            var button = new Button
-            {
-                Text = drone.Level > 0 ? $"{n + 1}  +{drone.Level}" : $"{n + 1}",
-                TooltipText = $"{n + 1}. {kind.Name}",
-                ClipText = true,
-                Icon = UiStyle.Icon("Drone"),
-                ExpandIcon = true,
-                IconAlignment = HorizontalAlignment.Center,
-                VerticalIconAlignment = VerticalAlignment.Top,
-                ToggleMode = true,
-                ButtonPressed = drone.Id == _selectedDrone,
-                FocusMode = FocusModeEnum.None,
-                CustomMinimumSize = new Vector2(ItemCell.CellSize, ItemCell.CellSize),
-                MouseDefaultCursorShape = CursorShape.PointingHand,
-            };
-            button.AddThemeConstantOverride("icon_max_width", 28);
-            button.AddThemeColorOverride("icon_normal_color", drone.Type == DroneType.Sentinel ? UiStyle.Amber : UiStyle.Accent);
-            button.AddThemeFontSizeOverride("font_size", 12);
-            var id2 = drone.Id;
-            button.Pressed += () =>
-            {
-                _selectedDrone = id2;
-                _message.Text = "";
-                Refresh();
-            };
-            _grid.AddChild(button);
+            var cell = DroneCell.Create(drone);
+            cell.Selected = drone.Id == _selectedDrone;
+            cell.Pressed += OnDronePressed;
+            _grid.AddChild(cell);
         }
+    }
+
+    private void OnDronePressed(DroneCell cell)
+    {
+        _selectedDrone = cell.Drone.Id;
+        _message.Text = "";
+        foreach (var other in _grid.GetChildren().OfType<DroneCell>()) other.Selected = other == cell;
+        if (_hangar.State is { } state) FillDetail(state);
     }
 
     private void FillDetail(HangarState state)
@@ -196,7 +180,7 @@ public partial class UpgradeWindow : HudWindow
             if (_selectedDrone is { } id && state.FindDrone(id) is { } drone)
             {
                 var kind = DroneCatalog.Get(drone.Type);
-                _name.Text = $"{state.Drones.IndexOf(drone) + 1}. {kind.Name}";
+                _name.Text = kind.Name;
                 _level.Text = $"Seviye {drone.Level} / {HangarRules.MaxLevel}";
                 _now.Text = $"Taşıdığı eşyalar +%{Bonus(drone.Level)}";
                 maxed = drone.Level >= HangarRules.MaxLevel;

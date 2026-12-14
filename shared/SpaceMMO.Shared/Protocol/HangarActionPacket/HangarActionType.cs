@@ -41,6 +41,6 @@ public enum HangarActionType : byte
     UpgradeDrone = 18,
     /// <summary>Sells every material carried; only at a station.</summary>
     SellMaterials = 19,
-    /// <summary>Arg: material type, Count: 1 to switch it on, 0 off. Works anywhere.</summary>
+    /// <summary>Arg: material type, Count: how many units to put in (at most all). Works anywhere.</summary>
     UseMaterial = 20,
 }

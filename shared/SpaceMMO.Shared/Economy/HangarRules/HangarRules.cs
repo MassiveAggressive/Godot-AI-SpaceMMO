@@ -288,81 +288,74 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Switches a material on (used up as it strengthens) or off. A generator boost already paid for runs on
-    /// either way; switched off, no new unit is used when it ends.
+    /// Puts <paramref name="count"/> units of a material into what it strengthens (all the pilot has at most): Lumen
+    /// adds <see cref="MaterialCatalog.LaserRoundsPerUnit"/> strengthened laser rounds a unit, Pyrox one rocket a unit,
+    /// Aegit and Velox <see cref="MaterialCatalog.GeneratorBoostMs"/> of their generator boost a unit.
     /// </summary>
-    public static HangarResult UseMaterial(HangarState state, MaterialType type, bool on)
+    public static HangarResult UseMaterial(HangarState state, MaterialType type, int count)
     {
         if (!MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
-        if (!on) state.MaterialsInUse.Remove(type);
-        else if (!state.IsInUse(type)) state.MaterialsInUse.Add(type);
-        var changed = on && MaterialCatalog.IsTimed(type) && StartBoost(state, type);
-        return new HangarResult(HangarError.None, LoadoutChanged: changed);
+        count = Math.Min(count, state.MaterialCount(type));
+        if (count <= 0) return HangarError.NotOwned;
+        var wasOn = state.IsActive(type);
+        var left = state.MaterialCount(type) - count;
+        if (left == 0) state.Materials.Remove(type);
+        else state.Materials[type] = left;
+        switch (MaterialCatalog.Get(type).Use)
+        {
+            case MaterialUse.LaserAmmo:
+                state.LaserBoostRounds = (int)Math.Min(int.MaxValue,
+                    (long)state.LaserBoostRounds + (long)count * MaterialCatalog.LaserRoundsPerUnit);
+                break;
+            case MaterialUse.Rocket:
+                state.RocketBoostRounds = (int)Math.Min(int.MaxValue, (long)state.RocketBoostRounds + count);
+                break;
+            default:
+                state.BoostLeftMs[type] = (int)Math.Min(int.MaxValue,
+                    state.BoostLeftMs.GetValueOrDefault(type) + (long)count * MaterialCatalog.GeneratorBoostMs);
+                break;
+        }
+        return new HangarResult(HangarError.None, LoadoutChanged: MaterialCatalog.IsTimed(type) && !wasOn);
     }
 
     /// <summary>
     /// The damage factor of a laser shot that uses <paramref name="rounds"/> rounds: <see cref="MaterialCatalog.BoostFactor"/>
-    /// if Lumen is in use and covers them all (using up units as needed), otherwise 1. Sets <paramref name="used"/>
-    /// when a unit was used up.
+    /// while strengthened rounds are left (they are counted off), otherwise 1. Sets <paramref name="used"/> when some were.
     /// </summary>
     public static float ConsumeLaserBoost(HangarState state, int rounds, out bool used)
     {
-        used = false;
-        if (rounds <= 0 || !state.IsInUse(MaterialType.Lumen)) return 1f;
-        while (state.LaserBoostRounds < rounds && TakeMaterial(state, MaterialType.Lumen))
-        {
-            state.LaserBoostRounds += MaterialCatalog.LaserRoundsPerUnit;
-            used = true;
-        }
-        if (state.LaserBoostRounds < rounds) return 1f;
-        state.LaserBoostRounds -= rounds;
+        used = rounds > 0 && state.LaserBoostRounds > 0;
+        if (!used) return 1f;
+        state.LaserBoostRounds = Math.Max(0, state.LaserBoostRounds - rounds);
         return MaterialCatalog.BoostFactor;
     }
 
-    /// <summary>The damage factor of one rocket: uses up a unit of Pyrox if it is in use and there is one.</summary>
-    public static float ConsumeRocketBoost(HangarState state) =>
-        state.IsInUse(MaterialType.Pyrox) && TakeMaterial(state, MaterialType.Pyrox) ? MaterialCatalog.BoostFactor : 1f;
+    /// <summary>The damage factor of one rocket: <see cref="MaterialCatalog.BoostFactor"/> while strengthened rockets are left.</summary>
+    public static float ConsumeRocketBoost(HangarState state)
+    {
+        if (state.RocketBoostRounds <= 0) return 1f;
+        state.RocketBoostRounds--;
+        return MaterialCatalog.BoostFactor;
+    }
 
     /// <summary>
-    /// Counts <paramref name="elapsedMs"/> of play off the generator boosts; one that runs out starts again with a new
-    /// unit if the material is still in use and there is one. Returns whether a boost started or ended (the ship's
-    /// values change) and sets <paramref name="materialsChanged"/> when a unit was used up.
+    /// Counts <paramref name="elapsedMs"/> of play off the generator boosts. Returns whether one ended (the ship's
+    /// values change).
     /// </summary>
-    public static bool TickBoosts(HangarState state, int elapsedMs, out bool materialsChanged)
+    public static bool TickBoosts(HangarState state, int elapsedMs)
     {
-        materialsChanged = false;
-        var statsChanged = false;
-        foreach (var type in MaterialCatalog.All)
+        var ended = false;
+        foreach (var type in state.BoostLeftMs.Keys.ToList())
         {
-            if (!MaterialCatalog.IsTimed(type)) continue;
-            var wasOn = state.IsBoosted(type);
-            if (wasOn)
+            var left = state.BoostLeftMs[type] - elapsedMs;
+            if (left > 0) state.BoostLeftMs[type] = left;
+            else
             {
-                var left = state.BoostLeftMs[type] - elapsedMs;
-                if (left > 0) state.BoostLeftMs[type] = left;
-                else state.BoostLeftMs.Remove(type);
+                state.BoostLeftMs.Remove(type);
+                ended = true;
             }
-            if (!state.IsBoosted(type) && state.IsInUse(type) && StartBoost(state, type)) materialsChanged = true;
-            if (state.IsBoosted(type) != wasOn) statsChanged = true;
         }
-        return statsChanged;
-    }
-
-    /// <summary>Starts a generator boost with a unit of the material, unless one runs already or there is none.</summary>
-    private static bool StartBoost(HangarState state, MaterialType type)
-    {
-        if (state.IsBoosted(type) || !TakeMaterial(state, type)) return false;
-        state.BoostLeftMs[type] = MaterialCatalog.GeneratorBoostMs;
-        return true;
-    }
-
-    private static bool TakeMaterial(HangarState state, MaterialType type)
-    {
-        var left = state.MaterialCount(type);
-        if (left <= 0) return false;
-        if (left == 1) state.Materials.Remove(type);
-        else state.Materials[type] = left - 1;
-        return true;
+        return ended;
     }
 
     public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)

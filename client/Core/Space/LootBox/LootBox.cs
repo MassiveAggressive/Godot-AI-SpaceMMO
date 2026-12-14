@@ -20,6 +20,12 @@ public partial class LootBox : Node3D
     private MeshInstance3D _cube = null!;
     private float _phase;
 
+    /// <summary>
+    /// How far below the ships' plane collectables are shown: the ship goes to the exact point and seems to take the
+    /// box from below it.
+    /// </summary>
+    public const float Depth = 4f;
+
     public int LootId { get; set; }
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
@@ -54,6 +60,6 @@ public partial class LootBox : Node3D
     {
         _phase += (float)delta;
         _cube.Rotation = new Vector3(0.6f, _phase * 1.4f, 0.3f);
-        _cube.Position = new Vector3(0f, 1f + Mathf.Sin(_phase * 2f) * 0.25f, 0f);
+        _cube.Position = new Vector3(0f, Mathf.Sin(_phase * 2f) * 0.25f, 0f);
     }
 }

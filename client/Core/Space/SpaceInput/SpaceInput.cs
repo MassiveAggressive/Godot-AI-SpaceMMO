@@ -45,6 +45,7 @@ public partial class SpaceInput : Node
     [Export] public PlayerCombat Combat { get; set; } = null!;
 
     private bool _held;
+    private bool _handCursor;
     private Vector2 _pointer;
     private double _lastSendLocalMs;
     private GameVector _lastSentTarget;
@@ -108,6 +109,7 @@ public partial class SpaceInput : Node
 
     public override void _Process(double delta)
     {
+        UpdateCursor();
         if (!_held) return;
         if (!Input.IsMouseButtonPressed(MouseButton.Left))
         {
@@ -127,6 +129,16 @@ public partial class SpaceInput : Node
         if (NetworkClient.LocalNowMs - _lastSendLocalMs >= HoldResendIntervalMs
             && GameVector.Distance(target, _lastSentTarget) >= HoldResendMinDistance)
             Send(target, predict: false);
+    }
+
+    /// <summary>A hand over what can be collected (not over the interface), as over a button.</summary>
+    private void UpdateCursor()
+    {
+        var viewport = GetViewport();
+        var hand = viewport.GuiGetHoveredControl() is null && Entities.LootAt(viewport.GetMousePosition()) is not null;
+        if (hand == _handCursor) return;
+        _handCursor = hand;
+        Input.SetDefaultCursorShape(hand ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
     }
 
     /// <summary>The button is up: the server gets the course the ship was last steered on.</summary>

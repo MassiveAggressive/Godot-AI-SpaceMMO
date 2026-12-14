@@ -296,12 +296,12 @@ public class ProtocolTests
 
         var state = HangarState.CreateStarter();
         state.Materials[MaterialType.Lumen] = 12;
-        state.MaterialsInUse.Add(MaterialType.Aegit);
+        state.RocketBoostRounds = 9;
         state.BoostLeftMs[MaterialType.Aegit] = 5000;
         state.LaserBoostRounds = 4;
         var read = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
         Assert.Equal(12, read.MaterialCount(MaterialType.Lumen));
-        Assert.True(read.IsInUse(MaterialType.Aegit));
+        Assert.Equal(9, read.RocketBoostRounds);
         Assert.Equal(5000, read.BoostLeftMs[MaterialType.Aegit]);
         Assert.Equal(4, read.LaserBoostRounds);
     }
