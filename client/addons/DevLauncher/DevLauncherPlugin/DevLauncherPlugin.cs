@@ -37,6 +37,7 @@ public partial class DevLauncherPlugin : EditorPlugin
     private long _zoneBLogOffset;
     private long _botLogOffset;
     private long _apiLogOffset;
+    private long _benchmarkLogOffset;
     private double _untilRefresh;
     private int _botNumber;
     private int _windowNumber;
@@ -160,6 +161,8 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     public void OnStopLoadBots() => Append(Processes.StopBots());
 
+    public void OnStartBenchmark() => Append(Processes.StartBenchmark());
+
     public void OnClearLog()
     {
         if (EnsureUi()) _log!.Text = "";
@@ -204,6 +207,9 @@ public partial class DevLauncherPlugin : EditorPlugin
             "Godot'suz, hafif sahte oyuncular: sunucuya gerçek protokolle bağlanır, haritada dolaşır, bir kısmı NPC avlar. " +
             "Sunucunun kaç oyuncu kaldırdığını ölçmek için. Sunucu her 10 sn'de tick süresi, işlemci, bellek ve bant genişliğini kayda yazar."));
         loadRow.AddChild(MakeButton("Yük Botlarını Kapat", MethodName.OnStopLoadBots));
+        loadRow.AddChild(MakeButton("FPS Testi (Dronlar)", MethodName.OnStartBenchmark,
+            "Sunucusuz, kendi penceresinde: aşama aşama 50'den 400'e kadar uçan gemi, her birinde 10 dron (dronsuz, " +
+            "Kıvılcım ve Nöbetçi karşılaştırmalı). V-Sync kapalı ölçer; ortalama FPS, %1 en kötü FPS ve çizim çağrılarını buraya yazar."));
         root.AddChild(loadRow);
 
         _log = new TextEdit
@@ -255,6 +261,7 @@ public partial class DevLauncherPlugin : EditorPlugin
         if (LogTail.ReadNew(Processes.ZoneLogPath(DevZone.All[1]), ref _zoneBLogOffset) is { } zoneBText) AppendRaw(zoneBText);
         if (LogTail.ReadNew(Processes.BotsLogPath, ref _botLogOffset) is { } botText) AppendRaw(botText);
         if (LogTail.ReadNew(Processes.ApiLogPath, ref _apiLogOffset) is { } apiText) AppendRaw(apiText);
+        if (LogTail.ReadNew(Processes.BenchmarkLogPath, ref _benchmarkLogOffset) is { } benchText) AppendRaw(benchText);
 
         var building = Processes.IsBuilding;
         var zones = string.Join(", ", DevZone.All.Select(zone => DevProcesses.IsZonePortOpen(zone)

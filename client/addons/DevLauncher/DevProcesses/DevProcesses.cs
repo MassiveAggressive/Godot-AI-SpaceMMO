@@ -39,6 +39,8 @@ public sealed class DevProcesses
     public string DevDir { get; }
     public string BotsLogPath { get; }
     public string ApiLogPath { get; }
+    /// <summary>Written by the drone FPS benchmark (<c>Core/Dev/DroneBenchmark</c>).</summary>
+    public string BenchmarkLogPath { get; }
 
     private readonly string _processFile;
     private readonly string _buildPendingFile;
@@ -60,6 +62,7 @@ public sealed class DevProcesses
         DevDir = Path.Combine(RepoRoot, ".dev");
         BotsLogPath = Path.Combine(DevDir, "bots.log");
         ApiLogPath = Path.Combine(DevDir, "api.log");
+        BenchmarkLogPath = Path.Combine(DevDir, "benchmark.log");
         _processFile = Path.Combine(DevDir, "processes.txt");
         _buildPendingFile = Path.Combine(DevDir, "build.pending");
         _buildLogPath = Path.Combine(DevDir, "build.log");
@@ -378,6 +381,21 @@ public sealed class DevProcesses
         if (process is null) return "İstemci başlatılamadı.";
         Save(Load().Append(new Entry(ClientKind, process.Id)));
         return $"'{playerName}' başlatıldı ({(headless ? "penceresiz" : "pencereli")}{(travel ? ", kapıları geziyor" : autopilot ? ", otomatik pilot" : "")}).";
+    }
+
+    /// <summary>
+    /// Opens the offline drone FPS benchmark in its own window (no server needed); it closes itself when done and
+    /// writes its results to <see cref="BenchmarkLogPath"/>.
+    /// </summary>
+    public string StartBenchmark()
+    {
+        var start = new ProcessStartInfo(_godotExe) { UseShellExecute = false };
+        foreach (var arg in new[] { "--path", ClientDir, "res://Core/Dev/DroneBenchmark/DroneBenchmark.tscn", "--", "--default-window", "--quit-when-done" })
+            start.ArgumentList.Add(arg);
+        using var process = Process.Start(start);
+        if (process is null) return "FPS testi başlatılamadı.";
+        Save(Load().Append(new Entry(ClientKind, process.Id)));
+        return "FPS testi açıldı (yaklaşık 1,5 dakika sürer; sonuçlar buraya yazılır, pencere bitince kapanır).";
     }
 
     public string StopClients()
