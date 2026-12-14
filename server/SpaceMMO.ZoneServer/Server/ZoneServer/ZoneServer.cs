@@ -747,8 +747,9 @@ public sealed class ZoneServer
     }
 
     /// <summary>
-    /// Fitting or taking off several items at once (picked together in the inventory): the same rules as one by one,
-    /// at the station only. Items that cannot go are skipped; the first refusal is reported.
+    /// Fitting, taking off or selling several items at once (picked together in the inventory): the same rules as one
+    /// by one (fitting at the station only, selling once unlocked). Items that cannot go are skipped; the first
+    /// refusal is reported.
     /// </summary>
     private void HandleHangarBulk(Session session, HangarBulkPacket bulk)
     {
@@ -761,7 +762,9 @@ public sealed class ZoneServer
         var error = HangarError.None;
         var changed = false;
         if (ship.IsDead) error = HangarError.ShipDestroyed;
-        else if (!map.Definition.IsAtStation(ship.PositionAt(now))) error = HangarError.NotDocked;
+        else if (bulk.Action == HangarActionType.SellItem && !session.SellUnlocked) error = HangarError.SellLocked;
+        else if (bulk.Action != HangarActionType.SellItem && !map.Definition.IsAtStation(ship.PositionAt(now)))
+            error = HangarError.NotDocked;
         else
             foreach (var id in bulk.ItemIds)
             {
@@ -770,9 +773,13 @@ public sealed class ZoneServer
                     HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Config),
                     HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Config),
                     HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id, bulk.Target, bulk.Config),
+                    HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
                     _ => HangarError.UnknownItem,
                 };
-                if (result.Ok) changed |= true;
+                if (result.Ok) changed = true;
+                if (result.CreditsSpent != 0)
+                    session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.Sale, -result.CreditsSpent,
+                        result.Reference));
                 else if (error == HangarError.None) error = result.Error;
                 if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             }

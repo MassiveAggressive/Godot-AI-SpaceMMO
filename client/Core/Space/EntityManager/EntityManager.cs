@@ -45,6 +45,7 @@ public partial class EntityManager : Node3D
     public IEnumerable<ShipView> Ships => _ships.Values;
 
     private readonly Dictionary<int, ShipView> _ships = new();
+    private readonly Dictionary<int, LootBox> _loot = new();
     private int _selectedId;
     private bool _selectedAttacking;
 
@@ -63,6 +64,8 @@ public partial class EntityManager : Node3D
         net.ConnectionLost += Clear;
         net.Joined += OnJoined;
         net.PilotTagChanged += OnPilotTag;
+        net.LootDropped += OnLootDropped;
+        net.LootGone += OnLootGone;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -82,6 +85,8 @@ public partial class EntityManager : Node3D
         net.ConnectionLost -= Clear;
         net.Joined -= OnJoined;
         net.PilotTagChanged -= OnPilotTag;
+        net.LootDropped -= OnLootDropped;
+        net.LootGone -= OnLootGone;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -283,10 +288,36 @@ public partial class EntityManager : Node3D
     /// <summary>A new map (or a first join): what was seen before is gone; the server sends the new view next.</summary>
     private void OnJoined(WelcomePacket welcome) => Clear();
 
+    /// <summary>Loot boxes the player may collect, by id.</summary>
+    public IEnumerable<LootBox> LootBoxes => _loot.Values;
+
+    private void OnLootDropped(LootPacket loot)
+    {
+        if (_loot.ContainsKey(loot.LootId)) return;
+        var box = new LootBox { LootId = loot.LootId, Name = $"Loot{loot.LootId}" };
+        AddChild(box);
+        box.Position = WorldCoords.ToGodot(new GameVector(loot.X, loot.Y));
+        _loot[loot.LootId] = box;
+    }
+
+    private void OnLootGone(LootGonePacket gone)
+    {
+        if (!_loot.Remove(gone.LootId, out var box)) return;
+        if (gone.Collected)
+        {
+            var flash = ExplosionScene.Instantiate<Explosion>();
+            AddChild(flash);
+            flash.Play(box.GlobalPosition, 2.5f);
+        }
+        box.QueueFree();
+    }
+
     private void Clear()
     {
         foreach (var ship in _ships.Values) ship.QueueFree();
         _ships.Clear();
+        foreach (var box in _loot.Values) box.QueueFree();
+        _loot.Clear();
         PlayerShip = null;
         _selectedId = PlayerCombat.NoTarget;
         Camera.Follow(null);
