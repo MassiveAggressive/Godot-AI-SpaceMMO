@@ -360,4 +360,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yükseltme penceresi (U): eşyalar ve dronlar (dron seviyesi taşıdığı eşyaları güçlendirir) her yerde yükseltilir; hangarda yükseltme yok.
 - Hangarda çoklu seçim (Ctrl tek tek, Shift aralık), seçilenleri birlikte sürükleyip takma/çıkarma, Tak/Çıkar/Sat düğmeleri. Eşya ve dron satışı oturum başına bir kez şifreyle açılır ve her satışta onay sorulur; gemiler satılmaz. Hangar ve mağazadaki açıklama yazıları kaldırıldı.
 - Protokol 15 (hangar sayıları artık bayt sınırında değil).
+- Kutular artık yalnızca tıklanarak toplanır: gemi kutunun tam üstüne gider (protokol 16). Otopilot da kutularını toplar.
+- Kamera gemiyi geriden gelmeden takip ediyor.
+- Kazanılanlar ekranın üstünde, arkasında panel olmadan alt alta yazılıp kayboluyor.
+- Hammadde penceresi sürükle-bırak: üstte hammaddeler, altta lazer/roket/kalkan/hız; hammadde ilgili kutuya bırakılınca kullanılır.
+- Hangarda eşyalar panelin herhangi bir yerine bırakılınca takılır/çıkarılır; dronlara toplu takma bütün dronlara dağılır. Yükseltme penceresinde dronlar ızgarada. Hangarda kredi ve Eter yazmıyor.
 
