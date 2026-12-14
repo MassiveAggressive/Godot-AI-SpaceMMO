@@ -4,10 +4,10 @@
 [ext_resource type="Script" uid="uid://cdteayulph661" path="res://Core/UI/StarSystemMap/StarSystemMap.cs" id="2_map"]
 
 [node name="StarSystemWindow" type="PanelContainer" node_paths=PackedStringArray("Map")]
-offset_left = 330.0
-offset_top = 90.0
-offset_right = 830.0
-offset_bottom = 560.0
+offset_left = 260.0
+offset_top = 80.0
+offset_right = 1020.0
+offset_bottom = 600.0
 script = ExtResource("1_window")
 Map = NodePath("Frame/Map")
 Title = "Yıldız Sistemi"
@@ -15,7 +15,6 @@ IconName = "StarSystem"
 ShortcutText = "Y"
 BackgroundAlpha = 0.92
 Resizable = true
-KeepAspect = true
 metadata/_custom_type_script = "uid://cm1jn4ijyvyd4"
 
 [node name="Frame" type="VBoxContainer" parent="."]

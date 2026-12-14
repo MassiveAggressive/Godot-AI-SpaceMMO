@@ -103,7 +103,9 @@ public partial class Hud : Control
         Chat.Setup(Social);
         SocialWindow.Setup(Social, Chat);
         _pet = new PetControl(Hangar, Entities);
-        PetWindow.Setup(Hangar, _pet, IsDocked);
+        PetWindow.Setup(Hangar, _pet);
+        PetWindow.EquipmentRequested += () => HangarWindow.OpenTab(3);
+        PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
         ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
         ShopWindow.QuickBuyRemoved += QuickBar.RemovePurchase;

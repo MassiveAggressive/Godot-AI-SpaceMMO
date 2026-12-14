@@ -7,37 +7,81 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The whole star system on one drawing (in the <see cref="StarSystemWindow"/>): every map of
-/// <see cref="MapCatalog"/> as a circle with its code, a line for every pair of linked maps. The shared 4-1 sits in
-/// the middle; each faction's maps branch off it (Helion left, Kestrel up, Vanta right), f-1..f-4 on one side and
-/// f-5..f-8 on the other; 4-2 and 4-3 lead down. Bases have a ring, the current map is lit, and hovering a map tells
-/// what it is.
+/// The whole star system on one chart (in the <see cref="StarSystemWindow"/>): every map of <see cref="MapCatalog"/>
+/// as a hexagon with its code, a line for every pair of linked maps. Each faction has a band of its own (Helion at
+/// the top, Vanta in the middle, Kestrel at the bottom) with f-1..f-4 on the left and f-5..f-8 on the right; the
+/// shared maps (4-1, then 4-2 and 4-3 below it) are the larger hexagons in the middle column. Bases carry the hangar
+/// mark, the current map is lit and hovering a map tells what it is.
+/// <para>The wheel zooms around the pointer, dragging (any button) moves the chart, and the buttons in the corner
+/// do the same for touch. The chart may be moved past the maps on every side, where later maps will go.</para>
 /// </summary>
 [GlobalClass]
 public partial class StarSystemMap : Control
 {
-    /// <summary>Width over height of the drawing, which the window keeps.</summary>
-    public static float Aspect => Bounds.Size.X / Bounds.Size.Y;
-
-    private const float NodeRadius = 0.052f; // in layout units
-    private static readonly Color LineColor = new(0.45f, 0.58f, 0.75f, 0.55f);
+    private const float HexRadius = 0.5f; // in layout units
+    private const float SharedHexRadius = 0.78f;
+    /// <summary>Room around the maps the chart can be moved into (for maps added later).</summary>
+    private const float Room = 3f;
+    private const float MinZoom = 0.6f;
+    private const float MaxZoom = 4f;
+    private const float ZoomStep = 1.2f;
+    private static readonly Color LineColor = new(0.3f, 0.75f, 0.95f, 0.7f);
     private static readonly Color SharedColor = new(0.72f, 0.74f, 0.8f);
     private static readonly Color UberColor = new(1f, 0.35f, 0.85f);
     private static readonly Color HereColor = new(0.4f, 1f, 0.55f);
+    private static readonly Color Background = new(0.03f, 0.09f, 0.13f, 0.85f);
+    private static readonly Color GridColor = new(0.3f, 0.6f, 0.8f, 0.06f);
 
-    /// <summary>Where each map sits, in layout units (x right, y up), around 4-1 at the origin.</summary>
+    /// <summary>Where each map sits, in layout units (x right, y down).</summary>
     private static readonly Dictionary<int, Vector2> Places = Layout();
 
-    // The layout's extent, with room for the circles.
-    private static readonly Rect2 Bounds = Extent();
+    // The maps' extent, with room for the hexagons, and how far the chart may be moved.
+    private static readonly Rect2 Content = Extent();
+    private static readonly Rect2 World = Content.Grow(Room);
 
     private int _hovered;
     private int _shownMap;
+    /// <summary>Zoom over the fitted view (1 shows every map).</summary>
+    private float _zoom = 1f;
+    /// <summary>The layout point at the middle of the control.</summary>
+    private Vector2 _center = Content.GetCenter();
+    private bool _dragging;
 
     public override void _Ready()
     {
-        MouseFilter = MouseFilterEnum.Pass;
+        MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
+        AddControls();
+    }
+
+    /// <summary>Zoom in, zoom out and show everything, in the top right corner.</summary>
+    private void AddControls()
+    {
+        var row = UiKit.Row(4);
+        row.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        row.GrowHorizontal = GrowDirection.Begin;
+        row.OffsetRight = -6;
+        row.OffsetTop = 6;
+        row.AddChild(CornerButton("+", "Yakınlaştır (fare tekerleği)", () => ZoomAt(Size / 2f, ZoomStep)));
+        row.AddChild(CornerButton("−", "Uzaklaştır (fare tekerleği)", () => ZoomAt(Size / 2f, 1f / ZoomStep)));
+        row.AddChild(CornerButton("⌂", "Hepsini göster", ShowAll));
+        AddChild(row);
+    }
+
+    private static Button CornerButton(string text, string tooltip, System.Action pressed)
+    {
+        var button = UiKit.Button(text, pressed, 28);
+        button.CustomMinimumSize = new Vector2(28, 28);
+        button.TooltipText = tooltip;
+        button.FocusMode = FocusModeEnum.None;
+        return button;
+    }
+
+    private void ShowAll()
+    {
+        _zoom = 1f;
+        _center = Content.GetCenter();
+        QueueRedraw();
     }
 
     public override void _Process(double delta)
@@ -49,21 +93,83 @@ public partial class StarSystemMap : Control
         QueueRedraw();
     }
 
+    public override void _Notification(int what)
+    {
+        if (what == NotificationResized) QueueRedraw();
+    }
+
     public override void _GuiInput(InputEvent @event)
     {
-        if (@event is not InputEventMouseMotion motion) return;
-        var hovered = MapAt(motion.Position);
+        switch (@event)
+        {
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true } wheel:
+                ZoomAt(wheel.Position, ZoomStep);
+                AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true } wheel:
+                ZoomAt(wheel.Position, 1f / ZoomStep);
+                AcceptEvent();
+                break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle or MouseButton.Right } button:
+                _dragging = button.Pressed;
+                MouseDefaultCursorShape = _dragging ? CursorShape.Drag : CursorShape.Arrow;
+                AcceptEvent();
+                break;
+            case InputEventMouseMotion motion when _dragging:
+                MoveBy(motion.Relative);
+                AcceptEvent();
+                break;
+            case InputEventMouseMotion motion:
+                Hover(MapAt(motion.Position));
+                break;
+            case InputEventScreenDrag drag:
+                MoveBy(drag.Relative);
+                AcceptEvent();
+                break;
+        }
+    }
+
+    private void MoveBy(Vector2 pixels)
+    {
+        _center -= pixels / Scale();
+        ClampCenter();
+        QueueRedraw();
+    }
+
+    private void Hover(int hovered)
+    {
         if (hovered == _hovered) return;
         _hovered = hovered;
         TooltipText = hovered == 0 ? "" : Describe(MapCatalog.Get(hovered));
         QueueRedraw();
     }
 
+    /// <summary>Zooms by <paramref name="factor"/>, keeping the layout point under <paramref name="at"/> in place.</summary>
+    private void ZoomAt(Vector2 at, float factor)
+    {
+        var before = ToLayout(at);
+        _zoom = Mathf.Clamp(_zoom * factor, MinZoom, MaxZoom);
+        _center += before - ToLayout(at);
+        ClampCenter();
+        QueueRedraw();
+    }
+
+    /// <summary>Keeps the view within the maps and the room around them.</summary>
+    private void ClampCenter()
+    {
+        var half = Size / 2f / Scale();
+        static float Clamp(float value, float min, float max, float halfView) =>
+            max - min <= halfView * 2 ? (min + max) / 2f : Mathf.Clamp(value, min + halfView, max - halfView);
+        _center = new Vector2(
+            Clamp(_center.X, World.Position.X, World.End.X, half.X),
+            Clamp(_center.Y, World.Position.Y, World.End.Y, half.Y));
+    }
+
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero, Size), UiStyle.Inset with { A = 0.6f });
+        DrawRect(new Rect2(Vector2.Zero, Size), Background);
+        DrawGrid();
         var font = GetThemeDefaultFont();
-        var radius = Radius();
 
         var drawn = new HashSet<(int, int)>();
         foreach (var map in MapCatalog.All)
@@ -71,51 +177,79 @@ public partial class StarSystemMap : Control
         {
             var pair = map.Id < gate.TargetMapId ? (map.Id, gate.TargetMapId) : (gate.TargetMapId, map.Id);
             if (!drawn.Add(pair)) continue;
-            DrawLine(ToScreen(Places[pair.Item1]), ToScreen(Places[pair.Item2]), LineColor, 2f, true);
+            DrawLine(ToScreen(Places[pair.Item1]), ToScreen(Places[pair.Item2]), LineColor, 1.5f, true);
         }
 
+        var station = UiStyle.Icon("Hangar");
         foreach (var map in MapCatalog.All)
         {
             var center = ToScreen(Places[map.Id]);
+            var radius = RadiusOf(map) * Scale();
             var color = ColorOf(map);
             var here = map.Id == _shownMap;
-            DrawCircle(center, radius, (here ? HereColor : color) with { A = here ? 0.45f : 0.22f });
-            DrawArc(center, radius, 0, Mathf.Tau, 32, here ? HereColor : color, here ? 2.5f : 1.5f, true);
-            if (map.HasStation) DrawArc(center, radius + 4f, 0, Mathf.Tau, 32, color with { A = 0.7f }, 1f, true);
-            if (map.Id == _hovered) DrawArc(center, radius + 2f, 0, Mathf.Tau, 32, Colors.White, 1.5f, true);
-            var size = Mathf.Clamp((int)(radius * 0.75f), 9, 16);
+            var hovered = map.Id == _hovered;
+            DrawColoredPolygon(Hexagon(center, radius), color.Darkened(0.72f) with { A = 0.95f });
+            DrawColoredPolygon(Hexagon(center + new Vector2(0, -radius * 0.12f), radius * 0.78f),
+                color.Darkened(0.55f) with { A = 0.5f });
+            if (here) DrawPolyline(Hexagon(center, radius + 4f, closed: true), HereColor, 3f, true);
+            DrawPolyline(Hexagon(center, radius, closed: true), hovered ? Colors.White : color, hovered ? 2.5f : 1.5f, true);
+
+            var size = Mathf.Clamp((int)(radius * 0.42f), 9, 22);
             var width = font.GetStringSize(map.Name, HorizontalAlignment.Left, -1, size).X;
-            DrawString(font, center + new Vector2(-width / 2f, size * 0.36f), map.Name, HorizontalAlignment.Left, -1,
-                size, here ? Colors.White : UiStyle.Text);
+            var nameAt = center + new Vector2(-width / 2f, map.HasStation ? -radius * 0.02f : size * 0.36f);
+            DrawString(font, nameAt, map.Name, HorizontalAlignment.Left, -1, size, here ? HereColor : Colors.White);
+            if (map.HasStation && station is not null)
+            {
+                var icon = size * 0.95f;
+                DrawTextureRect(station, new Rect2(center + new Vector2(-icon / 2f, radius * 0.16f), new Vector2(icon, icon)),
+                    false, color.Lightened(0.3f));
+            }
         }
     }
 
-    /// <summary>The map whose circle is under <paramref name="point"/>, or 0.</summary>
+    /// <summary>A faint square grid over the whole movable area, so moving the chart shows.</summary>
+    private void DrawGrid()
+    {
+        for (var x = Mathf.Ceil(World.Position.X); x <= World.End.X; x++)
+            DrawLine(ToScreen(new Vector2(x, World.Position.Y)), ToScreen(new Vector2(x, World.End.Y)), GridColor);
+        for (var y = Mathf.Ceil(World.Position.Y); y <= World.End.Y; y++)
+            DrawLine(ToScreen(new Vector2(World.Position.X, y)), ToScreen(new Vector2(World.End.X, y)), GridColor);
+    }
+
+    /// <summary>A flat-topped hexagon's corners (closed repeats the first one, for an outline).</summary>
+    private static Vector2[] Hexagon(Vector2 center, float radius, bool closed = false)
+    {
+        var points = new Vector2[closed ? 7 : 6];
+        for (var i = 0; i < points.Length; i++)
+        {
+            var angle = Mathf.Tau / 6f * (i % 6);
+            points[i] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+        }
+        return points;
+    }
+
+    private static float RadiusOf(MapDefinition map) => map.Owner is null ? SharedHexRadius : HexRadius;
+
+    /// <summary>The map whose hexagon is under <paramref name="point"/>, or 0.</summary>
     private int MapAt(Vector2 point)
     {
-        var radius = Radius() + 3f;
-        foreach (var (id, place) in Places)
-            if (ToScreen(place).DistanceTo(point) <= radius) return id;
+        foreach (var map in MapCatalog.All)
+            if (ToScreen(Places[map.Id]).DistanceTo(point) <= RadiusOf(map) * Scale() * 0.92f) return map.Id;
         return 0;
     }
 
-    private float Scale() => Mathf.Min(Size.X / Bounds.Size.X, Size.Y / Bounds.Size.Y);
+    /// <summary>Pixels per layout unit: the scale that shows every map, times the zoom.</summary>
+    private float Scale() => Mathf.Min(Size.X / Content.Size.X, Size.Y / Content.Size.Y) * _zoom;
 
-    private float Radius() => NodeRadius * Scale();
+    private Vector2 ToScreen(Vector2 place) => Size / 2f + (place - _center) * Scale();
 
-    /// <summary>Layout units to the control's pixels: fitted and centred, y turned downwards.</summary>
-    private Vector2 ToScreen(Vector2 place)
-    {
-        var scale = Scale();
-        var offset = (Size - Bounds.Size * scale) / 2f;
-        return offset + new Vector2(place.X - Bounds.Position.X, Bounds.End.Y - place.Y) * scale;
-    }
+    private Vector2 ToLayout(Vector2 screen) => _center + (screen - Size / 2f) / Scale();
 
     private static Color ColorOf(MapDefinition map) => map.Owner switch
     {
-        Faction.Helion => new Color(1f, 0.78f, 0.3f),
-        Faction.Vanta => new Color(0.75f, 0.5f, 1f),
-        Faction.Kestrel => new Color(0.35f, 0.9f, 0.85f),
+        Faction.Helion => new Color(1f, 0.72f, 0.3f),
+        Faction.Vanta => new Color(0.72f, 0.48f, 1f),
+        Faction.Kestrel => new Color(0.35f, 0.9f, 0.8f),
         _ => map.Id == MapCatalog.UberMap ? UberColor : SharedColor,
     };
 
@@ -136,43 +270,37 @@ public partial class StarSystemMap : Control
 
     private static Dictionary<int, Vector2> Layout()
     {
+        const float band = 3.2f;
         var places = new Dictionary<int, Vector2>
         {
-            [MapCatalog.Crossing] = Vector2.Zero,
-            [MapCatalog.UberMap] = new(0f, -0.36f),
-            [MapCatalog.DeepMap] = new(0f, -0.64f),
+            [MapCatalog.Crossing] = new(5.2f, 2.3f),
+            [MapCatalog.UberMap] = new(5.2f, 4.8f),
+            [MapCatalog.DeepMap] = new(5.2f, 7.3f),
         };
-        // Along the faction's branch (d) and across it (p): f-1..f-4 on one side, f-5..f-8 on the other, each laid
-        // out the way their gates face.
-        var early = new Dictionary<int, Vector2>
+        // Within a faction's band: f-1..f-4 on the left (f-4 nearest the middle), f-5..f-8 on the right (f-5 nearest).
+        var spots = new Dictionary<int, Vector2>
         {
-            [4] = new(0.30f, 0.09f), [3] = new(0.42f, 0.25f), [2] = new(0.57f, 0.11f), [1] = new(0.80f, 0.13f),
+            [1] = new(0f, 1.6f), [2] = new(1.15f, 1.6f), [3] = new(2.2f, 0.85f), [4] = new(2.2f, 2.35f),
+            [5] = new(8.2f, 1.6f), [6] = new(9.25f, 0.85f), [7] = new(9.25f, 2.35f), [8] = new(10.3f, 1.6f),
         };
-        var late = new Dictionary<int, Vector2>
+        for (var i = 0; i < Factions.All.Count; i++)
         {
-            [5] = new(0.30f, 0.08f), [6] = new(0.34f, 0.31f), [8] = new(0.57f, 0.08f), [7] = new(0.61f, 0.31f),
-        };
-        foreach (var faction in Factions.All)
-        {
-            var (along, across) = faction switch
-            {
-                Faction.Helion => (new Vector2(-1, 0), new Vector2(0, -1)),
-                Faction.Vanta => (new Vector2(1, 0), new Vector2(0, 1)),
-                _ => (new Vector2(0, 1), new Vector2(-1, 0)),
-            };
-            var region = MapCatalog.RegionOf(faction);
-            foreach (var (number, at) in early)
-                places[MapCatalog.IdOf(region, number)] = along * at.X - across * at.Y;
-            foreach (var (number, at) in late)
-                places[MapCatalog.IdOf(region, number)] = along * at.X + across * at.Y;
+            var region = MapCatalog.RegionOf(Factions.All[i]);
+            foreach (var (number, at) in spots)
+                places[MapCatalog.IdOf(region, number)] = at + new Vector2(0, band * i);
         }
         return places;
     }
 
     private static Rect2 Extent()
     {
-        var rect = new Rect2(Vector2.Zero, Vector2.Zero);
-        foreach (var place in Places.Values) rect = rect.Expand(place);
-        return rect.Grow(NodeRadius + 0.04f);
+        var first = true;
+        var rect = new Rect2();
+        foreach (var place in Places.Values)
+        {
+            rect = first ? new Rect2(place, Vector2.Zero) : rect.Expand(place);
+            first = false;
+        }
+        return rect.Grow(SharedHexRadius + 0.3f);
     }
 }

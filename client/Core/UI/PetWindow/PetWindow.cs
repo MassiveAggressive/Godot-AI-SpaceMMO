@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
@@ -8,52 +6,182 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The pet window (L): whether the pet is in the hangar, in space (with its hull and shield) or being repaired; the
-/// launch / call back button; the module it uses (its fitted modules, or none: it only follows); what the collecting
-/// pet picks up; and, at the station, its lasers and shield generators (active configuration) and its module slots.
-/// Upgrades are in the upgrade window. Without a pet it points to the shop.
+/// The pet panel (L), small and fixed in size: on the left the pet's picture with its level; on the right its name,
+/// where it is (in space, in the hangar, being repaired) and its hull and shield bars. Below: the launch / call back
+/// button, a button that opens its equipment in the hangar (Donanım ▸ Pet), the module it uses (its fitted modules,
+/// or none: it only follows) and, with the collecting module fitted, what it collects. Without a pet it points to
+/// the shop.
 /// </summary>
 [GlobalClass]
 public partial class PetWindow : HudWindow
 {
     private const double RefreshSeconds = 0.25;
+    private const float PortraitSize = 84;
+    private static readonly Color PetTint = new(0.45f, 1f, 0.85f);
+    private static readonly Color HullColor = new(0.35f, 0.85f, 0.45f);
+    private static readonly Color ShieldColor = new(0.35f, 0.6f, 1f);
+
+    /// <summary>The player wants to change the pet's equipment (the hangar, on its pet tab).</summary>
+    public event Action? EquipmentRequested;
+
+    /// <summary>The player without a pet wants to buy one (the shop, on its pet menu).</summary>
+    public event Action? ShopRequested;
 
     private PlayerHangar _hangar = null!;
     private PetControl _pet = null!;
-    private Func<bool> _isDocked = () => false;
     private double _untilRefresh;
-    private string _shownKey = "";
 
-    private VBoxContainer _content = null!;
+    private Control _owned = null!;
+    private Control _none = null!;
+    private Label _level = null!;
     private Label _status = null!;
-    private Button _launch = null!;
     private ProgressBar _hull = null!;
     private Label _hullText = null!;
     private ProgressBar _shield = null!;
     private Label _shieldText = null!;
+    private Button _power = null!;
+    private OptionButton _module = null!;
+    private MenuButton _collect = null!;
 
     public override void _Ready()
     {
         base._Ready();
-        _content = UiKit.Column(8);
-        Frame.GetNode<Control>("Body").AddChild(UiKit.Scroll(_content));
+        var body = Frame.GetNode<Control>("Body");
+        var root = UiKit.Column(8);
+        root.CustomMinimumSize = new Vector2(340, 0);
+        body.AddChild(root);
+
+        _owned = BuildOwned();
+        root.AddChild(_owned);
+
+        var none = UiKit.Column(8);
+        var about = UiKit.Label("Petin yok. Seninle uçan, savaşan ve toplayan bir yardımcı gemi.", 13, UiStyle.TextDim, wrap: true);
+        about.CustomMinimumSize = new Vector2(320, 0); // wrapped text needs a width to know its height
+        none.AddChild(about);
+        var shop = UiKit.Button("Mağazada Gör", () => ShopRequested?.Invoke(), 32);
+        shop.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        none.AddChild(shop);
+        _none = none;
+        root.AddChild(_none);
     }
 
-    public void Setup(PlayerHangar hangar, PetControl pet, Func<bool> isDocked)
+    private Control BuildOwned()
+    {
+        var column = UiKit.Column(8);
+
+        var top = UiKit.Row(10);
+        var portrait = new PanelContainer { CustomMinimumSize = new Vector2(PortraitSize, PortraitSize) };
+        portrait.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Inset, radius: 4));
+        portrait.AddChild(new TextureRect
+        {
+            Texture = UiStyle.Icon("Pet"),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            Modulate = PetTint,
+        });
+        _level = UiKit.Label("", 14, UiStyle.Amber);
+        _level.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        _level.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _level.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _level.AddThemeConstantOverride("outline_size", 4);
+        portrait.AddChild(_level);
+        top.AddChild(portrait);
+
+        var info = UiKit.Column(6);
+        info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var titles = UiKit.Row(6);
+        var name = UiKit.Label(PetCatalog.Name, 16, UiStyle.Heading);
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        titles.AddChild(name);
+        _status = UiKit.Label("", 12, UiStyle.TextDim);
+        titles.AddChild(_status);
+        info.AddChild(titles);
+        (_hull, _hullText) = UiKit.TextBar(HullColor);
+        info.AddChild(IconRow("Hull", HullColor, "Gövde", _hull));
+        (_shield, _shieldText) = UiKit.TextBar(ShieldColor);
+        info.AddChild(IconRow("Shield", ShieldColor, "Kalkan", _shield));
+        top.AddChild(info);
+        column.AddChild(top);
+
+        var bottom = UiKit.Row(6);
+        _power = IconButton("Power", "", () =>
+        {
+            if (_pet.Pet is { } pet) _pet.Launch(!pet.Out);
+        });
+        bottom.AddChild(_power);
+        bottom.AddChild(IconButton("Hangar", "Donanım: lazerler, kalkanlar ve modüller (hangar ▸ Donanım ▸ Pet)",
+            () => EquipmentRequested?.Invoke()));
+        _module = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, FitToLongestItem = false };
+        _module.AddItem(PetCatalog.ModuleName(PetModule.None), (int)PetModule.None);
+        foreach (var module in PetCatalog.Modules) _module.AddItem(PetCatalog.ModuleName(module), (int)module);
+        _module.ItemSelected += index => _pet.SetModule((PetModule)_module.GetItemId((int)index));
+        bottom.AddChild(_module);
+        _collect = new MenuButton
+        {
+            Icon = UiStyle.Icon("Material"),
+            ExpandIcon = true,
+            Flat = false,
+            CustomMinimumSize = new Vector2(36, 36),
+            TooltipText = "Toplanacaklar",
+            FocusMode = FocusModeEnum.None,
+        };
+        _collect.AddThemeColorOverride("icon_normal_color", UiStyle.Good);
+        var popup = _collect.GetPopup();
+        foreach (var group in PetCatalog.CollectGroups) popup.AddCheckItem(PetCatalog.GroupName(group), (int)group);
+        popup.IdPressed += OnCollectPressed;
+        bottom.AddChild(_collect);
+        column.AddChild(bottom);
+        return column;
+    }
+
+    private static Control IconRow(string icon, Color tint, string tooltip, Control bar)
+    {
+        var row = UiKit.Row(6);
+        row.AddChild(new TextureRect
+        {
+            Texture = UiStyle.Icon(icon),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            CustomMinimumSize = new Vector2(18, 18),
+            Modulate = tint,
+            TooltipText = tooltip,
+        });
+        bar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        bar.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(bar);
+        return row;
+    }
+
+    private static Button IconButton(string icon, string tooltip, Action pressed)
+    {
+        var button = new Button
+        {
+            Icon = UiStyle.Icon(icon),
+            ExpandIcon = true,
+            IconAlignment = HorizontalAlignment.Center,
+            CustomMinimumSize = new Vector2(36, 36),
+            TooltipText = tooltip,
+            FocusMode = FocusModeEnum.None,
+            MouseDefaultCursorShape = CursorShape.PointingHand,
+        };
+        button.Pressed += pressed;
+        return button;
+    }
+
+    public void Setup(PlayerHangar hangar, PetControl pet)
     {
         _hangar = hangar;
         _pet = pet;
-        _isDocked = isDocked;
-        _hangar.Changed += Rebuild;
+        _hangar.Changed += Refresh;
     }
 
     public override void _ExitTree()
     {
         base._ExitTree();
-        if (_hangar is not null) _hangar.Changed -= Rebuild;
+        if (_hangar is not null) _hangar.Changed -= Refresh;
     }
 
-    protected override void OnOpened() => Rebuild();
+    protected override void OnOpened() => Refresh();
 
     public override void _Process(double delta)
     {
@@ -61,145 +189,62 @@ public partial class PetWindow : HudWindow
         _untilRefresh -= delta;
         if (_untilRefresh > 0) return;
         _untilRefresh = RefreshSeconds;
-        // The station decides which buttons work: rebuild when it changes.
-        if (Key() != _shownKey) Rebuild();
-        else UpdateStatus();
+        Refresh();
     }
 
-    private string Key() => $"{_isDocked()}";
-
-    private void Rebuild()
+    private void Refresh()
     {
-        if (!Visible || _content is null) return;
-        _shownKey = Key();
-        UiKit.Clear(_content);
-        if (_hangar.State is not { } state) return;
-        if (state.Pet is not { } pet)
+        if (!Visible || _owned is null || _hangar is null) return;
+        var pet = _hangar.State?.Pet;
+        var owned = pet is not null;
+        var none = pet is null && _hangar.State is not null;
+        if (_owned.Visible != owned || _none.Visible != none)
         {
-            _content.AddChild(UiKit.Label("Petin yok. Mağazanın Pet bölümünden alabilirsin (B).", 14, UiStyle.TextDim, wrap: true));
-            return;
+            _owned.Visible = owned;
+            _none.Visible = none;
+            CallDeferred(Control.MethodName.ResetSize); // as small as what is shown now
         }
+        if (pet is null) return;
 
-        // Status, bars and the launch button.
-        var top = UiKit.Row(10);
-        var title = UiKit.Column(2);
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        title.AddChild(UiKit.Label($"{PetCatalog.Name} · Seviye {pet.Level}", 16, UiStyle.Heading));
-        _status = UiKit.Label("", 13, UiStyle.TextDim);
-        title.AddChild(_status);
-        top.AddChild(title);
-        _launch = UiKit.Button("", () => _pet.Launch(!pet.Out));
-        _launch.CustomMinimumSize = new Vector2(130, 0);
-        top.AddChild(_launch);
-        _content.AddChild(top);
-        (_hull, _hullText) = UiKit.TextBar(new Color(0.35f, 0.85f, 0.45f));
-        (_shield, _shieldText) = UiKit.TextBar(new Color(0.35f, 0.6f, 1f));
-        _content.AddChild(_hull);
-        _content.AddChild(_shield);
-
-        // What it does.
-        _content.AddChild(Heading("Modül"));
-        var modules = UiKit.Row(4);
-        modules.AddChild(ModuleButton(pet, PetModule.None));
-        foreach (var module in PetCatalog.Modules) modules.AddChild(ModuleButton(pet, module));
-        _content.AddChild(modules);
-        _content.AddChild(UiKit.Label(PetCatalog.ModuleText(pet.ActiveModule), 12, UiStyle.TextDim, wrap: true));
-
-        if (pet.Fitted.Contains(PetModule.Collect))
-        {
-            _content.AddChild(Heading("Toplanacaklar"));
-            foreach (var group in PetCatalog.CollectGroups)
-            {
-                var box = new CheckBox { Text = PetCatalog.GroupName(group), ButtonPressed = (pet.CollectGroups & group) != 0, FocusMode = FocusModeEnum.None };
-                box.Toggled += on => _pet.SetCollect(on ? pet.CollectGroups | group : pet.CollectGroups & ~group);
-                _content.AddChild(box);
-            }
-        }
-
-        var docked = _isDocked();
-        _content.AddChild(Heading($"Donanım (konfigürasyon {state.ActiveConfig})"));
-        if (!docked) _content.AddChild(UiKit.Label("Takıp çıkarmak için üs istasyonunda olmalısın.", 12, UiStyle.TextDim, wrap: true));
-        foreach (var category in new[] { ItemCategory.Laser, ItemCategory.Shield })
-        {
-            var on = state.ItemsOnPet(state.ActiveConfig).Where(item => ItemCatalog.Get(item.Type).Category == category).ToList();
-            var slots = PetCatalog.SlotsFor(category, pet.Level);
-            _content.AddChild(UiKit.Label($"{HangarWindow.CategoryName(category)}: {on.Count} / {slots}", 13, UiStyle.Text));
-            foreach (var item in on) _content.AddChild(ItemRow(item, true, docked));
-            if (on.Count >= slots) continue;
-            var free = state.Items
-                .Where(item => ItemCatalog.Get(item.Type).Category == category && !item.IsOnPet(state.ActiveConfig))
-                .OrderByDescending(item => ItemCatalog.Get(item.Type).DamageMax + ItemCatalog.Get(item.Type).Shield)
-                .ThenByDescending(item => item.Level)
-                .Take(8);
-            foreach (var item in free) _content.AddChild(ItemRow(item, false, docked));
-        }
-
-        _content.AddChild(Heading($"Modül slotları: {pet.Fitted.Count} / {PetCatalog.ModuleSlots(pet.Level)}"));
-        if (pet.Modules.Count == 0)
-            _content.AddChild(UiKit.Label("Modülün yok; mağazanın Pet ▾ Modüller bölümünden alabilirsin.", 12, UiStyle.TextDim, wrap: true));
-        foreach (var module in pet.Modules)
-        {
-            var row = UiKit.Row(6);
-            var fitted = pet.Fitted.Contains(module);
-            var name = UiKit.Label(PetCatalog.ModuleName(module), 13, fitted ? UiStyle.Text : UiStyle.TextDim);
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            row.AddChild(name);
-            var button = UiKit.Button(fitted ? "Çıkar" : "Tak", () => _pet.Fit(module, !fitted), 28);
-            button.Disabled = !docked || (!fitted && pet.Fitted.Count >= PetCatalog.ModuleSlots(pet.Level));
-            row.AddChild(button);
-            _content.AddChild(row);
-        }
-        UpdateStatus();
-    }
-
-    /// <summary>The changing part: where the pet is, its bars and the launch button.</summary>
-    private void UpdateStatus()
-    {
-        if (_hangar.State?.Pet is not { } pet || _status is null || !IsInstanceValid(_status)) return;
+        _level.Text = $"Sv {pet.Level}";
         var ship = _pet.Ship;
         var waiting = _pet.ReadyInMs;
         _status.Text = ship is not null ? "Uzayda"
             : waiting > 0 ? $"Onarılıyor: {Math.Ceiling(waiting / 1000):0} sn"
             : pet.Out ? "Çıkıyor..." : "Hangarda";
-        _launch.Text = pet.Out ? "Geri Çağır" : "Çıkar";
-        _launch.Disabled = !pet.Out && waiting > 0;
         var maxHull = ship?.Stats.MaxHull ?? PetCatalog.MaxHull(pet.Level);
-        UiKit.SetBar(_hull, ship?.HullPoints ?? maxHull, maxHull);
-        _hullText.Text = $"{ship?.HullPoints ?? maxHull:N0} / {maxHull:N0}";
+        var hull = ship?.HullPoints ?? (waiting > 0 ? 0 : maxHull);
+        UiKit.SetBar(_hull, hull, maxHull);
+        _hullText.Text = $"{hull:N0} / {maxHull:N0}";
         var maxShield = ship?.Stats.MaxShield ?? 0;
         UiKit.SetBar(_shield, ship?.ShieldPoints ?? 0, maxShield);
-        _shieldText.Text = $"{ship?.ShieldPoints ?? 0:N0} / {maxShield:N0}";
-        _shield.Visible = maxShield > 0;
+        _shieldText.Text = ship is null ? "-" : maxShield == 0 ? "Kalkan yok" : $"{ship.ShieldPoints:N0} / {maxShield:N0}";
+
+        _power.Disabled = !pet.Out && waiting > 0;
+        _power.TooltipText = pet.Out ? "Geri çağır" : waiting > 0 ? "Onarılıyor" : "Uzaya çıkar";
+        _power.Modulate = pet.Out ? UiStyle.Good : Colors.White;
+
+        for (var i = 0; i < _module.ItemCount; i++)
+        {
+            var module = (PetModule)_module.GetItemId(i);
+            var usable = module == PetModule.None || pet.Fitted.Contains(module);
+            _module.SetItemDisabled(i, !usable);
+            _module.SetItemTooltip(i, usable ? PetCatalog.ModuleText(module)
+                : pet.Modules.Contains(module) ? "Önce modül slotuna tak (hangar ▸ Donanım ▸ Pet)."
+                : "Bu modül sende yok (mağaza: Pet ▸ Modüller).");
+            if (module == pet.ActiveModule && _module.Selected != i) _module.Select(i);
+        }
+        _module.TooltipText = PetCatalog.ModuleText(pet.ActiveModule);
+
+        _collect.Visible = pet.Fitted.Contains(PetModule.Collect);
+        var popup = _collect.GetPopup();
+        for (var i = 0; i < popup.ItemCount; i++)
+            popup.SetItemChecked(i, (pet.CollectGroups & (PetCollectGroup)popup.GetItemId(i)) != 0);
     }
 
-    private Button ModuleButton(OwnedPet pet, PetModule module)
+    private void OnCollectPressed(long id)
     {
-        var usable = module == PetModule.None || pet.Fitted.Contains(module);
-        var button = UiKit.Button(module == PetModule.None ? "Yok" : PetCatalog.ModuleName(module).Replace(" modülü", ""),
-            () => _pet.SetModule(module), 30);
-        button.ToggleMode = true;
-        button.SetPressedNoSignal(pet.ActiveModule == module);
-        button.Disabled = !usable;
-        button.TooltipText = usable ? PetCatalog.ModuleText(module)
-            : pet.Modules.Contains(module) ? "Önce modül slotuna tak (istasyonda)." : "Bu modül sende yok (mağaza: Pet ▾ Modüller).";
-        button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        return button;
+        if (_pet.Pet is not { } pet) return;
+        _pet.SetCollect(pet.CollectGroups ^ (PetCollectGroup)id);
     }
-
-    private Control ItemRow(OwnedItem item, bool onPet, bool docked)
-    {
-        var stats = ItemCatalog.Get(item.Type);
-        var row = UiKit.Row(6);
-        var name = UiKit.Label($"{stats.Name}{(item.Level > 0 ? $" +{item.Level}" : "")}", 13, onPet ? UiStyle.Text : UiStyle.TextDim);
-        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(name);
-        var button = UiKit.Button(onPet ? "Çıkar" : "Tak", () => _pet.Equip(item.Id, !onPet), 28);
-        button.Disabled = !docked;
-        if (!onPet && item.IsUsedIn(_hangar.State!.ActiveConfig))
-            button.TooltipText = "Gemiden ya da drondan çıkıp pete geçer.";
-        row.AddChild(button);
-        return row;
-    }
-
-    private static Label Heading(string text) => UiKit.Label(text, 14, UiStyle.Heading);
 }

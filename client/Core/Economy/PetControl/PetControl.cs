@@ -9,7 +9,7 @@ namespace SpaceMMO.Client.Economy;
 
 /// <summary>
 /// The player's side of the pet (<see cref="PetCatalog"/>): whether it is owned and out, its ship in space, how long
-/// until a destroyed pet can be launched again, and the commands (launch, module, what it collects, fitting). The
+/// until a destroyed pet can be launched again, and the commands (launch, module, what it collects). The
 /// pet window and the quick bar share it; the server decides, and its hangar answer is what counts.
 /// </summary>
 public sealed class PetControl : IDisposable
@@ -67,16 +67,6 @@ public sealed class PetControl : IDisposable
         _hangar.Send(HangarActionType.SetPetCollect, (int)groups);
         _hangar.NotifyChanged();
     }
-
-    /// <summary>Fits an item to the pet in the active configuration, or takes it off (at the station).</summary>
-    public void Equip(int itemId, bool on)
-    {
-        if (_hangar.State is not { } state) return;
-        _hangar.Send(on ? HangarActionType.EquipPet : HangarActionType.UnequipPet, itemId, state.ActiveConfig);
-    }
-
-    /// <summary>Puts a module into a slot or takes it out (at the station).</summary>
-    public void Fit(PetModule module, bool fit) => _hangar.Send(HangarActionType.FitPetModule, (int)module, fit ? 1 : 0);
 
     private void OnEntityDied(DeathPacket death)
     {
