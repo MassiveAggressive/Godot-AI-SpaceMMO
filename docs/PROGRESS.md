@@ -384,3 +384,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Formasyonlar 3,2 m'lik kare ızgaraya dizildi (dronlar hizalı, eşit aralıklı); varsayılan dizilimde üç grup da 8,6 m uzakta. Dron takibi değişti: bütün dizilim tek parça halinde sabit açısal hızla (saniyede yarım tur) gemiyi izler; yaylar, içeri çekilme ve dronların tek tek gemiye dönmesi kaldırıldı.
 - Formasyonların eski şekilleri geri geldi, yalnızca hizalandı (aynı sütun ve sıradaki dronlar aynı çizgide, gövdeye değmeden); dizilim yine hızlı döner (yarım tur 0,4 sn).
 - Formasyon editörü (paneldeki "Formasyon Editörü"): her formasyonun her dron sayısı için dronların yeri 2D düzlemde sürüklenerek ya da koordinat yazılarak ayarlanır; `Assets/Formations/FormationLayouts.json`'a hemen yazılır, açık oyun bir saniye içinde gösterir.
+- Yarasa formasyonu kaldırıldı (değeri saklı; alanların hangarından yüklenirken düşer). Dizilimin dönüşü biraz yavaşladı (yarım tur 0,5 sn).

@@ -26,8 +26,8 @@ public partial class DroneFormation : Node3D
 {
     private const float Height = 1.1f;
     private const float BobHeight = 0.25f;
-    /// <summary>How fast (rad/s) the formation turns after the ship: half a turn in 0.4 s.</summary>
-    private const float TurnSpeed = 2.5f * Mathf.Pi;
+    /// <summary>How fast (rad/s) the formation turns after the ship: half a turn in 0.5 s.</summary>
+    private const float TurnSpeed = 2f * Mathf.Pi;
     /// <summary>
     /// The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for (an 8 m long, 6 m wide
     /// ship such as the showroom's goliath_solace).

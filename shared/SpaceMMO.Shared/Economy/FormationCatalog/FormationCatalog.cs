@@ -32,7 +32,6 @@ public static class FormationCatalog
         [FormationType.Pincer] = Make("Kıskaç", 140_000, Currency.Credits, (96, 67), (96, 22), (96, -23), (58, -23), (58, -68)),
         [FormationType.Crab] = Make("Yengeç", 200_000, Currency.Credits, (54, 96), (85, 60), (54, 24), (85, -12), (54, -48)),
         [FormationType.Moth] = Make("Güve", 200_000, Currency.Credits, (88, 68), (118, 30), (62, 30), (31, -58), (62, -88)),
-        [FormationType.Bat] = Make("Yarasa", 5_000, Currency.Eter, (79, 82), (22, 58), (117, 22), (35, -56), (56, -84)),
         [FormationType.Heart] = Make("Kalp", 5_000, Currency.Eter,
             (46, 70), (0, 58), (96, 32), (69, -10), (46, -48), (0, -88)),
         [FormationType.Wall] = Make("Kalkan Duvarı", 8_000, Currency.Eter, (24, 85), (72, 85), (120, 85), (48, 55), (96, 55)),
@@ -43,7 +42,7 @@ public static class FormationCatalog
     [
         FormationType.Ring, FormationType.Arrow, FormationType.Wedge, FormationType.Lance, FormationType.Diamond,
         FormationType.Star, FormationType.DoubleArrow, FormationType.Pincer, FormationType.Crab, FormationType.Moth,
-        FormationType.Bat, FormationType.Heart, FormationType.Wall,
+        FormationType.Heart, FormationType.Wall,
     ];
 
     /// <summary>The default and every formation for sale.</summary>

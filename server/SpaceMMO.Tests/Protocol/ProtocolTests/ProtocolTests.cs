@@ -130,9 +130,9 @@ public class ProtocolTests
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
         Assert.Equal([DroneType.Spark, DroneType.Sentinel], DroneLook.Unpack(spawn.Drones));
         var look = DroneLook.Pack(Enumerable.Range(0, 10).Select(_ => new OwnedDrone { Type = DroneType.Sentinel }),
-            FormationType.Bat);
+            FormationType.Heart);
         Assert.Equal(10, DroneLook.Unpack(look).Count(type => type == DroneType.Sentinel));
-        Assert.Equal(FormationType.Bat, DroneLook.Formation(look));
+        Assert.Equal(FormationType.Heart, DroneLook.Formation(look));
         Assert.Equal(FormationType.Default, DroneLook.Formation(spawn.Drones));
 
         var moved = new EntityMovePacket(7, move);

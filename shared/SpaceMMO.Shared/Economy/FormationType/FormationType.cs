@@ -17,5 +17,6 @@ public enum FormationType : byte
     Heart = 10,
     Wall = 11,
     Lance = 12,
+    /// <summary>Removed from the shop; kept so the value is never reused. Hangars that bought it drop it on load.</summary>
     Bat = 13,
 }
