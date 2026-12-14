@@ -6,7 +6,8 @@ using SpaceMMO.Client.Combat;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// The text and bars that sit on top of space, drawn in 2D: every ship's hull and shield bars (above it on screen)
+/// The text and bars that sit on top of space, drawn in 2D: every ship's hull and shield bars (above it on screen;
+/// no shield bar when its configuration carries no shield)
 /// and name (below it), and the floating damage numbers. They used to be 3D quads and labels (several draw calls per
 /// ship, and a label rebuilt its mesh whenever its color faded); in 2D Godot batches them, and they are drawn in
 /// passes (all bars in one triangle array, then all outlines, then all texts) so that each pass stays one batch. Each text is shaped
@@ -188,12 +189,14 @@ public partial class SpaceOverlay : Node2D
             var backW = BackWidth * s.Scale / 2f;
             var backH = BackHeight * s.Scale / 2f;
             Quad(n * 2, hull.X - backW, hull.Y - backH, hull.X + backW, hull.Y + backH, BackColor);
-            Quad(n * 2 + 1, shield.X - backW, shield.Y - backH, shield.X + backW, shield.Y + backH, BackColor);
+            // No shield in the ship's configuration: no shield bar (an empty quad), the hull bar stays where it is.
+            var shieldWidth = s.Ship.Stats.MaxShield > 0 ? 1f : 0f;
+            Quad(n * 2 + 1, shield.X - backW * shieldWidth, shield.Y - backH, shield.X + backW * shieldWidth, shield.Y + backH, BackColor);
             var left = hull.X - BarWidth * s.Scale / 2f;
             var width = BarWidth * s.Scale;
             var fillH = BarHeight * s.Scale / 2f;
             Quad(count * 2 + n * 2, left, hull.Y - fillH, left + width * s.Ship.HullFraction, hull.Y + fillH, HullColor);
-            Quad(count * 2 + n * 2 + 1, left, shield.Y - fillH, left + width * s.Ship.ShieldFraction, shield.Y + fillH, ShieldColor);
+            Quad(count * 2 + n * 2 + 1, left, shield.Y - fillH, left + width * s.Ship.ShieldFraction * shieldWidth, shield.Y + fillH, ShieldColor);
         }
         RenderingServer.CanvasItemAddTriangleArray(canvas, _barIndices, _barPoints, _barColors);
     }
