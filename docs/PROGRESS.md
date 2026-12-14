@@ -374,7 +374,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - FPS testine savaş aşamaları, oyun kodu, çizim CPU ve GPU süreleri ve `--stages` eklendi.
 - Sonuç (RTX 4080, en kötü durum): 150 gemi ve 1500 dronda 2416'dan 51'e çizim çağrısı, 324'ten 434'e FPS; savaşta 61'den 277'ye FPS. Ayrıntılar, karmaşıklık ve kısıtlar `docs/TOPLU-CIZIM-RAPORU.md`'de.
 
-### Dron formasyonları (dal `faz-formasyonlar`, 2026-12-14)
+### Dron formasyonları (dal `faz-formasyonlar`, 2026-12-14) ✅ (`main`'e birleştirildi)
 - 13 formasyon mağazanın Dronlar ▾ Formasyonlar bölümünde: Halka, Ok Ucu, Kama, Mızrak, Elmas, Yıldız, Çift Ok, Kıskaç, Yengeç, Güve (kredi), Yarasa, Kalp, Kalkan Duvarı (Eter). Yalnızca görünüş; bir kez alınır (`FormationCatalog`, `HangarRules.BuyFormation`/`SelectFormation`).
 - İlk formasyon alınınca hızlı erişim çubuğunun paletinde "Dron formasyonları" sekmesi açılır: varsayılan (Standart) ve alınanlar; slottan basınca seçilir, kullanılan yanar. İkonları formasyonun kendi çiziminden üretilir (`FormationIcon`).
 - Seçilen formasyon `DroneLook`'un üst bitlerinde gider, herkes görür. Az dronla en simetrik yerler dolar (önce gemiye en yakın aynalı çiftler, tek sayıda ortadaki yer). Protokol 19.
@@ -389,3 +389,6 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Dron dizilimi yumuşakça hızlanıp yavaşlayarak döner; geride kaldıkça bütün dizilim şeklini koruyarak gemiye yaklaşır (90°'de %75).
 - Dronların gemiye yaklaşması geminin dönüş hızına bağlı: küçük/yavaş dönüşte neredeyse hiç (15°: %98), hızlı ve büyük dönüşte çok (90°: %71, 180°: %67).
 - Dronlar tek tek sallanmıyor; boşta duran geminin aşağı yukarı salınımını bütün dizilim birlikte izliyor (yalnızca dikeyde).
+- Formasyon editörü geliştirildi: gemi merkezi işaretli; dronlar başka dronlarla, gemi merkeziyle ve pivotla aynı hizaya yapışır (pembe çizgi ve parlama); çoklu seçim, Taşı/Döndür/Ölçekle araçları, pivot (seçimin merkezi, gemi merkezi, dron ya da serbest nokta), açı ve uzaklık adımlarıyla yerleştirme, sürüklerken X/Y eksen kilidi, görünümü kaydırma ve yakınlaştırma, elle ve sınırsız girilen değerler. Düzeni çizim programları gibi: menüler, araç seçenek çubuğu, ikonlu araç kutusu, özellikler paneli, durum çubuğu.
+- Editörde yeni taslak formasyonlar açılır, adı değiştirilir ve silinir (`DraftFormations.json`; oyun okumaz); oyunun kendi formasyonları silinemez.
+- İstasyon ve kapılar gemilerin düzleminin altına indi (13 m ve 7 m); gemiler ve dronlar artık içlerine girmiyor.
