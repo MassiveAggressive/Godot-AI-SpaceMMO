@@ -5,7 +5,8 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// A player's drones around its ship (<see cref="ShipView"/>), bobbing a little each. The default formation has
+/// A player's drones around its ship (<see cref="ShipView"/>). They do not sway on their own: the whole formation
+/// rises and sinks with the ship's idle bob (only that; the ship's rocking is not followed). The default formation has
 /// three groups: a diamond of four places behind the ship and a "&lt;" / "&gt;" of three on each side (see
 /// <see cref="Slots"/>). Each count takes the most symmetric places: behind first (1: the back one, 2: its sides,
 /// 3: both, 4: the whole diamond), then the sides in pairs (one each: the outer places, two each: the inner ones,
@@ -28,7 +29,6 @@ namespace SpaceMMO.Client.Space;
 public partial class DroneFormation : Node3D
 {
     private const float Height = 1.1f;
-    private const float BobHeight = 0.25f;
     /// <summary>How fast (rad/s) the formation turns after the ship: half a turn in 0.5 s.</summary>
     private const float TurnSpeed = 2f * Mathf.Pi;
     /// <summary>
@@ -95,7 +95,6 @@ public partial class DroneFormation : Node3D
     /// <summary>Per drone type: its batches and where each sits in the drone.</summary>
     private (InstanceBatch Batch, Transform3D Local)[] _sparkParts = [];
     private (InstanceBatch Batch, Transform3D Local)[] _sentinelParts = [];
-    private float _phase;
     private float _yaw;          // the formation's
     private float _yawSpeed;     // rad/s
     private float _shipYaw;      // the ship's, last frame
@@ -104,9 +103,8 @@ public partial class DroneFormation : Node3D
     private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
-    public void SetDrones(IReadOnlyList<DroneType> drones, FormationType formation, float phase)
+    public void SetDrones(IReadOnlyList<DroneType> drones, FormationType formation)
     {
-        _phase = phase;
         if (!FormationCatalog.IsKnown(formation)) formation = FormationType.Default;
         if (formation != _formation || drones.Count != _types.Count) _layoutVersion = -1; // taken again in Place
         _formation = formation;
@@ -139,8 +137,11 @@ public partial class DroneFormation : Node3D
         }
     }
 
-    /// <summary>Places the drones for this frame: <paramref name="yaw"/> is the ship's, <paramref name="radius"/> its size.</summary>
-    public void Place(float yaw, float radius, double timeSeconds)
+    /// <summary>
+    /// Places the drones for this frame: <paramref name="yaw"/> is the ship's, <paramref name="radius"/> its size and
+    /// <paramref name="bob"/> how far (m) its model is raised by its idle bob, which the whole formation follows.
+    /// </summary>
+    public void Place(float yaw, float radius, double timeSeconds, float bob)
     {
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
         if (_lastTime < 0) // first frame: start in place
@@ -181,6 +182,7 @@ public partial class DroneFormation : Node3D
         _pull = Mathf.Lerp(_pull, pullWanted, 1f - Mathf.Exp(-PullSharpness * dt));
         var pull = _pull;
         Rotation = new Vector3(0f, _yaw, 0f);
+        Position = new Vector3(0f, bob, 0f);
 
         var count = _types.Count;
         if (count == 0) return;
@@ -193,11 +195,10 @@ public partial class DroneFormation : Node3D
         for (var i = 0; i < count; i++)
         {
             var place = _layout[i] * size;
-            var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
             // The formation's forward is -Z, its right +X; the drone mesh points -Z too, as the formation does.
             var scale = _types[i] == DroneType.Sentinel ? SentinelModelScale : SparkScale;
             _places[i] = new Transform3D(Basis.Identity.Scaled(Vector3.One * scale),
-                new Vector3(place.X, Height + bob, -place.Y));
+                new Vector3(place.X, Height, -place.Y));
         }
     }
 
