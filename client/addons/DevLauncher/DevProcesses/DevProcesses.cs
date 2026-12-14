@@ -398,6 +398,18 @@ public sealed class DevProcesses
         return "FPS testi açıldı (yaklaşık 1,5 dakika sürer; sonuçlar buraya yazılır, pencere bitince kapanır).";
     }
 
+    /// <summary>Opens the drone formation editor (<c>Core/Dev/FormationEditor</c>) in its own window; no server needed.</summary>
+    public string StartFormationEditor()
+    {
+        var start = new ProcessStartInfo(_godotExe) { UseShellExecute = false };
+        foreach (var arg in new[] { "--path", ClientDir, "res://Core/Dev/FormationEditor/FormationEditor.tscn", "--", "--default-window" })
+            start.ArgumentList.Add(arg);
+        using var process = Process.Start(start);
+        if (process is null) return "Formasyon editörü başlatılamadı.";
+        Save(Load().Append(new Entry(ClientKind, process.Id)));
+        return "Formasyon editörü açıldı. Değişiklikler hemen kaydedilir; açık oyun bir saniye içinde gösterir.";
+    }
+
     public string StopClients()
     {
         var entries = Load();

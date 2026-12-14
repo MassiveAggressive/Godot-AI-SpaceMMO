@@ -5,19 +5,21 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// A player's drones around its ship (<see cref="ShipView"/>), bobbing a little each. The default formation has
+/// A player's drones around its ship (<see cref="ShipView"/>). They do not sway on their own: the whole formation
+/// rises and sinks with the ship's idle bob (only that; the ship's rocking is not followed). The default formation has
 /// three groups: a diamond of four places behind the ship and a "&lt;" / "&gt;" of three on each side (see
 /// <see cref="Slots"/>). Each count takes the most symmetric places: behind first (1: the back one, 2: its sides,
 /// 3: both, 4: the whole diamond), then the sides in pairs (one each: the outer places, two each: the inner ones,
-/// three each: all). An odd count over 2 keeps three behind, an even one four. Each place is a fixed offset from
-/// the ship's centre in the ship's own frame, so the formation moves with the ship and keeps its shape. When the
-/// ship turns, the places turn about its centre by the same angle, but the drones do not jump there: the formation
-/// swings after the ship on a critically damped spring (<see cref="FollowFrequency"/>), easing in and out, all
-/// drones together so the shape holds. The further the formation is turned from its places, the closer its groups
-/// draw to the ship (<see cref="TurnedAroundPull"/> at 180°, linearly), each group keeping its own shape, so the
-/// drones swing round in a tighter circle and spread out again as they settle. Each drone turns its nose to where the ship
-/// points on a quick spring of its own (<see cref="NoseFrequency"/>), so it keeps the ship's heading closely but
-/// eases into each turn instead of snapping. Distances are in metres for a ship of
+/// three each: all). An odd count over 2 keeps three behind, an even one four. The three groups sit at the same
+/// distance from the ship. A bought formation (<see cref="FormationCatalog"/>) puts the drones on its own places
+/// instead. A layout made in the formation editor (<see cref="FormationLayouts"/>) replaces either for its drone
+/// count (<see cref="Layout"/>). Each place is a fixed offset in the formation's frame,
+/// so the drones move with the ship and keep their shape. When the ship turns, the whole formation turns after it as
+/// one rigid piece, easing in and out (<see cref="FollowGain"/>, <see cref="TurnSharpness"/>, at most
+/// <see cref="TurnSpeed"/>), never more than <see cref="MaxLag"/> behind (a quicker turn drags it along, so it never
+/// turns back the other way); while it lags after a fast turn, the whole formation draws in towards the ship, the more
+/// the faster the ship turned (<see cref="LagPull"/>, <see cref="FullPullTurnRate"/>), keeping its shape: no drone moves on its own, and
+/// every drone points where the formation points (not where the ship points). Distances are in metres for a ship of
 /// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
 /// Light drones are cyan darts; heavy ones (Sentinel) the amber Iris model (<see cref="SentinelModelPath"/>).
 /// The drones are not nodes: <see cref="Draw"/> puts them in the <see cref="SpaceRenderer"/>'s batches every frame,
@@ -27,33 +29,47 @@ namespace SpaceMMO.Client.Space;
 public partial class DroneFormation : Node3D
 {
     private const float Height = 1.1f;
-    private const float BobHeight = 0.25f;
-    /// <summary>Stiffness (rad/s) of the spring that swings the formation after the ship; it settles in about 4 / this s.</summary>
-    private const float FollowFrequency = 8f;
+    /// <summary>How fast (rad/s) the formation turns after the ship: half a turn in 0.5 s.</summary>
+    private const float TurnSpeed = 2f * Mathf.Pi;
     /// <summary>
-    /// Stiffness (rad/s) of the spring that turns each drone's nose to the ship's heading: well ahead of the
-    /// formation's swing, so the noses stay close to the ship's heading, but soft enough not to snap.
+    /// The furthest (rad) the formation may lag behind the ship's heading; a quicker turn drags it along at this
+    /// angle. Kept well under half a turn, so the shortest way round never flips and the formation never turns back.
     /// </summary>
-    private const float NoseFrequency = 16f;
+    private const float MaxLag = Mathf.Pi / 2f;
+    /// <summary>The turning speed wanted is this many times the angle still to go (rad/s per rad), up to <see cref="TurnSpeed"/>.</summary>
+    private const float FollowGain = 4f;
+    /// <summary>How quickly (1/s) the turning speed reaches the speed wanted: what eases the turn in and out.</summary>
+    private const float TurnSharpness = 12f;
     /// <summary>
-    /// How far out the groups sit (share of their distance) while the formation lags the ship by 180°; at smaller
-    /// angles it scales linearly up to 1 when the formation is in place.
+    /// How far out the whole formation sits (share of its distances) at the strongest pull: after the ship turned at
+    /// <see cref="FullPullTurnRate"/> or faster, while the formation lags <see cref="FullPullLag"/> or more.
     /// </summary>
-    private const float TurnedAroundPull = 0.5f;
-    /// <summary>The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for.</summary>
+    private const float LagPull = 0.6f;
+    /// <summary>The ship's turning speed (rad/s) that pulls the formation in fully; slower turns pull less, in proportion.</summary>
+    private const float FullPullTurnRate = 12f;
+    /// <summary>The lag (rad) from which the pull is full; a smaller lag pulls less, so the drones open up as they settle.</summary>
+    private const float FullPullLag = Mathf.Pi / 6f;
+    /// <summary>How quickly (1/s) the remembered strength of the last fast turn fades.</summary>
+    private const float PullFade = 1.5f;
+    /// <summary>How quickly (1/s) the formation's size follows the pull, so it never jumps.</summary>
+    private const float PullSharpness = 8f;
+    /// <summary>
+    /// The ship radius (<see cref="ShipView.Radius"/>) the distances below are measured for (an 8 m long, 6 m wide
+    /// ship such as the showroom's goliath_solace).
+    /// </summary>
     private const float ReferenceRadius = 4.5f;
 
     // Group centres (x: to the right, y: forward from the ship's centre).
-    private static readonly Vector2 RearGroup = new(0f, -11f);
-    private static readonly Vector2 RightGroup = new(9.5f, 0f);
+    private static readonly Vector2 RearGroup = new(0f, -8.6f);
+    private static readonly Vector2 RightGroup = new(8.6f, 0f);
     // Places within a group. The right group's "&gt;"; the left one mirrors it.
-    private static readonly Vector2 RearFront = new(0f, 1.8f);
-    private static readonly Vector2 RearLeft = new(-2.3f, 0f);
-    private static readonly Vector2 RearRight = new(2.3f, 0f);
-    private static readonly Vector2 RearBack = new(0f, -1.8f);
-    private static readonly Vector2 SideFront = new(-0.8f, 1.9f);
-    private static readonly Vector2 SideOuter = new(1.5f, 0f);
-    private static readonly Vector2 SideBack = new(-0.8f, -1.9f);
+    private static readonly Vector2 RearFront = new(0f, 1.7f);
+    private static readonly Vector2 RearLeft = new(-1.7f, 0f);
+    private static readonly Vector2 RearRight = new(1.7f, 0f);
+    private static readonly Vector2 RearBack = new(0f, -1.7f);
+    private static readonly Vector2 SideFront = new(-0.7f, 1.7f);
+    private static readonly Vector2 SideOuter = new(1.3f, 0f);
+    private static readonly Vector2 SideBack = new(-0.7f, -1.7f);
     private static readonly Dictionary<int, (Vector2 Group, Vector2 Offset)[]> SlotCache = new();
 
     /// <summary>The Sentinel's model: nose to -Z, origin at the centre of its body, 4.96 m long as authored.</summary>
@@ -70,22 +86,28 @@ public partial class DroneFormation : Node3D
     private static PackedScene? _sentinelModel;
 
     private readonly List<DroneType> _types = new();
+    private FormationType _formation;
+    /// <summary>Where the drones shown sit (<see cref="Layout"/>), and the layouts' version it was taken from.</summary>
+    private Vector2[] _layout = [];
+    private int _layoutVersion = -1;
     /// <summary>Each drone's place in the formation (scale included), set by <see cref="Place"/>.</summary>
     private Transform3D[] _places = [];
     /// <summary>Per drone type: its batches and where each sits in the drone.</summary>
     private (InstanceBatch Batch, Transform3D Local)[] _sparkParts = [];
     private (InstanceBatch Batch, Transform3D Local)[] _sentinelParts = [];
-    private float _phase;
     private float _yaw;          // the formation's
     private float _yawSpeed;     // rad/s
-    private float _noseYaw;      // where the drones point
-    private float _noseYawSpeed;
+    private float _shipYaw;      // the ship's, last frame
+    private float _turnStrength; // 0..1: how fast the ship turned lately (FullPullTurnRate is 1), fading
+    private float _pull = 1f;    // the formation's size now (share of its distances)
     private double _lastTime = -1;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
-    public void SetDrones(IReadOnlyList<DroneType> drones, float phase)
+    public void SetDrones(IReadOnlyList<DroneType> drones, FormationType formation)
     {
-        _phase = phase;
+        if (!FormationCatalog.IsKnown(formation)) formation = FormationType.Default;
+        if (formation != _formation || drones.Count != _types.Count) _layoutVersion = -1; // taken again in Place
+        _formation = formation;
         var same = drones.Count == _types.Count;
         for (var i = 0; same && i < drones.Count; i++) same = drones[i] == _types[i];
         if (same) return;
@@ -115,49 +137,83 @@ public partial class DroneFormation : Node3D
         }
     }
 
-    /// <summary>Places the drones for this frame: <paramref name="yaw"/> is the ship's, <paramref name="radius"/> its size.</summary>
-    public void Place(float yaw, float radius, double timeSeconds)
+    /// <summary>
+    /// Places the drones for this frame: <paramref name="yaw"/> is the ship's, <paramref name="radius"/> its size and
+    /// <paramref name="bob"/> how far (m) its model is raised by its idle bob, which the whole formation follows.
+    /// </summary>
+    public void Place(float yaw, float radius, double timeSeconds, float bob)
     {
         var dt = _lastTime < 0 ? 0f : (float)Mathf.Clamp(timeSeconds - _lastTime, 0, 0.25);
-        if (_lastTime < 0) _yaw = _noseYaw = yaw; // first frame: start in place
+        if (_lastTime < 0) // first frame: start in place
+        {
+            _yaw = _shipYaw = yaw;
+            _yawSpeed = _turnStrength = 0f;
+            _pull = 1f;
+        }
         _lastTime = timeSeconds;
-        Spring(ref _yaw, ref _yawSpeed, yaw, FollowFrequency, dt);
-        Spring(ref _noseYaw, ref _noseYawSpeed, yaw, NoseFrequency, dt);
+        // The whole formation turns towards the ship's heading the shortest way round, easing in and out: the speed it
+        // wants grows with the angle still to go (up to TurnSpeed) and its speed follows that smoothly. It never lags
+        // more than MaxLag behind: past that it is dragged along with the ship.
+        var left = Mathf.AngleDifference(_yaw, yaw);
+        if (Mathf.Abs(left) > MaxLag)
+        {
+            _yaw = Mathf.Wrap(yaw - Mathf.Sign(left) * MaxLag, -Mathf.Pi, Mathf.Pi);
+            left = Mathf.Sign(left) * MaxLag;
+        }
+        var wanted = Mathf.Clamp(left * FollowGain, -TurnSpeed, TurnSpeed);
+        _yawSpeed = Mathf.Lerp(_yawSpeed, wanted, 1f - Mathf.Exp(-TurnSharpness * dt));
+        var turn = _yawSpeed * dt;
+        if (Mathf.Abs(turn) > Mathf.Abs(left) && Mathf.Sign(turn) == Mathf.Sign(left)) // there: stop, do not pass it
+        {
+            turn = left;
+            _yawSpeed = 0f;
+        }
+        _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
+        // While it lags after a fast turn, the whole formation draws in towards the ship, keeping its shape: the faster
+        // the ship turned, the more. A slow or small turn hardly pulls it in.
+        if (dt > 0f)
+        {
+            var shipRate = Mathf.Abs(Mathf.AngleDifference(_shipYaw, yaw)) / dt;
+            _turnStrength = Mathf.Max(_turnStrength * Mathf.Exp(-PullFade * dt), Mathf.Min(shipRate / FullPullTurnRate, 1f));
+        }
+        _shipYaw = yaw;
+        var lag = Mathf.Clamp(Mathf.Abs(Mathf.AngleDifference(_yaw, yaw)) / FullPullLag, 0f, 1f);
+        var pullWanted = Mathf.Lerp(1f, LagPull, _turnStrength * lag);
+        _pull = Mathf.Lerp(_pull, pullWanted, 1f - Mathf.Exp(-PullSharpness * dt));
+        var pull = _pull;
         Rotation = new Vector3(0f, _yaw, 0f);
+        Position = new Vector3(0f, bob, 0f);
 
         var count = _types.Count;
         if (count == 0) return;
-        var slots = Slots(count);
-        // The formation is turned by _yaw; this turns each drone the rest of the way to where its nose points.
-        var heading = Mathf.AngleDifference(_yaw, _noseYaw);
-        var size = radius / ReferenceRadius;
-        // The further the formation still has to turn, the closer the groups draw in.
-        var behind = Mathf.Abs(Mathf.AngleDifference(_yaw, yaw)) / Mathf.Pi;
-        var pull = Mathf.Lerp(1f, TurnedAroundPull, behind);
+        if (_layoutVersion != FormationLayouts.Version || _layout.Length != count)
+        {
+            _layout = Layout(_formation, count);
+            _layoutVersion = FormationLayouts.Version;
+        }
+        var size = radius / ReferenceRadius * pull;
         for (var i = 0; i < count; i++)
         {
-            var (group, offset) = slots[i];
-            var place = (group * pull + offset) * size;
-            var bob = Mathf.Sin((float)timeSeconds * 1.7f + _phase + i * 1.3f) * BobHeight;
-            // The ship's nose is -Z, its right +X; the drone mesh points -Z too.
+            var place = _layout[i] * size;
+            // The formation's forward is -Z, its right +X; the drone mesh points -Z too, as the formation does.
             var scale = _types[i] == DroneType.Sentinel ? SentinelModelScale : SparkScale;
-            _places[i] = new Transform3D(new Basis(Vector3.Up, heading).Scaled(Vector3.One * scale),
-                new Vector3(place.X, Height + bob, -place.Y));
+            _places[i] = new Transform3D(Basis.Identity.Scaled(Vector3.One * scale),
+                new Vector3(place.X, Height, -place.Y));
         }
     }
 
     /// <summary>
-    /// Moves <paramref name="angle"/> towards <paramref name="goal"/> on a critically damped spring of
-    /// <paramref name="omega"/> rad/s (no overshoot), solved exactly over <paramref name="dt"/> so any frame time is stable.
+    /// Where <paramref name="count"/> drones sit in <paramref name="formation"/>, in metres for a ship of
+    /// <see cref="ReferenceRadius"/> (X to the right, Y forward): the hand-made layout if there is one, else the
+    /// built-in places.
     /// </summary>
-    private static void Spring(ref float angle, ref float speed, float goal, float omega, float dt)
+    public static Vector2[] Layout(FormationType formation, int count)
     {
-        var error = Mathf.AngleDifference(goal, angle); // shortest way round
-        var decay = Mathf.Exp(-omega * dt);
-        var push = speed + omega * error;
-        error = (error + push * dt) * decay;
-        speed = (speed - omega * push * dt) * decay;
-        angle = Mathf.Wrap(goal + error, -Mathf.Pi, Mathf.Pi);
+        if (count <= 0) return [];
+        if (FormationLayouts.Get(formation, count) is { } made) return made;
+        if (formation == FormationType.Default)
+            return System.Array.ConvertAll(Slots(count), slot => slot.Group + slot.Offset);
+        return System.Array.ConvertAll(FormationCatalog.Places(formation, count), p => new Vector2(p.X, p.Y));
     }
 
     /// <summary>

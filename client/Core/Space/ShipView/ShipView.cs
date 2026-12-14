@@ -203,7 +203,7 @@ public partial class ShipView : Node3D
             _drones = new DroneFormation { Name = "Drones" };
             AddChild(_drones);
         }
-        _drones.SetDrones(drones, _idlePhase);
+        _drones.SetDrones(drones, DroneLook.Formation(look));
     }
 
     /// <summary>The player's own ship: all its values, worked out from its hangar.</summary>
@@ -368,7 +368,7 @@ public partial class ShipView : Node3D
         Model.Position = new Vector3(0f, bob, 0f);
         // Euler order YXZ: yaw first, then pitch and roll about the ship's own axes.
         Model.Rotation = new Vector3(nod, _yaw, _bank + rock);
-        _drones?.Place(_yaw, Radius, t);
+        _drones?.Place(_yaw, Radius, t, bob);
     }
 
     /// <summary>This ship fired on <paramref name="target"/>: it turns to face it for a while.</summary>

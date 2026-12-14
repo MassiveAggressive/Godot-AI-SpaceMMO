@@ -5,4 +5,6 @@ public enum QuickCategory
 {
     LaserAmmo,
     Rockets,
+    /// <summary>Drone formations: shown once the pilot has bought one (then with the default one too).</summary>
+    Formations,
 }

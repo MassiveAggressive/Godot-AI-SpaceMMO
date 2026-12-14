@@ -1,0 +1,13 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" uid="uid://bw7ovml57qe3b" path="res://Core/Dev/FormationEditor/FormationEditor.cs" id="1_editor"]
+
+[node name="FormationEditor" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_editor")
+metadata/_custom_type_script = "uid://bw7ovml57qe3b"

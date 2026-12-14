@@ -129,6 +129,11 @@ public class ProtocolTests
             Faction.Vanta, "NOX", DroneLook.Pack([new OwnedDrone { Type = DroneType.Spark }, new OwnedDrone { Type = DroneType.Sentinel }]));
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
         Assert.Equal([DroneType.Spark, DroneType.Sentinel], DroneLook.Unpack(spawn.Drones));
+        var look = DroneLook.Pack(Enumerable.Range(0, 10).Select(_ => new OwnedDrone { Type = DroneType.Sentinel }),
+            FormationType.Heart);
+        Assert.Equal(10, DroneLook.Unpack(look).Count(type => type == DroneType.Sentinel));
+        Assert.Equal(FormationType.Heart, DroneLook.Formation(look));
+        Assert.Equal(FormationType.Default, DroneLook.Formation(spawn.Drones));
 
         var moved = new EntityMovePacket(7, move);
         Assert.Equal(moved, EntityMovePacket.Read(RoundTrip(moved, PacketType.EntityMove)));
@@ -146,6 +151,8 @@ public class ProtocolTests
         Assert.Equal(switchConfig, HangarActionPacket.Read(RoundTrip(switchConfig, PacketType.HangarAction)));
         var eter = new HangarActionPacket(HangarActionType.DevGrantEter, 1_000_000);
         Assert.Equal(eter, HangarActionPacket.Read(RoundTrip(eter, PacketType.HangarAction)));
+        var formation = new HangarActionPacket(HangarActionType.SelectFormation, (int)FormationType.Heart);
+        Assert.Equal(formation, HangarActionPacket.Read(RoundTrip(formation, PacketType.HangarAction)));
         var unequipAll = new HangarActionPacket(HangarActionType.UnequipAll, 0, 2);
         Assert.Equal(unequipAll, HangarActionPacket.Read(RoundTrip(unequipAll, PacketType.HangarAction)));
 
@@ -319,6 +326,10 @@ public class ProtocolTests
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         state.Drones[0].Level = 3;
         state.Materials[MaterialType.Pyrox] = 5;
+        HangarRules.BuyFormation(state, FormationType.Ring);
+        state.Eter += FormationCatalog.Get(FormationType.Wall).Price;
+        HangarRules.BuyFormation(state, FormationType.Wall);
+        HangarRules.SelectFormation(state, FormationType.Ring);
         HangarRules.SaveLayout(state);
         var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
         Assert.Equal(321, read.Eter);
@@ -326,5 +337,7 @@ public class ProtocolTests
         Assert.Equal(3, read.Drones[0].Level);
         Assert.Equal(5, read.MaterialCount(MaterialType.Pyrox));
         Assert.Equal(state.SavedLayout!.Count, read.SavedLayout!.Count);
+        Assert.Equal([FormationType.Ring, FormationType.Wall], read.Formations);
+        Assert.Equal(FormationType.Ring, read.ActiveFormation);
     }
 }

@@ -45,4 +45,8 @@ public enum HangarActionType : byte
     UseMaterial = 20,
     /// <summary>Development servers only: free Eter for testing. Arg: how much.</summary>
     DevGrantEter = 21,
+    /// <summary>Buys drone formation Arg (a <see cref="Economy.FormationType"/>); allowed anywhere.</summary>
+    BuyFormation = 22,
+    /// <summary>Flies the drones in formation Arg from now on (owned, or the default); allowed anywhere.</summary>
+    SelectFormation = 23,
 }

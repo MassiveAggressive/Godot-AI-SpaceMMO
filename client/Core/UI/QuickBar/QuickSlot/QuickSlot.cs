@@ -96,9 +96,9 @@ public partial class QuickSlot : Control
         var font = GetThemeDefaultFont();
         if (Action is not null)
         {
-            if (UiStyle.Icon(Action.IconName) is { } icon)
+            if (Action.Icon is { } icon)
             {
-                var side = Size.X * 0.5f;
+                var side = Size.X * (Action.Formation is null ? 0.5f : 0.84f); // a formation's dots need room
                 DrawTextureRect(icon, new Rect2((Size - new Vector2(side, side)) / 2f - new Vector2(0, 2), new Vector2(side, side)),
                     false, Action.Tint);
             }
@@ -132,7 +132,7 @@ public partial class QuickSlot : Control
         if (Action is null || !DragEnabled) return default;
         var preview = new TextureRect
         {
-            Texture = UiStyle.Icon(Action.IconName),
+            Texture = Action.Icon,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             Size = new Vector2(30, 30),

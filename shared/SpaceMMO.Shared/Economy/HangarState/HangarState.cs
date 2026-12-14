@@ -45,6 +45,10 @@ public sealed class HangarState
     public int LaserBoostRounds { get; set; }
     /// <summary>Rockets still strengthened by the Pyrox put in (one each).</summary>
     public int RocketBoostRounds { get; set; }
+    /// <summary>Drone formations bought (the default one is everyone's and not listed).</summary>
+    public List<FormationType> Formations { get; set; } = [];
+    /// <summary>How the drones fly around the ship.</summary>
+    public FormationType ActiveFormation { get; set; } = FormationType.Default;
 
     /// <summary>A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator (in configuration 1).</summary>
     public static HangarState CreateStarter(long credits = 0)
@@ -80,6 +84,9 @@ public sealed class HangarState
     [JsonIgnore]
     public IEnumerable<OwnedItem> ActiveItems => ItemsInUse(ActiveConfig);
 
+    /// <summary>Whether the pilot can fly <paramref name="type"/> (the default always).</summary>
+    public bool OwnsFormation(FormationType type) => type == FormationType.Default || Formations.Contains(type);
+
     public int MaterialCount(MaterialType type) => Materials.GetValueOrDefault(type);
 
     /// <summary>Whether what a material strengthens is strengthened now (some of the boost is left).</summary>
@@ -112,6 +119,8 @@ public sealed class HangarState
             Materials.Remove(type);
         foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
         PickRocketInStock();
+        Formations = Formations.Where(type => type != FormationType.Default && FormationCatalog.IsKnown(type)).Distinct().ToList();
+        if (!OwnsFormation(ActiveFormation)) ActiveFormation = FormationType.Default;
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
     }
 
@@ -181,6 +190,9 @@ public sealed class HangarState
             writer.Put((byte)type);
             writer.Put(count);
         }
+        writer.Put((byte)Formations.Count);
+        foreach (var formation in Formations) writer.Put((byte)formation);
+        writer.Put((byte)ActiveFormation);
         SerializeMaterials(writer);
         writer.Put(SavedLayout is not null);
         if (SavedLayout is null) return;
@@ -265,6 +277,9 @@ public sealed class HangarState
         }
         int ammo = reader.GetByte();
         for (var i = 0; i < ammo; i++) state.Ammo[(AmmoType)reader.GetByte()] = reader.GetInt();
+        int formations = reader.GetByte();
+        for (var i = 0; i < formations; i++) state.Formations.Add((FormationType)reader.GetByte());
+        state.ActiveFormation = (FormationType)reader.GetByte();
         state.ReadMaterials(reader);
         if (!reader.GetBool()) return state;
         var saved = reader.GetInt();

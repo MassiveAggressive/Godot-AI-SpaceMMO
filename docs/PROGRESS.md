@@ -373,3 +373,19 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Can ve kalkan çubukları, isimler ve hasar sayıları 2D katmanda (`SpaceOverlay`).
 - FPS testine savaş aşamaları, oyun kodu, çizim CPU ve GPU süreleri ve `--stages` eklendi.
 - Sonuç (RTX 4080, en kötü durum): 150 gemi ve 1500 dronda 2416'dan 51'e çizim çağrısı, 324'ten 434'e FPS; savaşta 61'den 277'ye FPS. Ayrıntılar, karmaşıklık ve kısıtlar `docs/TOPLU-CIZIM-RAPORU.md`'de.
+
+### Dron formasyonları (dal `faz-formasyonlar`, 2026-12-14)
+- 13 formasyon mağazanın Dronlar ▾ Formasyonlar bölümünde: Halka, Ok Ucu, Kama, Mızrak, Elmas, Yıldız, Çift Ok, Kıskaç, Yengeç, Güve (kredi), Yarasa, Kalp, Kalkan Duvarı (Eter). Yalnızca görünüş; bir kez alınır (`FormationCatalog`, `HangarRules.BuyFormation`/`SelectFormation`).
+- İlk formasyon alınınca hızlı erişim çubuğunun paletinde "Dron formasyonları" sekmesi açılır: varsayılan (Standart) ve alınanlar; slottan basınca seçilir, kullanılan yanar. İkonları formasyonun kendi çiziminden üretilir (`FormationIcon`).
+- Seçilen formasyon `DroneLook`'un üst bitlerinde gider, herkes görür. Az dronla en simetrik yerler dolar (önce gemiye en yakın aynalı çiftler, tek sayıda ortadaki yer). Protokol 19.
+- Test için kendine Eter verme: mağazada "+1.000.000 Eter" (yalnızca `--dev` sunucularda); test kredisi düğmesi de 1.000.000.
+- Kalkanı olmayan konfigürasyonda gemi üstünde kalkan çubuğu çizilmiyor; can çubuğu yerinde kalıyor.
+- Dronlar gemiye yaklaştırıldı ve sıklaştırıldı (referans ekran görüntüleri, goliath_solace boyunda gemi): varsayılan dizilimde arka grup 8,4 m, yanlar 8,6 m; satın alınan formasyonlar ~%72'ye küçüldü, hiçbir dron gemi merkezine 6 m'den yakın değil.
+- Formasyonlar 3,2 m'lik kare ızgaraya dizildi (dronlar hizalı, eşit aralıklı); varsayılan dizilimde üç grup da 8,6 m uzakta. Dron takibi değişti: bütün dizilim tek parça halinde sabit açısal hızla (saniyede yarım tur) gemiyi izler; yaylar, içeri çekilme ve dronların tek tek gemiye dönmesi kaldırıldı.
+- Formasyonların eski şekilleri geri geldi, yalnızca hizalandı (aynı sütun ve sıradaki dronlar aynı çizgide, gövdeye değmeden); dizilim yine hızlı döner (yarım tur 0,4 sn).
+- Formasyon editörü (paneldeki "Formasyon Editörü"): her formasyonun her dron sayısı için dronların yeri 2D düzlemde sürüklenerek ya da koordinat yazılarak ayarlanır; `Assets/Formations/FormationLayouts.json`'a hemen yazılır, açık oyun bir saniye içinde gösterir.
+- Yarasa formasyonu kaldırıldı (değeri saklı; alanların hangarından yüklenirken düşer). Dizilimin dönüşü biraz yavaşladı (yarım tur 0,5 sn).
+- Dron dizilimi gemiden en fazla 90° geride kalır; gemi hızlı dönünce dizilim ters yöne dönmüyor.
+- Dron dizilimi yumuşakça hızlanıp yavaşlayarak döner; geride kaldıkça bütün dizilim şeklini koruyarak gemiye yaklaşır (90°'de %75).
+- Dronların gemiye yaklaşması geminin dönüş hızına bağlı: küçük/yavaş dönüşte neredeyse hiç (15°: %98), hızlı ve büyük dönüşte çok (90°: %71, 180°: %67).
+- Dronlar tek tek sallanmıyor; boşta duran geminin aşağı yukarı salınımını bütün dizilim birlikte izliyor (yalnızca dikeyde).

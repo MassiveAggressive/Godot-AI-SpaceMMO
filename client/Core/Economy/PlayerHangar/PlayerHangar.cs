@@ -114,6 +114,15 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
+    /// <summary>Flies the drones in <paramref name="type"/> (bought, or the default); shown at once.</summary>
+    public void SelectFormation(FormationType type)
+    {
+        if (State is null || State.ActiveFormation == type || !State.OwnsFormation(type)) return;
+        State.ActiveFormation = type;
+        Send(HangarActionType.SelectFormation, (int)type);
+        Changed?.Invoke();
+    }
+
     /// <summary>Asks the server to use the other configuration (anywhere; the server limits how often).</summary>
     public void ToggleConfig()
     {

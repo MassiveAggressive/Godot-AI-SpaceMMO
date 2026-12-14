@@ -12,4 +12,6 @@ public enum ShopSection
     SpeedGenerators,
     LaserAmmo,
     Rockets,
+    /// <summary>Drone formations (under the drones menu).</summary>
+    Formations,
 }

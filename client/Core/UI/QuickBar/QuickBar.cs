@@ -159,13 +159,16 @@ public partial class QuickBar : VBoxContainer
         _hangar = hangar;
         _combat = combat;
         _notify = notify;
+        _hangar.Changed += OnHangarChanged;
         NetworkClient.Instance.Joined += OnJoined;
         if (NetworkClient.Instance.Welcome is { } welcome) OnJoined(welcome);
     }
 
     public override void _ExitTree()
     {
-        if (_hangar is not null) NetworkClient.Instance.Joined -= OnJoined;
+        if (_hangar is null) return;
+        NetworkClient.Instance.Joined -= OnJoined;
+        _hangar.Changed -= OnHangarChanged;
     }
 
     /// <summary>Uses slot <paramref name="index"/> (0 is the key 1, 9 the key 0).</summary>
@@ -194,6 +197,11 @@ public partial class QuickBar : VBoxContainer
 
     private void Refresh(QuickSlot slot)
     {
+        if (slot.Action?.Formation is { } formation && _hangar.State is { } owner)
+        {
+            slot.SetState("", owner.ActiveFormation == formation, false);
+            return;
+        }
         if (slot.Action?.Ammo is not { } type || _hangar.State is not { } state)
         {
             slot.SetState("", false, false);
@@ -206,6 +214,11 @@ public partial class QuickBar : VBoxContainer
 
     private void Use(QuickAction action)
     {
+        if (action.Formation is { } formation)
+        {
+            UseFormation(formation);
+            return;
+        }
         if (action.Ammo is not { } type || _hangar.State is not { } state || _combat.IsDead) return;
         var ammo = AmmoCatalog.Get(type);
         if (!ammo.IsUnlimited && state.AmmoCount(type) == 0)
@@ -233,6 +246,38 @@ public partial class QuickBar : VBoxContainer
         _untilRefresh = 0;
     }
 
+    private void UseFormation(FormationType formation)
+    {
+        if (_hangar.State is not { } state) return;
+        if (!state.OwnsFormation(formation))
+        {
+            _notify($"{FormationCatalog.Get(formation).Name} formasyonu sende yok. Mağazanın Dronlar bölümünden alabilirsin.");
+            return;
+        }
+        _hangar.SelectFormation(formation);
+        _untilRefresh = 0;
+    }
+
+    /// <summary>The hangar changed: a bought formation may open (or fill) the formations tab.</summary>
+    private void OnHangarChanged()
+    {
+        var categories = Categories();
+        if (!categories.Contains(_category)) ShowCategory(categories[0]);
+        else if (_category == QuickCategory.Formations && Actions(_category).Count != _categoryActions.Count)
+            ShowCategory(_category);
+        else ShowCategories();
+    }
+
+    /// <summary>The palette's categories now: the formations only once the pilot has bought one.</summary>
+    private List<QuickCategory> Categories() =>
+        QuickAction.Categories.Where(c => c != QuickCategory.Formations || _hangar?.State?.Formations.Count > 0).ToList();
+
+    /// <summary>A category's actions in the palette: of the formations, only the default and those bought.</summary>
+    private List<QuickAction> Actions(QuickCategory category) =>
+        QuickAction.In(category)
+            .Where(a => a.Formation is not { } formation || _hangar?.State?.OwnsFormation(formation) == true)
+            .ToList();
+
     private void OnUsed(QuickSlot slot)
     {
         if (slot.Action is { } action) Use(action);
@@ -257,14 +302,15 @@ public partial class QuickBar : VBoxContainer
     private void OnCategoryPressed(int place)
     {
         var index = _categoryOffset + place;
-        if (index < QuickAction.Categories.Count) ShowCategory(QuickAction.Categories[index]);
+        var categories = Categories();
+        if (index < categories.Count) ShowCategory(categories[index]);
         else ShowCategories(); // an empty place: keep the current one lit
     }
 
     private void ShowCategory(QuickCategory category)
     {
         _category = category;
-        _categoryActions = QuickAction.In(category).ToList();
+        _categoryActions = Actions(category);
         _itemOffset = 0;
         ShowCategories();
         ShowItems();
@@ -278,14 +324,14 @@ public partial class QuickBar : VBoxContainer
 
     private void ScrollCategories(int step)
     {
-        _categoryOffset = Math.Clamp(_categoryOffset + step, 0, Math.Max(0, QuickAction.Categories.Count - SlotCount));
+        _categoryOffset = Math.Clamp(_categoryOffset + step, 0, Math.Max(0, Categories().Count - SlotCount));
         ShowCategories();
     }
 
     /// <summary>The category buttons from <see cref="_categoryOffset"/> on; places past the last are empty.</summary>
     private void ShowCategories()
     {
-        var all = QuickAction.Categories;
+        var all = Categories();
         for (var i = 0; i < SlotCount; i++)
         {
             var button = _categoryButtons[i];

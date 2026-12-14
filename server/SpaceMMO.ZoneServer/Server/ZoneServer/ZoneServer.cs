@@ -705,6 +705,10 @@ public sealed class ZoneServer
             result = HangarRules.BuyItem(hangar, (ItemType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.BuyAmmo)
             result = HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count);
+        else if (action.Action == HangarActionType.BuyFormation)
+            result = HangarRules.BuyFormation(hangar, (FormationType)action.Arg);
+        else if (action.Action == HangarActionType.SelectFormation)
+            result = HangarRules.SelectFormation(hangar, (FormationType)action.Arg);
         else if (action.Action == HangarActionType.BuyDrone)
             result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg, action.Count);
         else if (action.Action is HangarActionType.SellDrone or HangarActionType.SellItem && !session.SellUnlocked)
@@ -744,7 +748,8 @@ public sealed class ZoneServer
                     result.CreditsSpent > 0 ? CreditTransactionKinds.Purchase : CreditTransactionKinds.Sale,
                     -result.CreditsSpent, result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
-            if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig))
+            if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig
+                or HangarActionType.SelectFormation))
                 Save(session, now); // purchases and used materials are kept at once
         }
         Send(session, new HangarPacket(result.Error, hangar));

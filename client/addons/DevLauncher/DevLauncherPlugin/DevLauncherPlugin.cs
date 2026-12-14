@@ -163,6 +163,8 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     public void OnStartBenchmark() => Append(Processes.StartBenchmark());
 
+    public void OnStartFormationEditor() => Append(Processes.StartFormationEditor());
+
     public void OnClearLog()
     {
         if (EnsureUi()) _log!.Text = "";
@@ -210,6 +212,9 @@ public partial class DevLauncherPlugin : EditorPlugin
         loadRow.AddChild(MakeButton("FPS Testi (Dronlar)", MethodName.OnStartBenchmark,
             "Sunucusuz, kendi penceresinde: aşama aşama 50'den 400'e kadar uçan gemi, her birinde 10 dron (dronsuz, " +
             "Kıvılcım ve Nöbetçi karşılaştırmalı). V-Sync kapalı ölçer; ortalama FPS, %1 en kötü FPS ve çizim çağrılarını buraya yazar."));
+        loadRow.AddChild(MakeButton("Formasyon Editörü", MethodName.OnStartFormationEditor,
+            "Dronların dizilimini elle düzenle: formasyonu ve dron sayısını seç, dronları sürükle ya da koordinat yaz. " +
+            "Her değişiklik Assets/Formations/FormationLayouts.json'a hemen kaydedilir; açık oyun bir saniye içinde gösterir."));
         root.AddChild(loadRow);
 
         _log = new TextEdit

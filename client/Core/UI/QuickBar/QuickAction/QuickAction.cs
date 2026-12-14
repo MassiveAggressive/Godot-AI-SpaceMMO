@@ -6,7 +6,8 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Something a slot of the <see cref="QuickBar"/> can hold: for now the laser ammunition types and the rockets. <see cref="Id"/> is
+/// Something a slot of the <see cref="QuickBar"/> can hold: the laser ammunition types, the rockets and the drone
+/// formations. <see cref="Id"/> is
 /// what the player's bar is saved with, so it never changes for an action.
 /// </summary>
 public sealed class QuickAction
@@ -20,10 +21,16 @@ public sealed class QuickAction
     public string Badge { get; }
     /// <summary>The laser ammunition or the rockets this action loads, if it is one.</summary>
     public AmmoType? Ammo { get; }
+    /// <summary>The drone formation this action chooses, if it is one.</summary>
+    public FormationType? Formation { get; }
+
+    /// <summary>What the slot shows: the named icon, or the formation's own drawing.</summary>
+    public Texture2D? Icon => Formation is { } formation ? FormationIcon.Of(formation) : UiStyle.Icon(IconName);
 
     private QuickAction(string id, QuickCategory category, string name, string iconName, Color tint, string badge,
-        AmmoType? ammo)
+        AmmoType? ammo, FormationType? formation = null)
     {
+        Formation = formation;
         Id = id;
         Category = category;
         Name = name;
@@ -35,9 +42,11 @@ public sealed class QuickAction
 
     /// <summary>Every action, by category in palette order.</summary>
     public static readonly IReadOnlyList<QuickAction> All =
-        AmmoCatalog.Lasers.Select(AmmoAction).Concat(AmmoCatalog.Rockets.Select(RocketAction)).ToList();
+        AmmoCatalog.Lasers.Select(AmmoAction).Concat(AmmoCatalog.Rockets.Select(RocketAction))
+            .Concat(FormationCatalog.All.Select(FormationAction)).ToList();
 
-    public static IReadOnlyList<QuickCategory> Categories { get; } = [QuickCategory.LaserAmmo, QuickCategory.Rockets];
+    public static IReadOnlyList<QuickCategory> Categories { get; } =
+        [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Formations];
 
     public static QuickAction? Find(string id) => All.FirstOrDefault(a => a.Id == id);
 
@@ -47,6 +56,7 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Lazer cephanesi",
         QuickCategory.Rockets => "Roketler",
+        QuickCategory.Formations => "Dron formasyonları",
         _ => category.ToString(),
     };
 
@@ -54,16 +64,22 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Ammo",
         QuickCategory.Rockets => "Rocket",
+        QuickCategory.Formations => "Drone",
         _ => "Ammo",
     };
 
     /// <summary>The bar a pilot starts with: the ammunition types in the first slots.</summary>
     public static string[] DefaultBar(int slots)
     {
+        var ammo = All.Where(a => a.Ammo is not null).ToList();
         var bar = new string[slots];
-        for (var i = 0; i < slots; i++) bar[i] = i < All.Count ? All[i].Id : "";
+        for (var i = 0; i < slots; i++) bar[i] = i < ammo.Count ? ammo[i].Id : "";
         return bar;
     }
+
+    private static QuickAction FormationAction(FormationType type) =>
+        new($"formation:{type}", QuickCategory.Formations, $"{FormationCatalog.Get(type).Name} formasyonu",
+            "Drone", new Color(0.55f, 0.9f, 1f), "", null, type);
 
     private static QuickAction RocketAction(AmmoType type)
     {

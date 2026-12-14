@@ -37,7 +37,7 @@ public partial class ShopWindow : HudWindow
     private static readonly (string Title, string Icon, ShopSection[] Sections)[] Menus =
     [
         ("Gemiler", "Ship", [ShopSection.Ships]),
-        ("Dronlar", "Drone", [ShopSection.Drones]),
+        ("Dronlar", "Drone", [ShopSection.Drones, ShopSection.Formations]),
         ("Silahlar", "Weapon", [ShopSection.Lasers, ShopSection.RocketLaunchers, ShopSection.MultiLaunchers]),
         ("Jeneratörler", "Generator", [ShopSection.Shields, ShopSection.SpeedGenerators]),
         ("Cephane", "Ammo", [ShopSection.LaserAmmo, ShopSection.Rockets]),
@@ -281,6 +281,7 @@ public partial class ShopWindow : HudWindow
     {
         ShopSection.Ships => "Gemiler",
         ShopSection.Drones => "Dronlar",
+        ShopSection.Formations => "Formasyonlar",
         ShopSection.Lasers => "Lazer",
         ShopSection.RocketLaunchers => "Roketatar",
         ShopSection.MultiLaunchers => "Çoklu Roketatar",
@@ -299,6 +300,7 @@ public partial class ShopWindow : HudWindow
         {
             ShopSection.Ships => ShipCatalog.PlayerShips.Select(t => (int)t),
             ShopSection.Drones => DroneCatalog.All.Select(t => (int)t),
+            ShopSection.Formations => FormationCatalog.ForSale.Select(t => (int)t),
             ShopSection.Lasers => ItemCatalog.In(ItemCategory.Laser).Select(t => (int)t),
             ShopSection.RocketLaunchers => ItemCatalog.In(ItemCategory.RocketLauncher).Select(t => (int)t),
             ShopSection.MultiLaunchers => ItemCatalog.In(ItemCategory.MultiLauncher).Select(t => (int)t),
@@ -355,7 +357,7 @@ public partial class ShopWindow : HudWindow
         column.MouseFilter = MouseFilterEnum.Ignore;
         column.AddChild(new TextureRect
         {
-            Texture = UiStyle.Icon(look.Icon),
+            Texture = IconOf(entry, look.Icon),
             Modulate = look.Tint,
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
@@ -378,6 +380,7 @@ public partial class ShopWindow : HudWindow
     private static string PriceText(HangarState state, ShopEntry entry) => entry.Section switch
     {
         ShopSection.Ships when state.Owns((ShipType)entry.Type) => "Hangarında",
+        ShopSection.Formations when state.OwnsFormation((FormationType)entry.Type) => "Sende",
         ShopSection.LaserAmmo or ShopSection.Rockets when AmmoCatalog.Get((AmmoType)entry.Type).IsUnlimited => "Bedava",
         ShopSection.LaserAmmo or ShopSection.Rockets => $"{UnitPrice(entry):N0} / adet",
         _ => UiKit.Money(UnitPrice(entry), CurrencyOf(entry)),
@@ -385,7 +388,8 @@ public partial class ShopWindow : HudWindow
 
     /// <summary>What an entry is paid in: Eter for the special items, credits for everything else.</summary>
     private static Currency CurrencyOf(ShopEntry entry) =>
-        entry.Section is ShopSection.Ships or ShopSection.Drones or ShopSection.LaserAmmo or ShopSection.Rockets
+        entry.Section == ShopSection.Formations ? FormationCatalog.Get((FormationType)entry.Type).Currency
+        : entry.Section is ShopSection.Ships or ShopSection.Drones or ShopSection.LaserAmmo or ShopSection.Rockets
             ? Currency.Credits
             : ItemCatalog.Get((ItemType)entry.Type).Currency;
 
@@ -393,14 +397,22 @@ public partial class ShopWindow : HudWindow
     {
         ShopSection.Ships => ShipCatalog.Get((ShipType)entry.Type).Price,
         ShopSection.Drones => DroneCatalog.Get((DroneType)entry.Type).Price,
+        ShopSection.Formations => FormationCatalog.Get((FormationType)entry.Type).Price,
         ShopSection.LaserAmmo or ShopSection.Rockets => AmmoCatalog.Get((AmmoType)entry.Type).PricePerRound,
         _ => ItemCatalog.Get((ItemType)entry.Type).Price,
     };
+
+    /// <summary>A card's picture: the named icon, or a formation's own drawing.</summary>
+    private static Texture2D? IconOf(ShopEntry entry, string icon) =>
+        entry.Section == ShopSection.Formations ? FormationIcon.Of((FormationType)entry.Type) : UiStyle.Icon(icon);
 
     private static (string Name, string Icon, Color Tint) Look(ShopEntry entry)
     {
         switch (entry.Section)
         {
+            case ShopSection.Formations:
+                var formation = FormationCatalog.Get((FormationType)entry.Type);
+                return (formation.Name, "Drone", formation.Currency == Currency.Eter ? UiStyle.Amber : UiStyle.Accent);
             case ShopSection.Ships:
                 return (ShipCatalog.Get((ShipType)entry.Type).Name, "Ship", UiStyle.Heading);
             case ShopSection.Drones:
@@ -446,7 +458,7 @@ public partial class ShopWindow : HudWindow
             return;
         }
         var look = Look(entry);
-        _infoIcon.Texture = UiStyle.Icon(look.Icon);
+        _infoIcon.Texture = IconOf(entry, look.Icon);
         _infoIcon.Modulate = look.Tint;
         _infoName.Text = look.Name;
         var (kind, maxCount, defaultCount) = Describe(state, entry);
@@ -455,7 +467,7 @@ public partial class ShopWindow : HudWindow
         // Quantity: how many can still be bought (ships one at a time; free ammunition not at all).
         var unit = UnitPrice(entry);
         _buyColumn.Visible = true;
-        var single = entry.Section == ShopSection.Ships;
+        var single = entry.Section is ShopSection.Ships or ShopSection.Formations;
         _quantityLabel.Visible = _quantity.Visible = !single && maxCount > 0;
         _settingQuantity = true;
         // A new entry starts at its usual quantity; the same one keeps what was typed (within the new limit).
@@ -492,6 +504,15 @@ public partial class ShopWindow : HudWindow
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
                 Stat("Fiyat", $"{drone.Price:N0} kredi");
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
+            }
+            case ShopSection.Formations:
+            {
+                var type = (FormationType)entry.Type;
+                var formation = FormationCatalog.Get(type);
+                Stat("Etkisi", "Yalnızca görünüş: dronların gemi etrafındaki dizilişi");
+                Stat("Kullanım", "Hızlı erişim çubuğunun Formasyonlar sekmesinden seçilir");
+                Stat("Fiyat", UiKit.Money(formation.Price, formation.Currency));
+                return ("Dron formasyonu", state.OwnsFormation(type) ? 0 : 1, 1);
             }
             case ShopSection.LaserAmmo:
             case ShopSection.Rockets:
@@ -572,6 +593,7 @@ public partial class ShopWindow : HudWindow
             why = entry.Section switch
             {
                 ShopSection.Ships => "Bu gemi zaten sende.",
+                ShopSection.Formations => "Bu formasyon zaten sende.",
                 ShopSection.Drones => $"En fazla {HangarRules.MaxDrones} dron.",
                 ShopSection.LaserAmmo or ShopSection.Rockets => "Daha fazla taşıyamazsın.",
                 _ => "Envanter dolu.",
@@ -579,7 +601,9 @@ public partial class ShopWindow : HudWindow
         else if (state.Balance(currency) < total) why = currency == Currency.Eter ? "Eterin yetmiyor." : "Kredin yetmiyor.";
         _buyButton.Disabled = why is not null;
         _buyButton.TooltipText = why ?? "";
-        _buyButton.Text = free ? "Bedava" : entry.Section == ShopSection.Ships ? "Satın Al" : $"Satın Al ({count:N0})";
+        _buyButton.Text = free ? "Bedava"
+            : entry.Section is ShopSection.Ships or ShopSection.Formations ? "Satın Al"
+            : $"Satın Al ({count:N0})";
     }
 
     private int Quantity() => _quantity.Visible ? (int)_quantity.Value : 1;
@@ -596,6 +620,9 @@ public partial class ShopWindow : HudWindow
                 break;
             case ShopSection.Drones:
                 _hangar.Send(HangarActionType.BuyDrone, entry.Type, count);
+                break;
+            case ShopSection.Formations:
+                _hangar.Send(HangarActionType.BuyFormation, entry.Type);
                 break;
             case ShopSection.LaserAmmo:
             case ShopSection.Rockets:
