@@ -75,6 +75,10 @@ public partial class FormationCanvas : Control
     private int _pressedDrone = -1;
     private Vector2 _grab;
     private string _dragLabel = "";
+    /// <summary>The axis a drag is locked to (X or Y pressed while dragging), or zero when free.</summary>
+    private Vector2 _axis;
+    /// <summary>Whether Alt was held at the last pointer move (to redo the drag when the axis changes).</summary>
+    private bool _free;
     // The selection's transform going on: where everything started, what moves, and the pivot.
     private Vector2[] _start = [];
     private int[] _moving = [];
@@ -334,6 +338,8 @@ public partial class FormationCanvas : Control
         if (_selection.Count == 1 && FixedPivot(moving) is { } origin) DrawMeasure(font, origin, _places[Selected]);
         DrawSelectionBox();
 
+        if (_drag == CanvasDrag.Drones && _axis != Vector2.Zero && Selected >= 0) DrawAxis(font);
+
         for (var i = 0; i < _places.Length; i++)
         {
             var at = ToScreen(_places[i]);
@@ -401,6 +407,18 @@ public partial class FormationCanvas : Control
                 DrawString(font, new Vector2(labelX, ToScreen(new Vector2(0, m)).Y - 3f), $"{m:0.#}",
                     HorizontalAlignment.Left, -1, 11, Major with { A = 0.5f });
         }
+    }
+
+    /// <summary>The axis a drag is locked to: a long line through where the grabbed drone started, X red, Y green.</summary>
+    private void DrawAxis(Font font)
+    {
+        var isX = _axis.X != 0;
+        var colour = isX ? new Color(1f, 0.38f, 0.38f) : new Color(0.55f, 0.95f, 0.4f);
+        var through = _start[Selected];
+        var far = _reach * 4f + _view.Length() + through.Length();
+        DrawLine(ToScreen(through - _axis * far), ToScreen(through + _axis * far), colour with { A = 0.25f }, 6f);
+        DrawLine(ToScreen(through - _axis * far), ToScreen(through + _axis * far), colour, 1.5f);
+        Tag(font, _pointer + new Vector2(0, 30f), isX ? "X ekseni (X: kaldır)" : "Y ekseni (Y: kaldır)", colour);
     }
 
     /// <summary>The ship: its outline, an arrow to the nose, and a clear mark on its centre (0, 0).</summary>
@@ -623,6 +641,7 @@ public partial class FormationCanvas : Control
         Begin();
         _grab = _start[hit] - _pressMetres;
         _dragLabel = "";
+        _axis = Vector2.Zero;
         _drag = CanvasDrag.Drones;
     }
 
@@ -685,6 +704,7 @@ public partial class FormationCanvas : Control
                 break;
             }
             case CanvasDrag.Drones:
+                _free = motion.AltPressed;
                 DragDrones(ToMetres(motion.Position), motion.AltPressed);
                 break;
         }
@@ -700,6 +720,7 @@ public partial class FormationCanvas : Control
             case FormationTool.Move:
             {
                 var by = Place(at + _grab, free) - _start[Selected];
+                if (_axis != Vector2.Zero) by = _axis * by.Dot(_axis);
                 Apply(place => place + by);
                 break;
             }
@@ -713,20 +734,55 @@ public partial class FormationCanvas : Control
             }
             case FormationTool.Scale:
             {
-                var from = (_pressMetres - pivot).Length();
+                // Locked to an axis, only the distances along it change.
+                var axis = _axis;
+                var from = axis == Vector2.Zero ? (_pressMetres - pivot).Length() : Mathf.Abs((_pressMetres - pivot).Dot(axis));
                 if (from < 0.05f) return;
-                var factor = (at - pivot).Length() / from;
+                var factor = (axis == Vector2.Zero ? (at - pivot).Length() : Mathf.Abs((at - pivot).Dot(axis))) / from;
                 if (!free && ScaleStep > 0) factor = Mathf.Max(ScaleStep / 100f, Mathf.Snapped(factor, ScaleStep / 100f));
-                Apply(place => pivot + (place - pivot) * factor);
+                Apply(place =>
+                {
+                    var offset = place - pivot;
+                    return axis == Vector2.Zero ? pivot + offset * factor : place + axis * (offset.Dot(axis) * (factor - 1f));
+                });
                 _dragLabel = $"%{factor * 100f:0.##}";
                 break;
             }
         }
     }
 
+    /// <summary>
+    /// Keys while dragging drones: X or Y locks the drag to that axis (again: unlocks), Esc puts everything back
+    /// where the drag started.
+    /// </summary>
+    private bool DragKey(InputEventKey key)
+    {
+        if (key.Echo || key.CtrlPressed) return false;
+        switch (key.Keycode)
+        {
+            case Godot.Key.X:
+            case Godot.Key.Y:
+                var axis = key.Keycode == Godot.Key.X ? new Vector2(1, 0) : new Vector2(0, 1);
+                _axis = _axis == axis ? Vector2.Zero : axis;
+                if (_moved) DragDrones(ToMetres(_pointer), _free);
+                QueueRedraw();
+                return true;
+            case Godot.Key.Escape:
+                Array.Copy(_start, _places, _places.Length);
+                _drag = CanvasDrag.None;
+                _moved = false;
+                _axis = Vector2.Zero;
+                SelectionChanged?.Invoke();
+                QueueRedraw();
+                return true;
+        }
+        return false;
+    }
+
     /// <summary>Handles a key; false if it is not one of the board's.</summary>
     private bool HandleKey(InputEventKey key)
     {
+        if (_drag == CanvasDrag.Drones && DragKey(key)) return true;
         if (key.CtrlPressed)
         {
             if (key.Keycode != Godot.Key.A) return false;

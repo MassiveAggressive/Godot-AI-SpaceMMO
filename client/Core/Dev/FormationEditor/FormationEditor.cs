@@ -502,6 +502,8 @@ public partial class FormationEditor : Control
                 "  G: Taşı  ·  R: Döndür  ·  S: Ölçekle\n" +
                 "  Seçilen bir dronu sürükle: araca göre taşı, döndür ya da ölçekle\n" +
                 "  Alt basılı: adımlara ve hizalamaya yapışmadan serbest\n" +
+                "  Sürüklerken X / Y: yalnızca o eksende taşı ya da ölçekle (yeniden basınca kalkar)\n" +
+                "  Sürüklerken Esc: sürüklemeyi iptal et\n" +
                 "  Oklar: ızgara adımı kadar taşı\n" +
                 "  Shift+sol/sağ: pivot çevresinde döndür  ·  Shift+yukarı/aşağı: ölçekle\n" +
                 "  (tek dron ve sabit pivotta Shift+yukarı/aşağı uzaklaştırır/yaklaştırır)\n\n" +
@@ -550,8 +552,8 @@ public partial class FormationEditor : Control
         _hint.Text = tool switch
         {
             FormationTool.Rotate => "Sürükle: pivot çevresinde döndür  ·  Alt: serbest  ·  Shift+sol/sağ: adım adım  ·  Sağ tık: pivot  ·  F1: kısayollar",
-            FormationTool.Scale => "Sürükle: pivottan ölçekle  ·  Alt: serbest  ·  Shift+yukarı/aşağı: adım adım  ·  Sağ tık: pivot  ·  F1: kısayollar",
-            _ => "Sürükle: taşı  ·  Alt: serbest  ·  Oklar: kaydır  ·  Ctrl/Shift+tık: çoklu seçim  ·  Sağ tık: pivot  ·  F1: kısayollar",
+            FormationTool.Scale => "Sürükle: pivottan ölçekle  ·  X/Y: tek eksende  ·  Alt: serbest  ·  Shift+yukarı/aşağı: adım adım  ·  Sağ tık: pivot  ·  F1: kısayollar",
+            _ => "Sürükle: taşı  ·  X/Y: eksene kilitle  ·  Alt: serbest  ·  Oklar: kaydır  ·  Ctrl/Shift+tık: çoklu seçim  ·  Sağ tık: pivot  ·  F1: kısayollar",
         };
     }
 
