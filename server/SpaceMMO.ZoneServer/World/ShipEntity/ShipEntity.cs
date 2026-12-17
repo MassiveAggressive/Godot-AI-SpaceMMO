@@ -48,6 +48,14 @@ public sealed class ShipEntity
     /// <summary>The last ship that damaged this one, and when (the defending pet answers it).</summary>
     internal int LastAttackerId { get; set; }
     internal long LastAttackedMs { get; set; } = long.MinValue / 2;
+    /// <summary>
+    /// The last ship this one fired rockets at, and when: a pilot firing only rockets attacks too (the pet joins in).
+    /// Only means something on this map (a ship arriving elsewhere has fired at nothing there).
+    /// </summary>
+    internal int LastRocketTargetId { get; set; }
+    /// <summary>When a player's ship came onto this map (a gate takes it only <see cref="SpaceMMO.Shared.World.WorldConfig.GateCooldownMs"/> later).</summary>
+    internal long ArrivedMs { get; init; }
+    internal long LastRocketMs { get; set; } = long.MinValue / 2;
     /// <summary>AI of a pet; null otherwise.</summary>
     internal PetBrain? PetBrain { get; init; }
 

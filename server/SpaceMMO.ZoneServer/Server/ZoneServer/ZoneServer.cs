@@ -571,6 +571,11 @@ public sealed class ZoneServer
             Send(session, new NoticePacket("Atlamak için kapıya biraz daha yaklaş."));
             return;
         }
+        if (Map.GateReadyInMs(ship, now) is > 0 and var wait)
+        {
+            Send(session, new NoticePacket($"Kapı {(wait + 999) / 1000} sn sonra kullanılabilir."));
+            return;
+        }
 
         var (targetMap, position) = MapCatalog.Arrival(gate);
         if (!MoveToMap(session, targetMap, position, (ship.Hull, ship.Shield)))

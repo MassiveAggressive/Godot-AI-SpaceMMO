@@ -6,18 +6,40 @@ namespace SpaceMMO.Tests;
 public class RocketFlightTests
 {
     /// <summary>Flies a rocket at the server's tick (50 ms) and tells how long it took to hit, or null if it never did.</summary>
-    private static float? FlyToHit(float angle, Vector2 targetStart, Vector2 targetVelocity)
+    private static float? FlyToHit(float angle, Vector2 targetStart, Vector2 targetVelocity) =>
+        Fly(angle, targetStart, targetVelocity).Time;
+
+    /// <summary>...and how far (radians, all turns added up) it turned on the way.</summary>
+    private static (float? Time, float Turned) Fly(float angle, Vector2 targetStart, Vector2 targetVelocity)
     {
         var position = Vector2.Zero;
         var heading = RocketFlight.LaunchHeading(position, targetStart, angle);
+        var turned = 0f;
         const float step = 0.05f;
         for (var age = 0f; age * 1000f < CombatMath.RocketLifetimeMs; age += step)
         {
             var target = targetStart + targetVelocity * age;
-            if (Vector2.Distance(position, target) <= CombatMath.RocketSpeed * step + CombatMath.RocketHitDistance) return age;
+            if (Vector2.Distance(position, target) <= CombatMath.RocketSpeed * step + CombatMath.RocketHitDistance)
+                return (age, turned);
+            var before = heading;
             (position, heading) = RocketFlight.Step(position, heading, target, age, step);
+            turned += MathF.Abs(MathF.Atan2(before.X * heading.Y - before.Y * heading.X, Vector2.Dot(before, heading)));
         }
-        return null;
+        return (null, turned);
+    }
+
+    [Fact]
+    public void Rocket_never_circles_its_target()
+    {
+        foreach (var velocity in new[] { Vector2.Zero, new Vector2(30f, 0f), new Vector2(0f, 30f), new Vector2(-25f, 20f) })
+        foreach (var distance in new[] { 3f, 8f, 15f, 30f, 60f })
+        for (var angle = -100f; angle <= 100f; angle += 10f)
+        {
+            var (time, turned) = Fly(angle, new Vector2(distance, 0f), velocity);
+            Assert.NotNull(time);
+            // Leaving 100° off and coming round to the target is at most about half a turn; a loop would be a whole one.
+            Assert.True(turned < MathF.PI * 1.2f, $"{angle}° at {distance} m, target {velocity}: turned {turned} rad");
+        }
     }
 
     [Theory]

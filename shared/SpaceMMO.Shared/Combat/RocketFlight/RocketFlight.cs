@@ -5,8 +5,9 @@ namespace SpaceMMO.Shared.Combat;
 /// <summary>
 /// How a guided rocket flies, the same on the server (which decides when it hits) and the client (which draws it):
 /// it leaves at a launch angle off the line to its target (to the right, the left or straight ahead; a salvo fans
-/// out), then turns towards where the target is now, slowly at first and ever faster with age and nearness, so it
-/// always arrives instead of circling. Speed is <see cref="CombatMath.RocketSpeed"/>. Angles are in the game's plane,
+/// out), then turns towards where the target is now, slowly at first and ever faster with age and nearness. It never
+/// turns slower than it must to curve straight into the target (<see cref="MustTurnShare"/> times the rate of the arc
+/// from where it is through the target), so it never circles round it. Speed is <see cref="CombatMath.RocketSpeed"/>. Angles are in the game's plane,
 /// in degrees; the launch angles come from a seed the server sends (<c>RocketPacket.Seed</c>).
 /// </summary>
 public static class RocketFlight
@@ -19,6 +20,11 @@ public static class RocketFlight
     public const float TurnRateGrowth = 320f;
     /// <summary>...and up to three times as fast within this distance (m) of the target.</summary>
     public const float CloseRange = 20f;
+    /// <summary>
+    /// At least this many times the turn rate of the circle arc that would take the rocket from where it flies straight
+    /// into the target, so the arc it flies is always tighter than the one it needs and it closes in.
+    /// </summary>
+    public const float MustTurnShare = 1.6f;
 
     /// <summary>
     /// The launch angle of rocket <paramref name="index"/> of <paramref name="count"/> fired together: one rocket
@@ -54,8 +60,11 @@ public static class RocketFlight
             var want = toward / distance;
             var rate = BaseTurnRate + TurnRateGrowth * age;
             if (distance < CloseRange) rate *= 1f + 2f * (CloseRange - distance) / CloseRange;
-            var most = rate * MathF.PI / 180f * seconds;
             var off = MathF.Atan2(heading.X * want.Y - heading.Y * want.X, Vector2.Dot(heading, want));
+            // The arc through the target turns at 2·v·sin(off)/d; past 90° off it would lead away first, so as if 90°.
+            var sine = MathF.Abs(off) >= MathF.PI / 2f ? 1f : MathF.Abs(MathF.Sin(off));
+            var must = MustTurnShare * 2f * CombatMath.RocketSpeed * sine / distance;
+            var most = MathF.Max(rate * MathF.PI / 180f, must) * seconds;
             heading = Vector2.Normalize(Turn(heading, Math.Clamp(off, -most, most)));
         }
         return (position + heading * CombatMath.RocketSpeed * seconds, heading);

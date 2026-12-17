@@ -27,6 +27,8 @@ public static class WorldConfig
 
     /// <summary>A ship this close to a jump gate may use it.</summary>
     public const float GateRange = 60f;
+    /// <summary>A ship that has just come onto a map (through a gate, or any other way) may use a gate only this long (ms) later.</summary>
+    public const int GateCooldownMs = 5000;
 
     public static Vector2 ClampToMap(Vector2 point) =>
         new(Math.Clamp(point.X, 0f, MapWidth), Math.Clamp(point.Y, 0f, MapHeight));

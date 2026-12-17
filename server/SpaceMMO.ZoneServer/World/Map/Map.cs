@@ -110,6 +110,7 @@ public sealed class Map
             Faction = faction,
             ClanTag = clanTag,
             ShieldConfig = hangar.ActiveConfig,
+            ArrivedMs = nowMs,
         };
         if (health is var (hull, shield))
         {
@@ -121,6 +122,13 @@ public sealed class Map
         if (hangar.Pet is { Out: true }) SpawnPet(ship, nowMs);
         return ship;
     }
+
+    /// <summary>
+    /// How long (ms) until <paramref name="ship"/> may use a gate: <see cref="WorldConfig.GateCooldownMs"/> after it
+    /// came onto this map, so a jump is not followed at once by another one back (0: now).
+    /// </summary>
+    public static long GateReadyInMs(ShipEntity ship, long nowMs) =>
+        Math.Max(0, ship.ArrivedMs + WorldConfig.GateCooldownMs - nowMs);
 
     // ---- Pet ----
 
@@ -626,6 +634,8 @@ public sealed class Map
             });
         }
         if (pyroxUsed) _events.MaterialsUsed(ship);
+        ship.LastRocketTargetId = target.Id;
+        ship.LastRocketMs = nowMs;
         _events.RocketsFired(ship, target, count, seed);
     }
 

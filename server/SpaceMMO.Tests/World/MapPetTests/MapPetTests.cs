@@ -93,26 +93,113 @@ public class MapPetTests
     }
 
     [Fact]
-    public void A_defending_pet_circles_its_target()
+    public void A_defending_pet_takes_a_new_random_place_in_range_every_few_seconds()
     {
         var (map, player, npc) = Setup(PetModule.Defense, ShipType.Korybant); // never fires, never dies here
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
         map.SelectTarget(player, npc.Id, 0);
         map.SetAttacking(player, true, 0);
-        Run(map, 0, 3000);
+        Run(map, 0, 6000);
 
-        var aim = npc.PositionAt(3000);
-        var angles = new List<float>();
-        for (var t = 3050L; t <= 20_000; t += TickMs)
+        // Its places as seen from the target (which drifts a little): a new one is a new side of it.
+        var places = new List<Vector2>();
+        var standing = 0;
+        for (var t = 6050L; t <= 30_000; t += TickMs)
         {
             map.Update(t);
-            if (t % 1000 != 0) continue;
-            var from = pet.PositionAt(t) - npc.PositionAt(t);
-            angles.Add(MathF.Atan2(from.Y, from.X));
-            Assert.True(from.Length() <= pet.Stats.LaserRange); // keeps firing range
+            var place = pet.Move.To - npc.PositionAt(t);
+            if (places.Count == 0 || Vector2.Distance(places[^1], place) > 6f) places.Add(place);
+            if (!pet.Move.IsMovingAt(t)) standing++;
+            if (t % 1000 == 0) Assert.True(Vector2.Distance(pet.PositionAt(t), npc.PositionAt(t)) <= pet.Stats.LaserRange);
         }
-        Assert.True(angles.Max() - angles.Min() > 1.5f); // went well round it
+        // About one place every 2.5-4.5 s, not a stream of steps round the target, and it stands at each a while.
+        Assert.InRange(places.Count, 4, 12);
+        Assert.True(standing > 100, $"stood {standing} ticks");
+        Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
+    }
+
+    [Fact]
+    public void A_pet_sets_off_slowly_and_gathers_speed()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        Run(map, 0, 2000);
+        Assert.False(pet.Move.IsMovingAt(2000));
+
+        map.MoveTo(player, player.PositionAt(2000) + new Vector2(0, 400), 2000);
+        var speeds = new List<float>();
+        for (var t = 2050L; t <= 8000; t += TickMs)
+        {
+            map.Update(t);
+            if (pet.Move.IsMovingAt(t) && (speeds.Count == 0 || speeds[^1] != pet.Move.Speed)) speeds.Add(pet.Move.Speed);
+        }
+        Assert.True(speeds[0] <= PetBrain.StartSpeed + 0.01f, $"set off at {speeds[0]}");
+        Assert.True(speeds.Max() > pet.MoveSpeed * 0.9f, $"reached only {speeds.Max()} of {pet.MoveSpeed}");
+        Assert.True(speeds.Count >= 4); // in steps, not at once
+        for (var i = 1; i < speeds.Count; i++)
+            Assert.True(speeds[i] - speeds[i - 1] <= PetBrain.Acceleration * 0.5f, $"{speeds[i - 1]} -> {speeds[i]}");
+    }
+
+    /// <summary>Gives the pilot a rocket launcher with rockets; it fires only those, no lasers.</summary>
+    private static void RocketsOnly(Map map, ShipEntity player, ShipEntity npc)
+    {
+        var hangar = player.Hangar!;
+        HangarRules.BuyItem(hangar, ItemType.RocketLauncher1);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 50);
+        hangar.AutoRockets = false;
+        map.SelectTarget(player, npc.Id, 0);
+    }
+
+    [Fact]
+    public void A_defending_pet_joins_a_pilot_firing_only_rockets()
+    {
+        var (map, player, npc) = Setup(PetModule.Defense, ShipType.Korybant);
+        RocketsOnly(map, player, npc);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        map.LaunchRockets(player);
+        Run(map, 0, 5000);
+
+        Assert.False(player.Attacking);
+        Assert.Contains(_events.RocketHits, h => h.attacker == player.Id);
+        Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
+    }
+
+    [Fact]
+    public void A_kamikaze_pet_goes_for_a_target_hit_only_by_rockets()
+    {
+        var (map, player, npc) = Setup(PetModule.Kamikaze);
+        RocketsOnly(map, player, npc);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        map.LaunchRockets(player);
+        Run(map, 0, 10_000);
+
+        Assert.True(pet.IsDead);
+        Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.target == npc.Id);
+    }
+
+    [Fact]
+    public void A_kamikaze_pet_does_not_turn_back_once_it_set_off()
+    {
+        var (map, player, npc) = Setup(PetModule.Kamikaze);
+        player.Stats = player.Stats with { LaserDamageMin = 0, LaserDamageMax = 0 };
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        map.SelectTarget(player, npc.Id, 0);
+        map.SetAttacking(player, true, 0);
+        Run(map, 0, 600);
+        map.SetAttacking(player, false, 600); // the pilot stops, and even drops the target
+        map.SelectTarget(player, 0, 600);
+
+        Run(map, 650, 10_000);
+
+        Assert.True(pet.IsDead);
+        Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.target == npc.Id);
     }
 
     [Fact]
