@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Client.Net;
@@ -241,7 +242,8 @@ public partial class ShipView : Node3D
             _parts = new (InstanceBatch, Transform3D)[parts.Length];
             for (var i = 0; i < parts.Length; i++)
                 _parts[i] = (renderer.Batch(parts[i].Mesh, parts[i].Material), parts[i].Local);
-            Model.Scale = Vector3.One; // modeled at its real size
+            // Modeled at its real size; the stand-in pet model is a full ship, so it is made smaller.
+            Model.Scale = Vector3.One * (_modelOverride is null && type == ShipType.Pet ? DevPetModelScale : 1f);
             SelectionRing.Scale = Vector3.One * ScaleFor(type);
             return;
         }
@@ -490,8 +492,19 @@ public partial class ShipView : Node3D
     private PackedScene? ModelFor(ShipType type) => _modelOverride ?? type switch
     {
         ShipType.Starter => StarterModel,
+        ShipType.Pet => DevPetModel.Value,
         _ => null,
     };
+
+    /// <summary>
+    /// Test stand-in for the pet's model, until it has its own: a showroom model from the git-ignored reference
+    /// folder, so only in the editor and only where the folder is; elsewhere the pet keeps its placeholder hull.
+    /// </summary>
+    private const string DevPetModelPath = "res://Assets/_Reference/Showroom/piranha.glb";
+    /// <summary>The stand-in is about 6 m long; this makes it about 4.2 m, smaller than its pilot's ship.</summary>
+    private const float DevPetModelScale = 0.7f;
+    private static readonly Lazy<PackedScene?> DevPetModel = new(() =>
+        OS.HasFeature("editor") && ResourceLoader.Exists(DevPetModelPath) ? ResourceLoader.Load<PackedScene>(DevPetModelPath) : null);
 
     /// <summary>
     /// Shows another model instead of the ship type's own (dev model showroom); null goes back to the type's model.
