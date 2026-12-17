@@ -45,6 +45,7 @@ public static class UiStyle
         ItemCategory.Shield => "Shield",
         ItemCategory.RocketLauncher => "RocketLauncher",
         ItemCategory.MultiLauncher => "MultiLauncher",
+        ItemCategory.MineLayer => "MineLayer",
         _ => "Engine",
     });
 

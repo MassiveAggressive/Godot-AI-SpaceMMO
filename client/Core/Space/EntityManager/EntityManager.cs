@@ -47,6 +47,7 @@ public partial class EntityManager : Node3D
 
     private readonly Dictionary<int, ShipView> _ships = new();
     private readonly Dictionary<int, LootBox> _loot = new();
+    private readonly Dictionary<int, MineView> _mines = new();
     private int _selectedId;
     private bool _selectedAttacking;
 
@@ -67,6 +68,8 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged += OnPilotTag;
         net.LootDropped += OnLootDropped;
         net.LootGone += OnLootGone;
+        net.MineLaid += OnMineLaid;
+        net.MineGone += OnMineGone;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -88,6 +91,8 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged -= OnPilotTag;
         net.LootDropped -= OnLootDropped;
         net.LootGone -= OnLootGone;
+        net.MineLaid -= OnMineLaid;
+        net.MineGone -= OnMineGone;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -323,12 +328,38 @@ public partial class EntityManager : Node3D
         box.QueueFree();
     }
 
+    private void OnMineLaid(MinePacket mine)
+    {
+        if (_mines.ContainsKey(mine.MineId)) return;
+        var view = new MineView { MineId = mine.MineId, Type = mine.Mine, ArmedAtMs = mine.ArmedAtMs, Name = $"Mine{mine.MineId}" };
+        AddChild(view);
+        view.Position = WorldCoords.ToGodot(new GameVector(mine.X, mine.Y), -MineView.Depth);
+        _mines[mine.MineId] = view;
+    }
+
+    /// <summary>A mine went off (a blast as big as what it reaches, in its colour) or just went away.</summary>
+    private void OnMineGone(MineGonePacket gone)
+    {
+        if (!_mines.Remove(gone.MineId, out var mine)) return;
+        if (gone.Exploded)
+        {
+            var explosion = ExplosionScene.Instantiate<Explosion>();
+            AddChild(explosion);
+            var stats = AmmoCatalog.Get(mine.Type);
+            explosion.Play(mine.GlobalPosition, stats.Radius * 1.4f,
+                stats.SlowPercent > 0 ? SpaceMMO.Client.UI.QuickAction.MineColor(mine.Type) : null);
+        }
+        mine.QueueFree();
+    }
+
     private void Clear()
     {
         foreach (var ship in _ships.Values) ship.QueueFree();
         _ships.Clear();
         foreach (var box in _loot.Values) box.QueueFree();
         _loot.Clear();
+        foreach (var mine in _mines.Values) mine.QueueFree();
+        _mines.Clear();
         PlayerShip = null;
         _selectedId = PlayerCombat.NoTarget;
         Camera.Follow(null);

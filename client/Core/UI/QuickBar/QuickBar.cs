@@ -17,7 +17,12 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item>A slot with laser ammunition loads it and, with a target locked, opens fire with it; pressing it again
 /// while firing with it ceases fire. Without a target it only loads it.</item>
-/// <item>A rocket slot chooses the rockets the launchers fire and, with a target locked, launches them (as Space).</item>
+/// <item>A rocket slot chooses the rockets the rocket launcher fires, a salvo rocket slot those the multi rocket
+/// launcher loads; pressed again while chosen, with a target locked, it fires (the rocket launcher one rocket, as
+/// Space; the multi rocket launcher all it has loaded). The chosen one shows its launcher's boxes in the middle (one
+/// for the rocket launcher, one per rocket of a salvo for the multi rocket launcher), filling as they load and
+/// emptying when fired.</item>
+/// <item>A mine slot lays that mine where the ship is; its box fills while the mine layer reloads.</item>
 /// <item>An automation slot switches a launcher's firing on its own (lit while on).</item>
 /// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
 /// right press removes it.</item>
@@ -33,7 +38,7 @@ namespace SpaceMMO.Client.UI;
 public partial class QuickBar : VBoxContainer
 {
     public const int SlotCount = 10;
-    private const double RefreshSeconds = 0.1;
+    private const double RefreshSeconds = 0.05;
 
     private PlayerHangar _hangar = null!;
     private PlayerCombat _combat = null!;
@@ -245,9 +250,45 @@ public partial class QuickBar : VBoxContainer
             return;
         }
         var ammo = AmmoCatalog.Get(type);
-        var loaded = (ammo.IsRocket ? state.SelectedRocket : state.SelectedAmmo) == type;
-        slot.SetState(Short(state.AmmoCount(type)), loaded, loaded && !ammo.IsRocket && _combat.Attacking);
+        var loaded = ammo.Kind switch
+        {
+            AmmoKind.Rocket => state.SelectedRocket == type,
+            AmmoKind.Salvo => state.SelectedSalvo == type,
+            AmmoKind.Mine => false,
+            _ => state.SelectedAmmo == type,
+        };
+        slot.SetState(Short(state.AmmoCount(type)), loaded, loaded && ammo.IsLaser && _combat.Attacking);
+        RefreshCharge(slot, ammo.Kind, loaded);
     }
+
+    /// <summary>The launcher's boxes on the chosen rockets (and on every mine), from what the server last told.</summary>
+    private void RefreshCharge(QuickSlot slot, AmmoKind kind, bool chosen)
+    {
+        var launchers = _combat.Launchers;
+        var now = NetworkClient.Instance.ServerNowMs;
+        switch (kind)
+        {
+            case AmmoKind.Rocket when chosen && launchers.RocketReloadMs > 0:
+                slot.SetCharge(1, LoadProgress(launchers.RocketReadyMs, launchers.RocketReloadMs, now));
+                break;
+            case AmmoKind.Salvo when chosen && launchers.SalvoSize > 0:
+                var next = launchers.SalvoNextMs > 0 && launchers.SalvoLoaded < launchers.SalvoSize
+                    ? LoadProgress(launchers.SalvoNextMs, launchers.SalvoReloadMs, now)
+                    : 0f;
+                slot.SetCharge(launchers.SalvoSize, launchers.SalvoLoaded + next);
+                break;
+            case AmmoKind.Mine when launchers.MineReloadMs > 0:
+                slot.SetCharge(1, LoadProgress(launchers.MineReadyMs, launchers.MineReloadMs, now));
+                break;
+            default:
+                slot.SetCharge(0, 0f);
+                break;
+        }
+    }
+
+    /// <summary>How far a reload that ends at <paramref name="readyMs"/> has come (0 just started, 1 done).</summary>
+    private static float LoadProgress(long readyMs, int reloadMs, double nowMs) =>
+        reloadMs <= 0 ? 1f : Mathf.Clamp(1f - (float)((readyMs - nowMs) / reloadMs), 0f, 1f);
 
     private void Use(QuickAction action)
     {
@@ -279,18 +320,24 @@ public partial class QuickBar : VBoxContainer
         var ammo = AmmoCatalog.Get(type);
         if (state.AmmoCount(type) == 0)
         {
-            _notify(ammo.IsRocket
-                ? $"{ammo.Name} kalmadı. Mağazanın Cephane bölümünden alabilirsin."
-                : $"{ammo.Name} cephanen yok. Mağazanın Cephane bölümünden alabilirsin.");
+            _notify(ammo.IsLaser
+                ? $"{ammo.Name} cephanen yok. Mağazanın Cephane bölümünden alabilirsin."
+                : $"{ammo.Name} kalmadı. Mağazanın Cephane bölümünden alabilirsin.");
             return;
         }
-        if (ammo.IsRocket)
+        switch (ammo.Kind)
         {
-            // Rockets: chosen for the launchers, and launched at a locked target (as Space).
-            _hangar.SelectAmmo(type);
-            _combat.LaunchRockets();
-            _untilRefresh = 0;
-            return;
+            case AmmoKind.Mine:
+                _combat.LayMine(type);
+                return;
+            case AmmoKind.Rocket or AmmoKind.Salvo:
+                // Rockets: the first press chooses them for their launcher, a press on the chosen ones fires it at a
+                // locked target (the multi rocket launcher all it has loaded).
+                if ((ammo.IsRocket ? state.SelectedRocket : state.SelectedSalvo) != type) _hangar.SelectAmmo(type);
+                else
+                    _combat.LaunchRockets(ammo.IsRocket ? LaunchRocketsPacket.RocketLauncher : LaunchRocketsPacket.MultiLauncher);
+                _untilRefresh = 0;
+                return;
         }
         if (_combat.Attacking && state.SelectedAmmo == type)
         {

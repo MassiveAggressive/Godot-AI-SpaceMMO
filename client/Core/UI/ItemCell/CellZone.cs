@@ -9,5 +9,6 @@ public enum CellZone
     Drone,
     RocketLauncher,
     MultiLauncher,
+    MineLayer,
     Pet,
 }

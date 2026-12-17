@@ -8,10 +8,14 @@ public enum ShopSection
     Lasers,
     RocketLaunchers,
     MultiLaunchers,
+    MineLayers,
     Shields,
     SpeedGenerators,
     LaserAmmo,
     Rockets,
+    /// <summary>Rockets of the multi rocket launcher.</summary>
+    SalvoRockets,
+    Mines,
     /// <summary>Drone formations (under the drones menu).</summary>
     Formations,
     /// <summary>The pet itself (bought once).</summary>

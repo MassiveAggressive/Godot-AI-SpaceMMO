@@ -6,7 +6,8 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// One square of the <see cref="QuickBar"/>: a slot of the bar (with its key in the corner), or an action in the
 /// open palette (<see cref="Index"/> -1). It draws the action's icon, its mark and what is left of it; a lit frame
-/// shows the loaded ammunition, a red one firing with it. A press (released over it) uses it; actions are dragged
+/// shows the loaded ammunition, a red one firing with it. A launcher's slot shows a row of boxes in the middle, one
+/// per rocket it fires at once, filling as they load (<see cref="SetCharge"/>). A press (released over it) uses it; actions are dragged
 /// from the palette onto the bar, between slots, and off the bar to empty a slot.
 /// </summary>
 [GlobalClass]
@@ -36,6 +37,8 @@ public partial class QuickSlot : Control
     private bool _firing;
     private bool _hovered;
     private bool _dragging;
+    private int _boxes;
+    private float _charge;
 
     public static QuickSlot Create(int index, string keyText)
     {
@@ -56,6 +59,7 @@ public partial class QuickSlot : Control
 
     public void SetAction(QuickAction? action)
     {
+        if (action != Action) _boxes = 0;
         Action = action;
         TooltipText = action is null
             ? Index >= 0 ? $"Boş slot ({_keyText})" : ""
@@ -70,6 +74,19 @@ public partial class QuickSlot : Control
         _count = count;
         _lit = lit;
         _firing = firing;
+        QueueRedraw();
+    }
+
+    /// <summary>
+    /// The boxes in the middle: <paramref name="boxes"/> of them (0 for none), <paramref name="charge"/> of them full
+    /// (2.4: two full and the third 40%).
+    /// </summary>
+    public void SetCharge(int boxes, float charge)
+    {
+        charge = Mathf.Clamp(charge, 0f, boxes);
+        if (boxes == _boxes && Mathf.Abs(charge - _charge) < 0.01f) return;
+        _boxes = boxes;
+        _charge = charge;
         QueueRedraw();
     }
 
@@ -111,11 +128,36 @@ public partial class QuickSlot : Control
                     false, Action.Tint);
             }
             DrawString(font, new Vector2(3, 11), Action.Badge, HorizontalAlignment.Left, -1, 10, UiStyle.Amber);
+            DrawCharge();
             if (_count.Length > 0)
                 DrawString(font, new Vector2(3, Size.Y - 3), _count, HorizontalAlignment.Left, Size.X - 14, 9, UiStyle.Text);
         }
         if (_keyText.Length > 0)
             DrawString(font, new Vector2(0, Size.Y - 3), _keyText, HorizontalAlignment.Right, Size.X - 3, 9, UiStyle.TextDim);
+    }
+
+    /// <summary>The row of boxes across the middle, each filling from the bottom as its rocket loads.</summary>
+    private void DrawCharge()
+    {
+        if (_boxes <= 0) return;
+        const float gap = 1f;
+        var side = Mathf.Min(6f, (Size.X - 4f - gap * (_boxes - 1)) / _boxes);
+        var width = _boxes * side + (_boxes - 1) * gap;
+        var left = (Size.X - width) / 2f;
+        var top = Size.Y / 2f - side / 2f + 3f;
+        for (var i = 0; i < _boxes; i++)
+        {
+            var box = new Rect2(left + i * (side + gap), top, side, side);
+            DrawRect(box, new Color(0f, 0f, 0f, 0.7f));
+            var fill = Mathf.Clamp(_charge - i, 0f, 1f);
+            if (fill > 0f)
+            {
+                var full = fill >= 1f;
+                DrawRect(new Rect2(box.Position.X, box.End.Y - side * fill, side, side * fill),
+                    full ? UiStyle.Amber : UiStyle.Amber with { A = 0.45f });
+            }
+            DrawRect(box, UiStyle.Edge, false, 1f);
+        }
     }
 
     public override void _GuiInput(InputEvent @event)

@@ -28,6 +28,9 @@ public partial class PlayerCombat : Node
 
     public ShipView? Target => TargetId == NoTarget ? null : Entities.Find(TargetId);
 
+    /// <summary>The ship's launchers and mine layer as the server last told (what is loaded, when the next is ready).</summary>
+    public LauncherPacket Launchers { get; private set; }
+
     /// <summary>Target, attack, death or totals changed.</summary>
     public event Action? Changed;
     public event Action<RewardPacket>? Rewarded;
@@ -43,6 +46,7 @@ public partial class PlayerCombat : Node
         net.Rewarded += OnRewarded;
         net.Joined += OnJoined;
         net.ConnectionLost += Reset;
+        net.LaunchersChanged += OnLaunchers;
     }
 
     public override void _ExitTree()
@@ -54,7 +58,10 @@ public partial class PlayerCombat : Node
         net.Rewarded -= OnRewarded;
         net.Joined -= OnJoined;
         net.ConnectionLost -= Reset;
+        net.LaunchersChanged -= OnLaunchers;
     }
+
+    private void OnLaunchers(LauncherPacket launchers) => Launchers = launchers;
 
     /// <summary>Locks onto a ship (or clears the lock with <see cref="NoTarget"/>). A new target stops firing.</summary>
     public void Select(int entityId)
@@ -78,13 +85,21 @@ public partial class PlayerCombat : Node
     public void ToggleAttack() => SetAttack(!Attacking);
 
     /// <summary>
-    /// Launches rockets at the locked target (Space): the reloaded rocket launcher fires, the multi rocket launcher
-    /// fires what it has loaded. The server decides; lasers are not touched.
+    /// Launches rockets at the locked target: the reloaded rocket launcher fires one (Space, or its ammunition's
+    /// slot), the multi rocket launcher (<see cref="LaunchRocketsPacket.MultiLauncher"/>) fires what it has loaded.
+    /// The server decides; lasers are not touched.
     /// </summary>
-    public void LaunchRockets()
+    public void LaunchRockets(byte launcher = LaunchRocketsPacket.RocketLauncher)
     {
         if (!CanAct() || Target is null) return;
-        NetworkClient.Instance.Send(new LaunchRocketsPacket());
+        NetworkClient.Instance.Send(new LaunchRocketsPacket(launcher));
+    }
+
+    /// <summary>Lays a mine of <paramref name="type"/> where the ship is (the server checks the mine layer and stock).</summary>
+    public void LayMine(SpaceMMO.Shared.Economy.AmmoType type)
+    {
+        if (!CanAct()) return;
+        NetworkClient.Instance.Send(new LayMinePacket(type));
     }
 
     /// <summary>A click on a ship: the first click locks on, a click on the locked target opens fire.</summary>
@@ -114,6 +129,7 @@ public partial class PlayerCombat : Node
     {
         if (spawn.EntityId != NetworkClient.Instance.PlayerEntityId || !IsDead) return;
         IsDead = false;
+        Launchers = default;
         Changed?.Invoke();
     }
 

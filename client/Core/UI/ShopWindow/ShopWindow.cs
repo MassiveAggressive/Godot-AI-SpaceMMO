@@ -39,9 +39,9 @@ public partial class ShopWindow : HudWindow
     [
         ("Gemiler", "Ship", [ShopSection.Ships]),
         ("Dronlar", "Drone", [ShopSection.Drones, ShopSection.Formations]),
-        ("Silahlar", "Weapon", [ShopSection.Lasers, ShopSection.RocketLaunchers, ShopSection.MultiLaunchers]),
+        ("Silahlar", "Weapon", [ShopSection.Lasers, ShopSection.RocketLaunchers, ShopSection.MultiLaunchers, ShopSection.MineLayers]),
         ("Jeneratörler", "Generator", [ShopSection.Shields, ShopSection.SpeedGenerators]),
-        ("Cephane", "Ammo", [ShopSection.LaserAmmo, ShopSection.Rockets]),
+        ("Cephane", "Ammo", [ShopSection.LaserAmmo, ShopSection.Rockets, ShopSection.SalvoRockets, ShopSection.Mines]),
         ("Pet", "Pet", [ShopSection.Pet, ShopSection.PetModules]),
     ];
 
@@ -311,10 +311,13 @@ public partial class ShopWindow : HudWindow
         ShopSection.Lasers => "Lazer",
         ShopSection.RocketLaunchers => "Roketatar",
         ShopSection.MultiLaunchers => "Çoklu Roketatar",
+        ShopSection.MineLayers => "Mayın Bırakıcı",
         ShopSection.Shields => "Kalkan",
         ShopSection.SpeedGenerators => "Hız",
         ShopSection.LaserAmmo => "Lazer",
         ShopSection.Rockets => "Roket",
+        ShopSection.SalvoRockets => "Çoklu Roket",
+        ShopSection.Mines => "Mayın",
         ShopSection.Pet => "Pet",
         ShopSection.PetModules => "Modüller",
         _ => section.ToString(),
@@ -332,10 +335,13 @@ public partial class ShopWindow : HudWindow
             ShopSection.Lasers => ItemCatalog.In(ItemCategory.Laser).Select(t => (int)t),
             ShopSection.RocketLaunchers => ItemCatalog.In(ItemCategory.RocketLauncher).Select(t => (int)t),
             ShopSection.MultiLaunchers => ItemCatalog.In(ItemCategory.MultiLauncher).Select(t => (int)t),
+            ShopSection.MineLayers => ItemCatalog.In(ItemCategory.MineLayer).Select(t => (int)t),
             ShopSection.Shields => ItemCatalog.In(ItemCategory.Shield).Select(t => (int)t),
             ShopSection.SpeedGenerators => ItemCatalog.In(ItemCategory.Engine).Select(t => (int)t),
             ShopSection.LaserAmmo => AmmoCatalog.Lasers.Select(t => (int)t),
             ShopSection.Rockets => AmmoCatalog.Rockets.Select(t => (int)t),
+            ShopSection.SalvoRockets => AmmoCatalog.Salvos.Select(t => (int)t),
+            ShopSection.Mines => AmmoCatalog.Mines.Select(t => (int)t),
             ShopSection.Pet => [0],
             ShopSection.PetModules => PetCatalog.Modules.Select(t => (int)t),
             _ => [],
@@ -413,14 +419,14 @@ public partial class ShopWindow : HudWindow
         ShopSection.Formations when state.OwnsFormation((FormationType)entry.Type) => "Sende",
         ShopSection.Pet when state.Pet is not null => "Sende",
         ShopSection.PetModules when state.Pet?.Modules.Contains((PetModule)entry.Type) == true => "Sende",
-        ShopSection.LaserAmmo or ShopSection.Rockets => $"{UnitPrice(entry):N0} / adet",
+        ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines => $"{UnitPrice(entry):N0} / adet",
         _ => UiKit.Money(UnitPrice(entry), CurrencyOf(entry)),
     };
 
     /// <summary>What an entry is paid in: Eter for the special items, credits for everything else.</summary>
     private static Currency CurrencyOf(ShopEntry entry) =>
         entry.Section == ShopSection.Formations ? FormationCatalog.Get((FormationType)entry.Type).Currency
-        : entry.Section is ShopSection.Ships or ShopSection.Drones or ShopSection.LaserAmmo or ShopSection.Rockets
+        : entry.Section is ShopSection.Ships or ShopSection.Drones or ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines
             or ShopSection.Pet or ShopSection.PetModules
             ? Currency.Credits
             : ItemCatalog.Get((ItemType)entry.Type).Currency;
@@ -430,7 +436,7 @@ public partial class ShopWindow : HudWindow
         ShopSection.Ships => ShipCatalog.Get((ShipType)entry.Type).Price,
         ShopSection.Drones => DroneCatalog.Get((DroneType)entry.Type).Price,
         ShopSection.Formations => FormationCatalog.Get((FormationType)entry.Type).Price,
-        ShopSection.LaserAmmo or ShopSection.Rockets => AmmoCatalog.Get((AmmoType)entry.Type).PricePerRound,
+        ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines => AmmoCatalog.Get((AmmoType)entry.Type).PricePerRound,
         ShopSection.Pet => PetCatalog.Price,
         ShopSection.PetModules => PetCatalog.ModulePrice((PetModule)entry.Type),
         _ => ItemCatalog.Get((ItemType)entry.Type).Price,
@@ -464,16 +470,20 @@ public partial class ShopWindow : HudWindow
                 return (DroneCatalog.Get(drone).Name, "Drone", drone == DroneType.Sentinel ? UiStyle.Amber : UiStyle.Accent);
             case ShopSection.LaserAmmo:
             case ShopSection.Rockets:
+            case ShopSection.SalvoRockets:
+            case ShopSection.Mines:
                 var ammo = (AmmoType)entry.Type;
                 var stats = AmmoCatalog.Get(ammo);
                 var tint = ammo switch
                 {
                     AmmoType.Standard => UiStyle.TextDim,
-                    AmmoType.Plasma or AmmoType.Rocket3 => UiStyle.Amber,
+                    AmmoType.Plasma or AmmoType.Rocket3 or AmmoType.Salvo3 => UiStyle.Amber,
+                    _ when stats.IsMine => QuickAction.MineColor(ammo),
                     _ => UiStyle.Good,
                 };
-                return (stats.IsRocket ? stats.Name : $"{stats.Name} (x{stats.DamageMultiplier:0})",
-                    stats.IsRocket ? "Rocket" : "Ammo", tint);
+                return (stats.IsLaser ? $"{stats.Name} (x{stats.DamageMultiplier:0})" : stats.Name,
+                    stats.Kind switch { AmmoKind.Rocket => "Rocket", AmmoKind.Salvo => "Salvo", AmmoKind.Mine => "Mine", _ => "Ammo" },
+                    tint);
             default:
                 var item = (ItemType)entry.Type;
                 var icon = ItemCatalog.Get(item).Category switch
@@ -482,6 +492,7 @@ public partial class ShopWindow : HudWindow
                     ItemCategory.Shield => "Shield",
                     ItemCategory.RocketLauncher => "RocketLauncher",
                     ItemCategory.MultiLauncher => "MultiLauncher",
+                    ItemCategory.MineLayer => "MineLayer",
                     _ => "Engine",
                 };
                 return (ItemCatalog.Get(item).Name, icon, UiStyle.TierColor(item));
@@ -538,6 +549,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Lazer slotu", ship.LaserSlots.ToString());
                 Stat("Roketatar slotu", ship.RocketLauncherSlots.ToString());
                 Stat("Çoklu roketatar slotu", ship.MultiLauncherSlots.ToString());
+                Stat("Mayın bırakıcı slotu", ship.MineLayerSlots.ToString());
                 Stat("Jeneratör slotu", ship.GeneratorSlots.ToString());
                 Stat("Fiyat", $"{ship.Price:N0} kredi");
                 return ("Gemi", state.Owns(type) ? 0 : 1, 1);
@@ -579,19 +591,38 @@ public partial class ShopWindow : HudWindow
             }
             case ShopSection.LaserAmmo:
             case ShopSection.Rockets:
+            case ShopSection.SalvoRockets:
+            case ShopSection.Mines:
             {
                 var type = (AmmoType)entry.Type;
                 var ammo = AmmoCatalog.Get(type);
-                if (ammo.IsRocket)
+                switch (ammo.Kind)
                 {
-                    Stat("Hasar", $"{ammo.Damage} (roketatarın seviyesiyle artar)");
-                    Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
+                    case AmmoKind.Rocket or AmmoKind.Salvo:
+                        Stat("Hasar", $"{ammo.Damage} (roketatarın seviyesiyle artar)");
+                        Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
+                        Stat("Kullanan", ammo.IsRocket ? "Roketatar" : "Çoklu roketatar");
+                        break;
+                    case AmmoKind.Mine:
+                        if (ammo.SlowPercent > 0)
+                            Stat("Etkisi", $"{ammo.Radius:0} m içindeki herkesi {ammo.EffectMs / 1000} sn %{ammo.SlowPercent} yavaşlatır");
+                        else Stat("Hasar", $"{ammo.Damage:N0} ({ammo.Radius:0} m içindeki herkese)");
+                        Stat("Kullanım", "Mayın bırakıcıyla bırakılır; 5 sn sonra üstünden geçen ilk gemiyle patlar. Kendine ve petine işlemez.");
+                        break;
+                    default:
+                        Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
+                        break;
                 }
-                else Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
                 Stat("Elinde", state.AmmoCount(type).ToString("N0"));
                 Stat("Fiyat", $"{ammo.PricePerRound:N0} kredi / adet");
                 var room = HangarRules.MaxAmmo - (long)state.AmmoCount(type);
-                return (ammo.IsRocket ? "Roket" : "Lazer cephanesi",
+                return (ammo.Kind switch
+                    {
+                        AmmoKind.Rocket => "Roket",
+                        AmmoKind.Salvo => "Çoklu roket",
+                        AmmoKind.Mine => "Mayın",
+                        _ => "Lazer cephanesi",
+                    },
                     (int)Math.Clamp(room, 0, HangarRules.MaxAmmoPerPurchase), 100);
             }
             default:
@@ -618,6 +649,10 @@ public partial class ShopWindow : HudWindow
                         Stat("Doldurma", $"{item.ReloadMs / 1000f:0.#} sn'de bir roket ({item.Salvo * item.ReloadMs / 1000f:0.#} sn'de dolar)");
                         Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
                         break;
+                    case ItemCategory.MineLayer:
+                        Stat("Bırakma", $"{item.ReloadMs / 1000f:0.#} sn'de bir mayın");
+                        Stat("Kullanım", "Mayınlar hızlı erişim çubuğunun Mayınlar sekmesinden bırakılır");
+                        break;
                 }
                 Stat("Elinde", state.Items.Count(i => i.Type == type).ToString());
                 Stat("Fiyat", UiKit.Money(item.Price, item.Currency));
@@ -626,6 +661,7 @@ public partial class ShopWindow : HudWindow
                     ItemCategory.Laser => "Silah · Lazer",
                     ItemCategory.RocketLauncher => "Silah · Roketatar",
                     ItemCategory.MultiLauncher => "Silah · Çoklu Roketatar",
+                    ItemCategory.MineLayer => "Silah · Mayın Bırakıcı",
                     ItemCategory.Shield => "Jeneratör · Kalkan",
                     _ => "Jeneratör · Hız",
                 };
@@ -658,7 +694,7 @@ public partial class ShopWindow : HudWindow
     /// <summary>For ammunition: add this purchase to the quick bar, or take it off when it is there.</summary>
     private void UpdateQuickButtons()
     {
-        var ammo = _selected is { Section: ShopSection.LaserAmmo or ShopSection.Rockets };
+        var ammo = _selected is { Section: ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines };
         var listed = ammo && HasQuickBuy((AmmoType)_selected!.Value.Type, Quantity());
         _quickBuyButton.Visible = ammo && !listed;
         _quickRemoveButton.Visible = listed;
@@ -684,7 +720,7 @@ public partial class ShopWindow : HudWindow
                 ShopSection.PetModules when state.Pet is null => "Önce pet almalısın.",
                 ShopSection.PetModules => "Bu modül zaten sende.",
                 ShopSection.Drones => $"En fazla {HangarRules.MaxDrones} dron.",
-                ShopSection.LaserAmmo or ShopSection.Rockets => "Daha fazla taşıyamazsın.",
+                ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines => "Daha fazla taşıyamazsın.",
                 _ => "Envanter dolu.",
             };
         else if (state.Balance(currency) < total) why = currency == Currency.Eter ? "Eterin yetmiyor." : "Kredin yetmiyor.";
@@ -699,7 +735,7 @@ public partial class ShopWindow : HudWindow
 
     private void OnQuickBuyPressed()
     {
-        if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets } entry) return;
+        if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines } entry) return;
         var count = (int)_quantity.Value;
         QuickBuyAdded?.Invoke((AmmoType)entry.Type, count);
         UpdateQuickButtons();
@@ -707,7 +743,7 @@ public partial class ShopWindow : HudWindow
 
     private void OnQuickRemovePressed()
     {
-        if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets } entry) return;
+        if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines } entry) return;
         QuickBuyRemoved?.Invoke((AmmoType)entry.Type, Quantity());
         UpdateQuickButtons();
     }
@@ -736,6 +772,8 @@ public partial class ShopWindow : HudWindow
                 break;
             case ShopSection.LaserAmmo:
             case ShopSection.Rockets:
+            case ShopSection.SalvoRockets:
+            case ShopSection.Mines:
                 _hangar.Send(HangarActionType.BuyAmmo, entry.Type, count);
                 break;
             default:

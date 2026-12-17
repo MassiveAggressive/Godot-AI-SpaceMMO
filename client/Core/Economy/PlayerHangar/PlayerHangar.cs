@@ -102,14 +102,27 @@ public partial class PlayerHangar : Node
         Send(HangarActionType.UseMaterial, (int)type, count);
     }
 
-    /// <summary>Chooses the laser ammunition, or the rockets the launchers fire.</summary>
+    /// <summary>
+    /// Chooses the laser ammunition, the rockets the rocket launcher fires or those the multi rocket launcher loads
+    /// (mines are not chosen: each is laid by its own slot).
+    /// </summary>
     public void SelectAmmo(AmmoType type)
     {
         if (State is null) return;
-        var rocket = AmmoCatalog.IsRocket(type);
-        if ((rocket ? State.SelectedRocket : State.SelectedAmmo) == type) return;
-        if (rocket) State.SelectedRocket = type;
-        else State.SelectedAmmo = type;
+        switch (AmmoCatalog.KindOf(type))
+        {
+            case AmmoKind.Laser when State.SelectedAmmo != type:
+                State.SelectedAmmo = type;
+                break;
+            case AmmoKind.Rocket when State.SelectedRocket != type:
+                State.SelectedRocket = type;
+                break;
+            case AmmoKind.Salvo when State.SelectedSalvo != type:
+                State.SelectedSalvo = type;
+                break;
+            default:
+                return;
+        }
         Send(HangarActionType.SelectAmmo, (int)type);
         Changed?.Invoke();
     }
@@ -158,10 +171,11 @@ public partial class PlayerHangar : Node
         var switched = previous != ammo.Selected && ammo.Type == previous;
         State.SelectedAmmo = ammo.Selected;
         if (AmmoCatalog.IsRocket(ammo.SelectedRocket)) State.SelectedRocket = ammo.SelectedRocket;
+        if (AmmoCatalog.IsSalvo(ammo.SelectedSalvo)) State.SelectedSalvo = ammo.SelectedSalvo;
         if (ammo.Count > 0) State.Ammo[ammo.Type] = ammo.Count;
         else State.Ammo.Remove(ammo.Type);
         if (switched) AmmoRanOut?.Invoke(previous, ammo.Selected);
-        else if (ammo.Count == 0 && ammo.Type == ammo.Selected && !AmmoCatalog.IsRocket(ammo.Type))
+        else if (ammo.Count == 0 && ammo.Type == ammo.Selected && AmmoCatalog.IsLaser(ammo.Type))
             AmmoRanOut?.Invoke(ammo.Type, null); // the last laser rounds: firing stops
         Changed?.Invoke();
     }

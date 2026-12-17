@@ -67,6 +67,10 @@ public partial class NetworkClient : Node
     public event Action<LootGonePacket>? LootGone;
     public event Action<MaterialsPacket>? MaterialsChanged;
     public event Action<SellLockPacket>? SellLockChanged;
+    /// <summary>The player's launchers and mine layer: what is loaded and when the next is ready.</summary>
+    public event Action<LauncherPacket>? LaunchersChanged;
+    public event Action<MinePacket>? MineLaid;
+    public event Action<MineGonePacket>? MineGone;
     /// <summary>A short message from the server to show the player.</summary>
     public event Action<string>? Noticed;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
@@ -393,6 +397,15 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.SellLock:
                 SellLockChanged?.Invoke(SellLockPacket.Read(reader));
+                break;
+            case PacketType.Launcher:
+                LaunchersChanged?.Invoke(LauncherPacket.Read(reader));
+                break;
+            case PacketType.Mine:
+                MineLaid?.Invoke(MinePacket.Read(reader));
+                break;
+            case PacketType.MineGone:
+                MineGone?.Invoke(MineGonePacket.Read(reader));
                 break;
             case PacketType.Transfer:
                 HandleTransfer(TransferPacket.Read(reader));

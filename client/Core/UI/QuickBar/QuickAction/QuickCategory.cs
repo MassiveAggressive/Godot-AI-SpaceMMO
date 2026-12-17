@@ -4,7 +4,12 @@ namespace SpaceMMO.Client.UI;
 public enum QuickCategory
 {
     LaserAmmo,
+    /// <summary>Rockets of the rocket launcher.</summary>
     Rockets,
+    /// <summary>Rockets of the multi rocket launcher.</summary>
+    Salvos,
+    /// <summary>Mines for the mine layer.</summary>
+    Mines,
     /// <summary>Switches for the launchers' firing on their own while attacking.</summary>
     Automation,
     /// <summary>Ammunition purchases the player added from the shop.</summary>
