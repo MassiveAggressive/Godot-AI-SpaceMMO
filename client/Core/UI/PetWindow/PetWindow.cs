@@ -49,7 +49,7 @@ public partial class PetWindow : HudWindow
         base._Ready();
         var body = Frame.GetNode<Control>("Body");
         var root = UiKit.Column(6);
-        root.CustomMinimumSize = new Vector2(250, 0);
+        root.CustomMinimumSize = new Vector2(200, 0);
         body.AddChild(root);
 
         _owned = BuildOwned();
@@ -57,7 +57,7 @@ public partial class PetWindow : HudWindow
 
         var none = UiKit.Column(8);
         var about = UiKit.Label("Petin yok. Seninle uçan, savaşan ve toplayan bir yardımcı gemi.", 13, UiStyle.TextDim, wrap: true);
-        about.CustomMinimumSize = new Vector2(240, 0); // wrapped text needs a width to know its height
+        about.CustomMinimumSize = new Vector2(190, 0); // wrapped text needs a width to know its height
         none.AddChild(about);
         var shop = UiKit.Button("Mağazada Gör", () => ShopRequested?.Invoke(), ButtonSize);
         shop.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
