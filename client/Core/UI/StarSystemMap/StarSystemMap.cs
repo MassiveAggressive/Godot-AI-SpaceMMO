@@ -14,8 +14,8 @@ namespace SpaceMMO.Client.UI;
 /// mark, the current map is lit and hovering a map tells what it is.
 /// <para>The wheel zooms around the pointer, dragging (any button) moves the chart, and the buttons in the corner
 /// do the same for touch. The chart may be moved past the maps on every side, where later maps will go.</para>
-/// <para>While <see cref="Picking"/> (the teleporter), a press on a map other than the current one (released without
-/// dragging) picks it (<see cref="MapPicked"/>).</para>
+/// <para>While <see cref="Picking"/> (a teleporter is fitted), a press on a map other than the current one (released
+/// without dragging) selects it (<see cref="Selected"/>, ringed in amber; <see cref="SelectionChanged"/>).</para>
 /// </summary>
 [GlobalClass]
 public partial class StarSystemMap : Control
@@ -50,21 +50,36 @@ public partial class StarSystemMap : Control
     private bool _dragging;
     private float _dragged;
 
-    /// <summary>A map was picked (only while <see cref="Picking"/>).</summary>
-    public event System.Action<int>? MapPicked;
+    private static readonly Color SelectedColor = new(1f, 0.75f, 0.25f);
 
-    /// <summary>Whether a press on a map picks it.</summary>
+    /// <summary>The selected map changed (only while <see cref="Picking"/>).</summary>
+    public event System.Action? SelectionChanged;
+
+    /// <summary>The map selected to teleport to (0 none).</summary>
+    public int Selected { get; private set; }
+
+    /// <summary>Whether a press on a map selects it; turning it off clears the selection.</summary>
     public bool Picking
     {
         get => _picking;
         set
         {
+            if (_picking == value) return;
             _picking = value;
+            if (!value) Select(0);
             UpdateCursor();
             QueueRedraw();
         }
     }
     private bool _picking;
+
+    public void Select(int mapId)
+    {
+        if (mapId == Selected) return;
+        Selected = mapId;
+        QueueRedraw();
+        SelectionChanged?.Invoke();
+    }
 
     public override void _Ready()
     {
@@ -109,6 +124,7 @@ public partial class StarSystemMap : Control
         var here = NetworkClient.Instance.CurrentMap?.Id ?? 0;
         if (here == _shownMap) return;
         _shownMap = here;
+        if (Selected == here) Select(0); // arrived there
         QueueRedraw();
     }
 
@@ -133,7 +149,7 @@ public partial class StarSystemMap : Control
                 if (button.Pressed) _dragged = 0f;
                 else if (_picking && button.ButtonIndex == MouseButton.Left && _dragged < 6f
                          && MapAt(button.Position) is var picked and not 0 && picked != _shownMap)
-                    MapPicked?.Invoke(picked);
+                    Select(picked);
                 _dragging = button.Pressed;
                 UpdateCursor();
                 AcceptEvent();
@@ -223,6 +239,7 @@ public partial class StarSystemMap : Control
             DrawColoredPolygon(Hexagon(center + new Vector2(0, -radius * 0.12f), radius * 0.78f),
                 color.Darkened(0.55f) with { A = 0.5f });
             if (here) DrawPolyline(Hexagon(center, radius + 4f, closed: true), HereColor, 3f, true);
+            if (map.Id == Selected) DrawPolyline(Hexagon(center, radius + 4f, closed: true), SelectedColor, 3f, true);
             DrawPolyline(Hexagon(center, radius, closed: true), hovered ? Colors.White : color, hovered ? 2.5f : 1.5f, true);
 
             var size = Mathf.Clamp((int)(radius * 0.42f), 9, 22);

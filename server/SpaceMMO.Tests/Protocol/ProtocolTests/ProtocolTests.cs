@@ -337,6 +337,8 @@ public class ProtocolTests
         Assert.Equal(mine, MinePacket.Read(RoundTrip(mine, PacketType.Mine)));
         var mineGone = new MineGonePacket(41, true);
         Assert.Equal(mineGone, MineGonePacket.Read(RoundTrip(mineGone, PacketType.MineGone)));
+        var speed = new SpeedPacket(0.5f);
+        Assert.Equal(speed, SpeedPacket.Read(RoundTrip(speed, PacketType.Speed)));
         var automation = new HangarActionPacket(HangarActionType.SetAutomation, 2, 0);
         Assert.Equal(automation, HangarActionPacket.Read(RoundTrip(automation, PacketType.HangarAction)));
         var sellLock = new SellLockPacket(true);

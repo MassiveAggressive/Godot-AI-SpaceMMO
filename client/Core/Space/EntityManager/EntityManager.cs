@@ -70,6 +70,7 @@ public partial class EntityManager : Node3D
         net.LootGone += OnLootGone;
         net.MineLaid += OnMineLaid;
         net.MineGone += OnMineGone;
+        net.SpeedChanged += OnSpeedChanged;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -93,6 +94,7 @@ public partial class EntityManager : Node3D
         net.LootGone -= OnLootGone;
         net.MineLaid -= OnMineLaid;
         net.MineGone -= OnMineGone;
+        net.SpeedChanged -= OnSpeedChanged;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -199,6 +201,7 @@ public partial class EntityManager : Node3D
         if (isPlayer)
         {
             PlayerShip = ship;
+            ship.SpeedFactor = _speedFactor;
             Camera.Follow(ship);
             UpdatePlayerStats();
         }
@@ -307,7 +310,20 @@ public partial class EntityManager : Node3D
     }
 
     /// <summary>A new map (or a first join): what was seen before is gone; the server sends the new view next.</summary>
-    private void OnJoined(WelcomePacket welcome) => Clear();
+    private void OnJoined(WelcomePacket welcome)
+    {
+        _speedFactor = 1f; // a new ship on the new map
+        Clear();
+    }
+
+    /// <summary>The share of its speed the player's ship has (slowed by a mine), as the server last said.</summary>
+    private float _speedFactor = 1f;
+
+    private void OnSpeedChanged(SpeedPacket speed)
+    {
+        _speedFactor = speed.Factor;
+        if (PlayerShip is not null) PlayerShip.SpeedFactor = speed.Factor;
+    }
 
     /// <summary>Loot boxes the player may collect, by id.</summary>
     public IEnumerable<LootBox> LootBoxes => _loot.Values;

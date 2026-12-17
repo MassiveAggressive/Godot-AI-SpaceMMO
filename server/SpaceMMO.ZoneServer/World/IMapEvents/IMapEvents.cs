@@ -68,6 +68,9 @@ public interface IMapEvents
     /// <summary>A player's launchers or mine layer changed (loaded, fired, reloaded): <see cref="ShipEntity.LauncherState"/>.</summary>
     void LaunchersChanged(ShipEntity ship);
 
+    /// <summary>The ship's speed share changed (<see cref="ShipEntity.SlowFactor"/>): its pilot predicts its moves with it.</summary>
+    void SpeedChanged(ShipEntity ship);
+
     /// <summary><paramref name="layer"/> laid a mine.</summary>
     void MineLaid(ShipEntity layer, Mine mine);
 

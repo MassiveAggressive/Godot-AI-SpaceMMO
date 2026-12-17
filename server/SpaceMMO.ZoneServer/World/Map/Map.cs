@@ -348,6 +348,7 @@ public sealed class Map
                 ship.SlowFactor = 1f;
                 ship.SlowUntilMs = 0;
                 Reroute(ship, nowMs);
+                _events.SpeedChanged(ship);
             }
             ship.Brain?.Update(this, ship, nowMs);
             ship.PetBrain?.Update(this, ship, nowMs);
@@ -719,6 +720,7 @@ public sealed class Map
         ship.SlowFactor = Math.Clamp(1f - percent / 100f, 0.1f, 1f);
         ship.SlowUntilMs = nowMs + durationMs;
         Reroute(ship, nowMs);
+        _events.SpeedChanged(ship);
     }
 
     /// <summary>A moving ship keeps going where it was going, at the speed it has now.</summary>
@@ -786,8 +788,10 @@ public sealed class Map
         ship.Attacking = false;
         ship.RocketsLoaded = 0;
         ship.NextLoadMs = 0;
+        var wasSlow = ship.SlowUntilMs != 0;
         ship.SlowFactor = 1f;
         ship.SlowUntilMs = 0;
+        if (wasSlow) _events.SpeedChanged(ship);
         ship.TeleportAtMs = 0; // a teleport under way is lost
         ship.TeleportMapId = 0;
         ship.TargetId = 0;

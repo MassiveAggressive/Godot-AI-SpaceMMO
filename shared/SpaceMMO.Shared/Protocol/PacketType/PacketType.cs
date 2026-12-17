@@ -55,4 +55,5 @@ public enum PacketType : byte
     Launcher = 127,
     Mine = 128,
     MineGone = 129,
+    Speed = 130,
 }

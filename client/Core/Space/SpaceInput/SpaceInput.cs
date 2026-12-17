@@ -195,7 +195,7 @@ public partial class SpaceInput : Node
             var offset = target - WorldCoords.ToGame(Camera.Focus);
             var distance = offset.Length();
             if (distance < MinHoldOffset) return null;
-            var lead = ship.Stats.Speed * HoldLeadSeconds;
+            var lead = ship.MoveSpeed * HoldLeadSeconds;
             target = ship.GamePosition + offset / distance * Mathf.Max(distance, lead);
         }
         return WorldConfig.ClampToMap(target);

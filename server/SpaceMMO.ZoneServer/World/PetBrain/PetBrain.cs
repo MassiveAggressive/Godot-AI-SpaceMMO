@@ -42,9 +42,9 @@ public sealed class PetBrain
     /// <summary>Farther than this from its pilot (after a fight, say) the pet picks a spot at once.</summary>
     private const float CatchUpDistance = 60f;
     /// <summary>The idle pet flies this much faster (m/s) than its pilot per metre it is from its spot...</summary>
-    public const float CatchUpGain = 0.7f;
+    public const float CatchUpGain = 1f;
     /// <summary>...but never slower than this (m/s), nor faster than it can.</summary>
-    public const float MinPace = 3f;
+    public const float MinPace = 6f;
     /// <summary>The pace is changed on the way when it is this share off what it should be.</summary>
     private const float PaceTolerance = 0.2f;
 

@@ -56,6 +56,12 @@ public partial class QuickBar : VBoxContainer
     /// <summary>The slots of both bars: the first bar's (the bottom one) first.</summary>
     private readonly QuickSlot[] _slots = new QuickSlot[SlotCount * BarCount];
     private const float ArrowWidth = 20f;
+    /// <summary>
+    /// The palette toggle and the gap between it and the first bar: together as wide as the palette's right arrow
+    /// and its frame, so the palette's columns sit right over the slots.
+    /// </summary>
+    private const float ToggleGap = 3f;
+    private const float ToggleWidth = ArrowWidth - ToggleGap; // + the bar panel's 1 px frame
 
     private readonly QuickSlot[] _paletteSlots = new QuickSlot[SlotCount];
     private readonly Button[] _categoryButtons = new Button[SlotCount];
@@ -144,14 +150,19 @@ public partial class QuickBar : VBoxContainer
         AddChild(_palette);
 
         // The second bar above the first; both meet the palette on the right, their slots in the same columns.
+        // The toggle stands apart, right of the first bar (ToggleGap); the second bar leaves that room empty (outside
+        // its panel) so its slots stay over the first bar's.
         var second = Bar(1);
-        second.Row.AddChild(new Control { CustomMinimumSize = new Vector2(ArrowWidth, 0), MouseFilter = MouseFilterEnum.Ignore });
-        AddChild(second.Panel);
-        var (barPanel, row) = Bar(0);
+        AddChild(Beside(second.Panel, new Control
+        {
+            CustomMinimumSize = new Vector2(ToggleWidth, 0),
+            MouseFilter = MouseFilterEnum.Ignore,
+        }));
+        var (barPanel, _) = Bar(0);
         _toggle = new Button
         {
             FocusMode = FocusModeEnum.None,
-            CustomMinimumSize = new Vector2(ArrowWidth, WindowBar.ButtonSize),
+            CustomMinimumSize = new Vector2(ToggleWidth, WindowBar.ButtonSize + 2), // as tall as the bar's panel
             Text = "▲",
             TooltipText = "Hızlı erişim çubuğunu düzenle",
             MouseDefaultCursorShape = CursorShape.PointingHand,
@@ -164,8 +175,7 @@ public partial class QuickBar : VBoxContainer
             _toggle.AddThemeStyleboxOverride(state, box);
         }
         _toggle.Pressed += TogglePalette;
-        row.AddChild(_toggle);
-        AddChild(barPanel);
+        AddChild(Beside(barPanel, _toggle));
 
         ShowCategories();
         ShowCategory(_category);
@@ -695,6 +705,17 @@ public partial class QuickBar : VBoxContainer
             BorderWidthBottom = 1,
         });
         return panel;
+    }
+
+    /// <summary>A bar's panel and what goes right of it, in a row of their own (kept to the right).</summary>
+    private static HBoxContainer Beside(Control bar, Control right)
+    {
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ShrinkEnd };
+        row.AddThemeConstantOverride("separation", (int)ToggleGap);
+        bar.SizeFlagsHorizontal = SizeFlags.Fill;
+        row.AddChild(bar);
+        row.AddChild(right);
+        return row;
     }
 
     private static HBoxContainer Row()

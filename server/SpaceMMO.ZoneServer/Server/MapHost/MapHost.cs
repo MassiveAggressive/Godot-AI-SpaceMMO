@@ -94,6 +94,11 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.PetLost(ShipEntity owner) => _server.OnPetLost(owner);
 
+    void IMapEvents.SpeedChanged(ShipEntity ship)
+    {
+        if (_server.SessionOf(ship) is { } owner) _server.Enqueue(owner, new SpeedPacket(ship.SlowFactor));
+    }
+
     void IMapEvents.LaunchersChanged(ShipEntity ship)
     {
         if (_server.SessionOf(ship) is { } owner) _server.Enqueue(owner, ship.LauncherState);

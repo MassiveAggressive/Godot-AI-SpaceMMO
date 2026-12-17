@@ -77,6 +77,10 @@ public sealed class RecordingMapEvents : IMapEvents
 
     public void LaunchersChanged(ShipEntity ship) => Launchers.Add(ship.LauncherState);
 
+    public List<(int ship, float factor)> SpeedChanges { get; } = [];
+
+    public void SpeedChanged(ShipEntity ship) => SpeedChanges.Add((ship.Id, ship.SlowFactor));
+
     public void MineLaid(ShipEntity layer, Mine mine)
     {
         MinesLaid.Add(mine);

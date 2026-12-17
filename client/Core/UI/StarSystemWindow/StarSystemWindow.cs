@@ -1,52 +1,88 @@
 using System;
 using Godot;
+using SpaceMMO.Client.Economy;
+using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// The star system window (Y): every map and how they are linked (<see cref="StarSystemMap"/>), with the current
 /// map lit. The chart inside zooms and moves on its own; the window is sized freely.
-/// <para>The teleporter opens it to pick where to go (<see cref="PickTeleportTarget"/>): a press on another map picks
-/// it and closes the window; closing it otherwise gives up.</para>
+/// <para>With a teleporter fitted to the ship, however the window was opened (its key, the window bar or the
+/// teleporter's quick bar slot), a press on another map selects it and the bar at the bottom shows it with the
+/// "Atla" button, which teleports there (and closes the window). Without one the bar is hidden.</para>
 /// </summary>
 [GlobalClass]
 public partial class StarSystemWindow : HudWindow
 {
     [Export] public StarSystemMap Map { get; set; } = null!;
 
-    private Action<int>? _onPicked;
-    private string _title = "";
+    private PlayerHangar? _hangar;
+    private Action<int>? _teleport;
+    private MarginContainer _jumpBar = null!;
+    private Label _target = null!;
+    private Button _jump = null!;
 
     public override void _Ready()
     {
         base._Ready();
-        _title = Title;
-        Map.MapPicked += OnMapPicked;
+        var row = UiKit.Row();
+        _target = UiKit.Label("", color: UiStyle.TextDim);
+        _target.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _target.VerticalAlignment = VerticalAlignment.Center;
+        _jump = UiKit.Button("Atla", OnJump, 30);
+        _jump.CustomMinimumSize = new Vector2(90, 30);
+        _jump.TooltipText = "Seçtiğin haritaya ışınlan";
+        row.AddChild(_target);
+        row.AddChild(_jump);
+        _jumpBar = new MarginContainer { Visible = false };
+        foreach (var side in new[] { "left", "right", "top", "bottom" })
+            _jumpBar.AddThemeConstantOverride($"margin_{side}", 6);
+        _jumpBar.AddChild(row);
+        Frame.AddChild(_jumpBar);
+        Map.SelectionChanged += ShowTarget;
     }
 
-    /// <summary>Opens the chart to pick a map; <paramref name="onPicked"/> gets the one pressed.</summary>
-    public void PickTeleportTarget(Action<int> onPicked)
+    /// <param name="teleport">Uses the teleporter to go to the map given.</param>
+    public void Setup(PlayerHangar hangar, Action<int> teleport)
     {
-        _onPicked = onPicked;
-        Map.Picking = true;
-        SetTitle("Işınlanma: gideceğin haritaya bas");
-        Open();
+        _hangar = hangar;
+        _teleport = teleport;
+        hangar.Changed += OnHangarChanged;
+        OnHangarChanged();
     }
 
-    private void OnMapPicked(int mapId)
+    public override void _ExitTree()
     {
-        var picked = _onPicked;
-        StopPicking();
+        base._ExitTree();
+        if (_hangar is not null) _hangar.Changed -= OnHangarChanged;
+    }
+
+    /// <summary>The jump bar and selecting maps come and go with the teleporter.</summary>
+    private void OnHangarChanged()
+    {
+        var fitted = _hangar?.State is { } state && LoadoutMath.Extra(state, ItemType.Teleporter) is not null;
+        Map.Picking = fitted;
+        _jumpBar.Visible = fitted;
+        ShowTarget();
+    }
+
+    private void ShowTarget()
+    {
+        var selected = Map.Selected;
+        _target.Text = selected == 0
+            ? "Işınlanmak için bir harita seç."
+            : $"Hedef: {MapCatalog.Get(selected).Name}";
+        _jump.Disabled = selected == 0;
+    }
+
+    private void OnJump()
+    {
+        if (Map.Selected == 0) return;
+        var to = Map.Selected;
+        Map.Select(0);
+        _teleport?.Invoke(to);
         Close();
-        picked?.Invoke(mapId);
-    }
-
-    protected override void OnClosed() => StopPicking();
-
-    private void StopPicking()
-    {
-        _onPicked = null;
-        Map.Picking = false;
-        SetTitle(_title);
     }
 }

@@ -14,7 +14,8 @@ namespace SpaceMMO.Client.Space;
 /// once and kept (<see cref="Line"/>): shaping it again every frame cost more than drawing it.
 /// <para>
 /// Sizes are designed in metres, as the 3D versions were: seen from <see cref="ReferenceDistance"/> or closer they
-/// keep the size they have from there, further away they shrink with the distance. Drawn after the camera has moved
+/// keep the size they have from there, further away they shrink with the distance. Names are the exception: they
+/// keep one size on screen however far the ship is (<see cref="NameFontSize"/>). Drawn after the camera has moved
 /// (redraws run after all nodes have processed), so they sit exactly on the ships.
 /// </para>
 /// </summary>
@@ -33,8 +34,9 @@ public partial class SpaceOverlay : Node2D
     private const float BackWidth = 6.3f;
     private const float BackHeight = 0.7f;
     private const float BarOffset = 0.4f;
-    private const float NameSize = 1.6f;
-    private const float NameOutline = 0.4f;
+    /// <summary>Names, in pixels: the same for every ship, near or far.</summary>
+    private const int NameFontSize = 12;
+    private const int NameOutline = 3;
     private const float NumberSize = 1.76f;
     private const float NumberOutline = 0.48f;
     /// <summary>Text smaller than this many pixels is not drawn (far-away ships in the benchmark's overview).</summary>
@@ -97,26 +99,22 @@ public partial class SpaceOverlay : Node2D
             if (!ToScreen(toClip, at - up * reach, size, out var bottom)) continue;
             var scale = pixelsPerMetre / Mathf.Max(eye.DistanceTo(at), ReferenceDistance);
             _shown.Add(new Shown(ship, top - new Vector2(0f, BarsGap * scale), bottom + new Vector2(0f, NameGap * scale),
-                scale, Mathf.RoundToInt(NameSize * scale)));
+                scale, NameFontSize));
         }
 
         var canvas = GetCanvasItem();
         DrawBars(canvas);
-        // Each font size has its own glyph texture: drawn size by size, the texts stay a few batches. (In the game
-        // the camera is close enough that all names have one size.)
-        _shown.Sort(BySize);
+        // All names have one size, so their glyphs share one texture: one batch for the outlines, one for the texts.
         foreach (var s in _shown)
-            if (s.FontSize >= MinFontSize)
-            {
-                var line = Line(s.Ship.DisplayName, s.FontSize);
-                line.Text.DrawOutline(canvas, TopLeft(line, s.Name), Mathf.Max(1, Mathf.RoundToInt(NameOutline * s.Scale)), NameOutlineColor);
-            }
+        {
+            var line = Line(s.Ship.DisplayName, s.FontSize);
+            line.Text.DrawOutline(canvas, TopLeft(line, s.Name), NameOutline, NameOutlineColor);
+        }
         foreach (var s in _shown)
-            if (s.FontSize >= MinFontSize)
-            {
-                var line = Line(s.Ship.DisplayName, s.FontSize);
-                line.Text.Draw(canvas, TopLeft(line, s.Name), s.Ship.DisplayColor);
-            }
+        {
+            var line = Line(s.Ship.DisplayName, s.FontSize);
+            line.Text.Draw(canvas, TopLeft(line, s.Name), s.Ship.DisplayColor);
+        }
 
         _numbers.Clear();
         foreach (var number in DamageNumber.Live)
@@ -140,7 +138,6 @@ public partial class SpaceOverlay : Node2D
         }
     }
 
-    private static readonly Comparison<Shown> BySize = (a, b) => a.FontSize.CompareTo(b.FontSize);
 
     /// <summary>Screen point of a world point; false when it is behind the camera.</summary>
     private static bool ToScreen(in Projection toClip, Vector3 point, Vector2 size, out Vector2 screen)

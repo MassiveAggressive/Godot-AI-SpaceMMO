@@ -71,6 +71,8 @@ public partial class NetworkClient : Node
     public event Action<LauncherPacket>? LaunchersChanged;
     public event Action<MinePacket>? MineLaid;
     public event Action<MineGonePacket>? MineGone;
+    /// <summary>The share of its speed the player's own ship has now (a slowing mine).</summary>
+    public event Action<SpeedPacket>? SpeedChanged;
     /// <summary>A short message from the server to show the player.</summary>
     public event Action<string>? Noticed;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
@@ -406,6 +408,9 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.MineGone:
                 MineGone?.Invoke(MineGonePacket.Read(reader));
+                break;
+            case PacketType.Speed:
+                SpeedChanged?.Invoke(SpeedPacket.Read(reader));
                 break;
             case PacketType.Transfer:
                 HandleTransfer(TransferPacket.Read(reader));

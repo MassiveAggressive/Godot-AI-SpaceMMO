@@ -118,8 +118,11 @@ public class MapMineTests
         Assert.Equal(npc.Stats.Speed * 0.5f, npc.Move.Speed, 3); // its course goes on, slower
         Assert.Equal(player.Stats.MaxHull, player.Hull);
 
+        Assert.Contains((npc.Id, 0.5f), _events.SpeedChanges); // the pilot of a slowed ship is told
+
         Run(map, start + TickMs, start + AmmoCatalog.Get(AmmoType.SlowMine).EffectMs + TickMs);
         Assert.Equal(npc.Stats.Speed, npc.MoveSpeed, 3);
+        Assert.Equal((npc.Id, 1f), _events.SpeedChanges[^1]);
     }
 
     [Fact]

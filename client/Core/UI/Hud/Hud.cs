@@ -113,6 +113,7 @@ public partial class Hud : Control
         PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
         QuickBar.ExtraRequested += OnExtraRequested;
+        StarSystemWindow.Setup(Hangar, mapId => Combat.UseExtra(ItemType.Teleporter, mapId));
         ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
         ShopWindow.QuickBuyRemoved += QuickBar.RemovePurchase;
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
@@ -224,12 +225,15 @@ public partial class Hud : Control
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>The teleporter was used from the quick bar: the star system chart opens to pick where it goes.</summary>
+    /// <summary>
+    /// The teleporter was used from the quick bar: the star system chart opens, where a map is selected and "Atla"
+    /// teleports there (the chart does it when opened any other way too).
+    /// </summary>
     private void OnExtraRequested(ItemType extra)
     {
         if (Combat.IsDead) return;
-        ShowNotice("Işınlanmak istediğin haritaya bas.");
-        StarSystemWindow.PickTeleportTarget(mapId => Combat.UseExtra(extra, mapId));
+        ShowNotice("Işınlanacağın haritayı seç, sonra Atla'ya bas.");
+        StarSystemWindow.Open();
     }
 
     /// <summary>Launches the pet or calls it back (the pet window's power button does the same).</summary>
