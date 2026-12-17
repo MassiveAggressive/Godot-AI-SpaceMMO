@@ -40,67 +40,67 @@ public static class ShipCatalog
     private static readonly ShipStats Ikarus = new(
         Name: "Ikarus", MaxHull: 700, MaxShield: 250, Speed: 24f,
         LaserDamageMin: 12, LaserDamageMax: 20, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
-        Aggressive: false, XpReward: 12, CreditReward: 45);
+        Aggressive: false, XpReward: 600, CreditReward: 2250);
 
     private static readonly ShipStats Hermes = new(
         Name: "Hermes", MaxHull: 1500, MaxShield: 900, Speed: 30f,
         LaserDamageMin: 35, LaserDamageMax: 50, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
-        Aggressive: false, XpReward: 25, CreditReward: 100);
+        Aggressive: false, XpReward: 1250, CreditReward: 5000);
 
     private static readonly ShipStats Spartakus = new(
         Name: "Spartakus", MaxHull: 3200, MaxShield: 1800, Speed: 28f,
         LaserDamageMin: 90, LaserDamageMax: 120, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 70f, XpReward: 60, CreditReward: 260, EterReward: 1);
+        Aggressive: true, AggroRadius: 70f, XpReward: 3000, CreditReward: 13_000, EterReward: 50);
 
     private static readonly ShipStats Atalanta = new(
         Name: "Atalanta", MaxHull: 9000, MaxShield: 5500, Speed: 16f,
         LaserDamageMin: 170, LaserDamageMax: 230, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 70f, XpReward: 150, CreditReward: 650, EterReward: 2);
+        Aggressive: true, AggroRadius: 70f, XpReward: 7500, CreditReward: 32_500, EterReward: 100);
 
     private static readonly ShipStats Atlas = new(
         Name: "Atlas", MaxHull: 45_000, MaxShield: 38_000, Speed: 14f,
         LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 50f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 80f, XpReward: 700, CreditReward: 5500, EterReward: 8);
+        Aggressive: true, AggroRadius: 80f, XpReward: 35_000, CreditReward: 275_000, EterReward: 400);
 
     private static readonly ShipStats Attila = new(
         Name: "Attila", MaxHull: 14_000, MaxShield: 22_000, Speed: 32f,
         LaserDamageMin: 380, LaserDamageMax: 500, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 80f, XpReward: 320, CreditReward: 1500, EterReward: 4);
+        Aggressive: true, AggroRadius: 80f, XpReward: 16_000, CreditReward: 75_000, EterReward: 200);
 
     private static readonly ShipStats Athena = new(
         Name: "Athena", MaxHull: 85_000, MaxShield: 80_000, Speed: 12f,
         LaserDamageMin: 1100, LaserDamageMax: 1400, LaserRange: 52f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 85f, XpReward: 1500, CreditReward: 11_000, EterReward: 15);
+        Aggressive: true, AggroRadius: 85f, XpReward: 75_000, CreditReward: 550_000, EterReward: 750);
 
     private static readonly ShipStats Leonidas = new(
         Name: "Leonidas", MaxHull: 130_000, MaxShield: 90_000, Speed: 24f,
         LaserDamageMin: 1400, LaserDamageMax: 1700, LaserRange: 52f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 85f, XpReward: 2800, CreditReward: 20_000, EterReward: 25);
+        Aggressive: true, AggroRadius: 85f, XpReward: 140_000, CreditReward: 1_000_000, EterReward: 1250);
 
     private static readonly ShipStats Fenrir = new(
         Name: "Fenrir", MaxHull: 26_000, MaxShield: 20_000, Speed: 33f,
         LaserDamageMin: 450, LaserDamageMax: 600, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 80f, XpReward: 600, CreditReward: 2400, EterReward: 6);
+        Aggressive: true, AggroRadius: 80f, XpReward: 30_000, CreditReward: 120_000, EterReward: 300);
 
     private static readonly ShipStats Ymir = new(
         Name: "Ymir", MaxHull: 180_000, MaxShield: 140_000, Speed: 22f,
         LaserDamageMin: 1800, LaserDamageMax: 2300, LaserRange: 55f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 90f, XpReward: 5000, CreditReward: 36_000, EterReward: 45);
+        Aggressive: true, AggroRadius: 90f, XpReward: 250_000, CreditReward: 1_800_000, EterReward: 2250);
 
     private static readonly ShipStats Kybele = new(
         Name: "Kybele", MaxHull: 22_000, MaxShield: 18_000, Speed: 40f,
         LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 46f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 85f, XpReward: 600, CreditReward: 2400, EterReward: 6);
+        Aggressive: true, AggroRadius: 85f, XpReward: 30_000, CreditReward: 120_000, EterReward: 300);
 
     private static readonly ShipStats Korybant = new(
         Name: "Korybant", MaxHull: 700_000, MaxShield: 500_000, Speed: 3f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
-        Aggressive: false, XpReward: 30_000, CreditReward: 60_000, EterReward: 150);
+        Aggressive: false, XpReward: 1_500_000, CreditReward: 3_000_000, EterReward: 7500);
 
     private static readonly ShipStats Maya = new(
         Name: "Maya", MaxHull: 9500, MaxShield: 6000, Speed: 27f,
         LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 75f, XpReward: 160, CreditReward: 700, EterReward: 3);
+        Aggressive: true, AggroRadius: 75f, XpReward: 8000, CreditReward: 35_000, EterReward: 150);
 
     /// <summary>A boss's type is its kind's + this; an uber's + <see cref="UberOffset"/>.</summary>
     public const int BossOffset = 20;
@@ -163,7 +163,7 @@ public static class ShipCatalog
             AggroRadius = Math.Max(stats.AggroRadius, 70f) + 10f,
             XpReward = stats.XpReward * pay,
             CreditReward = stats.CreditReward * pay,
-            EterReward = Math.Max(stats.EterReward, 1) * pay,
+            EterReward = Math.Max(stats.EterReward, 50) * pay,
         };
     }
 
