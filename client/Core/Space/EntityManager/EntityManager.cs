@@ -30,6 +30,8 @@ public partial class EntityManager : Node3D
     private static readonly Color DamageDealtColor = new(1f, 0.95f, 0.6f);
     private static readonly Color DamageTakenColor = new(1f, 0.35f, 0.3f);
     private static readonly Color MissColor = new(0.75f, 0.75f, 0.8f);
+    /// <summary>Others' damage to the player's target: paler than its own.</summary>
+    private static readonly Color OthersDamageColor = new(0.8f, 0.8f, 0.7f, 0.85f);
 
     [Export] public PackedScene ShipScene { get; set; } = null!;
     [Export] public PackedScene LaserScene { get; set; } = null!;
@@ -233,10 +235,11 @@ public partial class EntityManager : Node3D
         var color = attacker.Kind == EntityKind.Npc ? NpcLaserColor
             : attacker.IsPlayer ? PlayerLaserColor : OtherLaserColor;
         var text = shot.Hit ? $"-{shot.Damage}" : "Iska";
-        var textColor = !shot.Hit ? MissColor : target.IsPlayer ? DamageTakenColor : DamageDealtColor;
-        // Only the shots of the player and its pet, and those at them, get a number (the server sends the others'
-        // damage as 0 anyway).
+        // Numbers for the shots of the player and its pet, those at them, and any at its locked target (the server
+        // sends the others' damage as 0 anyway); others' damage to the target is paler.
         var mine = IsMine(attacker) || IsMine(target);
+        var textColor = !shot.Hit ? MissColor : target.IsPlayer ? DamageTakenColor : mine ? DamageDealtColor : OthersDamageColor;
+        mine |= target.EntityId == _selectedId;
 
         var bolt = LaserScene.Instantiate<LaserBolt>();
         AddChild(bolt);
@@ -270,14 +273,14 @@ public partial class EntityManager : Node3D
     private void OnRocketHit(RocketHitPacket hit)
     {
         if (!_ships.TryGetValue(hit.TargetId, out var target)) return;
-        // The server sends it only to the pilots of the two ships; a stray one is not shown either.
+        // The server sends it only to the pilots of the two ships and those locked onto the target.
         var attackerMine = _ships.TryGetValue(hit.AttackerId, out var attacker) && IsMine(attacker)
                            || hit.AttackerId == NetworkClient.Instance.PlayerEntityId;
-        if (!attackerMine && !IsMine(target)) return;
+        if (!attackerMine && !IsMine(target) && hit.TargetId != _selectedId) return;
         var number = DamageNumberScene.Instantiate<DamageNumber>();
         AddChild(number);
         number.Pop(target.GlobalPosition with { Y = 0f }, $"-{hit.Damage}",
-            target.IsPlayer ? DamageTakenColor : DamageDealtColor);
+            target.IsPlayer ? DamageTakenColor : attackerMine || IsMine(target) ? DamageDealtColor : OthersDamageColor);
     }
 
     private void OnShipChanged(ShipChangedPacket change)

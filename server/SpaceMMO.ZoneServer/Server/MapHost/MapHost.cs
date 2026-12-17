@@ -42,26 +42,37 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     }
 
     /// <summary>
-    /// Everyone who sees the attacker sees the laser; only the pilots of the two ships (or of the pets) learn the
-    /// damage: the others get it as 0 and show no number.
+    /// Everyone who sees the attacker sees the laser; only the pilots of the two ships (or of the pets) and those
+    /// locked onto the target learn the damage: the others get it as 0 and show no number.
     /// </summary>
     void IMapEvents.ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit)
     {
         var shot = new ShotPacket(attacker.Id, target.Id, damage, hit);
-        _server.SendToObservers(attacker, shot, shot with { Damage = 0 }, PilotOf(attacker), PilotOf(target));
+        _server.SendToObservers(attacker, shot, shot with { Damage = 0 }, PilotOf(attacker), PilotOf(target), target.Id);
     }
 
     void IMapEvents.RocketsFired(ShipEntity attacker, ShipEntity target, int count, ushort seed) =>
         _server.SendToObservers(attacker, new RocketPacket(attacker.Id, target.Id, count, seed));
 
-    /// <summary>A rocket's (or mine's, or kamikaze pet's) damage number: only for the pilots of the two ships.</summary>
+    /// <summary>
+    /// A rocket's (or mine's, or kamikaze pet's) damage number: only for the pilots of the two ships and those
+    /// locked onto the target.
+    /// </summary>
     void IMapEvents.RocketHit(int attackerId, ShipEntity target, int damage)
     {
         var attacker = Map.Find(attackerId);
+        var attackerPilot = attacker is null ? attackerId : PilotOf(attacker);
+        var targetPilot = PilotOf(target);
         var hit = new RocketHitPacket(attackerId, target.Id, damage);
-        foreach (var pilot in new[] { attacker is null ? attackerId : PilotOf(attacker), PilotOf(target) }.Distinct())
-            if (Map.Find(pilot) is { } ship && _server.SessionOf(ship) is { } session && session.Visible.Contains(target))
+        foreach (var observer in target.Observers)
+        {
+            var session = (Session)observer;
+            if (session.Ship is { } own && (own.Id == attackerPilot || own.Id == targetPilot || own.TargetId == target.Id))
                 _server.Enqueue(session, hit);
+        }
+        // An attacker that does not see its target (a mine's owner far away) still learns what it did.
+        if (Map.Find(attackerPilot) is { } pilot && _server.SessionOf(pilot) is { } owner && !target.Observers.Contains(owner))
+            _server.Enqueue(owner, hit);
     }
 
     /// <summary>The pilot a ship fights for: itself, or a pet's pilot (an NPC: itself, nobody's session).</summary>

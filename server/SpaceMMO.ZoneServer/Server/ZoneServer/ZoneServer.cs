@@ -1047,10 +1047,11 @@ public sealed class ZoneServer
 
     /// <summary>
     /// Like the other <see cref="SendToObservers{T}(ShipEntity, in T, Session?)"/>, but the pilots of
-    /// <paramref name="shipA"/> and <paramref name="shipB"/> get <paramref name="packet"/> and everyone else
-    /// <paramref name="others"/> (each encoded once).
+    /// <paramref name="shipA"/> and <paramref name="shipB"/> and those locked onto <paramref name="lockedOn"/> get
+    /// <paramref name="packet"/>, everyone else <paramref name="others"/> (each encoded once).
     /// </summary>
-    internal void SendToObservers<T>(ShipEntity subject, in T packet, in T others, int shipA, int shipB) where T : IPacket
+    internal void SendToObservers<T>(ShipEntity subject, in T packet, in T others, int shipA, int shipB, int lockedOn)
+        where T : IPacket
     {
         if (subject.Observers.Count == 0) return;
         PacketIO.Write(_writer, packet);
@@ -1058,7 +1059,7 @@ public sealed class ZoneServer
         foreach (var observer in subject.Observers)
         {
             var session = (Session)observer;
-            var involved = session.Ship is { } own && (own.Id == shipA || own.Id == shipB);
+            var involved = session.Ship is { } own && (own.Id == shipA || own.Id == shipB || own.TargetId == lockedOn);
             Enqueue(session, involved ? _writer : _otherWriter);
         }
     }
