@@ -60,33 +60,59 @@ public class MapPetTests
     }
 
     [Fact]
-    public void An_idle_pet_moves_a_second_after_its_pilot_and_picks_new_spots_behind_it()
+    public void An_idle_pet_stays_put_while_its_pilot_is_near_and_follows_once_it_is_far()
     {
         var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
-        Run(map, 0, 3000); // settles on a spot near the pilot
-        var settled = pet.PositionAt(3000);
+        Run(map, 0, 2000);
+        var settled = pet.PositionAt(2000);
+        Assert.False(pet.Move.IsMovingAt(2000));
 
-        map.MoveTo(player, player.PositionAt(3000) + new Vector2(0, 300), 3000);
-        Run(map, 3050, 3800); // within the first second the pet keeps its spot
-        Assert.Equal(settled, pet.PositionAt(3800));
+        // A short hop: the pilot stays within reach, the pet does not budge.
+        map.MoveTo(player, player.PositionAt(2000) + new Vector2(0, 10), 2000);
+        Run(map, 2050, 6000);
+        Assert.Equal(settled, pet.PositionAt(6000));
 
+        // A long flight: the pet follows behind, picking new spots.
+        map.MoveTo(player, player.PositionAt(6000) + new Vector2(0, 300), 6000);
         var spots = new HashSet<Vector2>();
-        for (var t = 3850L; t <= 9000; t += TickMs)
+        for (var t = 6050L; t <= 12_000; t += TickMs)
         {
             map.Update(t);
             spots.Add(pet.Move.To);
         }
-        Assert.True(spots.Count >= 4); // a new spot every second while the pilot flies
-        var behind = Vector2.Dot(pet.PositionAt(9000) - player.PositionAt(9000), player.Move.Direction);
+        Assert.True(spots.Count >= 3);
+        var behind = Vector2.Dot(pet.PositionAt(12_000) - player.PositionAt(12_000), player.Move.Direction);
         Assert.True(behind < 0); // it trails the pilot
 
-        Run(map, 9050, 25_000); // the pilot has stopped; the pet comes to rest near it
-        var distance = Vector2.Distance(pet.PositionAt(25_000), player.PositionAt(25_000));
-        Assert.InRange(distance, PetBrain.WanderMinDistance - 1f, PetBrain.WanderMaxDistance + 1f);
-        Assert.False(pet.Move.IsMovingAt(25_000));
+        Run(map, 12_050, 30_000); // the pilot has stopped; the pet comes to rest near it
+        Assert.True(Vector2.Distance(pet.PositionAt(30_000), player.PositionAt(30_000)) <= PetBrain.StayDistance);
+        Assert.False(pet.Move.IsMovingAt(30_000));
+    }
+
+    [Fact]
+    public void A_defending_pet_circles_its_target()
+    {
+        var (map, player, npc) = Setup(PetModule.Defense, ShipType.Korybant); // never fires, never dies here
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        map.SelectTarget(player, npc.Id, 0);
+        map.SetAttacking(player, true, 0);
+        Run(map, 0, 3000);
+
+        var aim = npc.PositionAt(3000);
+        var angles = new List<float>();
+        for (var t = 3050L; t <= 20_000; t += TickMs)
+        {
+            map.Update(t);
+            if (t % 1000 != 0) continue;
+            var from = pet.PositionAt(t) - npc.PositionAt(t);
+            angles.Add(MathF.Atan2(from.Y, from.X));
+            Assert.True(from.Length() <= pet.Stats.LaserRange); // keeps firing range
+        }
+        Assert.True(angles.Max() - angles.Min() > 1.5f); // went well round it
     }
 
     [Fact]

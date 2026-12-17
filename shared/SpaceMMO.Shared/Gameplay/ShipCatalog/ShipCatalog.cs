@@ -36,70 +36,71 @@ public static class ShipCatalog
 
     // NPCs, weakest first (see the server's MapLayout for where each lives). Placeholder values, to be balanced:
     // Ikarus and Hermes are the passive prey of the first maps; Atalanta, Atlas and Athena are slow and heavy; Attila,
-    // Fenrir and Kybele fast; Korybant is a huge, nearly still hull that never fires and pays a fortune.
+    // Fenrir and Kybele fast; Korybant is a huge, nearly still hull that never fires and pays a fortune. Their laser
+    // range is short (24-42 m, the weak and the fast ones closest), so they come in close around their target.
     private static readonly ShipStats Ikarus = new(
         Name: "Ikarus", MaxHull: 700, MaxShield: 250, Speed: 24f,
-        LaserDamageMin: 12, LaserDamageMax: 20, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
+        LaserDamageMin: 12, LaserDamageMax: 20, LaserRange: 24f, FireIntervalMs: 1000, HitChance: 0.7f,
         Aggressive: false, XpReward: 600, CreditReward: 2250);
 
     private static readonly ShipStats Hermes = new(
         Name: "Hermes", MaxHull: 1500, MaxShield: 900, Speed: 30f,
-        LaserDamageMin: 35, LaserDamageMax: 50, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
+        LaserDamageMin: 35, LaserDamageMax: 50, LaserRange: 26f, FireIntervalMs: 1000, HitChance: 0.7f,
         Aggressive: false, XpReward: 1250, CreditReward: 5000);
 
     private static readonly ShipStats Spartakus = new(
         Name: "Spartakus", MaxHull: 3200, MaxShield: 1800, Speed: 28f,
-        LaserDamageMin: 90, LaserDamageMax: 120, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 90, LaserDamageMax: 120, LaserRange: 28f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 70f, XpReward: 3000, CreditReward: 13_000, EterReward: 50);
 
     private static readonly ShipStats Atalanta = new(
         Name: "Atalanta", MaxHull: 9000, MaxShield: 5500, Speed: 16f,
-        LaserDamageMin: 170, LaserDamageMax: 230, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 170, LaserDamageMax: 230, LaserRange: 32f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 70f, XpReward: 7500, CreditReward: 32_500, EterReward: 100);
 
     private static readonly ShipStats Atlas = new(
         Name: "Atlas", MaxHull: 45_000, MaxShield: 38_000, Speed: 14f,
-        LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 50f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 38f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 80f, XpReward: 35_000, CreditReward: 275_000, EterReward: 400);
 
     private static readonly ShipStats Attila = new(
         Name: "Attila", MaxHull: 14_000, MaxShield: 22_000, Speed: 32f,
-        LaserDamageMin: 380, LaserDamageMax: 500, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 380, LaserDamageMax: 500, LaserRange: 32f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 80f, XpReward: 16_000, CreditReward: 75_000, EterReward: 200);
 
     private static readonly ShipStats Athena = new(
         Name: "Athena", MaxHull: 85_000, MaxShield: 80_000, Speed: 12f,
-        LaserDamageMin: 1100, LaserDamageMax: 1400, LaserRange: 52f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 1100, LaserDamageMax: 1400, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 85f, XpReward: 75_000, CreditReward: 550_000, EterReward: 750);
 
     private static readonly ShipStats Leonidas = new(
         Name: "Leonidas", MaxHull: 130_000, MaxShield: 90_000, Speed: 24f,
-        LaserDamageMin: 1400, LaserDamageMax: 1700, LaserRange: 52f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 1400, LaserDamageMax: 1700, LaserRange: 36f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 85f, XpReward: 140_000, CreditReward: 1_000_000, EterReward: 1250);
 
     private static readonly ShipStats Fenrir = new(
         Name: "Fenrir", MaxHull: 26_000, MaxShield: 20_000, Speed: 33f,
-        LaserDamageMin: 450, LaserDamageMax: 600, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 450, LaserDamageMax: 600, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 80f, XpReward: 30_000, CreditReward: 120_000, EterReward: 300);
 
     private static readonly ShipStats Ymir = new(
         Name: "Ymir", MaxHull: 180_000, MaxShield: 140_000, Speed: 22f,
-        LaserDamageMin: 1800, LaserDamageMax: 2300, LaserRange: 55f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 1800, LaserDamageMax: 2300, LaserRange: 42f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 90f, XpReward: 250_000, CreditReward: 1_800_000, EterReward: 2250);
 
     private static readonly ShipStats Kybele = new(
         Name: "Kybele", MaxHull: 22_000, MaxShield: 18_000, Speed: 40f,
-        LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 46f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 26f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 85f, XpReward: 30_000, CreditReward: 120_000, EterReward: 300);
 
     private static readonly ShipStats Korybant = new(
         Name: "Korybant", MaxHull: 700_000, MaxShield: 500_000, Speed: 3f,
-        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.7f,
         Aggressive: false, XpReward: 1_500_000, CreditReward: 3_000_000, EterReward: 7500);
 
     private static readonly ShipStats Maya = new(
         Name: "Maya", MaxHull: 9500, MaxShield: 6000, Speed: 27f,
-        LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 75f, XpReward: 8000, CreditReward: 35_000, EterReward: 150);
 
     /// <summary>A boss's type is its kind's + this; an uber's + <see cref="UberOffset"/>.</summary>

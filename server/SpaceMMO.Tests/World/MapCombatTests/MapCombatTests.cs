@@ -2,6 +2,7 @@ using System.Numerics;
 using SpaceMMO.Shared.Combat;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
+using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
 
@@ -172,9 +173,33 @@ public class MapCombatTests
         var (map, player, spartakus) = PlayerNextTo(ShipType.Spartakus, distance: aggro - 10);
 
         Run(map, 0, 1000);
-
         Assert.Equal(player.Id, spartakus.TargetId);
+        Assert.False(spartakus.Attacking); // not at once: it takes a moment to react
+        Assert.Empty(_events.Shots);
+
+        Run(map, 1050, NpcBrain.AggroReactionMs.Max + 600);
         Assert.True(spartakus.Attacking);
+    }
+
+    [Fact]
+    public void A_pack_spreads_around_its_target_within_its_short_range()
+    {
+        var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1000, 600), Radius: 40, Count: 6, RespawnDelayMs: 8000);
+        var map = new Map(_events, new Random(7), [spawner]);
+        map.Update(0);
+        var player = map.SpawnPlayerShip("Alpha", 0);
+        Place(player, new Vector2(1000, 600), 0);
+        player.Stats = player.Stats with { MaxHull = 100_000_000 }; // outlives six of them
+        player.Hull = player.Stats.MaxHull;
+        Run(map, 0, 20_000);
+
+        var range = ShipCatalog.Get(ShipType.Spartakus).LaserRange;
+        var npcs = map.AliveShips.Where(ship => ship.Kind == EntityKind.Npc).ToList();
+        Assert.All(npcs, npc => Assert.InRange(Vector2.Distance(npc.PositionAt(20_000), player.PositionAt(20_000)), 1f, range));
+        // Spread out: no two of them on the same spot.
+        for (var i = 0; i < npcs.Count; i++)
+        for (var j = i + 1; j < npcs.Count; j++)
+            Assert.True(Vector2.Distance(npcs[i].PositionAt(20_000), npcs[j].PositionAt(20_000)) > 1f);
     }
 
     /// <summary>

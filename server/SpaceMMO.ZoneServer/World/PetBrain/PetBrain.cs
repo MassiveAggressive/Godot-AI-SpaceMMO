@@ -9,17 +9,17 @@ namespace SpaceMMO.ZoneServer;
 /// (<see cref="OwnedPet.ActiveModule"/>):
 /// <list type="bullet">
 /// <item>Defense: fires at the pilot's target while the pilot attacks it; otherwise at whoever attacked the pilot in
-/// the last <see cref="DefendWindowMs"/>. It keeps within its laser range of the target but never strays more than
-/// <see cref="LeashDistance"/> from the pilot.</item>
+/// the last <see cref="DefendWindowMs"/>. It circles the target within its laser range (<see cref="OrbitStep"/> at a
+/// time, one way round) but never strays more than <see cref="LeashDistance"/> from the pilot.</item>
 /// <item>Collect: flies onto the pilot's loot boxes within <see cref="CollectRadius"/> of the pilot (if their group is
 /// chosen) and collects them for the pilot.</item>
 /// <item>Kamikaze: while the pilot attacks a target, flies into it and blows up (<see cref="Map.Explode"/>).</item>
 /// </list>
-/// With nothing to do it stays near the pilot without copying its every move (<see cref="Wander"/>): a second after
-/// the pilot sets off it heads for a random spot around (behind, by where the pilot flies) and picks a new one every
-/// second while the pilot keeps moving, and once more a second after the pilot stops. It flies there at a pace of
-/// its own (<see cref="Pace"/>): about the pilot's speed, faster the farther it is from its spot, slowly when it is
-/// close, so it eases into a new spot next to a pilot standing still instead of darting there.
+/// With nothing to do it stays where it is while the pilot is near (<see cref="Wander"/>): only once the pilot is more
+/// than <see cref="StayDistance"/> away does it set off, heading for a random spot around the pilot (behind it, by
+/// where it flies) and picking a new one every second while the pilot keeps moving; once the pilot has stopped and the
+/// pet has reached its spot it rests again. It flies at a pace of its own (<see cref="Pace"/>): about the pilot's
+/// speed, faster the farther it is from its spot, slowly when it is close, so it eases into its spot.
 /// </summary>
 public sealed class PetBrain
 {
@@ -31,16 +31,18 @@ public sealed class PetBrain
     private const float KamikazeHitDistance = 4f;
     private const float PreferredRangeShare = 0.7f;
 
-    /// <summary>How long after the pilot sets off (or stops) the pet picks a new spot.</summary>
-    public const int WanderDelayMs = 1000;
+    /// <summary>The idle pet does not move while its pilot is this close (m).</summary>
+    public const float StayDistance = 25f;
+    /// <summary>The fighting pet circles its target this far (radians) at a time.</summary>
+    public const float OrbitStep = 0.7f;
+    /// <summary>...at this share of its own speed.</summary>
+    private const float OrbitPace = 0.6f;
     /// <summary>How often the pet picks a new spot while the pilot keeps moving.</summary>
     public const int WanderEveryMs = 1000;
     public const float WanderMinDistance = 6f;
     public const float WanderMaxDistance = 14f;
     /// <summary>While the pilot moves, spots are at most this far (radians) off straight behind it.</summary>
     private const float BehindSpread = 1.2f;
-    /// <summary>Farther than this from its pilot (after a fight, say) the pet picks a spot at once.</summary>
-    private const float CatchUpDistance = 60f;
     /// <summary>The idle pet flies this much faster (m/s) than its pilot per metre it is from its spot...</summary>
     public const float CatchUpGain = 1f;
     /// <summary>...but never slower than this (m/s), nor faster than it can.</summary>
@@ -50,10 +52,13 @@ public sealed class PetBrain
 
     private readonly Random _random;
     private long _nextThinkMs;
-    /// <summary>The spot the idle pet heads for, or null when it was busy (a new one is picked at once).</summary>
+    /// <summary>The spot the idle pet heads for; null while it rests (or was busy).</summary>
     private Vector2? _spot;
     private long _nextSpotMs;
-    private bool _ownerWasMoving;
+    /// <summary>The target it circles, its side of it (radians) and which way round it goes.</summary>
+    private int _orbitTargetId;
+    private float _orbitAngle;
+    private float _orbitSign = 1f;
 
     public PetBrain(int seed) => _random = new Random(seed);
 
@@ -74,7 +79,7 @@ public sealed class PetBrain
         if (Math.Abs(pet.Stats.Speed - owner.Stats.Speed * PetCatalog.SpeedFactor) > 0.01f) map.RefreshPet(owner);
 
         var wasSpot = _spot;
-        _spot = null; // busy: an idle pet picks a new spot at once
+        _spot = null; // busy: afterwards it rests unless the pilot is far
         switch (owned.ActiveModule)
         {
             case PetModule.Kamikaze when PilotTarget(map, owner, nowMs) is { } target:
@@ -89,28 +94,45 @@ public sealed class PetBrain
                 return;
         }
         if (pet.TargetId != 0) map.SelectTarget(pet, 0, nowMs);
+        _orbitTargetId = 0;
         _spot = wasSpot;
         Wander(map, pet, owner, nowMs);
     }
 
     /// <summary>
-    /// The idle pet: keeps its spot near the pilot. A second after the pilot sets off, and every second while it
-    /// keeps moving, the pet picks a random spot around the pilot (behind it, so it trails); a second after the
-    /// pilot stops it picks one more around where the pilot stopped. In between it stays where it was headed.
+    /// The idle pet: rests while the pilot is within <see cref="StayDistance"/>. Once the pilot is farther it follows:
+    /// it heads for a random spot around the pilot (behind it while it moves) and picks a new one every
+    /// <see cref="WanderEveryMs"/> while the pilot keeps moving, until the pilot has stopped and the pet is on its spot.
     /// </summary>
     private void Wander(Map map, ShipEntity pet, ShipEntity owner, long nowMs)
     {
         var center = owner.PositionAt(nowMs);
         var moving = owner.Move.IsMovingAt(nowMs);
-        if (moving != _ownerWasMoving) _nextSpotMs = nowMs + WanderDelayMs; // set off or stopped: a second later
-        _ownerWasMoving = moving;
-        var due = _nextSpotMs != 0 && nowMs >= _nextSpotMs;
-        if (_spot is null || due || Vector2.Distance(pet.PositionAt(nowMs), center) > CatchUpDistance)
+        var position = pet.PositionAt(nowMs);
+        if (_spot is null)
         {
-            _spot = WorldConfig.ClampToMap(center + RandomOffset(owner, moving, nowMs));
-            _nextSpotMs = moving ? nowMs + WanderEveryMs : 0;
+            if (Vector2.Distance(position, center) <= StayDistance)
+            {
+                if (pet.Move.IsMovingAt(nowMs) && pet.TargetId == 0 && Vector2.Distance(pet.Move.To, center) > StayDistance)
+                    map.MoveTo(pet, position, nowMs); // back from a fight next to the pilot: stop there
+                return;
+            }
+            _spot = PickSpot(owner, center, moving, nowMs);
         }
-        Follow(map, pet, _spot.Value, nowMs, Pace(pet, owner, _spot.Value, nowMs));
+        else if (moving && nowMs >= _nextSpotMs)
+            _spot = PickSpot(owner, center, moving, nowMs);
+        else if (!moving && Vector2.Distance(position, _spot.Value) <= RepathDistance)
+        {
+            _spot = null; // there, and the pilot stays: rest
+            return;
+        }
+        Follow(map, pet, _spot!.Value, nowMs, Pace(pet, owner, _spot.Value, nowMs));
+    }
+
+    private Vector2 PickSpot(ShipEntity owner, Vector2 center, bool moving, long nowMs)
+    {
+        _nextSpotMs = nowMs + WanderEveryMs;
+        return WorldConfig.ClampToMap(center + RandomOffset(owner, moving, nowMs));
     }
 
     /// <summary>
@@ -169,7 +191,7 @@ public sealed class PetBrain
         Follow(map, pet, aim, nowMs);
     }
 
-    private static void Fight(Map map, ShipEntity pet, ShipEntity owner, ShipEntity target, long nowMs)
+    private void Fight(Map map, ShipEntity pet, ShipEntity owner, ShipEntity target, long nowMs)
     {
         var position = pet.PositionAt(nowMs);
         var aim = target.PositionAt(nowMs);
@@ -181,13 +203,23 @@ public sealed class PetBrain
         }
         if (pet.TargetId != target.Id) map.SelectTarget(pet, target.Id, nowMs);
         if (!pet.Attacking) map.SetAttacking(pet, true, nowMs);
-        var range = pet.Stats.LaserRange;
-        var distance = Vector2.Distance(position, aim);
-        if (distance > range * 0.9f)
+        // Circles the target: from its side now, one way round, a step further each time it gets there.
+        var radius = pet.Stats.LaserRange * PreferredRangeShare;
+        if (_orbitTargetId != target.Id)
         {
-            var away = distance > 0.01f ? (position - aim) / distance : Vector2.UnitX;
-            Follow(map, pet, aim + away * range * PreferredRangeShare, nowMs);
+            _orbitTargetId = target.Id;
+            var from = position - aim;
+            _orbitAngle = from.LengthSquared() > 0.01f ? MathF.Atan2(from.Y, from.X) : 0f;
+            _orbitSign = _random.Next(2) == 0 ? 1f : -1f;
         }
+        var spot = aim + new Vector2(MathF.Cos(_orbitAngle), MathF.Sin(_orbitAngle)) * radius;
+        if (Vector2.Distance(position, spot) <= RepathDistance * 2f)
+        {
+            _orbitAngle += _orbitSign * OrbitStep;
+            spot = aim + new Vector2(MathF.Cos(_orbitAngle), MathF.Sin(_orbitAngle)) * radius;
+        }
+        var far = Vector2.Distance(position, aim) > pet.Stats.LaserRange * 0.9f;
+        Follow(map, pet, WorldConfig.ClampToMap(spot), nowMs, far ? null : pet.MoveSpeed * OrbitPace);
     }
 
     private static Loot? NearestLoot(Map map, ShipEntity pet, ShipEntity owner, long nowMs)

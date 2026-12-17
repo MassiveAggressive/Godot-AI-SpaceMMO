@@ -11,7 +11,10 @@ namespace SpaceMMO.ZoneServer;
 /// between trips.</item>
 /// <item>Attacked: it fights back against the attacker (if it has no target yet), and remembers who provoked it
 /// (a pet's attack provokes it against its pilot too).</item>
-/// <item>Target: it keeps at about 70% of its laser range and fires. It gives up when the target is far away, it
+/// <item>Target: it takes a place of its own on a ring around the target (a random side, at about 70% of its laser
+/// range, drifting slowly round), so a pack spreads around its prey instead of piling up, and keeps that place as the
+/// target moves. It does not fire the moment it is in range: it opens fire only after a moment's reaction
+/// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked). It gives up when the target is far away, it
 /// strays too far from home, or the target is within <see cref="GateShelter"/> of a jump gate and never fired at it,
 /// and flies back. A target it left because of the distance is not picked again for <see cref="ForgetMs"/> unless it
 /// attacks. Only a target that fired at it may draw it to a jump gate: chasing anyone else it stays
@@ -29,6 +32,16 @@ public sealed class NpcBrain(NpcSpawner home)
     private const float GiveUpDistance = 300f;
     /// <summary>...or this far outside its spawn area.</summary>
     private const float LeashDistance = 250f;
+    /// <summary>It re-positions once this share of its range away from its place on the ring.</summary>
+    private const float PlaceToleranceShare = 0.25f;
+    /// <summary>Its place on the ring drifts by up to this much (radians) every few seconds.</summary>
+    private const float DriftAngle = 0.7f;
+    private const int MinDriftMs = 4000;
+    private const int MaxDriftMs = 8000;
+    /// <summary>How long after picking a target it opens fire, at random within the range...</summary>
+    public static readonly (int Min, int Max) AggroReactionMs = (1200, 2500);
+    /// <summary>...and after being attacked (it answers sooner).</summary>
+    public static readonly (int Min, int Max) DefendReactionMs = (500, 1100);
     private const int MinRoamPauseMs = 1500;
     private const int MaxRoamPauseMs = 5000;
 
@@ -49,6 +62,11 @@ public sealed class NpcBrain(NpcSpawner home)
     private readonly HashSet<int> _provokedBy = [];
     private int _ignoredId;
     private long _ignoredUntilMs;
+    /// <summary>Its side of the ring around the target (radians), and when it drifts next.</summary>
+    private float _ringAngle;
+    private long _nextDriftMs;
+    /// <summary>When it may open fire at its target.</summary>
+    private long _fireAtMs;
 
     public NpcSpawner Home { get; } = home;
 
@@ -58,7 +76,7 @@ public sealed class NpcBrain(NpcSpawner home)
         if (attacker.IsPet) _provokedBy.Add(attacker.OwnerId);
         if (attacker.Id == _ignoredId || attacker.OwnerId == _ignoredId) _ignoredUntilMs = 0;
         if (npc.TargetId != 0 || attacker.IsDead) return;
-        Engage(map, npc, attacker, nowMs);
+        Engage(map, npc, attacker, nowMs, DefendReactionMs);
     }
 
     public void Update(Map map, ShipEntity npc, long nowMs)
@@ -73,7 +91,7 @@ public sealed class NpcBrain(NpcSpawner home)
             if (npc.TargetId != 0) map.SelectTarget(npc, 0, nowMs);
             _provokedBy.Clear();
             if (npc.Stats.Aggressive && FindNearestPlayer(map, position, npc.Stats.AggroRadius, nowMs) is { } prey)
-                Engage(map, npc, prey, nowMs);
+                Engage(map, npc, prey, nowMs, AggroReactionMs);
             else
                 Roam(map, npc, nowMs);
             return;
@@ -102,13 +120,18 @@ public sealed class NpcBrain(NpcSpawner home)
         var range = npc.Stats.LaserRange;
         var provoked = Provoked(target);
         var trespassing = !provoked && NearGate(map, position, GateKeepOut) is not null;
-        if (distance > range * ApproachRangeShare || trespassing)
+        if (nowMs >= _nextDriftMs)
         {
-            var away = distance > 0.01f ? (position - targetPosition) / distance : Vector2.UnitX;
-            var to = targetPosition + away * range * PreferredRangeShare;
-            map.MoveTo(npc, provoked ? to : OutsideGates(map, to), nowMs);
+            _ringAngle += ((float)map.Random.NextDouble() * 2f - 1f) * DriftAngle;
+            _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
         }
-        if (!npc.Attacking) map.SetAttacking(npc, true, nowMs);
+        var place = targetPosition + new Vector2(MathF.Cos(_ringAngle), MathF.Sin(_ringAngle)) * range * PreferredRangeShare;
+        var to = provoked ? WorldConfig.ClampToMap(place) : OutsideGates(map, WorldConfig.ClampToMap(place));
+        var offPlace = Vector2.Distance(position, to) > Math.Max(3f, range * PlaceToleranceShare);
+        var headingThere = npc.Move.IsMovingAt(nowMs) && Vector2.Distance(npc.Move.To, to) <= Math.Max(3f, range * PlaceToleranceShare);
+        if ((offPlace || distance > range * ApproachRangeShare || trespassing) && !headingThere)
+            map.MoveTo(npc, to, nowMs);
+        if (!npc.Attacking && nowMs >= _fireAtMs) map.SetAttacking(npc, true, nowMs);
     }
 
     /// <summary>The gate within <paramref name="distance"/> of <paramref name="point"/>, if any.</summary>
@@ -132,11 +155,17 @@ public sealed class NpcBrain(NpcSpawner home)
     private bool Provoked(ShipEntity target) =>
         _provokedBy.Contains(target.Id) || (target.IsPet && _provokedBy.Contains(target.OwnerId));
 
-    private void Engage(Map map, ShipEntity npc, ShipEntity target, long nowMs)
+    /// <summary>
+    /// Locks onto <paramref name="target"/> and takes a random side of the ring around it; it opens fire after
+    /// <paramref name="reactionMs"/> (at random within it).
+    /// </summary>
+    private void Engage(Map map, ShipEntity npc, ShipEntity target, long nowMs, (int Min, int Max) reactionMs)
     {
         map.SelectTarget(npc, target.Id, nowMs);
-        map.SetAttacking(npc, true, nowMs);
-        _nextThinkMs = nowMs; // move into range right away
+        _ringAngle = (float)(map.Random.NextDouble() * Math.Tau);
+        _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
+        _fireAtMs = nowMs + map.Random.Next(reactionMs.Min, reactionMs.Max + 1);
+        _nextThinkMs = nowMs; // move into place right away
     }
 
     private void Roam(Map map, ShipEntity npc, long nowMs)
