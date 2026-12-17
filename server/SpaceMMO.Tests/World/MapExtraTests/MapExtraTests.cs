@@ -47,12 +47,13 @@ public class MapExtraTests
     }
 
     [Fact]
-    public void Only_a_fitted_teleporter_works_and_dying_cancels_it()
+    public void Only_a_fitted_teleporter_works_it_has_no_levels_and_dying_cancels_it()
     {
         var (bare, pilot) = Setup(teleporter: false);
         Assert.Equal(HangarError.NoExtra, bare.UseExtra(pilot, ItemType.Teleporter, 0));
 
         var (map, player) = Setup();
+        Assert.Equal(HangarError.NotAllowed, HangarRules.Upgrade(player.Hangar!, player.Hangar!.Items.Last().Id).Error);
         map.UseExtra(player, ItemType.Teleporter, 0);
         map.Damage(player, player.Hull + player.Shield + 1, null, 1000);
         Run(map, 1000, HangarRules.TeleportDelayMs + 1000);

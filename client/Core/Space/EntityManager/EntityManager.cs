@@ -107,14 +107,14 @@ public partial class EntityManager : Node3D
 
     public ShipView? Find(int entityId) => _ships.GetValueOrDefault(entityId);
 
-    /// <summary>The ship (other than the player's own) under a screen point, or null.</summary>
+    /// <summary>The ship (other than the player's own; its pet counts) under a screen point, or null.</summary>
     public ShipView? PickAt(Vector2 screenPoint)
     {
         ShipView? best = null;
         var bestScore = float.MaxValue;
         foreach (var ship in _ships.Values)
         {
-            if (ship == PlayerShip || ship.IsOwnPet) continue;
+            if (ship == PlayerShip) continue;
             var score = PickScore(ship, screenPoint); // nearest relative to size wins
             if (score > 1f || score >= bestScore) continue;
             best = ship;

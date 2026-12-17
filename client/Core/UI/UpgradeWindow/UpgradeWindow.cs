@@ -138,7 +138,7 @@ public partial class UpgradeWindow : HudWindow
     {
         var items = HangarWindow.Strongest(state.Items).ToList();
         if (_selectedItem is not { } id || state.FindItem(id) is null) _selectedItem = items.FirstOrDefault()?.Id;
-        foreach (var category in HangarWindow.InventoryCategories)
+        foreach (var category in HangarWindow.InventoryCategories.Where(c => c != ItemCategory.Extra)) // extras have no levels
         {
             var ofKind = items.Where(i => ItemCatalog.Get(i.Type).Category == category).ToList();
             if (ofKind.Count == 0) continue;

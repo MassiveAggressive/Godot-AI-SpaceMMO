@@ -6,8 +6,8 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// One square of the <see cref="QuickBar"/>: a slot of the bar (with its key in the corner), or an action in the
 /// open palette (<see cref="Index"/> -1). It draws the action's icon, its mark and what is left of it; a lit frame
-/// shows the loaded ammunition, a red one firing with it. A launcher's slot shows a row of boxes in the middle, one
-/// per rocket it fires at once, filling as they load (<see cref="SetCharge"/>). A press (released over it) uses it; actions are dragged
+/// shows the loaded ammunition, a red one firing with it. A launcher's slot shows boxes on a circle round its middle,
+/// one per rocket it fires at once, filling as they load (<see cref="SetCharge"/>). A press (released over it) uses it; actions are dragged
 /// from the palette onto the bar, between slots, and off the bar to empty a slot.
 /// </summary>
 [GlobalClass]
@@ -136,26 +136,26 @@ public partial class QuickSlot : Control
             DrawString(font, new Vector2(0, Size.Y - 3), _keyText, HorizontalAlignment.Right, Size.X - 3, 9, UiStyle.TextDim);
     }
 
-    /// <summary>The row of boxes across the middle, each filling from the bottom as its rocket loads.</summary>
+    /// <summary>
+    /// The boxes on a circle round the slot's centre, the first at the top and the others every 360°/n clockwise (2: top
+    /// and bottom, 3: a triangle, 4: a diamond); each fills from the bottom as its rocket loads. Same size for any count.
+    /// </summary>
     private void DrawCharge()
     {
         if (_boxes <= 0) return;
-        const float gap = 1f;
-        var side = Mathf.Min(6f, (Size.X - 4f - gap * (_boxes - 1)) / _boxes);
-        var width = _boxes * side + (_boxes - 1) * gap;
-        var left = (Size.X - width) / 2f;
-        var top = Size.Y / 2f - side / 2f + 3f;
+        const float side = 5f;
+        const float radius = 8f;
+        var centre = Size / 2f - new Vector2(0f, 2f); // clear of the count at the bottom
         for (var i = 0; i < _boxes; i++)
         {
-            var box = new Rect2(left + i * (side + gap), top, side, side);
-            DrawRect(box, new Color(0f, 0f, 0f, 0.7f));
+            var angle = -Mathf.Pi / 2f + i * Mathf.Tau / _boxes;
+            var at = centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            var box = new Rect2(at - new Vector2(side, side) / 2f, new Vector2(side, side));
+            DrawRect(box, new Color(0f, 0f, 0f, 0.75f));
             var fill = Mathf.Clamp(_charge - i, 0f, 1f);
             if (fill > 0f)
-            {
-                var full = fill >= 1f;
                 DrawRect(new Rect2(box.Position.X, box.End.Y - side * fill, side, side * fill),
-                    full ? UiStyle.Amber : UiStyle.Amber with { A = 0.45f });
-            }
+                    fill >= 1f ? UiStyle.Amber : UiStyle.Amber with { A = 0.45f });
             DrawRect(box, UiStyle.Edge, false, 1f);
         }
     }

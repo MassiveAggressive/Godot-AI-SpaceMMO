@@ -12,6 +12,8 @@ public enum QuickCategory
     Mines,
     /// <summary>Switches for the launchers' firing on their own while attacking.</summary>
     Automation,
+    /// <summary>Extras fitted to the ship (the teleporter): each shows up here when fitted and goes when taken off.</summary>
+    Extras,
     /// <summary>Ammunition purchases the player added from the shop.</summary>
     QuickBuy,
     /// <summary>The pet: launch or call back, and its modules (shown once the pilot has a pet).</summary>

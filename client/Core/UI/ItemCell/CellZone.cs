@@ -10,5 +10,6 @@ public enum CellZone
     RocketLauncher,
     MultiLauncher,
     MineLayer,
+    Extra,
     Pet,
 }

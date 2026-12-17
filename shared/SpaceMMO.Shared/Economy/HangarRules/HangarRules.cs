@@ -263,6 +263,7 @@ public static class HangarRules
     public static HangarResult Upgrade(HangarState state, int itemId)
     {
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
+        if (ItemCatalog.Get(item.Type).IsExtra) return HangarError.NotAllowed; // nothing to strengthen
         if (item.Level >= MaxLevel) return HangarError.MaxLevel;
         var cost = UpgradeCost(item);
         var currency = ItemCatalog.Get(item.Type).Currency;

@@ -46,6 +46,7 @@ public static class UiStyle
         ItemCategory.RocketLauncher => "RocketLauncher",
         ItemCategory.MultiLauncher => "MultiLauncher",
         ItemCategory.MineLayer => "MineLayer",
+        ItemCategory.Extra => "Teleport",
         _ => "Engine",
     });
 

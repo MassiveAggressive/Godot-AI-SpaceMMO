@@ -43,6 +43,7 @@ public partial class ShopWindow : HudWindow
         ("Jeneratörler", "Generator", [ShopSection.Shields, ShopSection.SpeedGenerators]),
         ("Cephane", "Ammo", [ShopSection.LaserAmmo, ShopSection.Rockets, ShopSection.SalvoRockets, ShopSection.Mines]),
         ("Pet", "Pet", [ShopSection.Pet, ShopSection.PetModules]),
+        ("Ekstralar", "Teleport", [ShopSection.Extras]),
     ];
 
     private PlayerHangar _hangar = null!;
@@ -320,6 +321,7 @@ public partial class ShopWindow : HudWindow
         ShopSection.Mines => "Mayın",
         ShopSection.Pet => "Pet",
         ShopSection.PetModules => "Modüller",
+        ShopSection.Extras => "Ekstralar",
         _ => section.ToString(),
     };
 
@@ -336,6 +338,7 @@ public partial class ShopWindow : HudWindow
             ShopSection.RocketLaunchers => ItemCatalog.In(ItemCategory.RocketLauncher).Select(t => (int)t),
             ShopSection.MultiLaunchers => ItemCatalog.In(ItemCategory.MultiLauncher).Select(t => (int)t),
             ShopSection.MineLayers => ItemCatalog.In(ItemCategory.MineLayer).Select(t => (int)t),
+            ShopSection.Extras => ItemCatalog.In(ItemCategory.Extra).Select(t => (int)t),
             ShopSection.Shields => ItemCatalog.In(ItemCategory.Shield).Select(t => (int)t),
             ShopSection.SpeedGenerators => ItemCatalog.In(ItemCategory.Engine).Select(t => (int)t),
             ShopSection.LaserAmmo => AmmoCatalog.Lasers.Select(t => (int)t),
@@ -493,6 +496,7 @@ public partial class ShopWindow : HudWindow
                     ItemCategory.RocketLauncher => "RocketLauncher",
                     ItemCategory.MultiLauncher => "MultiLauncher",
                     ItemCategory.MineLayer => "MineLayer",
+                    ItemCategory.Extra => "Teleport",
                     _ => "Engine",
                 };
                 return (ItemCatalog.Get(item).Name, icon, UiStyle.TierColor(item));
@@ -550,6 +554,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Roketatar slotu", ship.RocketLauncherSlots.ToString());
                 Stat("Çoklu roketatar slotu", ship.MultiLauncherSlots.ToString());
                 Stat("Mayın bırakıcı slotu", ship.MineLayerSlots.ToString());
+                Stat("Ekstra slotu", ship.ExtraSlots.ToString());
                 Stat("Jeneratör slotu", ship.GeneratorSlots.ToString());
                 Stat("Fiyat", $"{ship.Price:N0} kredi");
                 return ("Gemi", state.Owns(type) ? 0 : 1, 1);
@@ -649,6 +654,11 @@ public partial class ShopWindow : HudWindow
                         Stat("Doldurma", $"{item.ReloadMs / 1000f:0.#} sn'de bir roket ({item.Salvo * item.ReloadMs / 1000f:0.#} sn'de dolar)");
                         Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
                         break;
+                    case ItemCategory.Extra:
+                        Stat("Etkisi", $"Kullanınca {HangarRules.TeleportDelayMs / 1000} sn sonra en yakın üssüne ışınlar (beklerken ölürsen olmaz)");
+                        Stat("Bekleme", $"{item.ReloadMs / 1000} sn'de bir kullanılır");
+                        Stat("Kullanım", "Gemideki ekstra slotuna takılır; hızlı erişim çubuğunun Ekstralar sekmesinden kullanılır");
+                        break;
                     case ItemCategory.MineLayer:
                         Stat("Bırakma", $"{item.ReloadMs / 1000f:0.#} sn'de bir mayın");
                         Stat("Kullanım", "Mayınlar hızlı erişim çubuğunun Mayınlar sekmesinden bırakılır");
@@ -662,6 +672,7 @@ public partial class ShopWindow : HudWindow
                     ItemCategory.RocketLauncher => "Silah · Roketatar",
                     ItemCategory.MultiLauncher => "Silah · Çoklu Roketatar",
                     ItemCategory.MineLayer => "Silah · Mayın Bırakıcı",
+                    ItemCategory.Extra => "Ekstra · Işınlanma",
                     ItemCategory.Shield => "Jeneratör · Kalkan",
                     _ => "Jeneratör · Hız",
                 };

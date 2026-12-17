@@ -66,7 +66,7 @@ public partial class HangarWindow : HudWindow
     private readonly HashSet<ItemCategory> _foldedInventory = new();
     public static readonly ItemCategory[] InventoryCategories =
         [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MultiLauncher, ItemCategory.MineLayer, ItemCategory.Shield,
-            ItemCategory.Engine];
+            ItemCategory.Engine, ItemCategory.Extra];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
     private readonly HashSet<int> _foldedDrones = new();
@@ -268,6 +268,7 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Roketatar slotu", $"{Fitted(SlotKind.RocketLauncher)} / {shown.RocketLauncherSlots}");
         UiKit.AddStat(_shipStats, "Çoklu roketatar slotu", $"{Fitted(SlotKind.MultiLauncher)} / {shown.MultiLauncherSlots}");
         UiKit.AddStat(_shipStats, "Mayın bırakıcı slotu", $"{Fitted(SlotKind.MineLayer)} / {shown.MineLayerSlots}");
+        UiKit.AddStat(_shipStats, "Ekstra slotu", $"{Fitted(SlotKind.Extra)} / {shown.ExtraSlots}");
         UiKit.AddStat(_shipStats, "Jeneratör slotu", $"{Fitted(SlotKind.Generator)} / {shown.GeneratorSlots}");
         UiKit.AddStat(_shipStats, "Dron", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
         UiKit.AddStat(_shipStats, "Konfigürasyon", state.ActiveConfig.ToString());
@@ -406,6 +407,7 @@ public partial class HangarWindow : HudWindow
             AddSection("Silahlar: Çoklu Roketatar", CellZone.MultiLauncher, ship.MultiLauncherSlots, In(SlotKind.MultiLauncher));
             AddSection("Silahlar: Mayın Bırakıcı", CellZone.MineLayer, ship.MineLayerSlots, In(SlotKind.MineLayer));
             AddSection("Jeneratörler: Kalkan ve Hız", CellZone.Generators, ship.GeneratorSlots, In(SlotKind.Generator));
+            AddSection("Ekstralar", CellZone.Extra, ship.ExtraSlots, In(SlotKind.Extra));
         }
         else
             AddDroneSections(state);
@@ -771,6 +773,7 @@ public partial class HangarWindow : HudWindow
         ItemCategory.RocketLauncher => "Roketatarlar",
         ItemCategory.MultiLauncher => "Çoklu Roketatarlar",
         ItemCategory.MineLayer => "Mayın Bırakıcılar",
+        ItemCategory.Extra => "Ekstralar",
         _ => category.ToString(),
     };
 
@@ -1114,6 +1117,7 @@ public partial class HangarWindow : HudWindow
         SlotKind.RocketLauncher => CellZone.RocketLauncher,
         SlotKind.MultiLauncher => CellZone.MultiLauncher,
         SlotKind.MineLayer => CellZone.MineLayer,
+        SlotKind.Extra => CellZone.Extra,
         _ => CellZone.Generators,
     };
 
@@ -1135,6 +1139,8 @@ public partial class HangarWindow : HudWindow
             ItemCategory.RocketLauncher => $"{item.ReloadMs / 1000f:0.#} sn'de bir güdümlü roket{Bonus(level)}",
             ItemCategory.MultiLauncher =>
                 $"{item.Salvo} roketlik salvo, {item.ReloadMs / 1000f:0.#} sn'de bir roket doldurur{Bonus(level)}",
+            ItemCategory.Extra => $"Kullanınca {HangarRules.TeleportDelayMs / 1000} sn sonra en yakın üssüne ışınlar; " +
+                                  $"{item.ReloadMs / 1000} sn'de bir",
             ItemCategory.MineLayer => $"{item.ReloadMs / 1000f:0.#} sn'de bir mayın" +
                                       (level > 0 ? $"; mayın hasarı +%{(factor - 1f) * 100:0}" : ""),
             _ => "",

@@ -19,6 +19,9 @@ namespace SpaceMMO.Client.Dev;
 /// With <c>--autopilot=jump</c> it travels instead: flies to a gate of the current map and jumps, taking the
 /// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
 /// </para>
+/// <para>
+/// With <c>--autopilot=teleport</c> it hunts as above and uses the teleporter (if fitted) whenever it is ready.
+/// </para>
 /// Does nothing otherwise.
 /// </summary>
 [GlobalClass]
@@ -41,13 +44,15 @@ public partial class Autopilot : Node
     private double _nextThinkLocalMs;
     private double _nextRoamLocalMs;
     private bool _travel;
+    private bool _teleport;
     private int _jumps;
     private double _travelFromLocalMs;
 
     public override void _Ready()
     {
         _travel = CommandLine.Value("autopilot") == "jump";
-        var enabled = CommandLine.Has("autopilot") || _travel;
+        _teleport = CommandLine.Value("autopilot") == "teleport";
+        var enabled = CommandLine.Has("autopilot") || _travel || _teleport;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -88,6 +93,7 @@ public partial class Autopilot : Node
         }
 
         LayMine();
+        if (_teleport) Teleport();
         var target = Combat.Target ?? PickPrey(me);
         if (target is null)
         {
@@ -109,6 +115,16 @@ public partial class Autopilot : Node
             FlyTo(stop);
         }
         if (!Combat.Attacking) Combat.SetAttack(true);
+    }
+
+    /// <summary>Uses the teleporter when it is fitted, ready and not already under way.</summary>
+    private void Teleport()
+    {
+        var launchers = Combat.Launchers;
+        if (launchers.TeleportReloadMs <= 0 || launchers.TeleportAtMs != 0
+            || NetworkClient.Instance.ServerNowMs < launchers.TeleportReadyMs + 200) return;
+        GD.Print("[Autopilot] Teleporting home");
+        Combat.UseExtra(SpaceMMO.Shared.Economy.ItemType.Teleporter);
     }
 
     private int _minesLaid;
