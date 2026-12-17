@@ -63,6 +63,19 @@ public partial class PlayerCombat : Node
 
     private void OnLaunchers(LauncherPacket launchers) => Launchers = launchers;
 
+    private static LauncherPacket Shift(LauncherPacket state, long shift)
+    {
+        long At(long ms) => ms == 0 ? 0 : ms + shift;
+        return state with
+        {
+            RocketReadyMs = At(state.RocketReadyMs),
+            SalvoNextMs = At(state.SalvoNextMs),
+            MineReadyMs = At(state.MineReadyMs),
+            TeleportReadyMs = At(state.TeleportReadyMs),
+            TeleportAtMs = At(state.TeleportAtMs),
+        };
+    }
+
     /// <summary>Locks onto a ship (or clears the lock with <see cref="NoTarget"/>). A new target stops firing.</summary>
     public void Select(int entityId)
     {
@@ -147,6 +160,8 @@ public partial class PlayerCombat : Node
     private void OnJoined(WelcomePacket welcome)
     {
         Xp = welcome.Xp;
+        // From another server: the launchers' times move onto its clock until it reports them itself.
+        if (NetworkClient.Instance.ClockShiftMs is var shift and not 0) Launchers = Shift(Launchers, (long)shift);
         Reset();
     }
 
