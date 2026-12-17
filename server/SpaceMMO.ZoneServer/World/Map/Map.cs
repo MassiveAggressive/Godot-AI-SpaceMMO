@@ -791,7 +791,7 @@ public sealed class Map
 
     internal void Damage(ShipEntity target, int damage, ShipEntity? attacker, long nowMs)
     {
-        var result = CombatMath.Apply(target.Hull, target.Shield, damage);
+        var result = CombatMath.Apply(target.Hull, target.Shield, damage, target.Stats.ShieldAbsorb);
         target.Hull = result.Hull;
         target.Shield = result.Shield;
         target.LastDamagedMs = nowMs;

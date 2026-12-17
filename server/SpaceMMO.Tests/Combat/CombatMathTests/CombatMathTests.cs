@@ -46,4 +46,24 @@ public class CombatMathTests
         Assert.Equal(200, CombatMath.RegenAmount(2000, 0.10f));
         Assert.Equal(1, CombatMath.RegenAmount(5, 0.02f));
     }
+
+    [Fact]
+    public void Dearer_shield_generators_take_a_larger_share_of_each_hit()
+    {
+        var cheap = Shared.Economy.ItemCatalog.Get(Shared.Economy.ItemType.Shield1).Absorb;
+        var dear = Shared.Economy.ItemCatalog.Get(Shared.Economy.ItemType.Shield3).Absorb;
+        Assert.True(cheap < dear);
+        Assert.Equal(60, CombatMath.Apply(hull: 1000, shield: 500, damage: 100, absorb: cheap).ShieldDamage);
+
+        // Two generators: their shares weighted by their points.
+        var hangar = Shared.Economy.HangarState.CreateStarter(credits: 1_000_000);
+        foreach (var item in hangar.Items.Where(i => Shared.Economy.ItemCatalog.Get(i.Type).Category == Shared.Economy.ItemCategory.Shield).ToList())
+            Shared.Economy.HangarRules.Unequip(hangar, item.Id, 1);
+        Shared.Economy.HangarRules.BuyItem(hangar, Shared.Economy.ItemType.Shield1);
+        Shared.Economy.HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        Shared.Economy.HangarRules.BuyItem(hangar, Shared.Economy.ItemType.Shield3);
+        Shared.Economy.HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        var stats = Shared.Economy.LoadoutMath.Compute(hangar);
+        Assert.Equal((2000 * cheap + 4000 * dear) / 6000f, stats.ShieldAbsorb, 3);
+    }
 }

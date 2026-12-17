@@ -5,7 +5,8 @@ namespace SpaceMMO.Shared.Gameplay;
 /// <para>
 /// For player ships the catalog holds the bare hull (no laser damage, no shield) with its slots and price;
 /// <see cref="Economy.LoadoutMath"/> adds what is equipped. NPC-only values (aggression, rewards) are zero for
-/// player ships. <see cref="EterReward"/> is paid only on maps of tier 5 and beyond.
+/// player ships. <see cref="EterReward"/> is paid only on maps of tier 5 and beyond. <see cref="ShieldAbsorb"/>: the
+/// share of each hit the shield takes while it has points left (a player's comes from its shield generators).
 /// </para>
 /// </summary>
 public sealed record ShipStats(
@@ -29,7 +30,8 @@ public sealed record ShipStats(
     int MultiLauncherSlots = 0,
     int EterReward = 0,
     int MineLayerSlots = 0,
-    int ExtraSlots = 0)
+    int ExtraSlots = 0,
+    float ShieldAbsorb = Combat.CombatMath.DefaultShieldAbsorb)
 {
     /// <summary>Slots of one kind.</summary>
     public int SlotsOf(Economy.SlotKind kind) => kind switch

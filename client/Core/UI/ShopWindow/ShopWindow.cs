@@ -641,6 +641,7 @@ public partial class ShopWindow : HudWindow
                         break;
                     case ItemCategory.Shield:
                         Stat("Kalkan", $"+{item.Shield:N0}");
+                        Stat("Emme", $"%{item.Absorb * 100:0}");
                         break;
                     case ItemCategory.Engine:
                         Stat("Hız", $"+{item.Speed:0.#} m/s");

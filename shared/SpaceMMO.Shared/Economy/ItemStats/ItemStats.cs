@@ -2,7 +2,9 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// Values of an item at level 0. A laser adds <see cref="DamageMin"/>-<see cref="DamageMax"/> to every shot, a
-/// shield generator adds <see cref="Shield"/> points, an engine (speed generator) adds <see cref="Speed"/> m/s.
+/// shield generator adds <see cref="Shield"/> points and takes <see cref="Absorb"/> of each hit on its shield (the dearer
+/// the generator, the larger the share; the ship's share is the generators' average weighted by their points,
+/// <see cref="LoadoutMath"/>), an engine (speed generator) adds <see cref="Speed"/> m/s.
 /// A rocket launcher fires one rocket every <see cref="ReloadMs"/>; a multi rocket launcher loads one rocket every
 /// <see cref="ReloadMs"/> and fires all <see cref="Salvo"/> at once when full. Rockets do the damage of their type
 /// (<see cref="AmmoCatalog"/>). A mine layer lays a mine at most every <see cref="ReloadMs"/>; an extra is used at most every <see cref="ReloadMs"/>. Each upgrade level raises damage, shield, speed and rocket damage by
@@ -19,7 +21,8 @@ public sealed record ItemStats(
     float Speed = 0f,
     int ReloadMs = 0,
     int Salvo = 0,
-    Currency Currency = Currency.Credits)
+    Currency Currency = Currency.Credits,
+    float Absorb = 0f)
 {
     public bool UsesLaserSlot => Category == ItemCategory.Laser;
 

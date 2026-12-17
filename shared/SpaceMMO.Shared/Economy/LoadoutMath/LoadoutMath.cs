@@ -4,7 +4,8 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// A player ship's values with its equipment and its drones' (the active configuration): laser damage is the sum of
-/// the lasers, shield the sum of the shield generators, and engines add speed. Upgrade levels raise each item's
+/// the lasers, shield the sum of the shield generators (and the share of each hit the shield takes, their
+/// <see cref="ItemStats.Absorb"/> weighted by their points), and engines add speed. Upgrade levels raise each item's
 /// values, and a drone's level raises what it carries. While Aegit or Velox strengthens the generators
 /// (<see cref="HangarState.BoostLeftMs"/>), the shield or speed they give grows by <see cref="MaterialCatalog.BoostFactor"/>.
 /// </summary>
@@ -22,15 +23,19 @@ public static class LoadoutMath
         var stats = ShipCatalog.Get(ship);
         int damageMin = 0, damageMax = 0, shield = 0;
         var speed = 0f;
+        var absorbWeighted = 0f;
         foreach (var item in equipped)
         {
             var itemStats = ItemCatalog.Get(item.Type);
             var factor = LevelFactor(item.Level) * DroneFactor(state, item, config);
             damageMin += Scale(itemStats.DamageMin, factor);
             damageMax += Scale(itemStats.DamageMax, factor);
-            shield += Scale(itemStats.Shield, factor);
+            var points = Scale(itemStats.Shield, factor);
+            shield += points;
+            absorbWeighted += points * itemStats.Absorb;
             speed += itemStats.Speed * factor;
         }
+        var absorb = shield > 0 ? absorbWeighted / shield : stats.ShieldAbsorb;
         if (state?.IsBoosted(MaterialType.Aegit) == true) shield = Scale(shield, MaterialCatalog.BoostFactor);
         if (state?.IsBoosted(MaterialType.Velox) == true) speed *= MaterialCatalog.BoostFactor;
         return stats with
@@ -39,6 +44,7 @@ public static class LoadoutMath
             LaserDamageMax = stats.LaserDamageMax + damageMax,
             MaxShield = stats.MaxShield + shield,
             Speed = stats.Speed + speed,
+            ShieldAbsorb = absorb,
         };
     }
 

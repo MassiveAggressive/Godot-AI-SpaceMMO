@@ -3,8 +3,11 @@ namespace SpaceMMO.Shared.Combat;
 /// <summary>Combat rules shared by server (which decides) and client (which displays and predicts).</summary>
 public static class CombatMath
 {
-    /// <summary>Share of each hit the shield takes while it has points left; the rest goes to the hull.</summary>
-    public const float ShieldAbsorption = 0.8f;
+    /// <summary>
+    /// Share of each hit the shield takes while it has points left (the rest goes to the hull) for NPCs; a player's
+    /// comes from its shield generators (<see cref="Economy.ItemStats.Absorb"/>).
+    /// </summary>
+    public const float DefaultShieldAbsorb = 0.8f;
 
     /// <summary>Regeneration starts this long after the last damage taken...</summary>
     public const int ShieldRegenDelayMs = 5000;
@@ -27,9 +30,9 @@ public static class CombatMath
 
     public static int RollDamage(Random random, int min, int max) => random.Next(min, max + 1);
 
-    public static DamageResult Apply(int hull, int shield, int damage)
+    public static DamageResult Apply(int hull, int shield, int damage, float absorb = DefaultShieldAbsorb)
     {
-        var toShield = Math.Min(shield, (int)MathF.Round(damage * ShieldAbsorption));
+        var toShield = Math.Min(shield, (int)MathF.Round(damage * absorb));
         var toHull = Math.Min(hull, damage - toShield);
         return new DamageResult(hull - toHull, shield - toShield, toShield, toHull);
     }

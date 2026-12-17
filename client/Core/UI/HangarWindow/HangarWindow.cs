@@ -1134,7 +1134,7 @@ public partial class HangarWindow : HudWindow
         return item.Category switch
         {
             ItemCategory.Laser => $"{Math.Round(item.DamageMin * factor)}-{Math.Round(item.DamageMax * factor)} hasar",
-            ItemCategory.Shield => $"+{Math.Round(item.Shield * factor):N0} kalkan",
+            ItemCategory.Shield => $"+{Math.Round(item.Shield * factor):N0} kalkan, hasarın %{item.Absorb * 100:0}'ini emer",
             ItemCategory.Engine => $"+{item.Speed * factor:F1} m/s hız",
             ItemCategory.RocketLauncher => $"{item.ReloadMs / 1000f:0.#} sn'de bir güdümlü roket{Bonus(level)}",
             ItemCategory.MultiLauncher =>
