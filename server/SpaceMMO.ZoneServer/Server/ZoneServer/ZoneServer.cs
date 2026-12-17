@@ -69,6 +69,7 @@ public sealed class ZoneServer
     private readonly ZoneServerOptions _options;
     private readonly NetManager _net;
     private readonly NetDataWriter _writer = new();
+    private readonly NetDataWriter _otherWriter = new();
     private readonly Dictionary<int, Session> _sessions = new();          // by peer id
     private readonly Dictionary<int, Session> _sessionsByShip = new();    // by entity id of the player's ship
     private readonly Dictionary<long, Session> _sessionsByPilot = new();  // loading or playing, by pilot id
@@ -1042,6 +1043,24 @@ public sealed class ZoneServer
         PacketIO.Write(_writer, packet); // encoded once, copied into each batch
         foreach (var observer in subject.Observers)
             if (observer != except) Enqueue((Session)observer, _writer);
+    }
+
+    /// <summary>
+    /// Like the other <see cref="SendToObservers{T}(ShipEntity, in T, Session?)"/>, but the pilots of
+    /// <paramref name="shipA"/> and <paramref name="shipB"/> get <paramref name="packet"/> and everyone else
+    /// <paramref name="others"/> (each encoded once).
+    /// </summary>
+    internal void SendToObservers<T>(ShipEntity subject, in T packet, in T others, int shipA, int shipB) where T : IPacket
+    {
+        if (subject.Observers.Count == 0) return;
+        PacketIO.Write(_writer, packet);
+        PacketIO.Write(_otherWriter, others);
+        foreach (var observer in subject.Observers)
+        {
+            var session = (Session)observer;
+            var involved = session.Ship is { } own && (own.Id == shipA || own.Id == shipB);
+            Enqueue(session, involved ? _writer : _otherWriter);
+        }
     }
 
     /// <summary>Queues a packet for the session's next batch.</summary>

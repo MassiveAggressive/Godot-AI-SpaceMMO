@@ -234,12 +234,16 @@ public partial class EntityManager : Node3D
             : attacker.IsPlayer ? PlayerLaserColor : OtherLaserColor;
         var text = shot.Hit ? $"-{shot.Damage}" : "Iska";
         var textColor = !shot.Hit ? MissColor : target.IsPlayer ? DamageTakenColor : DamageDealtColor;
+        // Only the shots of the player and its pet, and those at them, get a number (the server sends the others'
+        // damage as 0 anyway).
+        var mine = IsMine(attacker) || IsMine(target);
 
         var bolt = LaserScene.Instantiate<LaserBolt>();
         AddChild(bolt);
         // Shown even when the shot destroyed the target (its ship is gone by the time the bolt lands).
         bolt.Launch(attacker.GlobalPosition, target, color, landed =>
         {
+            if (!mine) return;
             var number = DamageNumberScene.Instantiate<DamageNumber>();
             AddChild(number);
             number.Pop(landed with { Y = 0f }, text, textColor); // ships fly on the Y = 0 plane
@@ -260,9 +264,16 @@ public partial class EntityManager : Node3D
         }
     }
 
+    /// <summary>The player's own ship or its pet.</summary>
+    private static bool IsMine(ShipView ship) => ship.IsPlayer || ship.IsOwnPet;
+
     private void OnRocketHit(RocketHitPacket hit)
     {
         if (!_ships.TryGetValue(hit.TargetId, out var target)) return;
+        // The server sends it only to the pilots of the two ships; a stray one is not shown either.
+        var attackerMine = _ships.TryGetValue(hit.AttackerId, out var attacker) && IsMine(attacker)
+                           || hit.AttackerId == NetworkClient.Instance.PlayerEntityId;
+        if (!attackerMine && !IsMine(target)) return;
         var number = DamageNumberScene.Instantiate<DamageNumber>();
         AddChild(number);
         number.Pop(target.GlobalPosition with { Y = 0f }, $"-{hit.Damage}",
