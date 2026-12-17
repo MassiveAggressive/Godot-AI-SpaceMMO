@@ -1,4 +1,5 @@
 using System.Numerics;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -11,7 +12,9 @@ namespace SpaceMMO.ZoneServer;
 /// (a pet's attack provokes it against its pilot too).</item>
 /// <item>Target: it keeps at about 70% of its laser range and fires. It gives up when the target is far away, it
 /// strays too far from home, or the target is at a jump gate and never fired at it, and flies back. A target it
-/// left because of the distance is not picked again for <see cref="ForgetMs"/> unless it attacks.</item>
+/// left because of the distance is not picked again for <see cref="ForgetMs"/> unless it attacks. Only a target that
+/// fired at it may draw it to a jump gate: chasing anyone else it stays <see cref="GateKeepOut"/> away from the gates
+/// (and leaves that ring if it is in it).</item>
 /// </list>
 /// </summary>
 public sealed class NpcBrain(NpcSpawner home)
@@ -29,6 +32,9 @@ public sealed class NpcBrain(NpcSpawner home)
 
     /// <summary>A target given up for distance is not picked again on its own for this long.</summary>
     private const int ForgetMs = 10_000;
+
+    /// <summary>How close to a gate an NPC goes chasing a target that did not fire at it.</summary>
+    public const float GateKeepOut = WorldConfig.GateRange + 30f;
 
     private long _nextThinkMs;
     private long _roamPauseUntilMs;
@@ -87,12 +93,32 @@ public sealed class NpcBrain(NpcSpawner home)
         }
 
         var range = npc.Stats.LaserRange;
-        if (distance > range * ApproachRangeShare)
+        var provoked = Provoked(target);
+        var trespassing = !provoked && NearGate(map, position) is not null;
+        if (distance > range * ApproachRangeShare || trespassing)
         {
             var away = distance > 0.01f ? (position - targetPosition) / distance : Vector2.UnitX;
-            map.MoveTo(npc, targetPosition + away * range * PreferredRangeShare, nowMs);
+            var to = targetPosition + away * range * PreferredRangeShare;
+            map.MoveTo(npc, provoked ? to : OutsideGates(map, to), nowMs);
         }
         if (!npc.Attacking) map.SetAttacking(npc, true, nowMs);
+    }
+
+    /// <summary>The gate whose keep-out ring <paramref name="point"/> is in, if any.</summary>
+    private static Vector2? NearGate(Map map, Vector2 point)
+    {
+        foreach (var gate in map.Definition.Gates)
+            if (Vector2.Distance(point, gate.Position) < GateKeepOut) return gate.Position;
+        return null;
+    }
+
+    /// <summary><paramref name="point"/>, or the nearest place on the edge of the gate's keep-out ring.</summary>
+    private static Vector2 OutsideGates(Map map, Vector2 point)
+    {
+        if (NearGate(map, point) is not { } gate) return point;
+        var away = point - gate;
+        var direction = away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.UnitX;
+        return WorldConfig.ClampToMap(gate + direction * (GateKeepOut + 1f));
     }
 
     /// <summary>Whether <paramref name="target"/> (or, for a pet, its pilot) fired at this NPC.</summary>

@@ -73,10 +73,12 @@ public sealed class Map
 
     /// <summary>
     /// Whether <paramref name="ship"/> may fire at <paramref name="target"/> at all on this map (safe zones aside):
-    /// NPCs and players fight each other everywhere; players fight players only on PvP maps and of other factions.
+    /// NPCs and players fight each other everywhere; players fight players only on PvP maps and of other factions. A
+    /// pilot may also fire at its own pet.
     /// </summary>
     public bool MayAttack(ShipEntity ship, ShipEntity target) =>
-        !ship.IsPlayerSide || !target.IsPlayerSide || (Definition.PvpAllowed && ship.Faction != target.Faction);
+        !ship.IsPlayerSide || !target.IsPlayerSide || (Definition.PvpAllowed && ship.Faction != target.Faction)
+        || (target.IsPet && target.OwnerId == ship.Id);
 
     /// <summary>All ships, including destroyed player ships waiting to respawn.</summary>
     public IReadOnlyCollection<ShipEntity> Ships => _ships.Values;
@@ -331,6 +333,12 @@ public sealed class Map
                 }
                 continue;
             }
+            if (ship.TeleportAtMs != 0 && nowMs >= ship.TeleportAtMs)
+            {
+                ship.TeleportAtMs = 0;
+                _events.TeleportDue(ship);
+                continue; // the server moves it off this map
+            }
             if (ship.SlowUntilMs != 0 && nowMs >= ship.SlowUntilMs)
             {
                 ship.SlowFactor = 1f;
@@ -515,7 +523,7 @@ public sealed class Map
                 Launch(ship, target, multi!, count, hangar.SelectedSalvo, nowMs);
             }
         }
-        ReportLaunchers(ship, single, salvo, LoadoutMath.MineLayer(hangar));
+        ReportLaunchers(ship, single, salvo, LoadoutMath.MineLayer(hangar), LoadoutMath.Extra(hangar, ItemType.Teleporter));
     }
 
     /// <summary>
@@ -544,12 +552,15 @@ public sealed class Map
     }
 
     /// <summary>Tells the pilot about its launchers and mine layer when anything about them changed.</summary>
-    private void ReportLaunchers(ShipEntity ship, OwnedItem? single, ItemStats? salvo, OwnedItem? mineLayer)
+    private void ReportLaunchers(ShipEntity ship, OwnedItem? single, ItemStats? salvo, OwnedItem? mineLayer,
+        OwnedItem? teleporter)
     {
         var state = new LauncherPacket(
             single is null ? 0 : ship.NextRocketMs, single is null ? 0 : ItemCatalog.Get(single.Type).ReloadMs,
             (byte)ship.RocketsLoaded, (byte)(salvo?.Salvo ?? 0), ship.NextLoadMs, salvo?.ReloadMs ?? 0,
-            mineLayer is null ? 0 : ship.NextMineMs, mineLayer is null ? 0 : ItemCatalog.Get(mineLayer.Type).ReloadMs);
+            mineLayer is null ? 0 : ship.NextMineMs, mineLayer is null ? 0 : ItemCatalog.Get(mineLayer.Type).ReloadMs,
+            teleporter is null ? 0 : ship.NextTeleportMs, teleporter is null ? 0 : ItemCatalog.Get(teleporter.Type).ReloadMs,
+            ship.TeleportAtMs);
         if (state == ship.LauncherState) return;
         ship.LauncherState = state;
         _events.LaunchersChanged(ship);
@@ -626,6 +637,25 @@ public sealed class Map
         _mines.Add(mine);
         _events.MineLaid(ship, mine);
         _events.AmmoChanged(ship, type);
+        return HangarError.None;
+    }
+
+    // ---- Extras ----
+
+    /// <summary>
+    /// Uses the extra of <paramref name="type"/> fitted to the ship. The teleporter sets the ship off to its base
+    /// <see cref="HangarRules.TeleportDelayMs"/> later (<see cref="IMapEvents.TeleportDue"/>; dying meanwhile cancels
+    /// it) and is ready again after its reload time.
+    /// </summary>
+    public HangarError UseExtra(ShipEntity ship, ItemType type, long nowMs)
+    {
+        if (ship.Hangar is not { } hangar) return HangarError.NotOwned;
+        if (ship.IsDead) return HangarError.ShipDestroyed;
+        if (LoadoutMath.Extra(hangar, type) is not { } extra) return HangarError.NoExtra;
+        if (type != ItemType.Teleporter) return HangarError.UnknownItem;
+        if (ship.TeleportAtMs != 0 || nowMs < ship.NextTeleportMs) return HangarError.NotReady;
+        ship.TeleportAtMs = nowMs + HangarRules.TeleportDelayMs;
+        ship.NextTeleportMs = nowMs + ItemCatalog.Get(extra.Type).ReloadMs;
         return HangarError.None;
     }
 
@@ -720,7 +750,7 @@ public sealed class Map
         }
     }
 
-    private void Damage(ShipEntity target, int damage, ShipEntity? attacker, long nowMs)
+    internal void Damage(ShipEntity target, int damage, ShipEntity? attacker, long nowMs)
     {
         var result = CombatMath.Apply(target.Hull, target.Shield, damage);
         target.Hull = result.Hull;
@@ -749,6 +779,7 @@ public sealed class Map
         ship.NextLoadMs = 0;
         ship.SlowFactor = 1f;
         ship.SlowUntilMs = 0;
+        ship.TeleportAtMs = 0; // a teleport under way is lost
         ship.TargetId = 0;
         ship.HealthDirty = false;
         ship.Move = MoveState.Stationary(ship.PositionAt(nowMs), nowMs);

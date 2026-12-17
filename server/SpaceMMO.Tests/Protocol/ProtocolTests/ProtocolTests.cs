@@ -326,8 +326,11 @@ public class ProtocolTests
         Assert.Equal(launch, LaunchRocketsPacket.Read(RoundTrip(launch, PacketType.LaunchRockets)));
         var salvo = new LaunchRocketsPacket(LaunchRocketsPacket.MultiLauncher);
         Assert.Equal(salvo, LaunchRocketsPacket.Read(RoundTrip(salvo, PacketType.LaunchRockets)));
-        var launchers = new LauncherPacket(123_456_789_012, 3000, 3, 6, 123_456_790_000, 1200, 99_000, 10_000);
+        var launchers = new LauncherPacket(123_456_789_012, 3000, 3, 6, 123_456_790_000, 1200, 99_000, 10_000,
+            123_456_800_000, 120_000, 123_456_795_000);
         Assert.Equal(launchers, LauncherPacket.Read(RoundTrip(launchers, PacketType.Launcher)));
+        var extra = new UseExtraPacket(ItemType.Teleporter);
+        Assert.Equal(extra, UseExtraPacket.Read(RoundTrip(extra, PacketType.UseExtra)));
         var lay = new LayMinePacket(AmmoType.SlowMine);
         Assert.Equal(lay, LayMinePacket.Read(RoundTrip(lay, PacketType.LayMine)));
         var mine = new MinePacket(41, AmmoType.BlastMine, 120.5f, -30f, 987_654_321_000, 7);

@@ -12,4 +12,6 @@ public enum ItemCategory : byte
     RocketLauncher = 4,
     MultiLauncher = 5,
     MineLayer = 6,
+    /// <summary>Extras: equipment used from the quick bar (the teleporter so far), in the ship's extra slots.</summary>
+    Extra = 7,
 }

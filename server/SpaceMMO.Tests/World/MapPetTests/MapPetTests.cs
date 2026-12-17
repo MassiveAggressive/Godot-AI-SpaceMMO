@@ -155,4 +155,22 @@ public class MapPetTests
         Assert.Contains(_events.LootGone, gone => gone.collected);
         Assert.Empty(map.LootBoxes);
     }
+
+    [Fact]
+    public void A_pilot_may_lock_onto_its_own_pet_and_fire_at_it()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Drifter);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        Run(map, 0, 2000);
+
+        map.SelectTarget(player, pet.Id, 2000);
+        map.SetAttacking(player, true, 2000);
+        Assert.Equal(pet.Id, player.TargetId);
+        Assert.True(player.Attacking);
+        Run(map, 2050, 8000);
+
+        Assert.True(pet.Hull < pet.Stats.MaxHull);
+        Assert.NotEqual(pet.Id, pet.TargetId); // its defence does not turn it on itself
+    }
 }

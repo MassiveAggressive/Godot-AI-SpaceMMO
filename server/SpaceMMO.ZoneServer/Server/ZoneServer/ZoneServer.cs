@@ -321,6 +321,13 @@ public sealed class ZoneServer
                     if (laid != HangarError.None) Send(session, new NoticePacket(HangarRules.Message(laid)));
                     else session.HangarDirty = true;
                     break;
+                case PacketType.UseExtra:
+                    var used = session.Host!.Map.UseExtra(session.Ship!, UseExtraPacket.Read(reader).Item, NowMs);
+                    session.NextTeleportMs = session.Ship!.NextTeleportMs;
+                    Send(session, new NoticePacket(used == HangarError.None
+                        ? $"Işınlanma başladı: {HangarRules.TeleportDelayMs / 1000} sn sonra üssüne gidiyorsun."
+                        : HangarRules.Message(used)));
+                    break;
                 case PacketType.HangarBulk:
                     HandleHangarBulk(session, HangarBulkPacket.Read(reader));
                     break;
@@ -476,6 +483,7 @@ public sealed class ZoneServer
             session.Social.State.ClanTag);
         session.Host = host;
         session.Ship = ship;
+        ship.NextTeleportMs = session.NextTeleportMs;
         session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;
 
@@ -485,6 +493,7 @@ public sealed class ZoneServer
         Send(session, new SellLockPacket(session.SellUnlocked));
         session.LastBoostTickMs = now;
         host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
+        foreach (var mine in host.MinePackets) Enqueue(session, mine); // mines are seen map-wide
         Flush(session);
     }
 
@@ -580,6 +589,19 @@ public sealed class ZoneServer
         if (MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), health: null)) return;
         host.Map.Respawn(ship, NowMs);
         Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; burada yeniden doğdun."));
+    }
+
+    /// <summary>
+    /// A teleport is due: the pilot goes to its faction's nearer base (<see cref="MapCatalog.RespawnMapFor"/>), near
+    /// the station, keeping its damage. If that map is not reachable right now, it stays where it is.
+    /// </summary>
+    internal void OnTeleportDue(MapHost host, ShipEntity ship)
+    {
+        if (SessionOf(ship) is not { } session || session.Host != host) return;
+        session.NextTeleportMs = ship.NextTeleportMs;
+        var home = MapCatalog.RespawnMapFor(session.Faction, host.Definition.Id);
+        if (!MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), (ship.Hull, ship.Shield)))
+            Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; ışınlanamadın."));
     }
 
     /// <summary>

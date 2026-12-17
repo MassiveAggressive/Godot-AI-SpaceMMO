@@ -34,4 +34,8 @@ public enum ItemType : byte
     // Mine layers: 100..119
     MineLayer1 = 100,
     MineLayer2 = 101,
+
+    // Extras
+    /// <summary>Takes the ship to its faction's nearer base (<see cref="HangarRules.TeleportDelayMs"/> after use).</summary>
+    Teleporter = 120,
 }

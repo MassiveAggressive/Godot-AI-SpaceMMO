@@ -60,6 +60,13 @@ public static class LoadoutMath
     public static OwnedItem? MineLayer(HangarState state) =>
         state.ItemsIn(state.ActiveShip, state.ActiveConfig).FirstOrDefault(item => ItemCatalog.Get(item.Type).IsMineLayer);
 
+    /// <summary>The extras in use (active configuration of the active ship).</summary>
+    public static IEnumerable<OwnedItem> Extras(HangarState state) =>
+        state.ItemsIn(state.ActiveShip, state.ActiveConfig).Where(item => ItemCatalog.Get(item.Type).IsExtra);
+
+    /// <summary>An extra of <paramref name="type"/> in use, if one is fitted.</summary>
+    public static OwnedItem? Extra(HangarState state, ItemType type) => Extras(state).FirstOrDefault(item => item.Type == type);
+
     public static float LevelFactor(int level) => 1f + HangarRules.LevelBonus * level;
 
     private static int Scale(int value, float factor) => (int)MathF.Round(value * factor);

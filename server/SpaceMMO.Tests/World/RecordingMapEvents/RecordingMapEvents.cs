@@ -88,4 +88,12 @@ public sealed class RecordingMapEvents : IMapEvents
         MinesGone.Add((mine.Id, exploded));
         Log.Add($"mine gone {mine.Id} {exploded}");
     }
+
+    public List<int> Teleports { get; } = [];
+
+    public void TeleportDue(ShipEntity ship)
+    {
+        Teleports.Add(ship.Id);
+        Log.Add($"teleport {ship.Id}");
+    }
 }

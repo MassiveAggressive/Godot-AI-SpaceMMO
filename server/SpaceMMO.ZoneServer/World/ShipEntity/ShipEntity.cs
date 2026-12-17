@@ -79,6 +79,10 @@ public sealed class ShipEntity
     internal bool SalvoRequested { get; set; }
     /// <summary>When the mine layer may lay again.</summary>
     internal long NextMineMs { get; set; }
+    /// <summary>When the teleporter may be used again (kept by the session across maps).</summary>
+    internal long NextTeleportMs { get; set; }
+    /// <summary>When a teleport under way takes the ship to its base (0: none).</summary>
+    internal long TeleportAtMs { get; set; }
     /// <summary>The launchers' state last reported to the pilot (<see cref="Map"/> reports it when it changes).</summary>
     internal LauncherPacket LauncherState { get; set; }
 

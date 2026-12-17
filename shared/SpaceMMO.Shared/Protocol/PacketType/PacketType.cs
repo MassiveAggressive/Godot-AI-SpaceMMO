@@ -21,6 +21,7 @@ public enum PacketType : byte
     CollectLoot = 12,
     LaunchRockets = 13,
     LayMine = 14,
+    UseExtra = 15,
 
     // Server -> client: 100..199
     Welcome = 100,

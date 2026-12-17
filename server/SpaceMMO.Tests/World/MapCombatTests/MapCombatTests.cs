@@ -238,6 +238,48 @@ public class MapCombatTests
     }
 
     [Fact]
+    public void Npc_chasing_a_player_who_did_not_fire_stays_away_from_the_gate()
+    {
+        var (map, player, marauder) = PlayerAtGateNextTo(150);
+        var gate = player.PositionAt(0);
+        var outward = Vector2.Normalize(marauder.PositionAt(0) - gate);
+        var side = new Vector2(-outward.Y, outward.X);
+        Place(player, gate + outward * 100, 0); // the marauder goes for it
+        Run(map, 0, 1000);
+        Assert.Equal(player.Id, marauder.TargetId);
+
+        // The player flies around the gate, just out of its range: the marauder would follow into the gate's ring.
+        map.MoveTo(player, gate + Vector2.Normalize(outward + side) * (WorldConfig.GateRange + 10), 1000);
+        for (var t = 1000L; t <= 15_000; t += TickMs)
+        {
+            if (t == 5000) map.MoveTo(player, gate + side * (WorldConfig.GateRange + 5), t);
+            map.Update(t);
+            Assert.True(Vector2.Distance(marauder.PositionAt(t), gate) >= WorldConfig.GateRange + 15);
+        }
+        Assert.Equal(player.Id, marauder.TargetId); // still after it, from outside
+    }
+
+    [Fact]
+    public void Npc_the_player_fired_at_may_follow_it_into_the_gate()
+    {
+        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
+        var (map, player, marauder) = PlayerAtGateNextTo(NpcBrain.GateKeepOut + 10);
+        var gate = player.PositionAt(0);
+        // Beyond the gate: the NPC's way to it leads through the gate.
+        Place(player, gate - Vector2.Normalize(marauder.PositionAt(0) - gate) * (WorldConfig.GateRange + 15), 0);
+        player.Stats = player.Stats with { LaserRange = 300 };
+        Attack(map, player, marauder, 0);
+
+        var closest = float.MaxValue;
+        for (var t = 0L; t <= 10_000; t += TickMs)
+        {
+            map.Update(t);
+            closest = Math.Min(closest, Vector2.Distance(marauder.PositionAt(t), gate));
+        }
+        Assert.True(closest < NpcBrain.GateKeepOut - 5f);
+    }
+
+    [Fact]
     public void Npc_fired_at_from_a_gate_fights_back()
     {
         var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;

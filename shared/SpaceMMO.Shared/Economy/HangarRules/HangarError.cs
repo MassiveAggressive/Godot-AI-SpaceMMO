@@ -46,4 +46,5 @@ public enum HangarError : byte
     NoRounds = 27,
     /// <summary>Not in the station's safe zone.</summary>
     InSafeZone = 28,
+    NoExtra = 29,
 }

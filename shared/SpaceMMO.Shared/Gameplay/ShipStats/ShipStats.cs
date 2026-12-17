@@ -28,7 +28,8 @@ public sealed record ShipStats(
     int RocketLauncherSlots = 0,
     int MultiLauncherSlots = 0,
     int EterReward = 0,
-    int MineLayerSlots = 0)
+    int MineLayerSlots = 0,
+    int ExtraSlots = 0)
 {
     /// <summary>Slots of one kind.</summary>
     public int SlotsOf(Economy.SlotKind kind) => kind switch
@@ -38,6 +39,7 @@ public sealed record ShipStats(
         Economy.SlotKind.RocketLauncher => RocketLauncherSlots,
         Economy.SlotKind.MultiLauncher => MultiLauncherSlots,
         Economy.SlotKind.MineLayer => MineLayerSlots,
+        Economy.SlotKind.Extra => ExtraSlots,
         _ => 0,
     };
 }

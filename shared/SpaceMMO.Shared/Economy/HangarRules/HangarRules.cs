@@ -14,6 +14,8 @@ public static class HangarRules
     /// <summary>Most items one purchase can buy; the inventory itself has no limit.</summary>
     public const int MaxItemsPerPurchase = 100;
     public const int MaxLevel = 5;
+    /// <summary>How long after using the teleporter the ship goes (it stays where it is meanwhile).</summary>
+    public const int TeleportDelayMs = 5000;
     /// <summary>Each upgrade level adds this share of the item's level-0 value.</summary>
     public const float LevelBonus = 0.06f;
     public const int MaxAmmoPerPurchase = 10_000;
@@ -602,6 +604,7 @@ public static class HangarRules
         HangarError.NotReady => "Mayın bırakıcı henüz hazır değil.",
         HangarError.NoRounds => "Bu cephaneden kalmadı (mağaza: Cephane).",
         HangarError.InSafeZone => "İstasyonun güvenli bölgesinde olmaz.",
+        HangarError.NoExtra => "Bu ekstra gemine takılı değil.",
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetNotReady => "Pet onarılıyor; biraz sonra yeniden çıkarabilirsin.",

@@ -90,6 +90,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.RespawnDue(ShipEntity ship) => _server.OnRespawnDue(this, ship);
 
+    void IMapEvents.TeleportDue(ShipEntity ship) => _server.OnTeleportDue(this, ship);
+
     void IMapEvents.PetLost(ShipEntity owner) => _server.OnPetLost(owner);
 
     void IMapEvents.LaunchersChanged(ShipEntity ship)
@@ -97,12 +99,21 @@ public sealed class MapHost : IMapEvents, IInterestEvents
         if (_server.SessionOf(ship) is { } owner) _server.Enqueue(owner, ship.LauncherState);
     }
 
-    /// <summary>Those who see the layer see the mine (others in view later do not: it stays hidden from them).</summary>
-    void IMapEvents.MineLaid(ShipEntity layer, Mine mine) =>
-        _server.SendToObservers(layer, new MinePacket(mine.Id, mine.Type, mine.Position.X, mine.Position.Y,
-            mine.ArmedAtMs, mine.OwnerId));
+    /// <summary>Everyone on the map sees a mine (those who come later get it on arrival, <see cref="MinePackets"/>).</summary>
+    void IMapEvents.MineLaid(ShipEntity layer, Mine mine)
+    {
+        var packet = MinePacketOf(mine);
+        foreach (var ship in Map.Ships)
+            if (ship.IsPlayer && _server.SessionOf(ship) is { } session) _server.Enqueue(session, packet);
+    }
 
-    /// <summary>Everyone on the map hears of it (rare; a client that never saw the mine ignores it).</summary>
+    /// <summary>The mines lying on the map, for a pilot who just arrived.</summary>
+    public IEnumerable<MinePacket> MinePackets => Map.Mines.Select(MinePacketOf);
+
+    private static MinePacket MinePacketOf(Mine mine) =>
+        new(mine.Id, mine.Type, mine.Position.X, mine.Position.Y, mine.ArmedAtMs, mine.OwnerId);
+
+    /// <summary>Everyone on the map hears of it.</summary>
     void IMapEvents.MineGone(Mine mine, bool exploded)
     {
         var packet = new MineGonePacket(mine.Id, exploded);

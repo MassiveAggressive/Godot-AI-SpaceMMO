@@ -136,7 +136,7 @@ public sealed class PetBrain
     }
 
     private static bool Allowed(Map map, ShipEntity owner, ShipEntity target, long nowMs) =>
-        map.MayAttack(owner, target) && !map.IsInSafeZone(owner, nowMs)
+        target.Id != owner.PetId && map.MayAttack(owner, target) && !map.IsInSafeZone(owner, nowMs)
         && !(target.IsPlayerSide && map.IsInSafeZone(target, nowMs));
 
     private static void Ram(Map map, ShipEntity pet, ShipEntity target, long nowMs)

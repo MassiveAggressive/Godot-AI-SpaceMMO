@@ -74,6 +74,9 @@ public interface IMapEvents
     /// <summary>A mine went off (<paramref name="exploded"/>; its effects come as damage and moves) or went away.</summary>
     void MineGone(Mine mine, bool exploded);
 
+    /// <summary>A teleport is due: the player's ship goes to its faction's nearer base (the server moves it).</summary>
+    void TeleportDue(ShipEntity ship);
+
     /// <summary>The player's pet was destroyed (or blew itself up): it is back in the hangar for a while.</summary>
     void PetLost(ShipEntity owner);
 }
