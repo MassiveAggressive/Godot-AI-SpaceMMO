@@ -38,4 +38,12 @@ public enum HangarError : byte
     NoPet = 23,
     /// <summary>No longer sent: a destroyed pet is repaired at once (the value stays taken).</summary>
     PetNotReady = 24,
+    /// <summary>No mine layer on the ship in the configuration in use.</summary>
+    NoMineLayer = 25,
+    /// <summary>The mine layer has not reloaded yet.</summary>
+    NotReady = 26,
+    /// <summary>None of this ammunition left.</summary>
+    NoRounds = 27,
+    /// <summary>Not in the station's safe zone.</summary>
+    InSafeZone = 28,
 }

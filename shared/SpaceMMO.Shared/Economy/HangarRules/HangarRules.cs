@@ -403,17 +403,35 @@ public static class HangarRules
     /// </summary>
     public static HangarResult SelectAmmo(HangarState state, AmmoType type)
     {
-        if (!AmmoCatalog.IsKnown(type)) return HangarError.UnknownAmmo;
-        if (AmmoCatalog.IsRocket(type)) state.SelectedRocket = type;
-        else state.SelectedAmmo = type;
+        switch (AmmoCatalog.KindOf(type))
+        {
+            case AmmoKind.Laser:
+                state.SelectedAmmo = type;
+                break;
+            case AmmoKind.Rocket:
+                state.SelectedRocket = type;
+                break;
+            case AmmoKind.Salvo:
+                state.SelectedSalvo = type;
+                break;
+            default: // mines are laid, not selected
+                return HangarError.UnknownAmmo;
+        }
         return HangarError.None;
     }
 
     /// <summary>Takes up to <paramref name="wanted"/> of the selected rockets; returns how many there were.</summary>
-    public static int ConsumeRockets(HangarState state, int wanted)
+    public static int ConsumeRockets(HangarState state, int wanted) =>
+        AmmoCatalog.IsRocket(state.SelectedRocket) ? Take(state, state.SelectedRocket, wanted) : 0;
+
+    /// <summary>Takes up to <paramref name="wanted"/> of the multi rocket launcher's selected rockets.</summary>
+    public static int ConsumeSalvo(HangarState state, int wanted) =>
+        AmmoCatalog.IsSalvo(state.SelectedSalvo) ? Take(state, state.SelectedSalvo, wanted) : 0;
+
+    /// <summary>Takes up to <paramref name="wanted"/> rounds of <paramref name="type"/>; returns how many there were.</summary>
+    public static int Take(HangarState state, AmmoType type, int wanted)
     {
-        var type = state.SelectedRocket;
-        if (!AmmoCatalog.IsRocket(type) || wanted <= 0) return 0;
+        if (wanted <= 0) return 0;
         var left = state.AmmoCount(type);
         var taken = Math.Min(left, wanted);
         if (taken == left) state.Ammo.Remove(type);
@@ -428,7 +446,7 @@ public static class HangarRules
     /// </summary>
     public static float ConsumeAmmo(HangarState state, int rounds)
     {
-        if (AmmoCatalog.IsRocket(state.SelectedAmmo)) state.SelectedAmmo = AmmoType.Standard; // only from a tampered save
+        if (!AmmoCatalog.IsLaser(state.SelectedAmmo)) state.SelectedAmmo = AmmoType.Standard; // only from a tampered save
         if (rounds <= 0) return AmmoCatalog.Get(state.SelectedAmmo).DamageMultiplier;
         if (state.AmmoCount(state.SelectedAmmo) < rounds)
         {
@@ -580,6 +598,10 @@ public static class HangarRules
         HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",
         HangarError.NotEnoughEter => "Eterin yetmiyor.",
         HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
+        HangarError.NoMineLayer => "Gemide mayın bırakıcı yok (mağaza: Silahlar ▸ Mayın Bırakıcı).",
+        HangarError.NotReady => "Mayın bırakıcı henüz hazır değil.",
+        HangarError.NoRounds => "Bu cephaneden kalmadı (mağaza: Cephane).",
+        HangarError.InSafeZone => "İstasyonun güvenli bölgesinde olmaz.",
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetNotReady => "Pet onarılıyor; biraz sonra yeniden çıkarabilirsin.",

@@ -7,4 +7,5 @@ public enum SlotKind : byte
     Generator = 2,
     RocketLauncher = 3,
     MultiLauncher = 4,
+    MineLayer = 5,
 }

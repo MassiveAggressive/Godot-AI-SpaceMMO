@@ -65,6 +65,15 @@ public interface IMapEvents
     /// </summary>
     void RespawnDue(ShipEntity ship);
 
+    /// <summary>A player's launchers or mine layer changed (loaded, fired, reloaded): <see cref="ShipEntity.LauncherState"/>.</summary>
+    void LaunchersChanged(ShipEntity ship);
+
+    /// <summary><paramref name="layer"/> laid a mine.</summary>
+    void MineLaid(ShipEntity layer, Mine mine);
+
+    /// <summary>A mine went off (<paramref name="exploded"/>; its effects come as damage and moves) or went away.</summary>
+    void MineGone(Mine mine, bool exploded);
+
     /// <summary>The player's pet was destroyed (or blew itself up): it is back in the hangar for a while.</summary>
     void PetLost(ShipEntity owner);
 }

@@ -31,6 +31,7 @@ public sealed class Map
     private readonly IMapEvents _events;
     private readonly List<ShipEntity> _updateBuffer = new();
     private readonly List<Rocket> _rockets = new();
+    private readonly List<Mine> _mines = new();
     private readonly List<Loot> _loot = new();
     private int _nextLootId = 1;
 
@@ -258,7 +259,7 @@ public sealed class Map
         ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(ship.Shield, ship.Stats.MaxShield);
         var moving = ship.Move.IsMovingAt(nowMs);
         if (moving) // keep going where it was going, at the new speed
-            ship.Move = new MoveState(ship.PositionAt(nowMs), ship.Move.To, ship.Stats.Speed, nowMs);
+            ship.Move = new MoveState(ship.PositionAt(nowMs), ship.Move.To, ship.MoveSpeed, nowMs);
         _events.ShipChanged(ship);
         if (moving) _events.ShipMoved(ship);
         RefreshPet(ship);
@@ -271,7 +272,7 @@ public sealed class Map
     {
         if (ship.IsDead) return;
         ship.CollectLootId = 0;
-        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), ship.Stats.Speed, nowMs);
+        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), ship.MoveSpeed, nowMs);
         _events.ShipMoved(ship);
     }
 
@@ -330,6 +331,12 @@ public sealed class Map
                 }
                 continue;
             }
+            if (ship.SlowUntilMs != 0 && nowMs >= ship.SlowUntilMs)
+            {
+                ship.SlowFactor = 1f;
+                ship.SlowUntilMs = 0;
+                Reroute(ship, nowMs);
+            }
             ship.Brain?.Update(this, ship, nowMs);
             ship.PetBrain?.Update(this, ship, nowMs);
             if (ship.IsDead) continue; // a kamikaze pet is gone
@@ -338,6 +345,7 @@ public sealed class Map
             Regenerate(ship, nowMs);
         }
         FlyRockets(nowMs);
+        UpdateMines(nowMs);
         UpdateLoot(nowMs);
 
         foreach (var ship in _updateBuffer)
@@ -445,26 +453,33 @@ public sealed class Map
         IsInSafeZone(ship, nowMs) || (target.IsPlayerSide && IsInSafeZone(target, nowMs));
 
     /// <summary>
-    /// The pilot launches a rocket at its locked target (Space): handled in the next tick, when the rocket launcher
-    /// fires if it has reloaded. The multi rocket launcher is left alone: only its automation fires it.
+    /// The pilot launches rockets at its locked target, handled in the next tick: with
+    /// <see cref="LaunchRocketsPacket.RocketLauncher"/> (Space, a rocket slot) the rocket launcher fires if it has
+    /// reloaded; with <see cref="LaunchRocketsPacket.MultiLauncher"/> (a salvo rocket slot) the multi rocket launcher
+    /// fires the rockets it has loaded, however many.
     /// </summary>
-    public void LaunchRockets(ShipEntity ship)
+    public void LaunchRockets(ShipEntity ship, byte launcher = LaunchRocketsPacket.RocketLauncher)
     {
-        if (!ship.IsDead && ship.Hangar is not null) ship.RocketsRequested = true;
+        if (ship.IsDead || ship.Hangar is null) return;
+        if (launcher == LaunchRocketsPacket.MultiLauncher) ship.SalvoRequested = true;
+        else ship.RocketsRequested = true;
     }
 
     /// <summary>
-    /// A player's rocket launchers (<see cref="LoadoutMath.Launchers"/>, selected rockets): the multi rocket launcher
-    /// loads one rocket every reload time whether or not the ship fights (as many as there are rockets). At a target
-    /// in <see cref="CombatMath.RocketRange"/>, while the ship attacks it, the rocket launcher fires one rocket every
-    /// reload time and the full multi rocket launcher fires its salvo, each unless the pilot turned its automation
-    /// off (<see cref="HangarState.AutoRockets"/>, <see cref="HangarState.AutoSalvo"/>); when the pilot launches
-    /// (<see cref="LaunchRockets"/>) the reloaded rocket launcher fires. Without rockets they wait.
+    /// A player's rocket launchers (<see cref="LoadoutMath.Launchers"/>): the rocket launcher fires the selected rockets
+    /// (<see cref="HangarState.SelectedRocket"/>), the multi rocket launcher its own (<see cref="HangarState.SelectedSalvo"/>).
+    /// The multi rocket launcher loads one rocket every reload time whether or not the ship fights (as many as there
+    /// are rockets). At a target in <see cref="CombatMath.RocketRange"/>, while the ship attacks it, the rocket launcher
+    /// fires one rocket every reload time and the full multi rocket launcher fires its salvo, each unless the pilot
+    /// turned its automation off (<see cref="HangarState.AutoRockets"/>, <see cref="HangarState.AutoSalvo"/>); when
+    /// the pilot launches (<see cref="LaunchRockets"/>) the chosen one fires. Without rockets they wait. Their state
+    /// goes to the pilot when it changes (<see cref="IMapEvents.LaunchersChanged"/>).
     /// </summary>
     private void FireRockets(ShipEntity ship, long nowMs)
     {
-        var asked = ship.RocketsRequested;
-        ship.RocketsRequested = false;
+        var askedRocket = ship.RocketsRequested;
+        var askedSalvo = ship.SalvoRequested;
+        ship.RocketsRequested = ship.SalvoRequested = false;
         if (ship.Hangar is not { } hangar) return;
         OwnedItem? single = null, multi = null;
         foreach (var item in LoadoutMath.Launchers(hangar))
@@ -472,47 +487,81 @@ public sealed class Map
             if (ItemCatalog.Get(item.Type).Category == ItemCategory.MultiLauncher) multi ??= item;
             else single ??= item;
         }
-        if ((single is not null || multi is not null) && hangar.PickRocketInStock())
-            _events.AmmoChanged(ship, hangar.SelectedRocket);
-        var stock = hangar.AmmoCount(hangar.SelectedRocket);
-        if (multi is null) ship.RocketsLoaded = 0;
-        else if (nowMs >= ship.NextLoadMs)
-        {
-            var launcher = ItemCatalog.Get(multi.Type);
-            if (ship.RocketsLoaded < launcher.Salvo && stock > ship.RocketsLoaded) ship.RocketsLoaded++;
-            ship.NextLoadMs = nowMs + launcher.ReloadMs;
-        }
+        if (single is not null && hangar.PickRocketInStock()) _events.AmmoChanged(ship, hangar.SelectedRocket);
+        if (multi is not null && hangar.PickSalvoInStock()) _events.AmmoChanged(ship, hangar.SelectedSalvo);
+        var rockets = hangar.AmmoCount(hangar.SelectedRocket);
+        var salvo = multi is null ? null : ItemCatalog.Get(multi.Type);
+        LoadSalvo(ship, salvo, hangar.AmmoCount(hangar.SelectedSalvo), nowMs);
 
         var autoSingle = ship.Attacking && hangar.AutoRockets;
         var autoMulti = ship.Attacking && hangar.AutoSalvo;
-        if (!((asked && single is not null) || autoSingle || autoMulti) || (single is null && multi is null)) return;
-        var target = Find(ship.TargetId);
-        if (target is null || target.IsDead || !MayAttack(ship, target)) return; // Fire() clears the lock
-        if (Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) > CombatMath.RocketRange) return;
-        if (IsSheltered(ship, target, nowMs)) return;
-
-        if (single is not null && (asked || autoSingle) && nowMs >= ship.NextRocketMs && stock > 0)
+        var fireSingle = single is not null && (askedRocket || autoSingle) && nowMs >= ship.NextRocketMs && rockets > 0;
+        var fireMulti = salvo is not null && ship.RocketsLoaded > 0
+                        && (askedSalvo || (autoMulti && ship.RocketsLoaded >= salvo.Salvo));
+        if ((fireSingle || fireMulti) && Find(ship.TargetId) is { IsDead: false } target && MayAttack(ship, target)
+            && Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) <= CombatMath.RocketRange
+            && !IsSheltered(ship, target, nowMs)) // without a valid target Fire() clears the lock
         {
-            ship.NextRocketMs = nowMs + ItemCatalog.Get(single.Type).ReloadMs;
-            Launch(ship, target, single, 1, nowMs);
+            if (fireSingle)
+            {
+                ship.NextRocketMs = nowMs + ItemCatalog.Get(single!.Type).ReloadMs;
+                Launch(ship, target, single, 1, hangar.SelectedRocket, nowMs);
+            }
+            if (fireMulti)
+            {
+                var count = ship.RocketsLoaded;
+                ship.RocketsLoaded = 0;
+                ship.NextLoadMs = nowMs + salvo!.ReloadMs;
+                Launch(ship, target, multi!, count, hangar.SelectedSalvo, nowMs);
+            }
         }
-        if (multi is not null && ship.RocketsLoaded > 0
-            && autoMulti && ship.RocketsLoaded >= ItemCatalog.Get(multi.Type).Salvo)
+        ReportLaunchers(ship, single, salvo, LoadoutMath.MineLayer(hangar));
+    }
+
+    /// <summary>
+    /// The multi rocket launcher loads one rocket every reload time while it is not full and there are rockets to
+    /// load (<see cref="ShipEntity.NextLoadMs"/> 0: not loading; the first one then comes at once).
+    /// </summary>
+    private static void LoadSalvo(ShipEntity ship, ItemStats? launcher, int stock, long nowMs)
+    {
+        if (launcher is null)
         {
-            var count = ship.RocketsLoaded;
             ship.RocketsLoaded = 0;
-            ship.NextLoadMs = nowMs + ItemCatalog.Get(multi.Type).ReloadMs;
-            Launch(ship, target, multi, count, nowMs);
+            ship.NextLoadMs = 0;
+            return;
+        }
+        ship.RocketsLoaded = Math.Min(ship.RocketsLoaded, launcher.Salvo); // a smaller launcher since
+        if (ship.RocketsLoaded >= launcher.Salvo || stock <= ship.RocketsLoaded)
+        {
+            ship.NextLoadMs = 0;
+            return;
+        }
+        if (nowMs >= ship.NextLoadMs)
+        {
+            ship.RocketsLoaded++;
+            ship.NextLoadMs = ship.RocketsLoaded < launcher.Salvo && stock > ship.RocketsLoaded ? nowMs + launcher.ReloadMs : 0;
         }
     }
 
-    private void Launch(ShipEntity ship, ShipEntity target, OwnedItem launcher, int count, long nowMs)
+    /// <summary>Tells the pilot about its launchers and mine layer when anything about them changed.</summary>
+    private void ReportLaunchers(ShipEntity ship, OwnedItem? single, ItemStats? salvo, OwnedItem? mineLayer)
+    {
+        var state = new LauncherPacket(
+            single is null ? 0 : ship.NextRocketMs, single is null ? 0 : ItemCatalog.Get(single.Type).ReloadMs,
+            (byte)ship.RocketsLoaded, (byte)(salvo?.Salvo ?? 0), ship.NextLoadMs, salvo?.ReloadMs ?? 0,
+            mineLayer is null ? 0 : ship.NextMineMs, mineLayer is null ? 0 : ItemCatalog.Get(mineLayer.Type).ReloadMs);
+        if (state == ship.LauncherState) return;
+        ship.LauncherState = state;
+        _events.LaunchersChanged(ship);
+    }
+
+    private void Launch(ShipEntity ship, ShipEntity target, OwnedItem launcher, int count, AmmoType type, long nowMs)
     {
         var hangar = ship.Hangar!;
-        var type = hangar.SelectedRocket;
-        count = HangarRules.ConsumeRockets(hangar, count);
+        count = HangarRules.Take(hangar, type, count);
         if (count == 0) return;
-        hangar.PickRocketInStock(); // the next shots take another kind if this one ran out
+        if (AmmoCatalog.IsSalvo(type)) hangar.PickSalvoInStock(); // the next shots take another kind if this one ran out
+        else hangar.PickRocketInStock();
         _events.AmmoChanged(ship, type);
         var damage = AmmoCatalog.Get(type).Damage * LoadoutMath.LevelFactor(launcher.Level);
         var from = ship.PositionAt(nowMs);
@@ -536,6 +585,109 @@ public sealed class Map
         }
         if (pyroxUsed) _events.MaterialsUsed(ship);
         _events.RocketsFired(ship, target, count, seed);
+    }
+
+    // ---- Mines ----
+
+    /// <summary>A mine is armed this long after it was laid.</summary>
+    public const int MineArmMs = 5000;
+    /// <summary>An unused mine goes away after this long.</summary>
+    public const int MineLifetimeMs = 180_000;
+    /// <summary>A ship this close to an armed mine sets it off.</summary>
+    public const float MineTriggerRadius = 8f;
+
+    /// <summary>Mines on the map.</summary>
+    public IReadOnlyList<Mine> Mines => _mines;
+
+    /// <summary>
+    /// Lays a mine of <paramref name="type"/> where the ship is, with the mine layer of its configuration in use, once
+    /// it has reloaded (<see cref="ItemStats.ReloadMs"/>); not in the station's safe zone. Uses one of its rounds.
+    /// </summary>
+    public HangarError LayMine(ShipEntity ship, AmmoType type, long nowMs)
+    {
+        if (ship.Hangar is not { } hangar) return HangarError.NotOwned;
+        if (ship.IsDead) return HangarError.ShipDestroyed;
+        if (!AmmoCatalog.IsMine(type)) return HangarError.UnknownAmmo;
+        if (LoadoutMath.MineLayer(hangar) is not { } layer) return HangarError.NoMineLayer;
+        if (nowMs < ship.NextMineMs) return HangarError.NotReady;
+        if (IsInSafeZone(ship, nowMs)) return HangarError.InSafeZone;
+        if (HangarRules.Take(hangar, type, 1) == 0) return HangarError.NoRounds;
+        ship.NextMineMs = nowMs + ItemCatalog.Get(layer.Type).ReloadMs;
+        var mine = new Mine
+        {
+            Id = _ids.Next(),
+            OwnerId = ship.Id,
+            Type = type,
+            Position = ship.PositionAt(nowMs),
+            ArmedAtMs = nowMs + MineArmMs,
+            ExpiresMs = nowMs + MineLifetimeMs,
+            Damage = (int)MathF.Round(AmmoCatalog.Get(type).Damage * LoadoutMath.LevelFactor(layer.Level)),
+        };
+        _mines.Add(mine);
+        _events.MineLaid(ship, mine);
+        _events.AmmoChanged(ship, type);
+        return HangarError.None;
+    }
+
+    /// <summary>
+    /// Armed mines go off under the first ship their owner may fight (not its own ship or pet, nobody in the safe
+    /// zone); mines that lay too long, or whose owner left the map, go away.
+    /// </summary>
+    private void UpdateMines(long nowMs)
+    {
+        for (var i = _mines.Count - 1; i >= 0; i--)
+        {
+            var mine = _mines[i];
+            var owner = Find(mine.OwnerId);
+            if (owner is null || nowMs >= mine.ExpiresMs)
+            {
+                _mines.RemoveAt(i);
+                _events.MineGone(mine, exploded: false);
+                continue;
+            }
+            if (nowMs < mine.ArmedAtMs) continue;
+            if (!_ships.Values.Any(ship => Affects(mine, owner, ship, MineTriggerRadius, nowMs))) continue;
+            _mines.RemoveAt(i);
+            _events.MineGone(mine, exploded: true);
+            Explode(mine, owner, nowMs);
+        }
+    }
+
+    private void Explode(Mine mine, ShipEntity owner, long nowMs)
+    {
+        var stats = AmmoCatalog.Get(mine.Type);
+        var hit = _ships.Values.Where(ship => Affects(mine, owner, ship, stats.Radius, nowMs)).ToList();
+        foreach (var ship in hit)
+        {
+            if (mine.Damage > 0)
+            {
+                _events.RocketHit(owner.Id, ship, mine.Damage);
+                Damage(ship, mine.Damage, owner, nowMs);
+            }
+            if (stats.SlowPercent > 0 && !ship.IsDead) Slow(ship, stats.SlowPercent, stats.EffectMs, nowMs);
+        }
+    }
+
+    /// <summary>Whether a mine's blast reaches <paramref name="ship"/>: within the distance, one its owner may fight.</summary>
+    private bool Affects(Mine mine, ShipEntity owner, ShipEntity ship, float distance, long nowMs) =>
+        !ship.IsDead && ship != owner && ship.OwnerId != owner.Id && MayAttack(owner, ship)
+        && !(ship.IsPlayerSide && IsInSafeZone(ship, nowMs))
+        && Vector2.Distance(ship.PositionAt(nowMs), mine.Position) <= distance;
+
+    /// <summary>Slows the ship to <c>100 - percent</c>% of its speed for <paramref name="durationMs"/>.</summary>
+    private void Slow(ShipEntity ship, int percent, int durationMs, long nowMs)
+    {
+        ship.SlowFactor = Math.Clamp(1f - percent / 100f, 0.1f, 1f);
+        ship.SlowUntilMs = nowMs + durationMs;
+        Reroute(ship, nowMs);
+    }
+
+    /// <summary>A moving ship keeps going where it was going, at the speed it has now.</summary>
+    private void Reroute(ShipEntity ship, long nowMs)
+    {
+        if (!ship.Move.IsMovingAt(nowMs)) return;
+        ship.Move = new MoveState(ship.PositionAt(nowMs), ship.Move.To, ship.MoveSpeed, nowMs);
+        _events.ShipMoved(ship);
     }
 
     /// <summary>Flies every rocket on, turning towards where its target is now; one that reaches it hits.</summary>
@@ -594,6 +746,9 @@ public sealed class Map
         ship.IsDead = true;
         ship.Attacking = false;
         ship.RocketsLoaded = 0;
+        ship.NextLoadMs = 0;
+        ship.SlowFactor = 1f;
+        ship.SlowUntilMs = 0;
         ship.TargetId = 0;
         ship.HealthDirty = false;
         ship.Move = MoveState.Stationary(ship.PositionAt(nowMs), nowMs);

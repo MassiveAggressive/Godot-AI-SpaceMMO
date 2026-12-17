@@ -314,7 +314,12 @@ public sealed class ZoneServer
                     session.Host!.Map.CollectLoot(session.Ship!, CollectLootPacket.Read(reader).LootId, NowMs);
                     break;
                 case PacketType.LaunchRockets:
-                    session.Host!.Map.LaunchRockets(session.Ship!);
+                    session.Host!.Map.LaunchRockets(session.Ship!, LaunchRocketsPacket.Read(reader).Launcher);
+                    break;
+                case PacketType.LayMine:
+                    var laid = session.Host!.Map.LayMine(session.Ship!, LayMinePacket.Read(reader).Mine, NowMs);
+                    if (laid != HangarError.None) Send(session, new NoticePacket(HangarRules.Message(laid)));
+                    else session.HangarDirty = true;
                     break;
                 case PacketType.HangarBulk:
                     HandleHangarBulk(session, HangarBulkPacket.Read(reader));
@@ -989,7 +994,8 @@ public sealed class ZoneServer
         if (SessionOf(ship) is not { } owner) return;
         owner.HangarDirty = true;
         var hangar = owner.Hangar;
-        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, type, hangar.AmmoCount(type), hangar.SelectedRocket));
+        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, type, hangar.AmmoCount(type), hangar.SelectedRocket,
+            hangar.SelectedSalvo));
     }
 
     // ---- Sending ----

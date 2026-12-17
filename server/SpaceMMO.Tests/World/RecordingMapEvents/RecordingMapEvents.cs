@@ -1,3 +1,4 @@
+using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.ZoneServer;
 
@@ -69,4 +70,22 @@ public sealed class RecordingMapEvents : IMapEvents
     public void RespawnDue(ShipEntity ship) => Log.Add($"respawn due {ship.Id}");
 
     public void PetLost(ShipEntity owner) => Log.Add($"pet lost {owner.Id}");
+
+    public List<LauncherPacket> Launchers { get; } = new();
+    public List<Mine> MinesLaid { get; } = new();
+    public List<(int mine, bool exploded)> MinesGone { get; } = new();
+
+    public void LaunchersChanged(ShipEntity ship) => Launchers.Add(ship.LauncherState);
+
+    public void MineLaid(ShipEntity layer, Mine mine)
+    {
+        MinesLaid.Add(mine);
+        Log.Add($"mine {mine.Id} by {layer.Id}");
+    }
+
+    public void MineGone(Mine mine, bool exploded)
+    {
+        MinesGone.Add((mine.Id, exploded));
+        Log.Add($"mine gone {mine.Id} {exploded}");
+    }
 }

@@ -75,6 +75,19 @@ public sealed class ShipEntity
     internal long NextLoadMs { get; set; }
     /// <summary>The pilot launched rockets (Space); handled in the next tick.</summary>
     internal bool RocketsRequested { get; set; }
+    /// <summary>The pilot fired the multi rocket launcher's loaded rockets (its quick bar slot); next tick.</summary>
+    internal bool SalvoRequested { get; set; }
+    /// <summary>When the mine layer may lay again.</summary>
+    internal long NextMineMs { get; set; }
+    /// <summary>The launchers' state last reported to the pilot (<see cref="Map"/> reports it when it changes).</summary>
+    internal LauncherPacket LauncherState { get; set; }
+
+    /// <summary>A slowing mine's effect: the share of the speed left (1 = none) until <see cref="SlowUntilMs"/>.</summary>
+    internal float SlowFactor { get; set; } = 1f;
+    internal long SlowUntilMs { get; set; }
+
+    /// <summary>The speed the ship moves at now: its own, slowed while a mine's effect lasts.</summary>
+    public float MoveSpeed => Stats.Speed * SlowFactor;
 
     internal long LastDamagedMs { get; set; } = long.MinValue / 2;
     internal long NextRegenMs { get; set; }

@@ -2,6 +2,7 @@ using System.Numerics;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
+using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
 
@@ -37,8 +38,16 @@ public class MapRocketTests
         var hangar = HangarState.CreateStarter(credits: 1_000_000);
         HangarRules.BuyItem(hangar, launcher);
         HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
-        if (rockets > 0) HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, rockets);
+        var salvo = ItemCatalog.Get(launcher).Category == ItemCategory.MultiLauncher;
+        if (rockets > 0) HangarRules.BuyAmmo(hangar, salvo ? AmmoType.Salvo1 : AmmoType.Rocket1, rockets);
         return hangar;
+    }
+
+    private static void AddMultiLauncher(HangarState hangar, int salvoRockets)
+    {
+        HangarRules.BuyItem(hangar, ItemType.MultiLauncher1);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        if (salvoRockets > 0) HangarRules.BuyAmmo(hangar, AmmoType.Salvo1, salvoRockets);
     }
 
     [Fact]
@@ -86,7 +95,7 @@ public class MapRocketTests
 
         Run(map, 4450, 4500); // the fourth rocket is loaded at 4500
         Assert.Equal([(player.Id, 4)], _events.Rockets.Select(r => (r.attacker, r.count)).ToList());
-        Assert.Equal(6, hangar.AmmoCount(AmmoType.Rocket1));
+        Assert.Equal(6, hangar.AmmoCount(AmmoType.Salvo1));
 
         Run(map, 4550, 5500);
         Assert.Equal(4, _events.RocketHits.Count);
@@ -105,8 +114,7 @@ public class MapRocketTests
     public void Without_automation_only_the_rocket_launcher_fires_when_the_pilot_launches()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
-        HangarRules.BuyItem(hangar, ItemType.MultiLauncher1);
-        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        AddMultiLauncher(hangar, salvoRockets: 10);
         HangarRules.SetAutomation(hangar, 1, false);
         HangarRules.SetAutomation(hangar, 2, false);
         var (map, player, _) = Setup(hangar);
@@ -124,6 +132,44 @@ public class MapRocketTests
 
         Run(map, 7150, 20000); // the full multi launcher never fires without its automation
         Assert.Single(_events.Rockets);
+    }
+
+    [Fact]
+    public void Each_launcher_fires_its_own_rockets()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 0);
+        AddMultiLauncher(hangar, salvoRockets: 0);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 5);
+        var (map, player, _) = Setup(hangar);
+
+        Run(map, 0, 8000); // no salvo rockets: the multi launcher never loads, the rocket launcher fires R-2
+
+        Assert.All(_events.Rockets, r => Assert.Equal(1, r.count));
+        Assert.Equal(AmmoType.Rocket2, hangar.SelectedRocket);
+        Assert.Equal(0, player.RocketsLoaded);
+        Assert.All(_events.RocketHits, h => Assert.Equal(AmmoCatalog.Get(AmmoType.Rocket2).Damage, h.damage));
+    }
+
+    [Fact]
+    public void The_pilot_fires_what_the_multi_launcher_has_loaded()
+    {
+        var hangar = HangarState.CreateStarter(credits: 1_000_000);
+        AddMultiLauncher(hangar, salvoRockets: 10);
+        HangarRules.SetAutomation(hangar, 2, false);
+        var (map, player, _) = Setup(hangar);
+
+        Run(map, 0, 1600); // loaded at 0 and 1500
+        Assert.Equal(2, player.RocketsLoaded);
+        Assert.Equal((byte)2, _events.Launchers[^1].SalvoLoaded);
+        Assert.Equal((byte)4, _events.Launchers[^1].SalvoSize);
+
+        map.LaunchRockets(player, LaunchRocketsPacket.MultiLauncher);
+        map.Update(1650);
+
+        Assert.Equal([2], _events.Rockets.Select(r => r.count).ToList());
+        Assert.Equal(0, player.RocketsLoaded);
+        Assert.Equal((byte)0, _events.Launchers[^1].SalvoLoaded);
+        Assert.Equal(8, hangar.AmmoCount(AmmoType.Salvo1));
     }
 
     [Fact]

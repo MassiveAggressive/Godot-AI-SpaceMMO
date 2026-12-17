@@ -92,6 +92,24 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.PetLost(ShipEntity owner) => _server.OnPetLost(owner);
 
+    void IMapEvents.LaunchersChanged(ShipEntity ship)
+    {
+        if (_server.SessionOf(ship) is { } owner) _server.Enqueue(owner, ship.LauncherState);
+    }
+
+    /// <summary>Those who see the layer see the mine (others in view later do not: it stays hidden from them).</summary>
+    void IMapEvents.MineLaid(ShipEntity layer, Mine mine) =>
+        _server.SendToObservers(layer, new MinePacket(mine.Id, mine.Type, mine.Position.X, mine.Position.Y,
+            mine.ArmedAtMs, mine.OwnerId));
+
+    /// <summary>Everyone on the map hears of it (rare; a client that never saw the mine ignores it).</summary>
+    void IMapEvents.MineGone(Mine mine, bool exploded)
+    {
+        var packet = new MineGonePacket(mine.Id, exploded);
+        foreach (var ship in Map.Ships)
+            if (ship.IsPlayer && _server.SessionOf(ship) is { } session) _server.Enqueue(session, packet);
+    }
+
     // ---- Visibility -> packets ----
 
     void IInterestEvents.Entered(Observer observer, ShipEntity ship) =>

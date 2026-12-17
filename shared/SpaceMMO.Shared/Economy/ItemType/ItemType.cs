@@ -30,4 +30,8 @@ public enum ItemType : byte
     MultiLauncher1 = 80,
     MultiLauncher2 = 81,
     MultiLauncher3 = 82,
+
+    // Mine layers: 100..119
+    MineLayer1 = 100,
+    MineLayer2 = 101,
 }

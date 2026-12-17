@@ -2,7 +2,7 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// What an item does. Lasers go into laser slots, shields and engines (speed generators) into generator slots,
-/// rocket launchers and multi rocket launchers each into their own slot.
+/// rocket launchers, multi rocket launchers and mine layers each into their own slot.
 /// </summary>
 public enum ItemCategory : byte
 {
@@ -11,4 +11,5 @@ public enum ItemCategory : byte
     Engine = 3,
     RocketLauncher = 4,
     MultiLauncher = 5,
+    MineLayer = 6,
 }

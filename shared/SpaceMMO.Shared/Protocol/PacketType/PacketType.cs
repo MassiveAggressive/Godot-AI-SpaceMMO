@@ -20,6 +20,7 @@ public enum PacketType : byte
     HangarBulk = 11,
     CollectLoot = 12,
     LaunchRockets = 13,
+    LayMine = 14,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -50,4 +51,7 @@ public enum PacketType : byte
     LootGone = 124,
     Materials = 125,
     SellLock = 126,
+    Launcher = 127,
+    Mine = 128,
+    MineGone = 129,
 }

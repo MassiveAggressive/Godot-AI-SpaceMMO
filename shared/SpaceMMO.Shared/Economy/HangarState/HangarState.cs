@@ -29,8 +29,10 @@ public sealed class HangarState
     /// <summary>Rounds of each ammunition type and rockets (none is unlimited).</summary>
     public Dictionary<AmmoType, int> Ammo { get; set; } = new();
     public AmmoType SelectedAmmo { get; set; } = AmmoType.Standard;
-    /// <summary>The rockets the launchers fire.</summary>
+    /// <summary>The rockets the rocket launcher fires.</summary>
     public AmmoType SelectedRocket { get; set; } = AmmoType.Rocket1;
+    /// <summary>The rockets the multi rocket launcher loads and fires.</summary>
+    public AmmoType SelectedSalvo { get; set; } = AmmoType.Salvo1;
     /// <summary>The next id for an item or a drone.</summary>
     public int NextItemId { get; set; } = 1;
     /// <summary>The configuration in use, 1 or 2.</summary>
@@ -140,10 +142,13 @@ public sealed class HangarState
         foreach (var item in Items) item.MigrateLegacy();
         if (!IsValidConfig(ActiveConfig)) ActiveConfig = 1;
         if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
+        if (!AmmoCatalog.IsSalvo(SelectedSalvo)) SelectedSalvo = AmmoType.Salvo1;
+        if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
         foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
             Materials.Remove(type);
         foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
         PickRocketInStock();
+        PickSalvoInStock();
         Formations = Formations.Where(type => type != FormationType.Default && FormationCatalog.IsKnown(type)).Distinct().ToList();
         if (!OwnsFormation(ActiveFormation)) ActiveFormation = FormationType.Default;
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
@@ -169,14 +174,27 @@ public sealed class HangarState
     /// </summary>
     public bool PickRocketInStock()
     {
-        if (AmmoCount(SelectedRocket) > 0) return false;
-        foreach (var type in AmmoCatalog.Rockets)
-        {
-            if (AmmoCount(type) <= 0) continue;
-            SelectedRocket = type;
-            return true;
-        }
-        return false;
+        var picked = PickInStock(SelectedRocket, AmmoCatalog.Rockets);
+        if (picked == SelectedRocket) return false;
+        SelectedRocket = picked;
+        return true;
+    }
+
+    /// <summary>The same for the multi rocket launcher's rockets (<see cref="SelectedSalvo"/>).</summary>
+    public bool PickSalvoInStock()
+    {
+        var picked = PickInStock(SelectedSalvo, AmmoCatalog.Salvos);
+        if (picked == SelectedSalvo) return false;
+        SelectedSalvo = picked;
+        return true;
+    }
+
+    private AmmoType PickInStock(AmmoType selected, IReadOnlyList<AmmoType> kinds)
+    {
+        if (AmmoCount(selected) > 0) return selected;
+        foreach (var type in kinds)
+            if (AmmoCount(type) > 0) return type;
+        return selected;
     }
 
     internal OwnedItem AddItem(ItemType type)
@@ -203,6 +221,7 @@ public sealed class HangarState
         writer.Put((byte)SelectedAmmo);
         writer.Put((byte)ActiveConfig);
         writer.Put((byte)SelectedRocket);
+        writer.Put((byte)SelectedSalvo);
         writer.Put((byte)Ships.Count);
         foreach (var ship in Ships) writer.Put((byte)ship);
         writer.Put((byte)Drones.Count);
@@ -302,6 +321,7 @@ public sealed class HangarState
             SelectedAmmo = (AmmoType)reader.GetByte(),
             ActiveConfig = reader.GetByte(),
             SelectedRocket = (AmmoType)reader.GetByte(),
+            SelectedSalvo = (AmmoType)reader.GetByte(),
         };
         int ships = reader.GetByte();
         for (var i = 0; i < ships; i++) state.Ships.Add((ShipType)reader.GetByte());

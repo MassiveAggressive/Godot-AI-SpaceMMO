@@ -56,6 +56,10 @@ public static class LoadoutMath
     public static IEnumerable<OwnedItem> Launchers(HangarState state) =>
         state.ItemsIn(state.ActiveShip, state.ActiveConfig).Where(item => ItemCatalog.Get(item.Type).IsLauncher);
 
+    /// <summary>The mine layer in use (active configuration of the active ship), if any.</summary>
+    public static OwnedItem? MineLayer(HangarState state) =>
+        state.ItemsIn(state.ActiveShip, state.ActiveConfig).FirstOrDefault(item => ItemCatalog.Get(item.Type).IsMineLayer);
+
     public static float LevelFactor(int level) => 1f + HangarRules.LevelBonus * level;
 
     private static int Scale(int value, float factor) => (int)MathF.Round(value * factor);
