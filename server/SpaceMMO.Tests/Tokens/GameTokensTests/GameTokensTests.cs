@@ -18,16 +18,15 @@ public class GameTokensTests
         Assert.Equal(42, parsed.PilotId);
         Assert.Equal("Kaptan_Şule", parsed.PilotName);
         Assert.False(string.IsNullOrEmpty(parsed.TicketId));
-        Assert.Null(parsed.Hull); // the account API's tickets: fully repaired
-        Assert.Null(parsed.Shield);
+        Assert.Null(parsed.Carry); // the account API's tickets: a fresh login
     }
 
     [Fact]
-    public void Handover_ticket_carries_hull_and_shield()
+    public void Handover_ticket_carries_the_zone_servers_carry_as_written()
     {
-        var parsed = _tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "Abc", health: (1234, 56)))!;
-        Assert.Equal(1234, parsed.Hull);
-        Assert.Equal(56, parsed.Shield);
+        const string carry = "{\"Hull\":1234,\"Shield\":56}";
+        var parsed = _tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "Abc", handover: true, carry: carry))!;
+        Assert.Equal(carry, parsed.Carry);
     }
 
     [Fact]
@@ -36,7 +35,7 @@ public class GameTokensTests
         Assert.False(_tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "Abc"))!.Handover);
         var handover = _tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "Abc", handover: true))!;
         Assert.True(handover.Handover);
-        Assert.Null(handover.Hull);
+        Assert.Null(handover.Carry);
     }
 
     [Fact]
@@ -126,6 +125,5 @@ public class GameTokensTests
         Assert.Equal(7, _tokens.ValidateSellUnlock(_tokens.CreateSellUnlock(7)));
         Assert.Null(_tokens.ValidateSellUnlock(_tokens.CreateTicket(7, 42, "x")));
         Assert.Null(_tokens.ValidateTicket(_tokens.CreateSellUnlock(7)));
-        Assert.True(_tokens.ValidateTicket(_tokens.CreateTicket(7, 42, "x", handover: true, sellUnlocked: true))!.SellUnlocked);
     }
 }

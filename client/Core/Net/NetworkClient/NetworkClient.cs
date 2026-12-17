@@ -22,6 +22,10 @@ namespace SpaceMMO.Client.Net;
 /// Maps: every <see cref="WelcomePacket"/> puts the player on a map (<see cref="CurrentMap"/>); a second one on the
 /// same connection is a jump within the server and raises <see cref="Joined"/> again. A jump to another server comes
 /// as a <see cref="TransferPacket"/>: the client drops this connection and joins that server with the ticket inside.
+/// To the game this looks like a jump within the server: no <see cref="ConnectionLost"/>, the status stays, the
+/// hangar and the windows keep what they show, and nothing but Hello goes out until the new server's Welcome
+/// (<see cref="IsTransferring"/>); the times the old server gave (launchers) move onto the new server's clock
+/// (<see cref="ClockShiftMs"/>). Only if the new server cannot be reached does it become a lost connection.
 /// </para>
 /// <para>Command line (after <c>--</c>): <c>--server=host:port</c> overrides the zone server, <c>--verbose-net</c>.</para>
 /// </summary>
@@ -96,6 +100,15 @@ public partial class NetworkClient : Node
 
     /// <summary>Estimated current server time in milliseconds (the clock all <c>MoveState</c>s use).</summary>
     public double ServerNowMs => _clock.ServerTimeMs(LocalNowMs);
+
+    /// <summary>Moving to another zone server (<see cref="TransferPacket"/>) until its Welcome comes.</summary>
+    public bool IsTransferring { get; private set; }
+
+    /// <summary>
+    /// How far the clock moved at the last Welcome from another server (new server time minus old server time at the
+    /// same moment): server times from the old server plus this are the same moments on the new one. 0 otherwise.
+    /// </summary>
+    public double ClockShiftMs { get; private set; }
 
     /// <summary>
     /// Server time to draw this frame at: advances by the frame's (smoothed) delta, so moving ships cover the same
@@ -208,6 +221,7 @@ public partial class NetworkClient : Node
     public void Send<T>(in T packet, DeliveryMethod method = DeliveryMethod.ReliableOrdered) where T : IPacket
     {
         if (_server is null) return;
+        if (IsTransferring && packet.Type != PacketType.Hello) return; // the new server takes nothing else before Hello
         _server.Send(PacketIO.Write(_writer, packet), method);
         _net.TriggerUpdate(); // leave now, not at LiteNetLib's next periodic flush (~15 ms)
     }
@@ -250,14 +264,16 @@ public partial class NetworkClient : Node
 
     private void OnConnected(NetPeer peer)
     {
-        SetStatus(State.Connected, "Bağlandı, pilot yükleniyor...");
+        if (IsTransferring) CurrentState = State.Connected; // the status shown stays: it is only a jump
+        else SetStatus(State.Connected, "Bağlandı, pilot yükleniyor...");
         Send(new HelloPacket(NetConfig.ProtocolVersion, _ticket));
     }
 
     private void OnDisconnected(NetPeer peer, DisconnectInfo info)
     {
         if (peer != _server) return; // an old connection, already given up by Leave
-        var wasInGame = CurrentState == State.InGame;
+        var wasInGame = CurrentState == State.InGame || IsTransferring;
+        IsTransferring = false;
         _server = null;
         ResetGame();
 
@@ -425,6 +441,8 @@ public partial class NetworkClient : Node
     private void HandleWelcome(NetPeer peer, WelcomePacket welcome)
     {
         var sameServer = CurrentState == State.InGame; // a jump to another map of this server: same clock
+        ClockShiftMs = IsTransferring ? welcome.ServerTimeMs + peer.RoundTripTime / 2.0 - ServerNowMs : 0;
+        IsTransferring = false;
         PlayerEntityId = welcome.PlayerEntityId;
         Welcome = welcome;
         CurrentMap = MapCatalog.Find(welcome.MapId) ?? MapCatalog.Default;
@@ -449,11 +467,12 @@ public partial class NetworkClient : Node
         var old = _server;
         _server = null; // OnDisconnected ignores the old connection from here on
         old?.Disconnect();
-        ResetGame();
-        ConnectionLost?.Invoke();
 
+        // Like a jump within the server: the game keeps what it shows until the new server's Welcome.
         _ticket = transfer.Ticket;
-        SetStatus(State.Connecting, $"Başka bir sunucuya geçiliyor ({transfer.Host}:{transfer.Port})...");
+        IsTransferring = true;
+        GD.Print($"[Net] Moving to another server ({transfer.Host}:{transfer.Port}).");
+        CurrentState = State.Connecting;
         _server = _net.Connect(transfer.Host, transfer.Port, NetConfig.ConnectionKey);
     }
 

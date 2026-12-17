@@ -94,6 +94,8 @@ public sealed class ZoneServer
 
     /// <summary>Server time in milliseconds since start. This is the clock clients synchronize to.</summary>
     internal long NowMs => _clock.ElapsedMilliseconds;
+    /// <summary>Wall clock (Unix milliseconds): the same on every server, unlike <see cref="NowMs"/>.</summary>
+    internal static long UtcNowMs => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     public ZoneServer(ZoneServerOptions options)
     {
@@ -395,9 +397,8 @@ public sealed class ZoneServer
         session.PilotId = ticket.PilotId;
         session.AccountId = ticket.AccountId;
         session.PlayerName = ticket.PilotName;
-        session.ArrivalHealth = ticket is { Hull: { } hull, Shield: { } shield } ? (hull, shield) : null;
+        session.Carry = ticket.Handover ? ShipCarry.Deserialize(ticket.Carry) : null;
         session.IsHandover = ticket.Handover;
-        session.SellUnlocked = ticket.SellUnlocked;
         session.LoadDeadlineMs = now + MaxLoadWaitMs;
         session.IsLoading = true;
         _sessionsByPilot[ticket.PilotId] = session;
@@ -466,8 +467,9 @@ public sealed class ZoneServer
         session.Hangar = pilot.Hangar;
         session.SavedCredits = pilot.Hangar.Credits;
         session.NextSaveMs = now + SaveIntervalMs;
-        Enter(session, host, position, session.ArrivalHealth, now);
-        session.ArrivalHealth = null;
+        if (session.Carry is { } carry)
+            Log.Info($"'{pilot.Name}' arrives from another server with: {carry.Describe()}");
+        Enter(session, host, position, now);
         _social.OnEntered(session, freshLogin: !session.IsHandover);
 
         Log.Info($"Peer {session.Peer.Id} joined as '{pilot.Name}' (pilot {pilot.Id}, entity {session.Ship!.Id}) " +
@@ -475,18 +477,22 @@ public sealed class ZoneServer
     }
 
     /// <summary>
-    /// Puts the session's ship on <paramref name="host"/>'s map and tells the client where it is: Welcome, its
-    /// hangar, then everything in view (its own ship included).
+    /// Puts the session's ship on <paramref name="host"/>'s map, with what it carried from its last one
+    /// (<see cref="Session.Carry"/>), and tells the client where it is: Welcome, its hangar, then everything in view
+    /// (its own ship included).
     /// </summary>
-    private void Enter(Session session, MapHost host, Vector2? position, (int Hull, int Shield)? health, long now)
+    private void Enter(Session session, MapHost host, Vector2? position, long now)
     {
         // Spawning announces the ship to the players around it; this session gets its own view after Welcome,
         // which must come first (all reliable-ordered).
-        var ship = host.Map.SpawnPlayerShip(session.PlayerName!, now, position, session.Hangar, session.Faction, health,
-            session.Social.State.ClanTag);
+        var carry = session.Carry;
+        session.Carry = null;
+        var ship = host.Map.SpawnPlayerShip(session.PlayerName!, now, position, session.Hangar, session.Faction,
+            carry?.Health, session.Social.State.ClanTag);
         session.Host = host;
         session.Ship = ship;
-        session.Launchers.ApplyTo(ship);
+        session.LastBoostTickMs = now;
+        carry?.ApplyTo(session, ship, host.Map, now, UtcNowMs);
         session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;
 
@@ -494,17 +500,21 @@ public sealed class ZoneServer
             session.Faction, session.Xp, session.Credits));
         Send(session, new HangarPacket(HangarError.None, session.Hangar));
         Send(session, new SellLockPacket(session.SellUnlocked));
-        session.LastBoostTickMs = now;
+        if (ship.SlowUntilMs != 0) Send(session, new SpeedPacket(ship.SlowFactor)); // still slowed by a mine
         host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
         foreach (var mine in host.MinePackets) Enqueue(session, mine); // mines are seen map-wide
         Flush(session);
     }
 
-    /// <summary>Takes the session's ship off its map (logout or a jump). Others in view see it vanish.</summary>
-    private void LeaveMap(Session session)
+    /// <summary>
+    /// Takes the session's ship off its map (logout or a move to another map). Others in view see it vanish. What it
+    /// takes along goes into <see cref="Session.Carry"/>; without <paramref name="keepHealth"/> (a respawn) the next
+    /// ship comes repaired.
+    /// </summary>
+    private void LeaveMap(Session session, bool keepHealth = true)
     {
         if (session.Ship is not { } ship || session.Host is not { } host) return;
-        session.Launchers = LauncherTimers.Of(ship);
+        session.Carry = ShipCarry.Take(session, ship, host.Map, NowMs, keepHealth, UtcNowMs);
         _sessionsByShip.Remove(ship.Id);
         host.Interest.RemoveObserver(session);
         host.Map.RemovePlayerShip(ship);
@@ -578,7 +588,7 @@ public sealed class ZoneServer
         }
 
         var (targetMap, position) = MapCatalog.Arrival(gate);
-        if (!MoveToMap(session, targetMap, position, (ship.Hull, ship.Shield)))
+        if (!MoveToMap(session, targetMap, position, keepHealth: true))
             Send(session, new NoticePacket($"{MapCatalog.Get(targetMap).Name} şu an kapalı. Biraz sonra yeniden dene."));
     }
 
@@ -595,7 +605,7 @@ public sealed class ZoneServer
         }
 
         var home = MapCatalog.RespawnMapFor(session.Faction, host.Definition.Id);
-        if (MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), health: null)) return;
+        if (MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), keepHealth: false)) return;
         host.Map.Respawn(ship, NowMs);
         Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; burada yeniden doğdun."));
     }
@@ -607,7 +617,7 @@ public sealed class ZoneServer
     internal void OnTeleportDue(MapHost host, ShipEntity ship, int mapId)
     {
         if (SessionOf(ship) is not { } session || session.Host != host) return;
-        if (!MoveToMap(session, mapId, WorldConfig.RandomSpawnPoint(_random), (ship.Hull, ship.Shield)))
+        if (!MoveToMap(session, mapId, WorldConfig.RandomSpawnPoint(_random), keepHealth: true))
             Send(session, new NoticePacket($"{MapCatalog.Get(mapId).Name} şu an kapalı; ışınlanamadın."));
     }
 
@@ -616,14 +626,15 @@ public sealed class ZoneServer
     /// moves over at once (and the change is saved); on another one the pilot is saved there and the client is
     /// told to follow. Returns false, changing nothing, if no running server hosts the map.
     /// </summary>
-    private bool MoveToMap(Session session, int mapId, Vector2 position, (int Hull, int Shield)? health)
+    /// <param name="keepHealth">The ship keeps its damage (a jump, a teleport); false: it comes repaired (a respawn).</param>
+    private bool MoveToMap(Session session, int mapId, Vector2 position, bool keepHealth)
     {
         var now = NowMs;
         var from = session.Host!.Definition.Name;
         if (_maps.TryGetValue(mapId, out var target))
         {
-            LeaveMap(session);
-            Enter(session, target, position, health, now);
+            LeaveMap(session, keepHealth);
+            Enter(session, target, position, now);
             // A map change is kept at once; then friends and group see the new map.
             Save(session, now, done: _ => _social.OnEntered(session, freshLogin: false));
             Log.Info($"'{session.PlayerName}' moved from {from} to {target.Definition.Name}.");
@@ -635,16 +646,18 @@ public sealed class ZoneServer
         // Single writer: the other server loads the pilot only after this save is in the database, which is why
         // the client hears about the transfer only once it is done.
         var snapshot = TakeSnapshot(session, mapId, position, release: true);
-        LeaveMap(session);
+        LeaveMap(session, keepHealth);
         session.IsTransferring = true;
-        _store.Save(snapshot, ok => OnHandoverSaved(session, ok, mapId, host, port, health));
+        _store.Save(snapshot, ok => OnHandoverSaved(session, ok, mapId, host, port));
         Log.Info($"'{session.PlayerName}' is leaving {from} for {MapCatalog.Get(mapId).Name} on {host}:{port}.");
         return true;
     }
 
-    /// <summary>The pilot's new map is saved (game thread): give the client its ticket for the other server.</summary>
-    private void OnHandoverSaved(Session session, bool saved, int mapId, string host, int port,
-        (int Hull, int Shield)? health)
+    /// <summary>
+    /// The pilot's new map is saved (game thread): give the client its ticket for the other server, with what the
+    /// pilot carries along (<see cref="Session.Carry"/>) signed inside.
+    /// </summary>
+    private void OnHandoverSaved(Session session, bool saved, int mapId, string host, int port)
     {
         if (!_sessions.TryGetValue(session.Peer.Id, out var current) || current != session)
             return; // gone meanwhile; it will log in on the new map anyway
@@ -653,10 +666,11 @@ public sealed class ZoneServer
             Kick(session, ErrorCode.ServerError, "Harita geçişi kaydedilemedi. Yeniden giriş yap.");
             return;
         }
-        var ticket = _tokens.CreateTicket(session.AccountId, session.PilotId, session.PlayerName!, health: health,
-            handover: true, sellUnlocked: session.SellUnlocked);
+        var ticket = _tokens.CreateTicket(session.AccountId, session.PilotId, session.PlayerName!, handover: true,
+            carry: session.Carry?.Serialize());
         Send(session, new TransferPacket(host, port, ticket));
-        Log.Info($"'{session.PlayerName}' handed over to {host}:{port} ({MapCatalog.Get(mapId).Name}).");
+        Log.Info($"'{session.PlayerName}' handed over to {host}:{port} ({MapCatalog.Get(mapId).Name}), carrying: " +
+                 (session.Carry?.Describe() ?? "nothing"));
     }
 
     // ---- Saving ----

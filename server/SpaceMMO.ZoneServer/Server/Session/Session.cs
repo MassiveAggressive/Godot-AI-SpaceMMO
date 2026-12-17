@@ -13,7 +13,7 @@ namespace SpaceMMO.ZoneServer;
 /// the server's maps (<see cref="Host"/>). As an <see cref="Observer"/> it sees the ships around that ship.
 /// A jump to a map of another server ends with <see cref="IsTransferring"/>: no ship, waiting for the client to go.
 /// </summary>
-public sealed class Session : Observer
+public sealed class Session : Observer, ICarrySession
 {
     public Session(NetPeer peer)
     {
@@ -25,6 +25,10 @@ public sealed class Session : Observer
 
     public string? PlayerName { get; set; }
     public bool IsAccepted => Ship is not null;
+
+    long ICarrySession.LastConfigSwitchMs { get => LastConfigSwitchMs; set => LastConfigSwitchMs = value; }
+    long ICarrySession.LastBoostTickMs { get => LastBoostTickMs; set => LastBoostTickMs = value; }
+    bool ICarrySession.SellUnlocked { get => SellUnlocked; set => SellUnlocked = value; }
 
     /// <summary>Hello was accepted and the pilot is being loaded.</summary>
     public bool IsLoading { get; set; }
@@ -71,8 +75,6 @@ public sealed class Session : Observer
 
     /// <summary>Server time the generator boosts were last counted down.</summary>
     internal long LastBoostTickMs { get; set; }
-    /// <summary>When the launchers, the mine layer and the teleporter are ready again; the ship of each map takes them over.</summary>
-    internal LauncherTimers Launchers { get; set; }
 
     /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
     internal long LastJumpMs { get; set; } = long.MinValue / 2;
@@ -80,8 +82,11 @@ public sealed class Session : Observer
     /// <summary>The map the ship is on; null while loading or transferring.</summary>
     internal MapHost? Host { get; set; }
 
-    /// <summary>Hull and shield to arrive with, from a handover ticket; null for a fresh login (fully repaired).</summary>
-    internal (int Hull, int Shield)? ArrivalHealth { get; set; }
+    /// <summary>
+    /// What the pilot's next ship takes over (damage, cooldowns, effects; <see cref="ShipCarry"/>): from its last ship
+    /// on this server, or from the handover ticket of another one; null for a fresh login (repaired, all ready).
+    /// </summary>
+    internal ShipCarry? Carry { get; set; }
 
     /// <summary>
     /// The pilot was handed to another zone server: it has been saved there, the client got its

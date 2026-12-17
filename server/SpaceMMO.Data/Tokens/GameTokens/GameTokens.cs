@@ -32,11 +32,9 @@ public sealed class GameTokens
 
     private const string PilotIdClaim = "pid";
     private const string PilotNameClaim = "pname";
-    private const string HullClaim = "hull";
-    private const string ShieldClaim = "shield";
     private const string HandoverClaim = "handover";
+    private const string CarryClaim = "carry";
     private const string StampClaim = "stamp";
-    private const string SellClaim = "sell";
 
     private readonly JsonWebTokenHandler _handler = new();
     private readonly SigningCredentials _credentials;
@@ -61,11 +59,10 @@ public sealed class GameTokens
         return (token, expires);
     }
 
-    /// <param name="health">Hull and shield to arrive with: set by a zone server handing a player over.</param>
     /// <param name="handover">Issued by a zone server handing the player over (it stays in its group).</param>
-    /// <param name="sellUnlocked">The session unlocked selling (handover only): it stays unlocked on the next server.</param>
+    /// <param name="carry">What the handing zone server kept of the player in memory (<see cref="GameTicket.Carry"/>).</param>
     public string CreateTicket(long accountId, long pilotId, string pilotName, DateTimeOffset? now = null,
-        (int Hull, int Shield)? health = null, bool handover = false, bool sellUnlocked = false)
+        bool handover = false, string? carry = null)
     {
         var issued = now ?? DateTimeOffset.UtcNow;
         var claims = new Dictionary<string, object>
@@ -75,13 +72,8 @@ public sealed class GameTokens
             [PilotIdClaim] = pilotId.ToString(),
             [PilotNameClaim] = pilotName,
         };
-        if (health is var (hull, shield))
-        {
-            claims[HullClaim] = hull.ToString();
-            claims[ShieldClaim] = shield.ToString();
-        }
         if (handover) claims[HandoverClaim] = "1";
-        if (sellUnlocked) claims[SellClaim] = "1";
+        if (carry is not null) claims[CarryClaim] = carry;
         return Create(ZoneAudience, issued, issued + TicketLifetime, claims);
     }
 
@@ -98,11 +90,9 @@ public sealed class GameTokens
             || string.IsNullOrEmpty(token.Id))
             return null;
 
-        int? hull = token.TryGetPayloadValue<string>(HullClaim, out var hullText) && int.TryParse(hullText, out var h) ? h : null;
-        int? shield = token.TryGetPayloadValue<string>(ShieldClaim, out var shieldText) && int.TryParse(shieldText, out var s) ? s : null;
         return new GameTicket(accountId, pilotId, pilotName, token.Id, new DateTimeOffset(token.ValidTo, TimeSpan.Zero),
-            hull, shield, token.TryGetPayloadValue<string>(HandoverClaim, out var handover) && handover == "1",
-            token.TryGetPayloadValue<string>(SellClaim, out var sell) && sell == "1");
+            token.TryGetPayloadValue<string>(HandoverClaim, out var handover) && handover == "1",
+            token.TryGetPayloadValue<string>(CarryClaim, out var carry) ? carry : null);
     }
 
     /// <summary>A sell unlock token for <paramref name="accountId"/> (after its password was checked).</summary>

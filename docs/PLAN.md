@@ -258,9 +258,12 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
     - İstemci sahneyi temizleyip yeni haritayı kurar. Bağlantı kopmaz.
   - *Başka süreç:*
     1. Sunucu gemiyi haritadan kaldırır ve pilotu yeni harita ve konumla hemen kaydeder.
-    2. Kayıt bitince (tek yazar ilkesi: yeni sunucu pilotu ancak bundan sonra yükler) istemciye `Transfer(adres, port, bilet)` yollar. Bileti kendisi imzalar, çünkü anahtar sunucularda zaten var. Bilette gövde ve kalkan da yazar.
-    3. İstemci bağlantıyı kapatıp bu biletle yeni sunucuya bağlanır.
+    2. Kayıt bitince (tek yazar ilkesi: yeni sunucu pilotu ancak bundan sonra yükler) istemciye `Transfer(adres, port, bilet)` yollar. Bileti kendisi imzalar, çünkü anahtar sunucularda zaten var. Bilette taşınan geçici durum (`ShipCarry`) yazar.
+    3. İstemci bağlantıyı kapatıp bu biletle yeni sunucuya bağlanır. Oyuncu için aynı süreçteki atlamadan farksızdır: bağlantı koptu sayılmaz, durum yazısı değişmez, hangar ve pencereler yerinde kalır.
     4. Bir şey ters giderse normal yeniden bağlanmaya düşer: API'den bilet alır, dizin onu doğru sunucuya yollar.
+  - *Taşınan geçici durum (`Server/Session/ShipCarry`, 2026-12-18):* Kalıcı veriler (XP, kredi, Eter, hangar) yalnızca veritabanıyla gider. Yalnızca sürecin belleğinde duranlar (hasar, iki konfigürasyonun kalkanı, roketatar/salvo/mayın/ışınlayıcı beklemeleri, tek roketatarın dolu roketi, yoldaki ışınlanma, yavaşlama, son hasardan beri geçen süre, konfigürasyon beklemesi, güçlendirme sayacının sayılmamış kısmı, petin hasarı, satış kilidi) tek bir tipte toplanır; aynı süreçte oturumda, başka sürece bilette gider. Süreler kalan süre olarak ve gerçek saatle (`TakenUtcMs`) taşınır, yeni süreç yolda geçen süreyi düşer; iki sürecin saati farklı olduğu için mutlak zaman taşınmaz.
+    - *Neden bilet, veritabanı değil:* Durum küçük (yüzlerce bayt), bilet zaten imzalı (istemci değiştiremez), tek kullanımlık ve 60 sn'de kendiliğinden geçersizleşir; veritabanında temizlenmesi gereken kısa ömürlü satır, ek sorgu ve yarış durumu yok. Kalıcı veri bilete hiç girmez, böylece tek doğru kaynak veritabanı kalır.
+    - *Hata durumunda:* Hedef sunucu kayıttan sonra kapanır, bilet süresi dolar ya da istemci bağlanamazsa istemci API'den yeni bilet alır; kalıcı veriden hiçbir şey kaybolmaz (kayıt zaten yazıldı), ama geçici durum kaybolur ve pilot normal girişteki gibi onarılmış, beklemesiz girer: bilet olmadan geçici durumu taşıyacak güvenilir bir yer yok ve bu durum nadirdir.
 - **Protokol v7:**
   - `Jump` (istemciden) ve `Transfer` (sunucudan) paketleri.
   - `Welcome` harita numarasını, `EntitySpawn` fraksiyonu taşır.
