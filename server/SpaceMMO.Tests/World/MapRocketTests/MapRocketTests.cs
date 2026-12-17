@@ -171,6 +171,32 @@ public class MapRocketTests
     }
 
     [Fact]
+    public void Choosing_other_rockets_loads_the_launchers_again_from_the_start()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 10);
+        AddMultiLauncher(hangar, salvoRockets: 10);
+        HangarRules.BuyAmmo(hangar, AmmoType.Salvo2, 10);
+        HangarRules.SetAutomation(hangar, 1, false);
+        HangarRules.SetAutomation(hangar, 2, false);
+        var (map, player, _) = Setup(hangar);
+        Run(map, 0, 1600);
+        Assert.Equal(2, player.RocketsLoaded);
+        var rocketReady = player.NextRocketMs;
+
+        hangar.SelectedSalvo = AmmoType.Salvo2;
+        hangar.SelectedRocket = AmmoType.Rocket2;
+        map.Update(1650);
+
+        Assert.Equal(0, player.RocketsLoaded);
+        Assert.Equal(1650 + ItemCatalog.Get(ItemType.MultiLauncher1).ReloadMs, player.NextLoadMs);
+        Assert.Equal(1650 + ItemCatalog.Get(ItemType.RocketLauncher1).ReloadMs, player.NextRocketMs);
+        Assert.True(player.NextRocketMs > rocketReady);
+        Run(map, 1700, 1650 + ItemCatalog.Get(ItemType.MultiLauncher1).ReloadMs);
+        Assert.Equal(1, player.RocketsLoaded);
+    }
+
+    [Fact]
     public void The_pilot_fires_what_the_multi_launcher_has_loaded()
     {
         var hangar = HangarState.CreateStarter(credits: 1_000_000);

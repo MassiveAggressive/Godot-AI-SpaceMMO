@@ -6,7 +6,7 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// A mine lying in space, a little below the ships' plane (ships pass over it): a dark spiked core with a ring in the
+/// A mine lying in space on the ships' plane, right where it was laid: a dark spiked core with a ring in the
 /// mine's colour (red blast, blue slowing). While it arms the ring blinks fast and dim; once armed it glows and
 /// slowly pulses. Purely visual: the server decides when it goes off. Drawn in batches shared by all mines
 /// (<see cref="SpaceRenderer"/>).
@@ -14,8 +14,8 @@ namespace SpaceMMO.Client.Space;
 [GlobalClass]
 public partial class MineView : Node3D
 {
-    /// <summary>How far below the ships' plane mines lie.</summary>
-    public const float Depth = 5f;
+    /// <summary>How far below the ships' plane mines lie: none, so a mine shows right where it was laid (seen from the slanted camera a lower one looked off).</summary>
+    public const float Depth = 0f;
     private const float CoreRadius = 1.1f;
 
     private static Mesh? _core;

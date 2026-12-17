@@ -80,6 +80,8 @@ public static class ShipCatalog
     /// <summary>A boss's type is its kind's + this; an uber's + <see cref="UberOffset"/>.</summary>
     public const int BossOffset = 20;
     public const int UberOffset = 40;
+    /// <summary>A boss is this many times as strong as its kind and pays as many times as much; an uber twice that.</summary>
+    public const int BossFactor = 4;
 
     /// <summary>The ordinary NPC kinds, weakest first.</summary>
     public static readonly IReadOnlyList<ShipType> NpcKinds =
@@ -117,13 +119,13 @@ public static class ShipCatalog
     };
 
     /// <summary>
-    /// A boss or an uber of <paramref name="kind"/>: a boss has 4 times the hull and shield, hits 1.6 times as hard
-    /// and pays 5 times as much; an uber 12 times, 3 times and 15 times, and always attacks.
+    /// A boss or an uber of <paramref name="kind"/>: a boss has 4 times the hull and shield, hits 4 times as hard
+    /// and pays 4 times as much; an uber 8 times all of it, and always attacks.
     /// </summary>
     private static ShipStats Scale(ShipType kind, ShipRank rank)
     {
         var stats = Get(kind);
-        var (body, hit, pay, name) = rank == ShipRank.Uber ? (12, 3f, 15, "Uber") : (4, 1.6f, 5, "Boss");
+        var (body, hit, pay, name) = rank == ShipRank.Uber ? (BossFactor * 2, BossFactor * 2f, BossFactor * 2, "Uber") : (BossFactor, BossFactor, BossFactor, "Boss");
         return stats with
         {
             Name = $"{name} {stats.Name}",

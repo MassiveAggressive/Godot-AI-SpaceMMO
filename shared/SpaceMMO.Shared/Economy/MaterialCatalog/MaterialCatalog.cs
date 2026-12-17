@@ -37,12 +37,12 @@ public static class MaterialCatalog
 
     /// <summary>
     /// How many units in all an NPC of this kind leaves behind: more for stronger ones; a boss 4 times, an uber
-    /// 12 times as much as its kind.
+    /// 8 times as much as its kind.
     /// </summary>
     public static int DropAmount(ShipType type) => ShipCatalog.RankOf(type) switch
     {
-        ShipRank.Boss => 4 * KindDropAmount(ShipCatalog.KindOf(type)),
-        ShipRank.Uber => 12 * KindDropAmount(ShipCatalog.KindOf(type)),
+        ShipRank.Boss => ShipCatalog.BossFactor * KindDropAmount(ShipCatalog.KindOf(type)),
+        ShipRank.Uber => 2 * ShipCatalog.BossFactor * KindDropAmount(ShipCatalog.KindOf(type)),
         _ => KindDropAmount(type),
     };
 

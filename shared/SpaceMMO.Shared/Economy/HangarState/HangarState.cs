@@ -62,6 +62,8 @@ public sealed class HangarState
     /// too) does not empty it. Saved, but not sent to the client (the launcher state carries it).
     /// </summary>
     public int SalvoLoaded { get; set; }
+    /// <summary>The kind of rockets <see cref="SalvoLoaded"/> are (null: not known yet); choosing others empties the launcher.</summary>
+    public AmmoType? SalvoLoadedType { get; set; }
     /// <summary>
     /// Whether the pilot got its <see cref="StarterAmmo"/> rounds (standard ammunition was once free; older saves get
     /// them once, in <see cref="Normalize"/>).

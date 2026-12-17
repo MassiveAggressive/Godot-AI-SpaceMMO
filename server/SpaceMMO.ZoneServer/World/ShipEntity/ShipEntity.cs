@@ -68,8 +68,9 @@ public sealed class ShipEntity
     /// <summary>The loot box the player sent the ship to (0 none): collected once the ship is on it.</summary>
     public int CollectLootId { get; internal set; }
     internal long NextFireMs { get; set; }
-    /// <summary>When the rocket launcher may fire again.</summary>
+    /// <summary>When the rocket launcher may fire again, and the rockets it is loading (null: not known yet).</summary>
     internal long NextRocketMs { get; set; }
+    internal AmmoType? LoadedRocket { get; set; }
     /// <summary>
     /// Rockets loaded in the multi rocket launcher (a player's are kept in its hangar, so they stay loaded across
     /// maps, <see cref="HangarState.SalvoLoaded"/>), and when the next one is loaded.

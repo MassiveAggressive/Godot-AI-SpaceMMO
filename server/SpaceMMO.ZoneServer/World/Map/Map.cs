@@ -502,6 +502,22 @@ public sealed class Map
         }
         if (single is not null && hangar.PickRocketInStock()) _events.AmmoChanged(ship, hangar.SelectedRocket);
         if (multi is not null && hangar.PickSalvoInStock()) _events.AmmoChanged(ship, hangar.SelectedSalvo);
+        // Other rockets chosen (or picked when the old ones ran out): the launcher loads again from the start.
+        if (single is not null)
+        {
+            if (ship.LoadedRocket is { } was && was != hangar.SelectedRocket)
+                ship.NextRocketMs = nowMs + ItemCatalog.Get(single.Type).ReloadMs;
+            ship.LoadedRocket = hangar.SelectedRocket;
+        }
+        if (multi is not null && hangar.SalvoLoadedType != hangar.SelectedSalvo)
+        {
+            if (hangar.SalvoLoadedType is not null)
+            {
+                ship.RocketsLoaded = 0;
+                ship.NextLoadMs = nowMs + ItemCatalog.Get(multi.Type).ReloadMs;
+            }
+            hangar.SalvoLoadedType = hangar.SelectedSalvo;
+        }
         var rockets = hangar.AmmoCount(hangar.SelectedRocket);
         var salvo = multi is null ? null : ItemCatalog.Get(multi.Type);
         LoadSalvo(ship, salvo, hangar.AmmoCount(hangar.SelectedSalvo), nowMs);
