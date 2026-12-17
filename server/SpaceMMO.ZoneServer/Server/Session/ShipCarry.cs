@@ -134,6 +134,16 @@ public sealed record ShipCarry
         }
     }
 
+    /// <summary>A short account for the log: damage and what is still waiting.</summary>
+    public string Describe()
+    {
+        static string Seconds(long ms) => ms <= 0 ? "-" : $"{ms / 1000.0:0.0} sn";
+        return $"gövde {Hull?.ToString() ?? "tam"}, kalkan {Shield?.ToString() ?? "tam"}, roket {Seconds(RocketReadyIn)}, " +
+               $"salvo {Seconds(NextLoadIn)}, mayın {Seconds(MineReadyIn)}, ışınlayıcı {Seconds(TeleportReadyIn)}, " +
+               $"yavaşlama {Seconds(SlowLeftMs)}, son hasar {Seconds(Math.Min(SinceDamageMs, 99_000))} önce, " +
+               $"satış {(SellUnlocked ? "açık" : "kilitli")}" + (PetHull is { } pet ? $", pet gövdesi {pet}" : "");
+    }
+
     /// <summary>For the handover ticket.</summary>
     public string Serialize() => JsonSerializer.Serialize(this);
 

@@ -467,6 +467,8 @@ public sealed class ZoneServer
         session.Hangar = pilot.Hangar;
         session.SavedCredits = pilot.Hangar.Credits;
         session.NextSaveMs = now + SaveIntervalMs;
+        if (session.Carry is { } carry)
+            Log.Info($"'{pilot.Name}' arrives from another server with: {carry.Describe()}");
         Enter(session, host, position, now);
         _social.OnEntered(session, freshLogin: !session.IsHandover);
 
@@ -662,7 +664,8 @@ public sealed class ZoneServer
         var ticket = _tokens.CreateTicket(session.AccountId, session.PilotId, session.PlayerName!, handover: true,
             carry: session.Carry?.Serialize());
         Send(session, new TransferPacket(host, port, ticket));
-        Log.Info($"'{session.PlayerName}' handed over to {host}:{port} ({MapCatalog.Get(mapId).Name}).");
+        Log.Info($"'{session.PlayerName}' handed over to {host}:{port} ({MapCatalog.Get(mapId).Name}), carrying: " +
+                 (session.Carry?.Describe() ?? "nothing"));
     }
 
     // ---- Saving ----
