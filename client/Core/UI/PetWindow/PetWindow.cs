@@ -16,7 +16,8 @@ namespace SpaceMMO.Client.UI;
 public partial class PetWindow : HudWindow
 {
     private const double RefreshSeconds = 0.25;
-    private const float PortraitSize = 84;
+    private const float PortraitSize = 58;
+    private const float ButtonSize = 28;
     private static readonly Color PetTint = new(0.45f, 1f, 0.85f);
     private static readonly Color HullColor = new(0.35f, 0.85f, 0.45f);
     private static readonly Color ShieldColor = new(0.35f, 0.6f, 1f);
@@ -47,8 +48,8 @@ public partial class PetWindow : HudWindow
     {
         base._Ready();
         var body = Frame.GetNode<Control>("Body");
-        var root = UiKit.Column(8);
-        root.CustomMinimumSize = new Vector2(340, 0);
+        var root = UiKit.Column(6);
+        root.CustomMinimumSize = new Vector2(250, 0);
         body.AddChild(root);
 
         _owned = BuildOwned();
@@ -56,9 +57,9 @@ public partial class PetWindow : HudWindow
 
         var none = UiKit.Column(8);
         var about = UiKit.Label("Petin yok. Seninle uçan, savaşan ve toplayan bir yardımcı gemi.", 13, UiStyle.TextDim, wrap: true);
-        about.CustomMinimumSize = new Vector2(320, 0); // wrapped text needs a width to know its height
+        about.CustomMinimumSize = new Vector2(240, 0); // wrapped text needs a width to know its height
         none.AddChild(about);
-        var shop = UiKit.Button("Mağazada Gör", () => ShopRequested?.Invoke(), 32);
+        var shop = UiKit.Button("Mağazada Gör", () => ShopRequested?.Invoke(), ButtonSize);
         shop.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         none.AddChild(shop);
         _none = none;
@@ -67,9 +68,9 @@ public partial class PetWindow : HudWindow
 
     private Control BuildOwned()
     {
-        var column = UiKit.Column(8);
+        var column = UiKit.Column(6);
 
-        var top = UiKit.Row(10);
+        var top = UiKit.Row(8);
         var portrait = new PanelContainer { CustomMinimumSize = new Vector2(PortraitSize, PortraitSize) };
         portrait.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Inset, radius: 4));
         portrait.AddChild(new TextureRect
@@ -79,7 +80,7 @@ public partial class PetWindow : HudWindow
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             Modulate = PetTint,
         });
-        _level = UiKit.Label("", 14, UiStyle.Amber);
+        _level = UiKit.Label("", 12, UiStyle.Amber);
         _level.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         _level.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         _level.AddThemeColorOverride("font_outline_color", Colors.Black);
@@ -87,23 +88,23 @@ public partial class PetWindow : HudWindow
         portrait.AddChild(_level);
         top.AddChild(portrait);
 
-        var info = UiKit.Column(6);
+        var info = UiKit.Column(4);
         info.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var titles = UiKit.Row(6);
-        var name = UiKit.Label(PetCatalog.Name, 16, UiStyle.Heading);
+        var name = UiKit.Label(PetCatalog.Name, 14, UiStyle.Heading);
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         titles.AddChild(name);
-        _status = UiKit.Label("", 12, UiStyle.TextDim);
+        _status = UiKit.Label("", 11, UiStyle.TextDim);
         titles.AddChild(_status);
         info.AddChild(titles);
-        (_hull, _hullText) = UiKit.TextBar(HullColor);
+        (_hull, _hullText) = UiKit.TextBar(HullColor, 14, 11);
         info.AddChild(IconRow("Hull", HullColor, "Gövde", _hull));
-        (_shield, _shieldText) = UiKit.TextBar(ShieldColor);
+        (_shield, _shieldText) = UiKit.TextBar(ShieldColor, 14, 11);
         info.AddChild(IconRow("Shield", ShieldColor, "Kalkan", _shield));
         top.AddChild(info);
         column.AddChild(top);
 
-        var bottom = UiKit.Row(6);
+        var bottom = UiKit.Row(4);
         _power = IconButton("Power", "", () =>
         {
             if (_pet.Pet is { } pet) _pet.Launch(!pet.Out);
@@ -111,7 +112,15 @@ public partial class PetWindow : HudWindow
         bottom.AddChild(_power);
         bottom.AddChild(IconButton("Hangar", "Donanım: lazerler, kalkanlar ve modüller (hangar ▸ Donanım ▸ Pet)",
             () => EquipmentRequested?.Invoke()));
-        _module = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, FitToLongestItem = false };
+        _module = new OptionButton
+        {
+            FocusMode = FocusModeEnum.None,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            FitToLongestItem = false,
+            ClipText = true,
+            CustomMinimumSize = new Vector2(0, ButtonSize),
+        };
+        _module.AddThemeFontSizeOverride("font_size", 12);
         _module.AddItem(PetCatalog.ModuleName(PetModule.None), (int)PetModule.None);
         foreach (var module in PetCatalog.Modules) _module.AddItem(PetCatalog.ModuleName(module), (int)module);
         _module.ItemSelected += index => _pet.SetModule((PetModule)_module.GetItemId((int)index));
@@ -121,7 +130,7 @@ public partial class PetWindow : HudWindow
             Icon = UiStyle.Icon("Material"),
             ExpandIcon = true,
             Flat = false,
-            CustomMinimumSize = new Vector2(36, 36),
+            CustomMinimumSize = new Vector2(ButtonSize, ButtonSize),
             TooltipText = "Toplanacaklar",
             FocusMode = FocusModeEnum.None,
         };
@@ -142,7 +151,7 @@ public partial class PetWindow : HudWindow
             Texture = UiStyle.Icon(icon),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(18, 18),
+            CustomMinimumSize = new Vector2(15, 15),
             Modulate = tint,
             TooltipText = tooltip,
         });
@@ -159,7 +168,7 @@ public partial class PetWindow : HudWindow
             Icon = UiStyle.Icon(icon),
             ExpandIcon = true,
             IconAlignment = HorizontalAlignment.Center,
-            CustomMinimumSize = new Vector2(36, 36),
+            CustomMinimumSize = new Vector2(ButtonSize, ButtonSize),
             TooltipText = tooltip,
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,

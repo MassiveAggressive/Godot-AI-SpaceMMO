@@ -41,6 +41,7 @@ public class SellAndUpgradeTests
         HangarRules.BuyDrone(state, DroneType.Spark);
         var drone = state.Drones.Single();
         var laser = state.Items.First(item => item.Type == ItemType.Laser1);
+        Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok); // the starter ship has it
         Assert.True(HangarRules.EquipDrone(state, laser.Id, drone.Id, 1).Ok);
         var before = LoadoutMath.Compute(state).LaserDamageMax;
 

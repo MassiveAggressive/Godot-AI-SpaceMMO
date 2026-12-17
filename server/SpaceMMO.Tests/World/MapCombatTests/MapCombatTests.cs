@@ -177,7 +177,10 @@ public class MapCombatTests
         Assert.True(marauder.Attacking);
     }
 
-    /// <summary>A Marauder spawned within its aggro radius of the default map's first gate, and a player on that gate.</summary>
+    /// <summary>
+    /// A Marauder within its aggro radius of the default map's first gate (put there: it would not roam so close), and
+    /// a player on that gate.
+    /// </summary>
     private (Map map, ShipEntity player, ShipEntity npc) PlayerAtGateNextTo(float distance)
     {
         var gate = MapCatalog.Default.Gates[0].Position;
@@ -186,9 +189,24 @@ public class MapCombatTests
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);
         var npc = map.AliveShips.Single();
+        Place(npc, gate + towardCentre * distance, 0);
         var player = map.SpawnPlayerShip("Alpha", 0);
         Place(player, gate, 0);
         return (map, player, npc);
+    }
+
+    [Fact]
+    public void Npcs_appear_and_roam_away_from_the_gates()
+    {
+        var gate = MapCatalog.Default.Gates[0].Position;
+        var spawner = new SpawnerConfig(ShipType.Drifter, gate, Radius: 200, Count: 20, RespawnDelayMs: 8000);
+        var map = new Map(_events, new Random(4), [spawner]);
+        for (var t = 0L; t <= 60_000; t += 500)
+        {
+            map.Update(t);
+            Assert.All(map.AliveShips, npc =>
+                Assert.True(Vector2.Distance(npc.Move.To, gate) >= NpcSpawner.GateClearance - 0.1f));
+        }
     }
 
     [Fact]

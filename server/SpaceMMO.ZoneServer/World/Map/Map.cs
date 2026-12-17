@@ -48,8 +48,9 @@ public sealed class Map
     {
         _events = events;
         Random = random ?? new Random();
-        _spawners = (spawners ?? []).Select(config => new NpcSpawner(config)).ToList();
         Definition = definition ?? MapCatalog.Default;
+        var gates = Definition.Gates.Select(gate => gate.Position).ToList();
+        _spawners = (spawners ?? []).Select(config => new NpcSpawner(config, gates)).ToList();
         _ids = ids ?? new EntityIdSource();
     }
 

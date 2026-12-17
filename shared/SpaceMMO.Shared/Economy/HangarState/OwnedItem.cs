@@ -8,7 +8,8 @@ namespace SpaceMMO.Shared.Economy;
 /// the same item can be fitted to any number of ships (<see cref="Ships1"/>, <see cref="Ships2"/>; only one ship flies
 /// at a time), or else to one drone (<see cref="Drone1"/>, <see cref="Drone2"/>, by drone id; drones follow whichever
 /// ship flies, so an item on a drone is on no ship in that configuration), or else to the pet (<see cref="Pet1"/>,
-/// <see cref="Pet2"/>; the same). The two configurations are independent.
+/// <see cref="Pet2"/>; the same). So in a configuration an item is used once: by the flying ship, a drone or the pet
+/// (<see cref="IsTakenIn"/>); ships not flying do not count. The two configurations are independent.
 /// </summary>
 public sealed class OwnedItem
 {
@@ -61,6 +62,12 @@ public sealed class OwnedItem
 
     /// <summary>Whether <paramref name="ship"/> uses the item in a configuration: fitted to it, or to a drone.</summary>
     public bool IsUsedBy(ShipType ship, int config) => IsIn(ship, config) || DroneIn(config) is not null;
+
+    /// <summary>
+    /// Whether the item is used in a configuration while <paramref name="ship"/> flies: on it, on a drone or on the
+    /// pet. Such an item is not in the inventory then and cannot be fitted anywhere else in that configuration.
+    /// </summary>
+    public bool IsTakenIn(ShipType ship, int config) => IsUsedBy(ship, config) || IsOnPet(config);
 
     /// <summary>Fits the item to <paramref name="ship"/> in a configuration (taking it off a drone there).</summary>
     public void AddShip(int config, ShipType ship)

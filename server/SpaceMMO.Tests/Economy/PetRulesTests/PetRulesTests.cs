@@ -40,24 +40,47 @@ public class PetRulesTests
     }
 
     [Fact]
-    public void Items_move_onto_the_pet_and_count_for_it_not_the_ship()
+    public void Items_go_onto_the_pet_once_free_and_count_for_it_not_the_ship()
     {
         var state = HangarState.CreateStarter(credits: 1_000_000);
         HangarRules.BuyPet(state);
         var laser = state.Items[0]; // fitted to the starter ship
         var shipDamage = LoadoutMath.Compute(state).LaserDamageMax;
 
-        Assert.True(HangarRules.EquipPet(state, laser.Id, 1).LoadoutChanged);
+        // Used on the ship in this configuration: not free for the pet until taken off.
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipPet(state, laser.Id, 1).Error);
+        Assert.True(HangarRules.Unequip(state, laser.Id, 1).LoadoutChanged);
+        Assert.True(HangarRules.EquipPet(state, laser.Id, 1).Ok);
         Assert.Empty(laser.Ships1);
         Assert.True(laser.IsOnPet(1));
         Assert.False(laser.IsOnPet(2));
         Assert.True(LoadoutMath.Compute(state).LaserDamageMax < shipDamage);
         Assert.True(PetCatalog.Stats(state, 30f).LaserDamageMax > 0);
-        Assert.Equal(HangarError.NoFreeSlot, HangarRules.EquipPet(state, state.Items[1].Id, 1).Error);
-        Assert.True(HangarRules.EquipPet(state, state.Items[2].Id, 1).Ok); // the shield generator: its own slot
+        HangarRules.BuyItem(state, ItemType.Laser1);
+        Assert.Equal(HangarError.NoFreeSlot, HangarRules.EquipPet(state, state.Items[^1].Id, 1).Error);
 
-        Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok); // back to the ship: off the pet
+        // On the pet it cannot go back on the ship in that configuration, until it comes off the pet.
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 1).Error);
+        Assert.True(HangarRules.UnequipPet(state, laser.Id, 1).Ok);
+        Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
         Assert.False(laser.IsOnPet(1));
         Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipPet(state, laser.Id, 1).Error);
+    }
+
+    [Fact]
+    public void Taking_everything_off_empties_the_pet_of_that_configuration_only()
+    {
+        var state = HangarState.CreateStarter(credits: 1_000_000);
+        HangarRules.BuyPet(state);
+        HangarRules.BuyItem(state, ItemType.Laser1);
+        var laser = state.Items[^1];
+        Assert.True(HangarRules.EquipPet(state, laser.Id, 1).Ok);
+        Assert.True(HangarRules.EquipPet(state, laser.Id, 2).Ok);
+
+        Assert.True(HangarRules.UnequipAll(state, 1).Ok);
+
+        Assert.False(laser.IsOnPet(1));
+        Assert.True(laser.IsOnPet(2));
+        Assert.Empty(state.Items.Where(i => i.IsTakenIn(state.ActiveShip, 1)));
     }
 }

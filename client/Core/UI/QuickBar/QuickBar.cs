@@ -378,17 +378,13 @@ public partial class QuickBar : VBoxContainer
         var list = ClientSettings.QuickBuys(_pilot).ToList();
         if (!list.Contains(action.Id)) list.Add(action.Id);
         ClientSettings.SetQuickBuys(_pilot, list.ToArray());
-        var placed = _slots.Any(slot => slot.Action?.Id == action.Id);
-        if (!placed && _slots.FirstOrDefault(slot => slot.Action is null) is { } empty)
+        // Quietly: the shop's button changes to "remove" and the slot fills (or the palette's tab has it).
+        if (!_slots.Any(slot => slot.Action?.Id == action.Id) && _slots.FirstOrDefault(slot => slot.Action is null) is { } empty)
         {
             empty.SetAction(action);
-            placed = true;
             Save();
         }
         if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
-        _notify(placed
-            ? $"{action.Name} hızlı erişim çubuğunda."
-            : "Hızlı satın alma eklendi; çubukta boş slot yok, paletin Hızlı cephane satın alma sekmesinden sürükle.");
         _untilRefresh = 0;
     }
 

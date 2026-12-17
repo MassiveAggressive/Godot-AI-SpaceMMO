@@ -226,8 +226,9 @@ public class HangarRulesTests
         Assert.True(HangarRules.Equip(state, state.Items[0].Id, 2).Ok);
         Assert.True(HangarRules.EquipDrone(state, laser.Id, sentinel.Id, 2).Ok);
         Assert.True(laser.IsOnDrone(spark.Id, 1) && laser.IsOnDrone(sentinel.Id, 2));
-        // Moving it within a configuration takes it off the old place.
-        Assert.True(HangarRules.Equip(state, laser.Id, 1).Error == HangarError.NoFreeSlot); // ship's 2 laser slots are full
+        // An item is used once per configuration: on a drone it cannot also go on the ship (or the pet) there.
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 1).Error);
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipDrone(state, state.Items[0].Id, sentinel.Id, 2).Error);
         Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok);
         Assert.Empty(state.ItemsOnDrone(spark.Id, 1));
 
