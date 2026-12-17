@@ -270,11 +270,13 @@ public sealed class Map
     // ---- Commands ----
 
     /// <summary>Sends the ship from where it is now toward <paramref name="target"/> (clamped to the map).</summary>
-    public void MoveTo(ShipEntity ship, Vector2 target, long nowMs)
+    /// <param name="speed">Slower than the ship can fly (a pet keeping pace with its pilot); never faster.</param>
+    public void MoveTo(ShipEntity ship, Vector2 target, long nowMs, float? speed = null)
     {
         if (ship.IsDead) return;
         ship.CollectLootId = 0;
-        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), ship.MoveSpeed, nowMs);
+        var pace = speed is { } slower ? Math.Min(slower, ship.MoveSpeed) : ship.MoveSpeed;
+        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), pace, nowMs);
         _events.ShipMoved(ship);
     }
 
@@ -333,10 +335,12 @@ public sealed class Map
                 }
                 continue;
             }
-            if (ship.TeleportAtMs != 0 && nowMs >= ship.TeleportAtMs)
+            if (ship.TeleportMapId != 0 && nowMs >= ship.TeleportAtMs)
             {
+                var to = ship.TeleportMapId;
+                ship.TeleportMapId = 0;
                 ship.TeleportAtMs = 0;
-                _events.TeleportDue(ship);
+                _events.TeleportDue(ship, to);
                 continue; // the server moves it off this map
             }
             if (ship.SlowUntilMs != 0 && nowMs >= ship.SlowUntilMs)
@@ -560,7 +564,7 @@ public sealed class Map
             (byte)ship.RocketsLoaded, (byte)(salvo?.Salvo ?? 0), ship.NextLoadMs, salvo?.ReloadMs ?? 0,
             mineLayer is null ? 0 : ship.NextMineMs, mineLayer is null ? 0 : ItemCatalog.Get(mineLayer.Type).ReloadMs,
             teleporter is null ? 0 : ship.NextTeleportMs, teleporter is null ? 0 : ItemCatalog.Get(teleporter.Type).ReloadMs,
-            ship.TeleportAtMs);
+            ship.TeleportMapId != 0 ? Math.Max(1, ship.TeleportAtMs) : 0);
         if (state == ship.LauncherState) return;
         ship.LauncherState = state;
         _events.LaunchersChanged(ship);
@@ -643,25 +647,28 @@ public sealed class Map
     // ---- Extras ----
 
     /// <summary>
-    /// Uses the extra of <paramref name="type"/> fitted to the ship. The teleporter sets the ship off to its base
-    /// <see cref="HangarRules.TeleportDelayMs"/> later (<see cref="IMapEvents.TeleportDue"/>; dying meanwhile cancels
-    /// it) and is ready again after its reload time.
+    /// Uses the extra of <paramref name="type"/> fitted to the ship. The teleporter sets the ship off to
+    /// <paramref name="mapId"/> <see cref="HangarRules.TeleportDelayMs"/> later (<see cref="IMapEvents.TeleportDue"/>;
+    /// dying meanwhile cancels it) and is ready again after its reload time.
     /// </summary>
-    public HangarError UseExtra(ShipEntity ship, ItemType type, long nowMs)
+    public HangarError UseExtra(ShipEntity ship, ItemType type, int mapId, long nowMs)
     {
         if (ship.Hangar is not { } hangar) return HangarError.NotOwned;
         if (ship.IsDead) return HangarError.ShipDestroyed;
         if (LoadoutMath.Extra(hangar, type) is not { } extra) return HangarError.NoExtra;
         if (type != ItemType.Teleporter) return HangarError.UnknownItem;
-        if (ship.TeleportAtMs != 0 || nowMs < ship.NextTeleportMs) return HangarError.NotReady;
+        if (!MapCatalog.Exists(mapId)) return HangarError.NoSuchMap;
+        if (mapId == Definition.Id) return HangarError.SameMap;
+        if (ship.TeleportMapId != 0 || nowMs < ship.NextTeleportMs) return HangarError.NotReady;
+        ship.TeleportMapId = mapId;
         ship.TeleportAtMs = nowMs + HangarRules.TeleportDelayMs;
         ship.NextTeleportMs = nowMs + ItemCatalog.Get(extra.Type).ReloadMs;
         return HangarError.None;
     }
 
     /// <summary>
-    /// Armed mines go off under the first ship their owner may fight (not its own ship or pet, nobody in the safe
-    /// zone); mines that lay too long, or whose owner left the map, go away.
+    /// Armed mines go off under the first ship that passes over them, whoever it is (their owner and pets too, not
+    /// a player in the safe zone); mines that lay too long, or whose owner left the map, go away.
     /// </summary>
     private void UpdateMines(long nowMs)
     {
@@ -676,7 +683,7 @@ public sealed class Map
                 continue;
             }
             if (nowMs < mine.ArmedAtMs) continue;
-            if (!_ships.Values.Any(ship => Affects(mine, owner, ship, MineTriggerRadius, nowMs))) continue;
+            if (!_ships.Values.Any(ship => Affects(mine, ship, MineTriggerRadius, nowMs))) continue;
             _mines.RemoveAt(i);
             _events.MineGone(mine, exploded: true);
             Explode(mine, owner, nowMs);
@@ -686,22 +693,24 @@ public sealed class Map
     private void Explode(Mine mine, ShipEntity owner, long nowMs)
     {
         var stats = AmmoCatalog.Get(mine.Type);
-        var hit = _ships.Values.Where(ship => Affects(mine, owner, ship, stats.Radius, nowMs)).ToList();
+        var hit = _ships.Values.Where(ship => Affects(mine, ship, stats.Radius, nowMs)).ToList();
         foreach (var ship in hit)
         {
             if (mine.Damage > 0)
             {
+                // The owner is the attacker only of those it may fight: its own ship, its pet and its friends are
+                // just caught in the blast (nobody fights back against them).
+                var attacker = ship != owner && ship.OwnerId != owner.Id && MayAttack(owner, ship) ? owner : null;
                 _events.RocketHit(owner.Id, ship, mine.Damage);
-                Damage(ship, mine.Damage, owner, nowMs);
+                Damage(ship, mine.Damage, attacker, nowMs);
             }
             if (stats.SlowPercent > 0 && !ship.IsDead) Slow(ship, stats.SlowPercent, stats.EffectMs, nowMs);
         }
     }
 
-    /// <summary>Whether a mine's blast reaches <paramref name="ship"/>: within the distance, one its owner may fight.</summary>
-    private bool Affects(Mine mine, ShipEntity owner, ShipEntity ship, float distance, long nowMs) =>
-        !ship.IsDead && ship != owner && ship.OwnerId != owner.Id && MayAttack(owner, ship)
-        && !(ship.IsPlayerSide && IsInSafeZone(ship, nowMs))
+    /// <summary>Whether a mine's blast reaches <paramref name="ship"/>: anyone within the distance, not in the safe zone.</summary>
+    private bool Affects(Mine mine, ShipEntity ship, float distance, long nowMs) =>
+        !ship.IsDead && !(ship.IsPlayerSide && IsInSafeZone(ship, nowMs))
         && Vector2.Distance(ship.PositionAt(nowMs), mine.Position) <= distance;
 
     /// <summary>Slows the ship to <c>100 - percent</c>% of its speed for <paramref name="durationMs"/>.</summary>
@@ -780,6 +789,7 @@ public sealed class Map
         ship.SlowFactor = 1f;
         ship.SlowUntilMs = 0;
         ship.TeleportAtMs = 0; // a teleport under way is lost
+        ship.TeleportMapId = 0;
         ship.TargetId = 0;
         ship.HealthDirty = false;
         ship.Move = MoveState.Stationary(ship.PositionAt(nowMs), nowMs);

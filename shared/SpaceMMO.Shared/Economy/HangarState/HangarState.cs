@@ -58,6 +58,11 @@ public sealed class HangarState
     /// <summary>Whether the full multi rocket launcher fires on its own while the ship attacks.</summary>
     public bool AutoSalvo { get; set; } = true;
     /// <summary>
+    /// Rockets loaded in the multi rocket launcher: kept with the hangar so that a map change (on another server
+    /// too) does not empty it. Saved, but not sent to the client (the launcher state carries it).
+    /// </summary>
+    public int SalvoLoaded { get; set; }
+    /// <summary>
     /// Whether the pilot got its <see cref="StarterAmmo"/> rounds (standard ammunition was once free; older saves get
     /// them once, in <see cref="Normalize"/>).
     /// </summary>

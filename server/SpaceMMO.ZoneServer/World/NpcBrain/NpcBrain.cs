@@ -7,14 +7,16 @@ namespace SpaceMMO.ZoneServer;
 /// Simple NPC behaviour, thought through twice a second:
 /// <list type="bullet">
 /// <item>No target: an aggressive NPC picks the nearest player within its aggro radius (not in the station's
-/// safe zone, not at a jump gate); otherwise it roams its spawn area, pausing between trips.</item>
+/// safe zone, not within <see cref="GateShelter"/> of a jump gate); otherwise it roams its spawn area, pausing
+/// between trips.</item>
 /// <item>Attacked: it fights back against the attacker (if it has no target yet), and remembers who provoked it
 /// (a pet's attack provokes it against its pilot too).</item>
 /// <item>Target: it keeps at about 70% of its laser range and fires. It gives up when the target is far away, it
-/// strays too far from home, or the target is at a jump gate and never fired at it, and flies back. A target it
-/// left because of the distance is not picked again for <see cref="ForgetMs"/> unless it attacks. Only a target that
-/// fired at it may draw it to a jump gate: chasing anyone else it stays <see cref="GateKeepOut"/> away from the gates
-/// (and leaves that ring if it is in it).</item>
+/// strays too far from home, or the target is within <see cref="GateShelter"/> of a jump gate and never fired at it,
+/// and flies back. A target it left because of the distance is not picked again for <see cref="ForgetMs"/> unless it
+/// attacks. Only a target that fired at it may draw it to a jump gate: chasing anyone else it stays
+/// <see cref="GateKeepOut"/> away from the gates (and leaves that ring if it is in it), so it cannot reach a pilot
+/// close to a gate with its lasers either.</item>
 /// </list>
 /// </summary>
 public sealed class NpcBrain(NpcSpawner home)
@@ -33,8 +35,13 @@ public sealed class NpcBrain(NpcSpawner home)
     /// <summary>A target given up for distance is not picked again on its own for this long.</summary>
     private const int ForgetMs = 10_000;
 
-    /// <summary>How close to a gate an NPC goes chasing a target that did not fire at it.</summary>
-    public const float GateKeepOut = WorldConfig.GateRange + 30f;
+    /// <summary>How close to a gate an NPC goes chasing a target that did not fire at it...</summary>
+    public const float GateKeepOut = WorldConfig.GateRange + 60f;
+    /// <summary>
+    /// ...and a pilot (or pet) this close to a gate is left alone by NPCs it did not fire at: from outside
+    /// <see cref="GateKeepOut"/> no NPC's lasers reach it.
+    /// </summary>
+    public const float GateShelter = WorldConfig.GateRange + 30f;
 
     private long _nextThinkMs;
     private long _roamPauseUntilMs;
@@ -77,7 +84,7 @@ public sealed class NpcBrain(NpcSpawner home)
         var awayFromHome = Vector2.Distance(position, Home.Config.Center) - Home.Config.Radius;
         var tooFar = distance > GiveUpDistance || awayFromHome > LeashDistance;
         var sheltered = target.IsPlayerSide
-                        && (map.IsInSafeZone(target, nowMs) || (map.IsAtGate(target, nowMs) && !Provoked(target)));
+                        && (map.IsInSafeZone(target, nowMs) || (NearGate(map, targetPosition, GateShelter) is not null && !Provoked(target)));
         if (tooFar || sheltered)
         {
             if (tooFar)
@@ -94,7 +101,7 @@ public sealed class NpcBrain(NpcSpawner home)
 
         var range = npc.Stats.LaserRange;
         var provoked = Provoked(target);
-        var trespassing = !provoked && NearGate(map, position) is not null;
+        var trespassing = !provoked && NearGate(map, position, GateKeepOut) is not null;
         if (distance > range * ApproachRangeShare || trespassing)
         {
             var away = distance > 0.01f ? (position - targetPosition) / distance : Vector2.UnitX;
@@ -104,18 +111,18 @@ public sealed class NpcBrain(NpcSpawner home)
         if (!npc.Attacking) map.SetAttacking(npc, true, nowMs);
     }
 
-    /// <summary>The gate whose keep-out ring <paramref name="point"/> is in, if any.</summary>
-    private static Vector2? NearGate(Map map, Vector2 point)
+    /// <summary>The gate within <paramref name="distance"/> of <paramref name="point"/>, if any.</summary>
+    private static Vector2? NearGate(Map map, Vector2 point, float distance)
     {
         foreach (var gate in map.Definition.Gates)
-            if (Vector2.Distance(point, gate.Position) < GateKeepOut) return gate.Position;
+            if (Vector2.Distance(point, gate.Position) < distance) return gate.Position;
         return null;
     }
 
     /// <summary><paramref name="point"/>, or the nearest place on the edge of the gate's keep-out ring.</summary>
     private static Vector2 OutsideGates(Map map, Vector2 point)
     {
-        if (NearGate(map, point) is not { } gate) return point;
+        if (NearGate(map, point, GateKeepOut) is not { } gate) return point;
         var away = point - gate;
         var direction = away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.UnitX;
         return WorldConfig.ClampToMap(gate + direction * (GateKeepOut + 1f));
@@ -151,7 +158,9 @@ public sealed class NpcBrain(NpcSpawner home)
         var best = radius;
         foreach (var ship in map.Ships)
         {
-            if (!ship.IsPlayer || ship.IsDead || map.IsInSafeZone(ship, nowMs) || map.IsAtGate(ship, nowMs)) continue;
+            if (!ship.IsPlayer || ship.IsDead || map.IsInSafeZone(ship, nowMs)) continue;
+            var at = ship.PositionAt(nowMs);
+            if (NearGate(map, at, GateShelter) is not null) continue;
             if (ship.Id == _ignoredId && nowMs < _ignoredUntilMs) continue;
             var distance = Vector2.Distance(position, ship.PositionAt(nowMs));
             if (distance > best) continue;

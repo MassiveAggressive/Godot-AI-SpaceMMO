@@ -1,6 +1,7 @@
 using System.Numerics;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Movement;
+using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.Tests;
@@ -30,31 +31,45 @@ public class MapExtraTests
     }
 
     [Fact]
-    public void The_teleporter_sends_the_ship_home_after_its_delay_and_then_reloads()
+    public void The_teleporter_sends_the_ship_to_the_map_picked_after_its_delay_and_then_reloads()
     {
         var (map, player) = Setup();
-        Assert.Equal(HangarError.None, map.UseExtra(player, ItemType.Teleporter, 0));
-        Assert.Equal(HangarError.NotReady, map.UseExtra(player, ItemType.Teleporter, 100));
+        var to = MapCatalog.IdOf(2, 5);
+        const long start = 1000;
+        Assert.Equal(HangarError.None, map.UseExtra(player, ItemType.Teleporter, to, start));
+        Assert.Equal(HangarError.NotReady, map.UseExtra(player, ItemType.Teleporter, to, start)); // under way
 
-        Run(map, 0, HangarRules.TeleportDelayMs - TickMs);
-        Assert.Empty(_events.Teleports);
-        map.Update(HangarRules.TeleportDelayMs);
+        if (HangarRules.TeleportDelayMs > TickMs)
+        {
+            Run(map, start, start + HangarRules.TeleportDelayMs - TickMs);
+            Assert.Empty(_events.Teleports);
+        }
+        map.Update(start + HangarRules.TeleportDelayMs);
         Assert.Equal([player.Id], _events.Teleports);
+        Assert.Equal([to], _events.TeleportMaps);
 
         var reload = ItemCatalog.Get(ItemType.Teleporter).ReloadMs;
-        Assert.Equal(HangarError.NotReady, map.UseExtra(player, ItemType.Teleporter, reload - 1));
-        Assert.Equal(HangarError.None, map.UseExtra(player, ItemType.Teleporter, reload));
+        if (reload > 0) Assert.Equal(HangarError.NotReady, map.UseExtra(player, ItemType.Teleporter, to, start + reload - 1));
+        Assert.Equal(HangarError.None, map.UseExtra(player, ItemType.Teleporter, to, start + reload));
+    }
+
+    [Fact]
+    public void The_teleporter_needs_another_map_that_exists()
+    {
+        var (map, player) = Setup();
+        Assert.Equal(HangarError.NoSuchMap, map.UseExtra(player, ItemType.Teleporter, 99, 0));
+        Assert.Equal(HangarError.SameMap, map.UseExtra(player, ItemType.Teleporter, map.Definition.Id, 0));
     }
 
     [Fact]
     public void Only_a_fitted_teleporter_works_it_has_no_levels_and_dying_cancels_it()
     {
         var (bare, pilot) = Setup(teleporter: false);
-        Assert.Equal(HangarError.NoExtra, bare.UseExtra(pilot, ItemType.Teleporter, 0));
+        Assert.Equal(HangarError.NoExtra, bare.UseExtra(pilot, ItemType.Teleporter, MapCatalog.IdOf(1, 2), 0));
 
         var (map, player) = Setup();
         Assert.Equal(HangarError.NotAllowed, HangarRules.Upgrade(player.Hangar!, player.Hangar!.Items.Last().Id).Error);
-        map.UseExtra(player, ItemType.Teleporter, 0);
+        Assert.Equal(HangarError.None, map.UseExtra(player, ItemType.Teleporter, MapCatalog.IdOf(1, 2), 0));
         map.Damage(player, player.Hull + player.Shield + 1, null, 1000);
         Run(map, 1000, HangarRules.TeleportDelayMs + 1000);
         Assert.Empty(_events.Teleports);

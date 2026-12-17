@@ -17,7 +17,9 @@ namespace SpaceMMO.ZoneServer;
 /// </list>
 /// With nothing to do it stays near the pilot without copying its every move (<see cref="Wander"/>): a second after
 /// the pilot sets off it heads for a random spot around (behind, by where the pilot flies) and picks a new one every
-/// second while the pilot keeps moving, and once more a second after the pilot stops.
+/// second while the pilot keeps moving, and once more a second after the pilot stops. It flies there at a pace of
+/// its own (<see cref="Pace"/>): about the pilot's speed, faster the farther it is from its spot, slowly when it is
+/// close, so it eases into a new spot next to a pilot standing still instead of darting there.
 /// </summary>
 public sealed class PetBrain
 {
@@ -39,6 +41,12 @@ public sealed class PetBrain
     private const float BehindSpread = 1.2f;
     /// <summary>Farther than this from its pilot (after a fight, say) the pet picks a spot at once.</summary>
     private const float CatchUpDistance = 60f;
+    /// <summary>The idle pet flies this much faster (m/s) than its pilot per metre it is from its spot...</summary>
+    public const float CatchUpGain = 0.7f;
+    /// <summary>...but never slower than this (m/s), nor faster than it can.</summary>
+    public const float MinPace = 3f;
+    /// <summary>The pace is changed on the way when it is this share off what it should be.</summary>
+    private const float PaceTolerance = 0.2f;
 
     private readonly Random _random;
     private long _nextThinkMs;
@@ -102,7 +110,18 @@ public sealed class PetBrain
             _spot = WorldConfig.ClampToMap(center + RandomOffset(owner, moving, nowMs));
             _nextSpotMs = moving ? nowMs + WanderEveryMs : 0;
         }
-        Follow(map, pet, _spot.Value, nowMs);
+        Follow(map, pet, _spot.Value, nowMs, Pace(pet, owner, _spot.Value, nowMs));
+    }
+
+    /// <summary>
+    /// How fast the idle pet heads for <paramref name="spot"/>: its pilot's speed (0 standing) plus
+    /// <see cref="CatchUpGain"/> per metre still to go, at least <see cref="MinPace"/>, at most its own speed.
+    /// </summary>
+    public static float Pace(ShipEntity pet, ShipEntity owner, Vector2 spot, long nowMs)
+    {
+        var ownerSpeed = owner.Move.IsMovingAt(nowMs) ? owner.Move.Speed : 0f;
+        var distance = Vector2.Distance(pet.PositionAt(nowMs), spot);
+        return Math.Clamp(ownerSpeed + distance * CatchUpGain, MinPace, pet.MoveSpeed);
     }
 
     private Vector2 RandomOffset(ShipEntity owner, bool moving, long nowMs)
@@ -199,13 +218,19 @@ public sealed class PetBrain
         if (pet.Move.To != loot.Position) map.MoveTo(pet, loot.Position, nowMs); // right onto it
     }
 
-    /// <summary>Heads for <paramref name="spot"/> unless already going (close enough) there.</summary>
-    private static void Follow(Map map, ShipEntity pet, Vector2 spot, long nowMs)
+    /// <summary>
+    /// Heads for <paramref name="spot"/> (at <paramref name="pace"/>, or full speed) unless already going (close
+    /// enough) there at about that pace.
+    /// </summary>
+    private static void Follow(Map map, ShipEntity pet, Vector2 spot, long nowMs, float? pace = null)
     {
         var position = pet.PositionAt(nowMs);
         if (Vector2.Distance(position, spot) <= Map.LootPickupRange / 2) return;
-        if (pet.Move.IsMovingAt(nowMs) && Vector2.Distance(pet.Move.To, spot) <= RepathDistance) return;
-        if (!pet.Move.IsMovingAt(nowMs) && Vector2.Distance(position, spot) <= RepathDistance) return;
-        map.MoveTo(pet, spot, nowMs);
+        var moving = pet.Move.IsMovingAt(nowMs);
+        var speed = pace ?? pet.MoveSpeed;
+        var onPace = Math.Abs(pet.Move.Speed - speed) <= speed * PaceTolerance;
+        if (moving && Vector2.Distance(pet.Move.To, spot) <= RepathDistance && onPace) return;
+        if (!moving && Vector2.Distance(position, spot) <= RepathDistance) return;
+        map.MoveTo(pet, spot, nowMs, pace);
     }
 }

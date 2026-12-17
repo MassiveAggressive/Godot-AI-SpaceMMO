@@ -90,7 +90,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.RespawnDue(ShipEntity ship) => _server.OnRespawnDue(this, ship);
 
-    void IMapEvents.TeleportDue(ShipEntity ship) => _server.OnTeleportDue(this, ship);
+    void IMapEvents.TeleportDue(ShipEntity ship, int mapId) => _server.OnTeleportDue(this, ship, mapId);
 
     void IMapEvents.PetLost(ShipEntity owner) => _server.OnPetLost(owner);
 

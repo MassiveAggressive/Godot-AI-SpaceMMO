@@ -20,7 +20,7 @@ public static class ItemCatalog
             Salvo: 8, Currency: Currency.Eter),
         [ItemType.MineLayer1] = new("MB-1 Mayın Bırakıcı", ItemCategory.MineLayer, 15_000, ReloadMs: 10_000),
         [ItemType.MineLayer2] = new("MB-2 Mayın Bırakıcı", ItemCategory.MineLayer, 45_000, ReloadMs: 6_000),
-        [ItemType.Teleporter] = new("IŞ-1 Işınlayıcı", ItemCategory.Extra, 20_000, ReloadMs: 120_000),
+        [ItemType.Teleporter] = new("IŞ-1 Işınlayıcı", ItemCategory.Extra, 20_000, ReloadMs: 0),
         [ItemType.Shield1] = new("KJ-1 Kalkan Jeneratörü", ItemCategory.Shield, 2_000, Shield: 2000),
         [ItemType.Shield2] = new("KJ-2 Kalkan Jeneratörü", ItemCategory.Shield, 9_000, Shield: 3000),
         [ItemType.Shield3] = new("KJ-3 Kalkan Jeneratörü", ItemCategory.Shield, 30_000, Shield: 4000),

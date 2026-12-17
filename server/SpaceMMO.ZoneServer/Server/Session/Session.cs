@@ -71,8 +71,8 @@ public sealed class Session : Observer
 
     /// <summary>Server time the generator boosts were last counted down.</summary>
     internal long LastBoostTickMs { get; set; }
-    /// <summary>When the teleporter may be used again; the ship of each map takes it over.</summary>
-    internal long NextTeleportMs { get; set; }
+    /// <summary>When the launchers, the mine layer and the teleporter are ready again; the ship of each map takes them over.</summary>
+    internal LauncherTimers Launchers { get; set; }
 
     /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
     internal long LastJumpMs { get; set; } = long.MinValue / 2;

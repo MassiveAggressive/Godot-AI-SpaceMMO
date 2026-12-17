@@ -67,15 +67,38 @@ public class MapMineTests
     }
 
     [Fact]
-    public void Its_own_layer_does_not_set_it_off()
+    public void Its_own_layer_sets_it_off_too_once_it_is_armed()
     {
         var (map, player, _) = Setup();
         map.LayMine(player, AmmoType.BlastMine, 0);
-        Run(map, 0, 20_000); // the player stays on it
-
+        Run(map, 0, Map.MineArmMs - TickMs); // the player stays on it
         Assert.Empty(_events.MinesGone);
-        Assert.Single(map.Mines);
-        Assert.Equal(player.Stats.MaxHull, player.Hull);
+
+        map.Update(Map.MineArmMs);
+
+        Assert.Equal((_events.MinesLaid[0].Id, true), Assert.Single(_events.MinesGone));
+        Assert.True(player.Hull + player.Shield < player.Stats.MaxHull + player.Stats.MaxShield);
+        Assert.Equal(0, player.LastAttackerId); // caught in its own blast, not attacked
+    }
+
+    [Fact]
+    public void A_pet_sets_it_off_too()
+    {
+        var (map, player, _) = Setup();
+        player.Hangar!.Pet = new OwnedPet();
+        map.LayMine(player, AmmoType.BlastMine, 0);
+        Place(player, Spot + new Vector2(300, 0), 0);
+        Assert.Equal(HangarError.None, map.LaunchPet(player, true, 0));
+        var pet = map.PetOf(player);
+        Assert.NotNull(pet);
+        Run(map, 0, Map.MineArmMs - TickMs);
+        Assert.Empty(_events.MinesGone);
+
+        Place(pet!, Spot, Map.MineArmMs);
+        map.Update(Map.MineArmMs);
+
+        Assert.Single(_events.MinesGone);
+        Assert.Contains(_events.RocketHits, h => h.target == pet!.Id);
     }
 
     [Fact]

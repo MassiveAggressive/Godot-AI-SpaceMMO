@@ -227,7 +227,7 @@ public class MapCombatTests
         var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
         var (map, player, marauder) = PlayerAtGateNextTo(aggro - 10);
         var gate = player.PositionAt(0);
-        Place(player, gate + Vector2.Normalize(marauder.PositionAt(0) - gate) * 70, 0); // out of the gate's range
+        Place(player, gate + Vector2.Normalize(marauder.PositionAt(0) - gate) * (NpcBrain.GateShelter + 10), 0); // out of its shelter
         Run(map, 0, 1000);
         Assert.Equal(player.Id, marauder.TargetId);
 
@@ -243,20 +243,41 @@ public class MapCombatTests
         var (map, player, marauder) = PlayerAtGateNextTo(150);
         var gate = player.PositionAt(0);
         var outward = Vector2.Normalize(marauder.PositionAt(0) - gate);
+        // The player's way along the shelter's edge keeps out of it (the chords' middles too).
         var side = new Vector2(-outward.Y, outward.X);
         Place(player, gate + outward * 100, 0); // the marauder goes for it
         Run(map, 0, 1000);
         Assert.Equal(player.Id, marauder.TargetId);
 
-        // The player flies around the gate, just out of its range: the marauder would follow into the gate's ring.
-        map.MoveTo(player, gate + Vector2.Normalize(outward + side) * (WorldConfig.GateRange + 10), 1000);
+        // The player flies around the gate, just out of its shelter: the marauder would follow into the gate's ring.
+        map.MoveTo(player, gate + Vector2.Normalize(outward + side) * (NpcBrain.GateShelter + 20), 1000);
         for (var t = 1000L; t <= 15_000; t += TickMs)
         {
-            if (t == 5000) map.MoveTo(player, gate + side * (WorldConfig.GateRange + 5), t);
+            if (t == 5000) map.MoveTo(player, gate + side * (NpcBrain.GateShelter + 15), t);
             map.Update(t);
-            Assert.True(Vector2.Distance(marauder.PositionAt(t), gate) >= WorldConfig.GateRange + 15);
+            Assert.True(Vector2.Distance(marauder.PositionAt(t), gate) >= NpcBrain.GateKeepOut - 5);
         }
         Assert.Equal(player.Id, marauder.TargetId); // still after it, from outside
+    }
+
+    [Fact]
+    public void Npc_leaves_a_player_who_did_not_fire_once_it_is_close_to_the_gate_and_cannot_hit_it_there()
+    {
+        var (map, player, marauder) = PlayerAtGateNextTo(150);
+        var gate = player.PositionAt(0);
+        var outward = Vector2.Normalize(marauder.PositionAt(0) - gate);
+        Place(player, gate + outward * 100, 0);
+        Run(map, 0, 1000);
+        Assert.Equal(player.Id, marauder.TargetId);
+
+        // Outside the gate's own range, but in its shelter.
+        map.MoveTo(player, gate + outward * (NpcBrain.GateShelter - 5), 1000);
+        Run(map, 1000, 4000);
+        Assert.Equal(0, marauder.TargetId);
+        var hull = player.Hull + player.Shield;
+        Run(map, 4050, 15_000);
+        Assert.True(player.Hull + player.Shield >= hull); // only repaired since
+        Assert.Equal(0, marauder.TargetId); // nor picked again there
     }
 
     [Fact]

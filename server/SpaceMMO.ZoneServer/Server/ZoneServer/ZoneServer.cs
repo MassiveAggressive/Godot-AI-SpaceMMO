@@ -322,11 +322,13 @@ public sealed class ZoneServer
                     else session.HangarDirty = true;
                     break;
                 case PacketType.UseExtra:
-                    var used = session.Host!.Map.UseExtra(session.Ship!, UseExtraPacket.Read(reader).Item, NowMs);
-                    session.NextTeleportMs = session.Ship!.NextTeleportMs;
-                    Send(session, new NoticePacket(used == HangarError.None
-                        ? $"Işınlanma başladı: {HangarRules.TeleportDelayMs / 1000} sn sonra üssüne gidiyorsun."
-                        : HangarRules.Message(used)));
+                    var extra = UseExtraPacket.Read(reader);
+                    var used = session.Host!.Map.UseExtra(session.Ship!, extra.Item, extra.MapId, NowMs);
+                    var target = MapCatalog.Find(extra.MapId)?.Name;
+                    Send(session, new NoticePacket(used != HangarError.None ? HangarRules.Message(used)
+                        : HangarRules.TeleportDelayMs > 0
+                            ? $"Işınlanma başladı: {HangarRules.TeleportDelayMs / 1000} sn sonra {target} haritasına gidiyorsun."
+                            : $"{target} haritasına ışınlanıyorsun."));
                     break;
                 case PacketType.HangarBulk:
                     HandleHangarBulk(session, HangarBulkPacket.Read(reader));
@@ -483,7 +485,7 @@ public sealed class ZoneServer
             session.Social.State.ClanTag);
         session.Host = host;
         session.Ship = ship;
-        ship.NextTeleportMs = session.NextTeleportMs;
+        session.Launchers.ApplyTo(ship);
         session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;
 
@@ -501,6 +503,7 @@ public sealed class ZoneServer
     private void LeaveMap(Session session)
     {
         if (session.Ship is not { } ship || session.Host is not { } host) return;
+        session.Launchers = LauncherTimers.Of(ship);
         _sessionsByShip.Remove(ship.Id);
         host.Interest.RemoveObserver(session);
         host.Map.RemovePlayerShip(ship);
@@ -592,16 +595,14 @@ public sealed class ZoneServer
     }
 
     /// <summary>
-    /// A teleport is due: the pilot goes to its faction's nearer base (<see cref="MapCatalog.RespawnMapFor"/>), near
-    /// the station, keeping its damage. If that map is not reachable right now, it stays where it is.
+    /// A teleport is due: the pilot goes to the map it picked, near the middle (where the station of a base is),
+    /// keeping its damage. If that map is not reachable right now, it stays where it is.
     /// </summary>
-    internal void OnTeleportDue(MapHost host, ShipEntity ship)
+    internal void OnTeleportDue(MapHost host, ShipEntity ship, int mapId)
     {
         if (SessionOf(ship) is not { } session || session.Host != host) return;
-        session.NextTeleportMs = ship.NextTeleportMs;
-        var home = MapCatalog.RespawnMapFor(session.Faction, host.Definition.Id);
-        if (!MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), (ship.Hull, ship.Shield)))
-            Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; ışınlanamadın."));
+        if (!MoveToMap(session, mapId, WorldConfig.RandomSpawnPoint(_random), (ship.Hull, ship.Shield)))
+            Send(session, new NoticePacket($"{MapCatalog.Get(mapId).Name} şu an kapalı; ışınlanamadın."));
     }
 
     /// <summary>

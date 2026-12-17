@@ -91,9 +91,12 @@ public sealed class RecordingMapEvents : IMapEvents
 
     public List<int> Teleports { get; } = [];
 
-    public void TeleportDue(ShipEntity ship)
+    public List<int> TeleportMaps { get; } = [];
+
+    public void TeleportDue(ShipEntity ship, int mapId)
     {
         Teleports.Add(ship.Id);
+        TeleportMaps.Add(mapId);
         Log.Add($"teleport {ship.Id}");
     }
 }

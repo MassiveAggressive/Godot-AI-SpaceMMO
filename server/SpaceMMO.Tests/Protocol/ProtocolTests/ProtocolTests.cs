@@ -329,7 +329,7 @@ public class ProtocolTests
         var launchers = new LauncherPacket(123_456_789_012, 3000, 3, 6, 123_456_790_000, 1200, 99_000, 10_000,
             123_456_800_000, 120_000, 123_456_795_000);
         Assert.Equal(launchers, LauncherPacket.Read(RoundTrip(launchers, PacketType.Launcher)));
-        var extra = new UseExtraPacket(ItemType.Teleporter);
+        var extra = new UseExtraPacket(ItemType.Teleporter, 25);
         Assert.Equal(extra, UseExtraPacket.Read(RoundTrip(extra, PacketType.UseExtra)));
         var lay = new LayMinePacket(AmmoType.SlowMine);
         Assert.Equal(lay, LayMinePacket.Read(RoundTrip(lay, PacketType.LayMine)));

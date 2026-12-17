@@ -70,8 +70,20 @@ public sealed class ShipEntity
     internal long NextFireMs { get; set; }
     /// <summary>When the rocket launcher may fire again.</summary>
     internal long NextRocketMs { get; set; }
-    /// <summary>Rockets loaded in the multi rocket launcher, and when the next one is loaded.</summary>
-    internal int RocketsLoaded { get; set; }
+    /// <summary>
+    /// Rockets loaded in the multi rocket launcher (a player's are kept in its hangar, so they stay loaded across
+    /// maps, <see cref="HangarState.SalvoLoaded"/>), and when the next one is loaded.
+    /// </summary>
+    internal int RocketsLoaded
+    {
+        get => Hangar?.SalvoLoaded ?? _rocketsLoaded;
+        set
+        {
+            if (Hangar is { } hangar) hangar.SalvoLoaded = value;
+            else _rocketsLoaded = value;
+        }
+    }
+    private int _rocketsLoaded;
     internal long NextLoadMs { get; set; }
     /// <summary>The pilot launched rockets (Space); handled in the next tick.</summary>
     internal bool RocketsRequested { get; set; }
@@ -81,7 +93,8 @@ public sealed class ShipEntity
     internal long NextMineMs { get; set; }
     /// <summary>When the teleporter may be used again (kept by the session across maps).</summary>
     internal long NextTeleportMs { get; set; }
-    /// <summary>When a teleport under way takes the ship to its base (0: none).</summary>
+    /// <summary>The map a teleport under way takes the ship to (0: none), and when.</summary>
+    internal int TeleportMapId { get; set; }
     internal long TeleportAtMs { get; set; }
     /// <summary>The launchers' state last reported to the pilot (<see cref="Map"/> reports it when it changes).</summary>
     internal LauncherPacket LauncherState { get; set; }

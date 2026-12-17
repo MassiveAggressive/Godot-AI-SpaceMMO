@@ -151,6 +151,26 @@ public class MapRocketTests
     }
 
     [Fact]
+    public void Loaded_salvo_rockets_stay_loaded_on_the_next_map_and_in_the_saved_hangar()
+    {
+        var hangar = HangarState.CreateStarter(credits: 1_000_000);
+        AddMultiLauncher(hangar, salvoRockets: 10);
+        HangarRules.SetAutomation(hangar, 2, false);
+        var (map, player, _) = Setup(hangar);
+        Run(map, 0, 1600);
+        Assert.Equal(2, player.RocketsLoaded);
+        map.RemovePlayerShip(player);
+
+        // Another server reads the hangar back from what was saved.
+        var saved = HangarJson.Read(HangarJson.Write(hangar), hangar.Credits);
+        var next = new Map(new RecordingMapEvents(), new Random(6));
+        var arrived = next.SpawnPlayerShip("Alpha", 2000, hangar: saved);
+        Assert.Equal(2, arrived.RocketsLoaded);
+        next.Update(2000);
+        Assert.True(arrived.RocketsLoaded >= 2);
+    }
+
+    [Fact]
     public void The_pilot_fires_what_the_multi_launcher_has_loaded()
     {
         var hangar = HangarState.CreateStarter(credits: 1_000_000);
