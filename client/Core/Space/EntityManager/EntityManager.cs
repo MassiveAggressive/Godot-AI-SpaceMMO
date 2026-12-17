@@ -240,12 +240,16 @@ public partial class EntityManager : Node3D
         var mine = IsMine(attacker) || IsMine(target);
         var textColor = !shot.Hit ? MissColor : target.IsPlayer ? DamageTakenColor : mine ? DamageDealtColor : OthersDamageColor;
         mine |= target.EntityId == _selectedId;
+        // A hit on the player's own shield (or its pet's) flashes where the shot comes in.
+        var shielded = shot.Hit && IsMine(target) && target.ShieldPoints > 0;
+        var from = attacker.GlobalPosition;
 
         var bolt = LaserScene.Instantiate<LaserBolt>();
         AddChild(bolt);
         // Shown even when the shot destroyed the target (its ship is gone by the time the bolt lands).
         bolt.Launch(attacker.GlobalPosition, target, color, landed =>
         {
+            if (shielded && IsInstanceValid(target)) FlashShield(target, from);
             if (!mine) return;
             var number = DamageNumberScene.Instantiate<DamageNumber>();
             AddChild(number);
@@ -273,6 +277,13 @@ public partial class EntityManager : Node3D
         }
     }
 
+    private void FlashShield(ShipView ship, Vector3 from)
+    {
+        var flash = new ShieldFlash();
+        AddChild(flash);
+        flash.Play(ship, ship.Radius, from);
+    }
+
     /// <summary>The player's own ship or its pet.</summary>
     private static bool IsMine(ShipView ship) => ship.IsPlayer || ship.IsOwnPet;
 
@@ -283,6 +294,7 @@ public partial class EntityManager : Node3D
         var attackerMine = _ships.TryGetValue(hit.AttackerId, out var attacker) && IsMine(attacker)
                            || hit.AttackerId == NetworkClient.Instance.PlayerEntityId;
         if (!attackerMine && !IsMine(target) && hit.TargetId != _selectedId) return;
+        if (IsMine(target) && target.ShieldPoints > 0 && attacker is not null) FlashShield(target, attacker.GlobalPosition);
         var number = DamageNumberScene.Instantiate<DamageNumber>();
         AddChild(number);
         number.Pop(target.GlobalPosition with { Y = 0f }, $"-{hit.Damage}",
