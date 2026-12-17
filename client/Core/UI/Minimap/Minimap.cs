@@ -38,8 +38,8 @@ public partial class Minimap : Control
     private static readonly Color GateColor = new(0.75f, 0.55f, 1f);
     private static readonly Color PlayerColor = new(0.35f, 0.9f, 1f);
     private static readonly Color CourseColor = new(0.35f, 0.9f, 1f, 0.45f);
-    private static readonly Color DrifterColor = new(0.95f, 0.8f, 0.3f);
-    private static readonly Color MarauderColor = new(1f, 0.3f, 0.25f);
+    private static readonly Color PassiveColor = new(0.95f, 0.8f, 0.3f);
+    private static readonly Color AggressiveColor = new(1f, 0.3f, 0.25f);
     private static readonly Color EnemyPilotColor = new(1f, 0.55f, 0.2f);
     private static readonly Color FriendlyPilotColor = new(0.55f, 1f, 0.55f);
     private static readonly Color TargetColor = new(1f, 1f, 1f, 0.95f);
@@ -200,7 +200,7 @@ public partial class Minimap : Control
                 continue;
             }
             var color = ship.Kind == EntityKind.Npc
-                ? ship.Stats.Aggressive ? MarauderColor : DrifterColor
+                ? ship.Stats.Aggressive ? AggressiveColor : PassiveColor
                 : ship.Faction != ownFaction ? EnemyPilotColor : FriendlyPilotColor;
             DrawCircle(ToMinimap(ship.GamePosition), 2.2f, color);
         }

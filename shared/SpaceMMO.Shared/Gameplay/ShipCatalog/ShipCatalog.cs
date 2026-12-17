@@ -3,8 +3,7 @@ namespace SpaceMMO.Shared.Gameplay;
 /// <summary>
 /// Values of every ship type. Client and server read the same table; the server's values are the ones that count.
 /// Player ships are listed bare (see <see cref="ShipStats"/>).
-/// Balance notes: the starter kit (2 LZ-1, 1 KJ-1) kills a Drifter in about 10 s and a Marauder in about 35 s; a
-/// Marauder needs about 90 s to kill it.
+/// Balance notes: the starter kit (2 LZ-1, 1 KJ-1) kills an Ikarus in about 10 s and a Spartakus in about 50 s.
 /// <para>
 /// Every NPC kind also has a boss (<see cref="ShipRank.Boss"/>, a few on each map) and an uber
 /// (<see cref="ShipRank.Uber"/>, only on map 4-2): the same ship made stronger and paying more (<see cref="Ranked"/>).
@@ -35,47 +34,73 @@ public static class ShipCatalog
         Name: "Pet", MaxHull: 3000, MaxShield: 0, Speed: 30f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.85f);
 
-    private static readonly ShipStats Drifter = new(
-        Name: "Drifter", MaxHull: 600, MaxShield: 300, Speed: 22f,
-        LaserDamageMin: 15, LaserDamageMax: 25, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
-        Aggressive: false, XpReward: 10, CreditReward: 40);
+    // NPCs, weakest first (see the server's MapLayout for where each lives). Placeholder values, to be balanced:
+    // Ikarus and Hermes are the passive prey of the first maps; Atalanta, Atlas and Athena are slow and heavy; Attila,
+    // Fenrir and Kybele fast; Korybant is a huge, nearly still hull that never fires and pays a fortune.
+    private static readonly ShipStats Ikarus = new(
+        Name: "Ikarus", MaxHull: 700, MaxShield: 250, Speed: 24f,
+        LaserDamageMin: 12, LaserDamageMax: 20, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
+        Aggressive: false, XpReward: 12, CreditReward: 45);
 
-    private static readonly ShipStats Marauder = new(
-        Name: "Marauder", MaxHull: 2200, MaxShield: 1200, Speed: 26f,
-        LaserDamageMin: 70, LaserDamageMax: 100, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 70f, XpReward: 50, CreditReward: 220);
+    private static readonly ShipStats Hermes = new(
+        Name: "Hermes", MaxHull: 1500, MaxShield: 900, Speed: 30f,
+        LaserDamageMin: 35, LaserDamageMax: 50, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
+        Aggressive: false, XpReward: 25, CreditReward: 100);
 
-    // Stronger NPCs, map tier by map tier (see the server's MapLayout): Skitter on 2, Hornet from 4, Brute from 5,
-    // Warden from 6, Ravager and the rare Colossus on 7, the strongest map. Those of tier 5 and beyond hit hard.
-    private static readonly ShipStats Skitter = new(
-        Name: "Skitter", MaxHull: 1200, MaxShield: 600, Speed: 26f,
-        LaserDamageMin: 30, LaserDamageMax: 45, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
-        Aggressive: false, XpReward: 20, CreditReward: 80);
+    private static readonly ShipStats Spartakus = new(
+        Name: "Spartakus", MaxHull: 3200, MaxShield: 1800, Speed: 28f,
+        LaserDamageMin: 90, LaserDamageMax: 120, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 70f, XpReward: 60, CreditReward: 260, EterReward: 1);
 
-    private static readonly ShipStats Hornet = new(
-        Name: "Hornet", MaxHull: 4000, MaxShield: 3000, Speed: 34f,
-        LaserDamageMin: 110, LaserDamageMax: 150, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 75f, XpReward: 100, CreditReward: 400);
+    private static readonly ShipStats Atalanta = new(
+        Name: "Atalanta", MaxHull: 9000, MaxShield: 5500, Speed: 16f,
+        LaserDamageMin: 170, LaserDamageMax: 230, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 70f, XpReward: 150, CreditReward: 650, EterReward: 2);
 
-    private static readonly ShipStats Brute = new(
-        Name: "Brute", MaxHull: 12_000, MaxShield: 9000, Speed: 24f,
-        LaserDamageMin: 240, LaserDamageMax: 320, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 75f, XpReward: 260, CreditReward: 1000, EterReward: 3);
+    private static readonly ShipStats Atlas = new(
+        Name: "Atlas", MaxHull: 45_000, MaxShield: 38_000, Speed: 14f,
+        LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 50f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 80f, XpReward: 700, CreditReward: 5500, EterReward: 8);
 
-    private static readonly ShipStats Warden = new(
-        Name: "Warden", MaxHull: 24_000, MaxShield: 19_000, Speed: 26f,
-        LaserDamageMin: 420, LaserDamageMax: 520, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 80f, XpReward: 520, CreditReward: 2000, EterReward: 5);
+    private static readonly ShipStats Attila = new(
+        Name: "Attila", MaxHull: 14_000, MaxShield: 22_000, Speed: 32f,
+        LaserDamageMin: 380, LaserDamageMax: 500, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 80f, XpReward: 320, CreditReward: 1500, EterReward: 4);
 
-    private static readonly ShipStats Ravager = new(
-        Name: "Ravager", MaxHull: 50_000, MaxShield: 34_000, Speed: 30f,
-        LaserDamageMin: 750, LaserDamageMax: 950, LaserRange: 50f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 85f, XpReward: 1100, CreditReward: 4000, EterReward: 10);
+    private static readonly ShipStats Athena = new(
+        Name: "Athena", MaxHull: 85_000, MaxShield: 80_000, Speed: 12f,
+        LaserDamageMin: 1100, LaserDamageMax: 1400, LaserRange: 52f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 85f, XpReward: 1500, CreditReward: 11_000, EterReward: 15);
 
-    private static readonly ShipStats Colossus = new(
-        Name: "Colossus", MaxHull: 220_000, MaxShield: 150_000, Speed: 18f,
+    private static readonly ShipStats Leonidas = new(
+        Name: "Leonidas", MaxHull: 130_000, MaxShield: 90_000, Speed: 24f,
+        LaserDamageMin: 1400, LaserDamageMax: 1700, LaserRange: 52f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 85f, XpReward: 2800, CreditReward: 20_000, EterReward: 25);
+
+    private static readonly ShipStats Fenrir = new(
+        Name: "Fenrir", MaxHull: 26_000, MaxShield: 20_000, Speed: 33f,
+        LaserDamageMin: 450, LaserDamageMax: 600, LaserRange: 48f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 80f, XpReward: 600, CreditReward: 2400, EterReward: 6);
+
+    private static readonly ShipStats Ymir = new(
+        Name: "Ymir", MaxHull: 180_000, MaxShield: 140_000, Speed: 22f,
         LaserDamageMin: 1800, LaserDamageMax: 2300, LaserRange: 55f, FireIntervalMs: 1000, HitChance: 0.8f,
-        Aggressive: true, AggroRadius: 90f, XpReward: 4500, CreditReward: 18_000, EterReward: 40);
+        Aggressive: true, AggroRadius: 90f, XpReward: 5000, CreditReward: 36_000, EterReward: 45);
+
+    private static readonly ShipStats Kybele = new(
+        Name: "Kybele", MaxHull: 22_000, MaxShield: 18_000, Speed: 40f,
+        LaserDamageMin: 520, LaserDamageMax: 680, LaserRange: 46f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 85f, XpReward: 600, CreditReward: 2400, EterReward: 6);
+
+    private static readonly ShipStats Korybant = new(
+        Name: "Korybant", MaxHull: 700_000, MaxShield: 500_000, Speed: 3f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.7f,
+        Aggressive: false, XpReward: 30_000, CreditReward: 60_000, EterReward: 150);
+
+    private static readonly ShipStats Maya = new(
+        Name: "Maya", MaxHull: 9500, MaxShield: 6000, Speed: 27f,
+        LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 75f, XpReward: 160, CreditReward: 700, EterReward: 3);
 
     /// <summary>A boss's type is its kind's + this; an uber's + <see cref="UberOffset"/>.</summary>
     public const int BossOffset = 20;
@@ -86,8 +111,9 @@ public static class ShipCatalog
     /// <summary>The ordinary NPC kinds, weakest first.</summary>
     public static readonly IReadOnlyList<ShipType> NpcKinds =
     [
-        ShipType.Drifter, ShipType.Skitter, ShipType.Marauder, ShipType.Hornet, ShipType.Brute, ShipType.Warden,
-        ShipType.Ravager, ShipType.Colossus,
+        ShipType.Ikarus, ShipType.Hermes, ShipType.Spartakus, ShipType.Atalanta, ShipType.Maya, ShipType.Attila,
+        ShipType.Fenrir, ShipType.Kybele, ShipType.Atlas, ShipType.Athena, ShipType.Leonidas, ShipType.Ymir,
+        ShipType.Korybant,
     ];
 
     private static readonly Dictionary<ShipType, ShipStats> RankedStats = NpcKinds
@@ -97,8 +123,8 @@ public static class ShipCatalog
     /// <summary>Whether <paramref name="type"/> is an ordinary NPC, a boss or an uber.</summary>
     public static ShipRank RankOf(ShipType type) => (int)type switch
     {
-        >= (int)ShipType.UberDrifter and <= (int)ShipType.UberColossus => ShipRank.Uber,
-        >= (int)ShipType.BossDrifter and <= (int)ShipType.BossColossus => ShipRank.Boss,
+        >= (int)ShipType.UberIkarus and <= (int)ShipType.UberMaya => ShipRank.Uber,
+        >= (int)ShipType.BossIkarus and <= (int)ShipType.BossMaya => ShipRank.Boss,
         _ => ShipRank.Normal,
     };
 
@@ -150,20 +176,25 @@ public static class ShipCatalog
         ShipType.Lancer => Lancer,
         ShipType.Bastion => Bastion,
         ShipType.Pet => Pet,
-        ShipType.Drifter => Drifter,
-        ShipType.Marauder => Marauder,
-        ShipType.Skitter => Skitter,
-        ShipType.Hornet => Hornet,
-        ShipType.Brute => Brute,
-        ShipType.Warden => Warden,
-        ShipType.Ravager => Ravager,
-        ShipType.Colossus => Colossus,
+        ShipType.Ikarus => Ikarus,
+        ShipType.Hermes => Hermes,
+        ShipType.Spartakus => Spartakus,
+        ShipType.Atalanta => Atalanta,
+        ShipType.Atlas => Atlas,
+        ShipType.Attila => Attila,
+        ShipType.Athena => Athena,
+        ShipType.Leonidas => Leonidas,
+        ShipType.Fenrir => Fenrir,
+        ShipType.Ymir => Ymir,
+        ShipType.Kybele => Kybele,
+        ShipType.Korybant => Korybant,
+        ShipType.Maya => Maya,
         _ when RankedStats is not null && RankedStats.TryGetValue(type, out var ranked) => ranked,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown ship type."),
     };
 
     public static bool IsKnown(ShipType type) =>
-        IsPlayerShip(type) || type == ShipType.Pet || type is >= ShipType.Drifter and <= ShipType.Colossus || RankOf(type) != ShipRank.Normal;
+        IsPlayerShip(type) || type == ShipType.Pet || type is >= ShipType.Ikarus and <= ShipType.Maya || RankOf(type) != ShipRank.Normal;
 
     public static bool IsPlayerShip(ShipType type) => type is ShipType.Starter or ShipType.Lancer or ShipType.Bastion;
 }

@@ -38,7 +38,7 @@ public class MapEconomyTests
     [Fact]
     public void Paid_ammunition_multiplies_damage_and_is_used_up()
     {
-        var (map, npc) = MapWithNpc(ShipType.Marauder, new Vector2(1500, 300));
+        var (map, npc) = MapWithNpc(ShipType.Spartakus, new Vector2(1500, 300));
         var hangar = HangarState.CreateStarter(credits: 1000);
         HangarRules.BuyAmmo(hangar, AmmoType.Plasma, 4); // two shots with two lasers
         HangarRules.SelectAmmo(hangar, AmmoType.Plasma);
@@ -60,7 +60,7 @@ public class MapEconomyTests
     [Fact]
     public void A_player_out_of_laser_ammunition_stops_firing()
     {
-        var (map, npc) = MapWithNpc(ShipType.Marauder, new Vector2(1500, 300));
+        var (map, npc) = MapWithNpc(ShipType.Spartakus, new Vector2(1500, 300));
         var hangar = HangarState.CreateStarter();
         hangar.Ammo.Clear();
         hangar.Ammo[AmmoType.Standard] = 2; // one shot with two lasers
@@ -79,7 +79,7 @@ public class MapEconomyTests
     public void Nobody_fires_into_or_out_of_the_station()
     {
         var station = WorldConfig.StationPosition;
-        var (map, npc) = MapWithNpc(ShipType.Drifter, station + new Vector2(200, 0), safeZone: true);
+        var (map, npc) = MapWithNpc(ShipType.Ikarus, station + new Vector2(200, 0), safeZone: true);
         var player = map.SpawnPlayerShip("Alpha", 0);
         Place(npc, station + new Vector2(WorldConfig.StationRadius + 20, 0), 0);
         Place(player, station + new Vector2(WorldConfig.StationRadius - 10, 0), 0); // inside, 30 m from the NPC
@@ -99,7 +99,7 @@ public class MapEconomyTests
     public void Aggressive_npcs_leave_players_at_the_station_alone()
     {
         var station = WorldConfig.StationPosition;
-        var (map, npc) = MapWithNpc(ShipType.Marauder, station + new Vector2(WorldConfig.StationRadius + 30, 0),
+        var (map, npc) = MapWithNpc(ShipType.Spartakus, station + new Vector2(WorldConfig.StationRadius + 30, 0),
             safeZone: true);
         var player = map.SpawnPlayerShip("Alpha", 0);
         Place(player, station, 0);

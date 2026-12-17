@@ -24,7 +24,7 @@ public class InterestManagerTests : IInterestEvents
 
     private ShipEntity Ship(float x, float y, EntityKind kind = EntityKind.Npc)
     {
-        var ship = new ShipEntity(_nextId++, kind, kind == EntityKind.Npc ? ShipType.Drifter : ShipType.Starter,
+        var ship = new ShipEntity(_nextId++, kind, kind == EntityKind.Npc ? ShipType.Ikarus : ShipType.Starter,
             "S", MoveState.Stationary(new Vector2(x, y), 0));
         _ships.Add(ship.Id, ship);
         _interest.ShipAppeared(ship, 0);

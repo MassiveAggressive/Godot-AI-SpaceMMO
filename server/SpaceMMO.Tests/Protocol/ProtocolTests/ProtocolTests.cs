@@ -122,9 +122,9 @@ public class ProtocolTests
     {
         var move = new MoveState(new Vector2(1, 2), new Vector2(300, 400), 30f, 4_000_000_000L);
 
-        var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Marauder, "Marauder", move, 1500, 300, 2200, 1200, 0);
+        var spawn = new EntitySpawnPacket(7, EntityKind.Npc, ShipType.Spartakus, "Spartakus", move, 1500, 300, 3200, 1800, 0);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
-        spawn = new EntitySpawnPacket(9, EntityKind.Npc, ShipType.UberColossus, "Uber Colossus", move, 1, 2, 3, 4, 0);
+        spawn = new EntitySpawnPacket(9, EntityKind.Npc, ShipType.UberKorybant, "Uber Korybant", move, 1, 2, 3, 4, 0);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
         spawn = new EntitySpawnPacket(10, EntityKind.Pet, ShipType.Pet, "Kaptan · Pet", move, 1, 2, 3, 4, Faction.Helion,
             OwnerId: 8);

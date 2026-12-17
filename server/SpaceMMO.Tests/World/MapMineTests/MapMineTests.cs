@@ -21,10 +21,10 @@ public class MapMineTests
 
     private static void Place(ShipEntity ship, Vector2 position, long nowMs) => ship.Move = MoveState.Stationary(position, nowMs);
 
-    /// <summary>A passive Drifter far away and a player with a mine layer and some of each mine, on <see cref="Spot"/>.</summary>
+    /// <summary>A passive Ikarus far away and a player with a mine layer and some of each mine, on <see cref="Spot"/>.</summary>
     private (Map map, ShipEntity player, ShipEntity npc) Setup(bool layer = true)
     {
-        var spawner = new SpawnerConfig(ShipType.Drifter, new Vector2(2500, 900), Radius: 1, Count: 1, RespawnDelayMs: 60_000);
+        var spawner = new SpawnerConfig(ShipType.Ikarus, new Vector2(2500, 900), Radius: 1, Count: 1, RespawnDelayMs: 60_000);
         var map = new Map(_events, new Random(5), [spawner]);
         map.Update(0);
         var npc = map.AliveShips.Single();

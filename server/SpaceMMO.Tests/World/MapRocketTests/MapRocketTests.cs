@@ -19,10 +19,10 @@ public class MapRocketTests
         for (var t = fromMs; t <= toMs; t += TickMs) map.Update(t);
     }
 
-    /// <summary>A map with a Marauder (lots of hull) and a player 50 m from it, in rocket range, firing at it.</summary>
+    /// <summary>A map with a Spartakus (lots of hull) and a player 50 m from it, in rocket range, firing at it.</summary>
     private (Map map, ShipEntity player, ShipEntity npc) Setup(HangarState hangar)
     {
-        var spawner = new SpawnerConfig(ShipType.Marauder, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 60_000);
+        var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 60_000);
         var map = new Map(_events, new Random(5), [spawner]);
         map.Update(0);
         var npc = map.AliveShips.Single();

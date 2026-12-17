@@ -74,9 +74,9 @@ public class MaterialRulesTests
     public void Stronger_npcs_leave_more_behind()
     {
         var random = new Random(3);
-        var weak = MaterialCatalog.RollDrop(Shared.Gameplay.ShipType.Drifter, random).Values.Sum();
-        var strong = MaterialCatalog.RollDrop(Shared.Gameplay.ShipType.Colossus, random).Values.Sum();
-        Assert.Equal(MaterialCatalog.DropAmount(Shared.Gameplay.ShipType.Drifter), weak);
+        var weak = MaterialCatalog.RollDrop(Shared.Gameplay.ShipType.Ikarus, random).Values.Sum();
+        var strong = MaterialCatalog.RollDrop(Shared.Gameplay.ShipType.Korybant, random).Values.Sum();
+        Assert.Equal(MaterialCatalog.DropAmount(Shared.Gameplay.ShipType.Ikarus), weak);
         Assert.True(strong > weak);
     }
 }

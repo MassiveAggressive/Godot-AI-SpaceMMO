@@ -54,7 +54,7 @@ public class MapCombatTests
     [Fact]
     public void Attacking_in_range_fires_once_per_interval_and_damages_the_target()
     {
-        var (map, player, npc) = PlayerNextTo(ShipType.Drifter, distance: 30);
+        var (map, player, npc) = PlayerNextTo(ShipType.Ikarus, distance: 30);
         Attack(map, player, npc, 0);
 
         Run(map, 0, 4999); // shots at 0, 1000, 2000, 3000, 4000
@@ -71,7 +71,7 @@ public class MapCombatTests
     public void Out_of_range_keeps_attacking_but_does_not_fire()
     {
         var range = ShipCatalog.Get(ShipType.Starter).LaserRange;
-        var (map, player, npc) = PlayerNextTo(ShipType.Drifter, distance: range + 10);
+        var (map, player, npc) = PlayerNextTo(ShipType.Ikarus, distance: range + 10);
         Attack(map, player, npc, 0);
 
         Run(map, 0, 3000);
@@ -81,9 +81,9 @@ public class MapCombatTests
     }
 
     [Fact]
-    public void Attacked_drifter_fights_back()
+    public void Attacked_ikarus_fights_back()
     {
-        var (map, player, npc) = PlayerNextTo(ShipType.Drifter, distance: 30);
+        var (map, player, npc) = PlayerNextTo(ShipType.Ikarus, distance: 30);
         Attack(map, player, npc, 0);
 
         Run(map, 0, 5000);
@@ -95,23 +95,23 @@ public class MapCombatTests
     [Fact]
     public void Killing_an_npc_rewards_the_killer_and_a_new_one_spawns_after_the_delay()
     {
-        var (map, player, npc) = PlayerNextTo(ShipType.Drifter, distance: 30);
+        var (map, player, npc) = PlayerNextTo(ShipType.Ikarus, distance: 30);
         Attack(map, player, npc, 0);
 
         var diedAt = RunUntil(map, 0, () => npc.IsDead);
 
         Assert.Contains($"died {npc.Id} by {player.Id}", _events.Log);
         Assert.Null(map.Find(npc.Id));
-        var stats = ShipCatalog.Get(ShipType.Drifter);
+        var stats = ShipCatalog.Get(ShipType.Ikarus);
         Assert.Contains((player.Id, stats.XpReward, stats.CreditReward), _events.Rewards);
 
         Run(map, diedAt + TickMs, diedAt + 8000 - TickMs);
-        Assert.DoesNotContain(map.AliveShips, s => s.Type == ShipType.Drifter);
+        Assert.DoesNotContain(map.AliveShips, s => s.Type == ShipType.Ikarus);
         Assert.False(player.Attacking); // the attack stopped when the target died
         Assert.Equal(0, player.TargetId);
 
         Run(map, diedAt + 8000, diedAt + 8000 + TickMs);
-        Assert.Contains(map.AliveShips, s => s.Type == ShipType.Drifter && s.Id != npc.Id);
+        Assert.Contains(map.AliveShips, s => s.Type == ShipType.Ikarus && s.Id != npc.Id);
     }
 
     [Fact]
@@ -143,7 +143,7 @@ public class MapCombatTests
     [Fact]
     public void Shield_waits_after_the_last_hit_then_fills_up()
     {
-        var (map, player, npc) = PlayerNextTo(ShipType.Drifter, distance: 30);
+        var (map, player, npc) = PlayerNextTo(ShipType.Ikarus, distance: 30);
         Attack(map, player, npc, 0);
 
         long lastHitAt = -1;
@@ -168,24 +168,24 @@ public class MapCombatTests
     [Fact]
     public void Aggressive_npc_engages_a_player_in_its_aggro_radius()
     {
-        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
-        var (map, player, marauder) = PlayerNextTo(ShipType.Marauder, distance: aggro - 10);
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerNextTo(ShipType.Spartakus, distance: aggro - 10);
 
         Run(map, 0, 1000);
 
-        Assert.Equal(player.Id, marauder.TargetId);
-        Assert.True(marauder.Attacking);
+        Assert.Equal(player.Id, spartakus.TargetId);
+        Assert.True(spartakus.Attacking);
     }
 
     /// <summary>
-    /// A Marauder within its aggro radius of the default map's first gate (put there: it would not roam so close), and
+    /// A Spartakus within its aggro radius of the default map's first gate (put there: it would not roam so close), and
     /// a player on that gate.
     /// </summary>
     private (Map map, ShipEntity player, ShipEntity npc) PlayerAtGateNextTo(float distance)
     {
         var gate = MapCatalog.Default.Gates[0].Position;
         var towardCentre = Vector2.Normalize(WorldConfig.StationPosition - gate);
-        var spawner = new SpawnerConfig(ShipType.Marauder, gate + towardCentre * distance, Radius: 1, Count: 1, RespawnDelayMs: 8000);
+        var spawner = new SpawnerConfig(ShipType.Spartakus, gate + towardCentre * distance, Radius: 1, Count: 1, RespawnDelayMs: 8000);
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);
         var npc = map.AliveShips.Single();
@@ -199,7 +199,7 @@ public class MapCombatTests
     public void Npcs_appear_and_roam_away_from_the_gates()
     {
         var gate = MapCatalog.Default.Gates[0].Position;
-        var spawner = new SpawnerConfig(ShipType.Drifter, gate, Radius: 200, Count: 20, RespawnDelayMs: 8000);
+        var spawner = new SpawnerConfig(ShipType.Ikarus, gate, Radius: 200, Count: 20, RespawnDelayMs: 8000);
         var map = new Map(_events, new Random(4), [spawner]);
         for (var t = 0L; t <= 60_000; t += 500)
         {
@@ -212,90 +212,90 @@ public class MapCombatTests
     [Fact]
     public void Aggressive_npc_leaves_a_player_at_a_gate_alone()
     {
-        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
-        var (map, player, marauder) = PlayerAtGateNextTo(aggro - 10);
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerAtGateNextTo(aggro - 10);
 
         Run(map, 0, 5000);
 
-        Assert.Equal(0, marauder.TargetId);
+        Assert.Equal(0, spartakus.TargetId);
         Assert.Equal(player.Stats.MaxHull, player.Hull);
     }
 
     [Fact]
     public void Aggressive_npc_drops_a_target_that_reaches_a_gate_without_firing()
     {
-        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
-        var (map, player, marauder) = PlayerAtGateNextTo(aggro - 10);
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerAtGateNextTo(aggro - 10);
         var gate = player.PositionAt(0);
-        Place(player, gate + Vector2.Normalize(marauder.PositionAt(0) - gate) * (NpcBrain.GateShelter + 10), 0); // out of its shelter
+        Place(player, gate + Vector2.Normalize(spartakus.PositionAt(0) - gate) * (NpcBrain.GateShelter + 10), 0); // out of its shelter
         Run(map, 0, 1000);
-        Assert.Equal(player.Id, marauder.TargetId);
+        Assert.Equal(player.Id, spartakus.TargetId);
 
         Place(player, gate, 1000);
         Run(map, 1050, 3000);
 
-        Assert.Equal(0, marauder.TargetId);
+        Assert.Equal(0, spartakus.TargetId);
     }
 
     [Fact]
     public void Npc_chasing_a_player_who_did_not_fire_stays_away_from_the_gate()
     {
-        var (map, player, marauder) = PlayerAtGateNextTo(150);
+        var (map, player, spartakus) = PlayerAtGateNextTo(150);
         var gate = player.PositionAt(0);
-        var outward = Vector2.Normalize(marauder.PositionAt(0) - gate);
+        var outward = Vector2.Normalize(spartakus.PositionAt(0) - gate);
         // The player's way along the shelter's edge keeps out of it (the chords' middles too).
         var side = new Vector2(-outward.Y, outward.X);
-        Place(player, gate + outward * 100, 0); // the marauder goes for it
+        Place(player, gate + outward * 100, 0); // the spartakus goes for it
         Run(map, 0, 1000);
-        Assert.Equal(player.Id, marauder.TargetId);
+        Assert.Equal(player.Id, spartakus.TargetId);
 
-        // The player flies around the gate, just out of its shelter: the marauder would follow into the gate's ring.
+        // The player flies around the gate, just out of its shelter: the spartakus would follow into the gate's ring.
         map.MoveTo(player, gate + Vector2.Normalize(outward + side) * (NpcBrain.GateShelter + 20), 1000);
         for (var t = 1000L; t <= 15_000; t += TickMs)
         {
             if (t == 5000) map.MoveTo(player, gate + side * (NpcBrain.GateShelter + 15), t);
             map.Update(t);
-            Assert.True(Vector2.Distance(marauder.PositionAt(t), gate) >= NpcBrain.GateKeepOut - 5);
+            Assert.True(Vector2.Distance(spartakus.PositionAt(t), gate) >= NpcBrain.GateKeepOut - 5);
         }
-        Assert.Equal(player.Id, marauder.TargetId); // still after it, from outside
+        Assert.Equal(player.Id, spartakus.TargetId); // still after it, from outside
     }
 
     [Fact]
     public void Npc_leaves_a_player_who_did_not_fire_once_it_is_close_to_the_gate_and_cannot_hit_it_there()
     {
-        var (map, player, marauder) = PlayerAtGateNextTo(150);
+        var (map, player, spartakus) = PlayerAtGateNextTo(150);
         var gate = player.PositionAt(0);
-        var outward = Vector2.Normalize(marauder.PositionAt(0) - gate);
+        var outward = Vector2.Normalize(spartakus.PositionAt(0) - gate);
         Place(player, gate + outward * 100, 0);
         Run(map, 0, 1000);
-        Assert.Equal(player.Id, marauder.TargetId);
+        Assert.Equal(player.Id, spartakus.TargetId);
 
         // Outside the gate's own range, but in its shelter.
         map.MoveTo(player, gate + outward * (NpcBrain.GateShelter - 5), 1000);
         Run(map, 1000, 4000);
-        Assert.Equal(0, marauder.TargetId);
+        Assert.Equal(0, spartakus.TargetId);
         var hull = player.Hull + player.Shield;
         Run(map, 4050, 15_000);
         Assert.True(player.Hull + player.Shield >= hull); // only repaired since
-        Assert.Equal(0, marauder.TargetId); // nor picked again there
+        Assert.Equal(0, spartakus.TargetId); // nor picked again there
     }
 
     [Fact]
     public void Npc_the_player_fired_at_may_follow_it_into_the_gate()
     {
-        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
-        var (map, player, marauder) = PlayerAtGateNextTo(NpcBrain.GateKeepOut + 10);
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerAtGateNextTo(NpcBrain.GateKeepOut + 10);
         var gate = player.PositionAt(0);
         // Beyond the gate: the NPC's way to it leads through the gate.
-        Place(player, gate - Vector2.Normalize(marauder.PositionAt(0) - gate) * (WorldConfig.GateRange + 15), 0);
+        Place(player, gate - Vector2.Normalize(spartakus.PositionAt(0) - gate) * (WorldConfig.GateRange + 15), 0);
         player.Stats = player.Stats with { LaserRange = 300 };
-        Attack(map, player, marauder, 0);
+        Attack(map, player, spartakus, 0);
 
         var closest = float.MaxValue;
         for (var t = 0L; t <= 10_000; t += TickMs)
         {
             map.Update(t);
-            closest = Math.Min(closest, Vector2.Distance(marauder.PositionAt(t), gate));
+            closest = Math.Min(closest, Vector2.Distance(spartakus.PositionAt(t), gate));
         }
         Assert.True(closest < NpcBrain.GateKeepOut - 5f);
     }
@@ -303,25 +303,25 @@ public class MapCombatTests
     [Fact]
     public void Npc_fired_at_from_a_gate_fights_back()
     {
-        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
-        var (map, player, marauder) = PlayerAtGateNextTo(aggro - 10);
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerAtGateNextTo(aggro - 10);
         player.Stats = player.Stats with { LaserRange = aggro + 50 };
-        Attack(map, player, marauder, 0);
+        Attack(map, player, spartakus, 0);
 
         Run(map, 0, 5000);
 
-        Assert.Equal(player.Id, marauder.TargetId);
-        Assert.True(marauder.Attacking);
+        Assert.Equal(player.Id, spartakus.TargetId);
+        Assert.True(spartakus.Attacking);
     }
 
     [Fact]
     public void Passive_npc_ignores_a_nearby_player()
     {
-        var (map, _, drifter) = PlayerNextTo(ShipType.Drifter, distance: 20);
+        var (map, _, ikarus) = PlayerNextTo(ShipType.Ikarus, distance: 20);
 
         Run(map, 0, 3000);
 
-        Assert.Equal(0, drifter.TargetId);
+        Assert.Equal(0, ikarus.TargetId);
     }
 
     [Fact]
@@ -366,7 +366,7 @@ public class MapCombatTests
     [Fact]
     public void Player_destroyed_on_a_map_without_station_is_left_to_the_server()
     {
-        var spawner = new SpawnerConfig(ShipType.Marauder, new Vector2(1000, 600), Radius: 1, Count: 1,
+        var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1000, 600), Radius: 1, Count: 1,
             RespawnDelayMs: 60_000);
         var map = new Map(_events, new Random(2), [spawner], MapCatalog.Get(MapCatalog.Crossing));
         map.Update(0);

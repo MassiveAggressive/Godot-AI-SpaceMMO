@@ -38,10 +38,10 @@ public class MapLootTests
     [Fact]
     public void Killed_npcs_leave_loot_the_killer_collects_by_flying_onto_it_when_sent()
     {
-        var (map, player, diedAt) = Kill(ShipType.Drifter, MapCatalog.Default.Id);
+        var (map, player, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);
         var loot = Assert.Single(_events.Loot);
         Assert.Equal(player.Id, loot.OwnerId);
-        Assert.Equal(MaterialCatalog.DropAmount(ShipType.Drifter), loot.Materials.Values.Sum());
+        Assert.Equal(MaterialCatalog.DropAmount(ShipType.Ikarus), loot.Materials.Values.Sum());
         Assert.Single(map.LootBoxes);
 
         // Flying over it is not enough.
@@ -61,7 +61,7 @@ public class MapLootTests
     [Fact]
     public void Another_move_gives_up_the_box()
     {
-        var (map, player, diedAt) = Kill(ShipType.Drifter, MapCatalog.Default.Id);
+        var (map, player, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);
         var loot = _events.Loot[0];
         player.Move = MoveState.Stationary(loot.Position + new Vector2(40, 0), diedAt);
         map.CollectLoot(player, loot.Id, diedAt);
@@ -73,7 +73,7 @@ public class MapLootTests
     [Fact]
     public void Loot_left_too_long_goes()
     {
-        var (map, _, diedAt) = Kill(ShipType.Drifter, MapCatalog.Default.Id);
+        var (map, _, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);
         map.Update(diedAt + Map.LootLifetimeMs + TickMs);
         Assert.Equal((_events.Loot[0].Id, false), Assert.Single(_events.LootGone));
     }
@@ -81,10 +81,10 @@ public class MapLootTests
     [Fact]
     public void Eter_is_paid_only_from_tier_five_on()
     {
-        Kill(ShipType.Brute, MapCatalog.IdOf(1, 4));
+        Kill(ShipType.Spartakus, MapCatalog.IdOf(1, 4));
         Assert.Equal(0, _events.EterRewards.Single());
         _events.EterRewards.Clear();
-        Kill(ShipType.Brute, MapCatalog.IdOf(1, 5));
-        Assert.Equal(ShipCatalog.Get(ShipType.Brute).EterReward, _events.EterRewards.Single());
+        Kill(ShipType.Spartakus, MapCatalog.IdOf(1, 5));
+        Assert.Equal(ShipCatalog.Get(ShipType.Spartakus).EterReward, _events.EterRewards.Single());
     }
 }

@@ -110,7 +110,7 @@ public sealed class Bot
                            (float)_random.NextDouble() * WorldConfig.MapHeight));
     }
 
-    /// <summary>Chases and fights a Drifter. Returns false when there is nothing to hunt.</summary>
+    /// <summary>Chases and fights a Ikarus. Returns false when there is nothing to hunt.</summary>
     private bool Hunt(Vector2 position, double serverNow)
     {
         if (_targetId == 0 || !_contacts.ContainsKey(_targetId))
@@ -142,7 +142,7 @@ public sealed class Bot
         var bestDistance = HuntRadius;
         foreach (var contact in _contacts.Values)
         {
-            if (contact.Kind != EntityKind.Npc || contact.Type != ShipType.Drifter) continue;
+            if (contact.Kind != EntityKind.Npc || contact.Type != ShipType.Ikarus) continue;
             var distance = Vector2.Distance(position, contact.Move.PositionAt(serverNow));
             if (distance >= bestDistance) continue;
             best = contact;

@@ -19,7 +19,7 @@ public class MapPetTests
     }
 
     /// <summary>A player with a pet (its module chosen, two lasers on it in Kill/Defense tests) 40 m from an NPC.</summary>
-    private (Map map, ShipEntity player, ShipEntity npc) Setup(PetModule module, ShipType npcType = ShipType.Marauder)
+    private (Map map, ShipEntity player, ShipEntity npc) Setup(PetModule module, ShipType npcType = ShipType.Spartakus)
     {
         var spawner = new SpawnerConfig(npcType, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 600_000);
         var map = new Map(_events, new Random(3), [spawner]);
@@ -41,7 +41,7 @@ public class MapPetTests
     [Fact]
     public void A_launched_pet_flies_with_its_pilot_and_goes_with_it()
     {
-        var (map, player, _) = Setup(PetModule.Defense, ShipType.Drifter);
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None); // only follows
         Assert.Equal(HangarError.None, map.LaunchPet(player, true, 0));
         var pet = map.PetOf(player)!;
@@ -62,7 +62,7 @@ public class MapPetTests
     [Fact]
     public void An_idle_pet_moves_a_second_after_its_pilot_and_picks_new_spots_behind_it()
     {
-        var (map, player, _) = Setup(PetModule.Defense, ShipType.Drifter);
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
@@ -92,7 +92,7 @@ public class MapPetTests
     [Fact]
     public void A_defending_pet_fires_at_the_pilots_target_and_its_kills_pay_the_pilot()
     {
-        var (map, player, npc) = Setup(PetModule.Defense, ShipType.Drifter);
+        var (map, player, npc) = Setup(PetModule.Defense, ShipType.Ikarus);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
         map.SelectTarget(player, npc.Id, 0);
@@ -142,7 +142,7 @@ public class MapPetTests
     [Fact]
     public void A_collecting_pet_picks_up_the_pilots_loot()
     {
-        var (map, player, npc) = Setup(PetModule.Collect, ShipType.Drifter);
+        var (map, player, npc) = Setup(PetModule.Collect, ShipType.Ikarus);
         player.Stats = player.Stats with { LaserDamageMin = 2000, LaserDamageMax = 2000, HitChance = 1f };
         map.LaunchPet(player, true, 0);
         map.SelectTarget(player, npc.Id, 0);
@@ -159,7 +159,7 @@ public class MapPetTests
     [Fact]
     public void A_pilot_may_lock_onto_its_own_pet_and_fire_at_it()
     {
-        var (map, player, _) = Setup(PetModule.Defense, ShipType.Drifter);
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
         Run(map, 0, 2000);

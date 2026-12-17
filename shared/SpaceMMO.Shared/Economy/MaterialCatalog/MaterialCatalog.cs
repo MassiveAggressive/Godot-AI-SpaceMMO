@@ -48,14 +48,19 @@ public static class MaterialCatalog
 
     private static int KindDropAmount(ShipType type) => type switch
     {
-        ShipType.Drifter => 2,
-        ShipType.Skitter => 3,
-        ShipType.Marauder => 4,
-        ShipType.Hornet => 6,
-        ShipType.Brute => 8,
-        ShipType.Warden => 12,
-        ShipType.Ravager => 18,
-        ShipType.Colossus => 60,
+        ShipType.Ikarus => 2,
+        ShipType.Hermes => 3,
+        ShipType.Spartakus => 4,
+        ShipType.Atalanta => 6,
+        ShipType.Maya => 6,
+        ShipType.Attila => 8,
+        ShipType.Fenrir => 10,
+        ShipType.Kybele => 10,
+        ShipType.Atlas => 16,
+        ShipType.Athena => 24,
+        ShipType.Leonidas => 30,
+        ShipType.Ymir => 45,
+        ShipType.Korybant => 120,
         _ => 0,
     };
 

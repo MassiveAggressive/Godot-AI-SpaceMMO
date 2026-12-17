@@ -81,7 +81,7 @@ public class HangarRulesTests
         Assert.True(HangarRules.BuyShip(state, ShipType.Lancer).Ok);
         Assert.Equal(5_000, state.Credits);
         Assert.Equal(HangarError.AlreadyOwned, HangarRules.BuyShip(state, ShipType.Lancer).Error);
-        Assert.Equal(HangarError.UnknownShip, HangarRules.BuyShip(state, ShipType.Marauder).Error);
+        Assert.Equal(HangarError.UnknownShip, HangarRules.BuyShip(state, ShipType.Spartakus).Error);
 
         Assert.True(HangarRules.ActivateShip(state, ShipType.Lancer).LoadoutChanged);
         var bare = LoadoutMath.Compute(state);

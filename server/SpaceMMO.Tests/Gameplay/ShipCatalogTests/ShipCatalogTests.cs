@@ -25,12 +25,13 @@ public class ShipCatalogTests
             Assert.Equal($"Boss {normal.Name}", b.Name);
             Assert.Equal($"Uber {normal.Name}", u.Name);
             Assert.True(normal.MaxHull < b.MaxHull && b.MaxHull < u.MaxHull);
-            Assert.True(normal.LaserDamageMax < b.LaserDamageMax && b.LaserDamageMax < u.LaserDamageMax);
+            if (normal.LaserDamageMax == 0) Assert.True(b.LaserDamageMax == 0 && u.LaserDamageMax == 0); // Korybant never fires
+            else Assert.True(normal.LaserDamageMax < b.LaserDamageMax && b.LaserDamageMax < u.LaserDamageMax);
             Assert.True(normal.CreditReward < b.CreditReward && b.CreditReward < u.CreditReward);
             Assert.True(MaterialCatalog.DropAmount(kind) < MaterialCatalog.DropAmount(boss));
             Assert.True(MaterialCatalog.DropAmount(boss) < MaterialCatalog.DropAmount(uber));
             Assert.True(u.Aggressive);
         }
-        Assert.False(ShipCatalog.IsKnown((ShipType)130));
+        Assert.False(ShipCatalog.IsKnown((ShipType)135));
     }
 }

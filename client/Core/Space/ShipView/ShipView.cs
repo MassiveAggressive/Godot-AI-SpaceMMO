@@ -57,8 +57,8 @@ public partial class ShipView : Node3D
 
     private static readonly Color PlayerColor = new(0.35f, 0.8f, 1f);
     private static readonly Color OtherPlayerColor = new(0.55f, 1f, 0.55f);
-    private static readonly Color DrifterColor = new(0.95f, 0.8f, 0.3f);
-    private static readonly Color MarauderColor = new(1f, 0.3f, 0.25f);
+    private static readonly Color PassiveColor = new(0.95f, 0.8f, 0.3f);
+    private static readonly Color AggressiveColor = new(1f, 0.3f, 0.25f);
     private static readonly Color LancerColor = new(0.45f, 0.65f, 1f);
     private static readonly Color BastionColor = new(0.7f, 0.55f, 1f);
     private static readonly Color SelectedColor = new(1f, 1f, 1f, 0.85f);
@@ -482,14 +482,19 @@ public partial class ShipView : Node3D
 
     private static Color KindColor(ShipType type, bool isPlayer) => type switch
     {
-        ShipType.Drifter => DrifterColor,
-        ShipType.Marauder => MarauderColor,
-        ShipType.Skitter => new Color(0.6f, 0.95f, 0.4f),
-        ShipType.Hornet => new Color(1f, 0.55f, 0.15f),
-        ShipType.Brute => new Color(0.75f, 0.35f, 0.2f),
-        ShipType.Warden => new Color(0.4f, 0.55f, 1f),
-        ShipType.Ravager => new Color(0.85f, 0.2f, 0.75f),
-        ShipType.Colossus => new Color(0.95f, 0.95f, 0.95f),
+        ShipType.Ikarus => PassiveColor,
+        ShipType.Hermes => new Color(0.6f, 0.95f, 0.4f),
+        ShipType.Spartakus => AggressiveColor,
+        ShipType.Atalanta => new Color(1f, 0.55f, 0.15f),
+        ShipType.Atlas => new Color(0.55f, 0.6f, 0.7f),
+        ShipType.Attila => new Color(0.75f, 0.35f, 0.2f),
+        ShipType.Athena => new Color(0.9f, 0.85f, 0.6f),
+        ShipType.Leonidas => new Color(0.8f, 0.15f, 0.15f),
+        ShipType.Fenrir => new Color(0.4f, 0.55f, 1f),
+        ShipType.Ymir => new Color(0.7f, 0.9f, 1f),
+        ShipType.Kybele => new Color(0.85f, 0.2f, 0.75f),
+        ShipType.Korybant => new Color(0.95f, 0.95f, 0.95f),
+        ShipType.Maya => new Color(0.3f, 0.85f, 0.75f),
         ShipType.Pet => new Color(0.35f, 0.95f, 0.8f),
         _ when isPlayer => PlayerColor,
         ShipType.Lancer => LancerColor,
@@ -535,14 +540,19 @@ public partial class ShipView : Node3D
 
     private static float KindScale(ShipType type) => type switch
     {
-        ShipType.Drifter => 0.8f,
-        ShipType.Marauder => 1.4f,
-        ShipType.Skitter => 1f,
-        ShipType.Hornet => 1.2f,
-        ShipType.Brute => 1.9f,
-        ShipType.Warden => 2.2f,
-        ShipType.Ravager => 2.5f,
-        ShipType.Colossus => 4f,
+        ShipType.Ikarus => 0.8f,
+        ShipType.Hermes => 1f,
+        ShipType.Spartakus => 1.3f,
+        ShipType.Atalanta => 1.7f,
+        ShipType.Atlas => 3f,
+        ShipType.Attila => 1.8f,
+        ShipType.Athena => 3.2f,
+        ShipType.Leonidas => 3f,
+        ShipType.Fenrir => 1.9f,
+        ShipType.Ymir => 3.6f,
+        ShipType.Kybele => 1.7f,
+        ShipType.Korybant => 5.5f,
+        ShipType.Maya => 1.6f,
         ShipType.Pet => 0.55f,
         ShipType.Lancer => 1.2f,
         ShipType.Bastion => 1.5f,

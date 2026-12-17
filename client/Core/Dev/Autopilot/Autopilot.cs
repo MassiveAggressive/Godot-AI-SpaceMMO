@@ -150,7 +150,7 @@ public partial class Autopilot : Node
         Combat.LayMine(mines[_minesLaid++ % mines.Count]);
     }
 
-    /// <summary>The nearest Drifter, or the nearest NPC of any kind if there is none.</summary>
+    /// <summary>The nearest Ikarus, or the nearest NPC of any kind if there is none.</summary>
     private ShipView? PickPrey(ShipView me)
     {
         ShipView? best = null;
@@ -159,7 +159,7 @@ public partial class Autopilot : Node
         {
             if (ship.Kind != EntityKind.Npc) continue;
             var score = GameVector.Distance(ship.GamePosition, me.GamePosition);
-            if (ship.Type != ShipType.Drifter) score += 100_000f; // only when no weak prey is left
+            if (ship.Type != ShipType.Ikarus) score += 100_000f; // only when no weak prey is left
             if (score >= bestScore) continue;
             best = ship;
             bestScore = score;

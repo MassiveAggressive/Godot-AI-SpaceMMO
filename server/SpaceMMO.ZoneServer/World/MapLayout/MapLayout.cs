@@ -6,10 +6,11 @@ namespace SpaceMMO.ZoneServer;
 
 /// <summary>
 /// NPC areas of each map (<see cref="MapCatalog"/>), by the map's tier: NPCs get stronger from f-1 to f-7, the
-/// strongest map (with a few Colossi); f-8, a base map, is milder again; the shared 4-1 sits between f-4 and f-5.
+/// strongest map (Fenrir and Ymir); f-6 has Kybele and the lone Korybant; f-8, a base map, holds only Maya, milder
+/// again; the shared 4-1 sits between f-4 and f-5.
 /// Every map has a few bosses of its kinds (<see cref="ShipRank.Boss"/>); 4-2 holds all the ubers and nothing else,
 /// 4-3 beyond it the strongest bosses. Packs are spread over areas around the middle of the map, clear of the
-/// station and of the gates on the edges. f-1 keeps passive Drifters close to the station for new players.
+/// station and of the gates on the edges. f-1 keeps passive Ikarus close to the station for new players.
 /// </summary>
 public static class MapLayout
 {
@@ -25,38 +26,43 @@ public static class MapLayout
     /// <summary>What each tier holds: kinds and how many of each.</summary>
     private static readonly Dictionary<int, (ShipType Type, int Count)[]> ByTier = new()
     {
-        [2] = [(ShipType.Drifter, 6), (ShipType.Skitter, 12), (ShipType.Marauder, 3), (ShipType.BossSkitter, 1), (ShipType.BossMarauder, 1)],
-        [3] = [(ShipType.Skitter, 6), (ShipType.Marauder, 12), (ShipType.Hornet, 3), (ShipType.BossMarauder, 1), (ShipType.BossHornet, 1)],
-        [4] = [(ShipType.Marauder, 8), (ShipType.Hornet, 12), (ShipType.Brute, 2), (ShipType.BossHornet, 2)],
-        [5] = [(ShipType.Brute, 14), (ShipType.Warden, 6), (ShipType.BossBrute, 2), (ShipType.BossWarden, 1)],
-        [6] = [(ShipType.Brute, 6), (ShipType.Warden, 14), (ShipType.Ravager, 3), (ShipType.BossWarden, 2), (ShipType.BossRavager, 1)],
-        [7] = [(ShipType.Warden, 6), (ShipType.Ravager, 14), (ShipType.Colossus, 2), (ShipType.BossRavager, 2), (ShipType.BossColossus, 1)],
-        [8] = [(ShipType.Hornet, 8), (ShipType.Brute, 10), (ShipType.Warden, 4), (ShipType.BossBrute, 1), (ShipType.BossWarden, 1)],
+        [2] = [(ShipType.Ikarus, 8), (ShipType.Hermes, 12), (ShipType.BossIkarus, 1), (ShipType.BossHermes, 1)],
+        [3] = [(ShipType.Hermes, 6), (ShipType.Spartakus, 10), (ShipType.Atalanta, 4), (ShipType.Atlas, 1), (ShipType.BossSpartakus, 1), (ShipType.BossAtalanta, 1)],
+        [4] = [(ShipType.Spartakus, 8), (ShipType.Atalanta, 10), (ShipType.Athena, 1), (ShipType.BossSpartakus, 1), (ShipType.BossAtalanta, 1)],
+        [5] = [(ShipType.Ikarus, 4), (ShipType.Hermes, 4), (ShipType.Attila, 12), (ShipType.Leonidas, 2), (ShipType.BossAttila, 1), (ShipType.BossLeonidas, 1)],
+        [6] = [(ShipType.Fenrir, 10), (ShipType.Kybele, 8), (ShipType.Ymir, 2), (ShipType.Korybant, 1), (ShipType.BossFenrir, 1), (ShipType.BossKybele, 1)],
+        [7] = [(ShipType.Fenrir, 14), (ShipType.Ymir, 4), (ShipType.BossFenrir, 2), (ShipType.BossYmir, 1)],
+        [8] = [(ShipType.Maya, 20), (ShipType.BossMaya, 2)],
     };
 
     /// <summary>The shared 4-1: between f-4 and f-5.</summary>
     private static readonly (ShipType Type, int Count)[] Crossing =
-        [(ShipType.Hornet, 10), (ShipType.Brute, 10), (ShipType.Warden, 3), (ShipType.BossHornet, 1), (ShipType.BossBrute, 1)];
+        [(ShipType.Spartakus, 8), (ShipType.Atalanta, 8), (ShipType.Attila, 6), (ShipType.BossAtalanta, 1), (ShipType.BossAttila, 1)];
 
     /// <summary>4-2: every uber, and only there.</summary>
     private static readonly (ShipType Type, int Count)[] Ubers =
     [
-        (ShipType.UberDrifter, 4), (ShipType.UberSkitter, 4), (ShipType.UberMarauder, 4), (ShipType.UberHornet, 3),
-        (ShipType.UberBrute, 3), (ShipType.UberWarden, 2), (ShipType.UberRavager, 2), (ShipType.UberColossus, 1),
+        (ShipType.UberIkarus, 4), (ShipType.UberHermes, 4), (ShipType.UberSpartakus, 3), (ShipType.UberAtalanta, 3),
+        (ShipType.UberMaya, 3), (ShipType.UberAttila, 2), (ShipType.UberFenrir, 2), (ShipType.UberKybele, 2),
+        (ShipType.UberAtlas, 1), (ShipType.UberAthena, 1), (ShipType.UberLeonidas, 1), (ShipType.UberYmir, 1),
+        (ShipType.UberKorybant, 1),
     ];
 
     /// <summary>4-3: the strongest bosses.</summary>
     private static readonly (ShipType Type, int Count)[] Deep =
-        [(ShipType.BossBrute, 6), (ShipType.BossWarden, 6), (ShipType.BossRavager, 4), (ShipType.BossColossus, 2)];
+    [
+        (ShipType.BossFenrir, 4), (ShipType.BossKybele, 4), (ShipType.BossAthena, 3), (ShipType.BossLeonidas, 3),
+        (ShipType.BossYmir, 3),
+    ];
 
-    /// <summary>f-1: passive Drifters around the station for new players, a few Skitters further out, one boss.</summary>
+    /// <summary>f-1: passive Ikarus around the station for new players, a few Hermes further out, one boss.</summary>
     public static readonly IReadOnlyList<SpawnerConfig> HomeSpawners =
     [
-        new(ShipType.Drifter, new Vector2(1250, 600), Radius: 160, Count: 10, RespawnDelayMs: 8000),
-        new(ShipType.Drifter, new Vector2(780, 470), Radius: 180, Count: 6, RespawnDelayMs: 8000),
-        new(ShipType.Skitter, new Vector2(1450, 330), Radius: 180, Count: 2, RespawnDelayMs: 10_000),
-        new(ShipType.Skitter, new Vector2(550, 870), Radius: 180, Count: 2, RespawnDelayMs: 10_000),
-        new(ShipType.BossDrifter, new Vector2(1450, 870), Radius: 120, Count: 1, RespawnDelayMs: RespawnDelay(ShipType.BossDrifter)),
+        new(ShipType.Ikarus, new Vector2(1250, 600), Radius: 160, Count: 10, RespawnDelayMs: 8000),
+        new(ShipType.Ikarus, new Vector2(780, 470), Radius: 180, Count: 6, RespawnDelayMs: 8000),
+        new(ShipType.Hermes, new Vector2(1450, 330), Radius: 180, Count: 2, RespawnDelayMs: 8000),
+        new(ShipType.Hermes, new Vector2(550, 870), Radius: 180, Count: 2, RespawnDelayMs: 8000),
+        new(ShipType.BossIkarus, new Vector2(1450, 870), Radius: 120, Count: 1, RespawnDelayMs: RespawnDelay(ShipType.BossIkarus)),
     ];
 
     private static readonly Dictionary<int, IReadOnlyList<SpawnerConfig>> Cache = new();
@@ -100,9 +106,10 @@ public static class MapLayout
         var kind = ShipCatalog.KindOf(type);
         var delay = kind switch
         {
-            ShipType.Drifter or ShipType.Skitter => 8000,
-            ShipType.Marauder or ShipType.Hornet => 12_000,
-            ShipType.Colossus => 90_000,
+            ShipType.Ikarus or ShipType.Hermes => 8000,
+            ShipType.Spartakus or ShipType.Atalanta or ShipType.Maya => 12_000,
+            ShipType.Atlas or ShipType.Athena or ShipType.Leonidas or ShipType.Ymir => 60_000,
+            ShipType.Korybant => 180_000,
             _ => 20_000,
         };
         return ShipCatalog.RankOf(type) switch
