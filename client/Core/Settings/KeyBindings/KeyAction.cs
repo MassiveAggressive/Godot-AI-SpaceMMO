@@ -28,4 +28,15 @@ public enum KeyAction
     Slot8,
     Slot9,
     Slot10,
+    // The second quick bar.
+    Slot11,
+    Slot12,
+    Slot13,
+    Slot14,
+    Slot15,
+    Slot16,
+    Slot17,
+    Slot18,
+    Slot19,
+    Slot20,
 }

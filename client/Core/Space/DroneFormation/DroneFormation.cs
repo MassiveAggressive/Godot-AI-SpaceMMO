@@ -20,7 +20,9 @@ namespace SpaceMMO.Client.Space;
 /// turns back the other way); while it lags after a fast turn, the whole formation draws in towards the ship, the more
 /// the faster the ship turned (<see cref="LagPull"/>, <see cref="FullPullTurnRate"/>), keeping its shape: no drone moves on its own, and
 /// every drone points where the formation points (not where the ship points). Distances are in metres for a ship of
-/// <see cref="ReferenceRadius"/> and grow with bigger ships. Only a look; what they carry counts on the server.
+/// <see cref="ReferenceRadius"/> and grow with bigger ships. When the formation changes, the new one grows out of
+/// the ship: from <see cref="GrowFrom"/> of its size to the whole in <see cref="GrowSeconds"/>, slowing down at the
+/// end. Only a look; what they carry counts on the server.
 /// Light drones are cyan darts; heavy ones (Sentinel) the amber Iris model (<see cref="SentinelModelPath"/>).
 /// The drones are not nodes: <see cref="Draw"/> puts them in the <see cref="SpaceRenderer"/>'s batches every frame,
 /// one batch (one draw call) per drone type for all ships.
@@ -58,6 +60,10 @@ public partial class DroneFormation : Node3D
     /// ship such as the showroom's goliath_solace).
     /// </summary>
     private const float ReferenceRadius = 4.5f;
+    /// <summary>A new formation starts at this share of its size...</summary>
+    private const float GrowFrom = 0.15f;
+    /// <summary>...and reaches its whole size in this long (s).</summary>
+    private const float GrowSeconds = 0.6f;
 
     // Group centres (x: to the right, y: forward from the ship's centre).
     private static readonly Vector2 RearGroup = new(0f, -8.6f);
@@ -101,12 +107,17 @@ public partial class DroneFormation : Node3D
     private float _turnStrength; // 0..1: how fast the ship turned lately (FullPullTurnRate is 1), fading
     private float _pull = 1f;    // the formation's size now (share of its distances)
     private double _lastTime = -1;
+    /// <summary>When the formation shown last changed (it grows from then), or -1: at its size.</summary>
+    private double _grownFrom = -1;
+    private bool _growNext;
 
     /// <summary>Shows these drones (as <see cref="DroneLook.Unpack"/> gives them), replacing the ones shown.</summary>
     public void SetDrones(IReadOnlyList<DroneType> drones, FormationType formation)
     {
         if (!FormationCatalog.IsKnown(formation)) formation = FormationType.Default;
         if (formation != _formation || drones.Count != _types.Count) _layoutVersion = -1; // taken again in Place
+        // Another formation for drones already shown grows out of the ship (not the first look at them).
+        if (formation != _formation && _types.Count > 0 && drones.Count > 0 && _lastTime >= 0) _growNext = true;
         _formation = formation;
         var same = drones.Count == _types.Count;
         for (var i = 0; same && i < drones.Count; i++) same = drones[i] == _types[i];
@@ -191,7 +202,19 @@ public partial class DroneFormation : Node3D
             _layout = Layout(_formation, count);
             _layoutVersion = FormationLayouts.Version;
         }
-        var size = radius / ReferenceRadius * pull;
+        if (_growNext)
+        {
+            _growNext = false;
+            _grownFrom = timeSeconds;
+        }
+        var grow = 1f;
+        if (_grownFrom >= 0)
+        {
+            var t = Mathf.Clamp((float)(timeSeconds - _grownFrom) / GrowSeconds, 0f, 1f);
+            grow = Mathf.Lerp(GrowFrom, 1f, 1f - Mathf.Pow(1f - t, 3f)); // eases out
+            if (t >= 1f) _grownFrom = -1;
+        }
+        var size = radius / ReferenceRadius * pull * grow;
         for (var i = 0; i < count; i++)
         {
             var place = _layout[i] * size;

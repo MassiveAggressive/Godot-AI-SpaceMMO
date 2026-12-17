@@ -117,15 +117,27 @@ public partial class Autopilot : Node
         if (!Combat.Attacking) Combat.SetAttack(true);
     }
 
-    /// <summary>Uses the teleporter when it is fitted, ready and not already under way.</summary>
+    private double _nextTeleportMs;
+
+    /// <summary>
+    /// Every <see cref="TeleportEveryMs"/>, once the teleporter is ready and not under way, uses it to go to another
+    /// map of the pilot's faction (the server says so if it is not fitted).
+    /// </summary>
     private void Teleport()
     {
         var launchers = Combat.Launchers;
-        if (launchers.TeleportReloadMs <= 0 || launchers.TeleportAtMs != 0
-            || NetworkClient.Instance.ServerNowMs < launchers.TeleportReadyMs + 200) return;
-        GD.Print("[Autopilot] Teleporting home");
-        Combat.UseExtra(SpaceMMO.Shared.Economy.ItemType.Teleporter);
+        var now = NetworkClient.Instance.ServerNowMs;
+        if (now < _nextTeleportMs || launchers.TeleportAtMs != 0 || now < launchers.TeleportReadyMs + 200) return;
+        if (NetworkClient.Instance.CurrentMap is not { } here) return;
+        _nextTeleportMs = now + TeleportEveryMs;
+        var maps = MapCatalog.All.Where(m => m.Id / 10 == here.Id / 10 && m.Id != here.Id).ToList();
+        if (maps.Count == 0) return;
+        var to = maps[(int)(GD.Randi() % (uint)maps.Count)];
+        GD.Print($"[Autopilot] Teleporting to {to.Name}");
+        Combat.UseExtra(SpaceMMO.Shared.Economy.ItemType.Teleporter, to.Id);
     }
+
+    private const double TeleportEveryMs = 15_000;
 
     private int _minesLaid;
 

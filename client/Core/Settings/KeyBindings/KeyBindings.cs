@@ -31,7 +31,7 @@ public static class KeyBindings
         [KeyAction.PetLaunch] = Key.P,
         [KeyAction.SwitchConfig] = Key.C,
         [KeyAction.Jump] = Key.J,
-        [KeyAction.Settings] = Key.F10,
+        [KeyAction.Settings] = Key.F12, // F1-F10 are the second quick bar's
         [KeyAction.Fullscreen] = Key.F11,
         [KeyAction.Slot1] = Key.Key1,
         [KeyAction.Slot2] = Key.Key2,
@@ -43,6 +43,16 @@ public static class KeyBindings
         [KeyAction.Slot8] = Key.Key8,
         [KeyAction.Slot9] = Key.Key9,
         [KeyAction.Slot10] = Key.Key0,
+        [KeyAction.Slot11] = Key.F1,
+        [KeyAction.Slot12] = Key.F2,
+        [KeyAction.Slot13] = Key.F3,
+        [KeyAction.Slot14] = Key.F4,
+        [KeyAction.Slot15] = Key.F5,
+        [KeyAction.Slot16] = Key.F6,
+        [KeyAction.Slot17] = Key.F7,
+        [KeyAction.Slot18] = Key.F8,
+        [KeyAction.Slot19] = Key.F9,
+        [KeyAction.Slot20] = Key.F10,
     };
 
     /// <summary>Keys that keep their job: shown in the list, never given to an action.</summary>
@@ -93,9 +103,9 @@ public static class KeyBindings
 
     public static string KeyLabel(Key key) => key == Key.None ? "-" : OS.GetKeycodeString(key);
 
-    /// <summary>The quick bar slot (0-9) an action uses, or -1.</summary>
+    /// <summary>The quick bar slot an action uses (0-9 the first bar, 10-19 the second), or -1.</summary>
     public static int SlotOf(KeyAction action) =>
-        action is >= KeyAction.Slot1 and <= KeyAction.Slot10 ? action - KeyAction.Slot1 : -1;
+        action is >= KeyAction.Slot1 and <= KeyAction.Slot20 ? action - KeyAction.Slot1 : -1;
 
     public static KeyAction SlotAction(int slot) => KeyAction.Slot1 + slot;
 
@@ -116,6 +126,7 @@ public static class KeyBindings
         KeyAction.Jump => "Kapıdan atla",
         KeyAction.Settings => "Ayarlar",
         KeyAction.Fullscreen => "Tam ekran",
+        _ when SlotOf(action) >= 10 => $"Hızlı erişim 2 · {SlotOf(action) - 9}",
         _ => $"Hızlı erişim {SlotOf(action) + 1}",
     };
 }

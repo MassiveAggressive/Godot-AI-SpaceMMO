@@ -6,8 +6,8 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// One square of the <see cref="QuickBar"/>: a slot of the bar (with its key in the corner), or an action in the
 /// open palette (<see cref="Index"/> -1). It draws the action's icon, its mark and what is left of it; a lit frame
-/// shows the loaded ammunition, a red one firing with it. A launcher's slot shows boxes on a circle round its middle,
-/// one per rocket it fires at once, filling as they load (<see cref="SetCharge"/>). A press (released over it) uses it; actions are dragged
+/// shows the loaded ammunition, a red one firing with it. A launcher's slot shows small round boxes on a circle round
+/// its middle, one per rocket it fires at once, each full once its rocket is loaded (<see cref="SetCharge"/>). A press (released over it) uses it; actions are dragged
 /// from the palette onto the bar, between slots, and off the bar to empty a slot.
 /// </summary>
 [GlobalClass]
@@ -78,12 +78,12 @@ public partial class QuickSlot : Control
     }
 
     /// <summary>
-    /// The boxes in the middle: <paramref name="boxes"/> of them (0 for none), <paramref name="charge"/> of them full
-    /// (2.4: two full and the third 40%).
+    /// The boxes in the middle: <paramref name="boxes"/> of them (0 for none), the whole part of
+    /// <paramref name="charge"/> of them full (2.4: two full, the third still empty: a box is full or empty).
     /// </summary>
     public void SetCharge(int boxes, float charge)
     {
-        charge = Mathf.Clamp(charge, 0f, boxes);
+        charge = Mathf.Floor(Mathf.Clamp(charge, 0f, boxes) + 0.0001f);
         if (boxes == _boxes && Mathf.Abs(charge - _charge) < 0.01f) return;
         _boxes = boxes;
         _charge = charge;
@@ -116,7 +116,7 @@ public partial class QuickSlot : Control
             : _hovered ? UiStyle.Accent
             : UiStyle.Edge with { A = 0.55f };
         var back = Action is null ? EmptyBack : _hovered ? Back.Lightened(0.08f) : Back;
-        DrawStyleBox(UiStyle.Box(back, border, _lit || _firing ? 2 : 1, 0), rect);
+        DrawStyleBox(UiStyle.Box(back, border, 1, 0), rect);
 
         var font = GetThemeDefaultFont();
         if (Action is not null)
@@ -137,26 +137,23 @@ public partial class QuickSlot : Control
     }
 
     /// <summary>
-    /// The boxes on a circle round the slot's centre, the first at the top and the others every 360°/n clockwise (2: top
-    /// and bottom, 3: a triangle, 4: a diamond); each fills from the bottom as its rocket loads. Same size for any count.
+    /// The boxes, small circles on a circle round the slot's centre: the first at the top and the others every 360°/n
+    /// clockwise (2: top and bottom, 3: a triangle, 4: a diamond). Each is full once its rocket is loaded, empty
+    /// before: no filling up. Same size for any count.
     /// </summary>
     private void DrawCharge()
     {
         if (_boxes <= 0) return;
-        const float side = 5f;
+        const float boxRadius = 2.6f;
         const float radius = 8f;
         var centre = Size / 2f - new Vector2(0f, 2f); // clear of the count at the bottom
         for (var i = 0; i < _boxes; i++)
         {
             var angle = -Mathf.Pi / 2f + i * Mathf.Tau / _boxes;
             var at = centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
-            var box = new Rect2(at - new Vector2(side, side) / 2f, new Vector2(side, side));
-            DrawRect(box, new Color(0f, 0f, 0f, 0.75f));
-            var fill = Mathf.Clamp(_charge - i, 0f, 1f);
-            if (fill > 0f)
-                DrawRect(new Rect2(box.Position.X, box.End.Y - side * fill, side, side * fill),
-                    fill >= 1f ? UiStyle.Amber : UiStyle.Amber with { A = 0.45f });
-            DrawRect(box, UiStyle.Edge, false, 1f);
+            var full = i < _charge;
+            DrawCircle(at, boxRadius, full ? UiStyle.Amber : new Color(0f, 0f, 0f, 0.75f), true, -1f, true);
+            DrawArc(at, boxRadius, 0f, Mathf.Tau, 16, UiStyle.Edge with { A = 0.6f }, 0.6f, true);
         }
     }
 

@@ -14,6 +14,8 @@ namespace SpaceMMO.Client.UI;
 /// mark, the current map is lit and hovering a map tells what it is.
 /// <para>The wheel zooms around the pointer, dragging (any button) moves the chart, and the buttons in the corner
 /// do the same for touch. The chart may be moved past the maps on every side, where later maps will go.</para>
+/// <para>While <see cref="Picking"/> (the teleporter), a press on a map other than the current one (released without
+/// dragging) picks it (<see cref="MapPicked"/>).</para>
 /// </summary>
 [GlobalClass]
 public partial class StarSystemMap : Control
@@ -46,6 +48,23 @@ public partial class StarSystemMap : Control
     /// <summary>The layout point at the middle of the control.</summary>
     private Vector2 _center = Content.GetCenter();
     private bool _dragging;
+    private float _dragged;
+
+    /// <summary>A map was picked (only while <see cref="Picking"/>).</summary>
+    public event System.Action<int>? MapPicked;
+
+    /// <summary>Whether a press on a map picks it.</summary>
+    public bool Picking
+    {
+        get => _picking;
+        set
+        {
+            _picking = value;
+            UpdateCursor();
+            QueueRedraw();
+        }
+    }
+    private bool _picking;
 
     public override void _Ready()
     {
@@ -111,12 +130,17 @@ public partial class StarSystemMap : Control
                 AcceptEvent();
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle or MouseButton.Right } button:
+                if (button.Pressed) _dragged = 0f;
+                else if (_picking && button.ButtonIndex == MouseButton.Left && _dragged < 6f
+                         && MapAt(button.Position) is var picked and not 0 && picked != _shownMap)
+                    MapPicked?.Invoke(picked);
                 _dragging = button.Pressed;
-                MouseDefaultCursorShape = _dragging ? CursorShape.Drag : CursorShape.Arrow;
+                UpdateCursor();
                 AcceptEvent();
                 break;
             case InputEventMouseMotion motion when _dragging:
-                MoveBy(motion.Relative);
+                _dragged += motion.Relative.Length();
+                if (_dragged >= 6f || !_picking) MoveBy(motion.Relative);
                 AcceptEvent();
                 break;
             case InputEventMouseMotion motion:
@@ -141,8 +165,15 @@ public partial class StarSystemMap : Control
         if (hovered == _hovered) return;
         _hovered = hovered;
         TooltipText = hovered == 0 ? "" : Describe(MapCatalog.Get(hovered));
+        UpdateCursor();
         QueueRedraw();
     }
+
+    /// <summary>Dragging shows the hand that grabs; picking, the pointing hand over a map that can be picked.</summary>
+    private void UpdateCursor() =>
+        MouseDefaultCursorShape = _dragging ? CursorShape.Drag
+            : _picking && _hovered != 0 && _hovered != _shownMap ? CursorShape.PointingHand
+            : CursorShape.Arrow;
 
     /// <summary>Zooms by <paramref name="factor"/>, keeping the layout point under <paramref name="at"/> in place.</summary>
     private void ZoomAt(Vector2 at, float factor)

@@ -14,13 +14,13 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// In-game HUD: the <see cref="QuickBar"/> at the bottom (keys 1-9, 0); invitations; the death notice, reward
+/// In-game HUD: the <see cref="QuickBar"/> at the bottom (keys 1-9, 0 and, on the second bar, F1-F10); invitations; the death notice, reward
 /// pop-ups and short notices (the server's too). J jumps through the gate the ship is at; there is no jump button,
 /// and no target panel either (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
 /// with its key: hangar (H), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
-/// (F10), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
+/// (F12), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
 /// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
 /// 1-0 do; C changes the ship's configuration (a press on it in the ship window too). Space, Esc and J have no
@@ -112,6 +112,7 @@ public partial class Hud : Control
         PetWindow.EquipmentRequested += () => HangarWindow.OpenTab(3);
         PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
+        QuickBar.ExtraRequested += OnExtraRequested;
         ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
         ShopWindow.QuickBuyRemoved += QuickBar.RemovePurchase;
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
@@ -221,6 +222,14 @@ public partial class Hud : Control
                 break;
         }
         GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>The teleporter was used from the quick bar: the star system chart opens to pick where it goes.</summary>
+    private void OnExtraRequested(ItemType extra)
+    {
+        if (Combat.IsDead) return;
+        ShowNotice("Işınlanmak istediğin haritaya bas.");
+        StarSystemWindow.PickTeleportTarget(mapId => Combat.UseExtra(extra, mapId));
     }
 
     /// <summary>Launches the pet or calls it back (the pet window's power button does the same).</summary>

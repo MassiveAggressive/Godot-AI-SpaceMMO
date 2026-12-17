@@ -12,8 +12,9 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The quick bar at the bottom centre: <see cref="SlotCount"/> slots, used with the keys 1-9 and 0 (unless changed in
-/// the settings, <see cref="KeyBindings"/>) or a press.
+/// The quick bars at the bottom centre: two rows of <see cref="SlotCount"/> slots, the first used with the keys 1-9
+/// and 0, the second (right above it) with F1-F10 (unless changed in the settings, <see cref="KeyBindings"/>), or a
+/// press.
 /// <list type="bullet">
 /// <item>A slot with laser ammunition loads it and, with a target locked, opens fire with it; pressing it again
 /// while firing with it ceases fire. Without a target it only loads it.</item>
@@ -23,24 +24,28 @@ namespace SpaceMMO.Client.UI;
 /// for the rocket launcher, one per rocket of a salvo for the multi rocket launcher), filling as they load and
 /// emptying when fired.</item>
 /// <item>A mine slot lays that mine where the ship is; its box fills while the mine layer reloads.</item>
-/// <item>An extra (the teleporter) is used from its slot; its box fills while it reloads. Fitting an extra to the ship
+/// <item>An extra (the teleporter) is used from its slot (<see cref="ExtraRequested"/>: the HUD opens the star system
+/// chart to pick where to go); its box fills while it reloads. Fitting an extra to the ship
 /// puts it on the palette's Extras tab and in an empty slot (the one it had before, if free); taking it off takes it
 /// off both.</item>
 /// <item>An automation slot switches a launcher's firing on its own (lit while on).</item>
 /// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
 /// right press removes it.</item>
-/// <item>The arrow at the end opens the palette above the bar: a row of category buttons right above it and the
+/// <item>The arrow at the end opens the palette above the bars: a row of category buttons right above them and the
 /// chosen category's actions above that. Each row shows <see cref="SlotCount"/> at a time; the arrows at its ends
-/// scroll it when there are more. Actions are dragged from there into any slot; while it is open, slots are dragged
-/// onto each other (swapped) or off the bar (emptied). A right press empties a slot too.</item>
+/// scroll it when there are more. Actions are dragged from there into any slot of either bar; while it is open, slots
+/// are dragged onto each other (swapped, from one bar to the other too) or off the bars (emptied). A right press
+/// empties a slot too.</item>
 /// </list>
-/// Each pilot's bar is kept on this computer (<see cref="ClientSettings.QuickBar"/>); a new pilot starts with the
+/// Each pilot's bars are kept on this computer (one list, the first bar's slots first) (<see cref="ClientSettings.QuickBar"/>); a new pilot starts with the
 /// ammunition types in the first slots.
 /// </summary>
 [GlobalClass]
 public partial class QuickBar : VBoxContainer
 {
+    /// <summary>Slots on each bar (and places in each row of the palette).</summary>
     public const int SlotCount = 10;
+    public const int BarCount = 2;
     private const double RefreshSeconds = 0.05;
 
     private PlayerHangar _hangar = null!;
@@ -48,7 +53,8 @@ public partial class QuickBar : VBoxContainer
     private PetControl _pet = null!;
     private Action<string> _notify = null!;
 
-    private readonly QuickSlot[] _slots = new QuickSlot[SlotCount];
+    /// <summary>The slots of both bars: the first bar's (the bottom one) first.</summary>
+    private readonly QuickSlot[] _slots = new QuickSlot[SlotCount * BarCount];
     private const float ArrowWidth = 20f;
 
     private readonly QuickSlot[] _paletteSlots = new QuickSlot[SlotCount];
@@ -71,6 +77,9 @@ public partial class QuickBar : VBoxContainer
     private double _untilRefresh;
 
     public bool PaletteOpen => _palette.Visible;
+
+    /// <summary>An extra fitted to the ship was used from a slot: the HUD asks where to (the teleporter) and uses it.</summary>
+    public event Action<ItemType>? ExtraRequested;
 
     public override void _Ready()
     {
@@ -134,20 +143,11 @@ public partial class QuickBar : VBoxContainer
         categories.AddChild(_categoriesRight);
         AddChild(_palette);
 
-        var barPanel = Panel();
-        barPanel.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
-        var row = Row();
-        barPanel.AddChild(row);
-        for (var i = 0; i < SlotCount; i++)
-        {
-            var slot = QuickSlot.Create(i, KeyText(i));
-            slot.Used += OnUsed;
-            slot.Cleared += OnCleared;
-            slot.Dropped += OnDropped;
-            slot.DraggedOff += OnCleared;
-            row.AddChild(slot);
-            _slots[i] = slot;
-        }
+        // The second bar above the first; both meet the palette on the right, their slots in the same columns.
+        var second = Bar(1);
+        second.Row.AddChild(new Control { CustomMinimumSize = new Vector2(ArrowWidth, 0), MouseFilter = MouseFilterEnum.Ignore });
+        AddChild(second.Panel);
+        var (barPanel, row) = Bar(0);
         _toggle = new Button
         {
             FocusMode = FocusModeEnum.None,
@@ -185,6 +185,26 @@ public partial class QuickBar : VBoxContainer
         if (NetworkClient.Instance.Welcome is { } welcome) OnJoined(welcome);
     }
 
+    /// <summary>The panel and row of bar <paramref name="bar"/> (0 the first), with its slots.</summary>
+    private (PanelContainer Panel, HBoxContainer Row) Bar(int bar)
+    {
+        var panel = Panel();
+        panel.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        var row = Row();
+        panel.AddChild(row);
+        for (var i = bar * SlotCount; i < (bar + 1) * SlotCount; i++)
+        {
+            var slot = QuickSlot.Create(i, KeyText(i));
+            slot.Used += OnUsed;
+            slot.Cleared += OnCleared;
+            slot.Dropped += OnDropped;
+            slot.DraggedOff += OnCleared;
+            row.AddChild(slot);
+            _slots[i] = slot;
+        }
+        return (panel, row);
+    }
+
     public override void _ExitTree()
     {
         if (_hangar is null) return;
@@ -193,10 +213,10 @@ public partial class QuickBar : VBoxContainer
         KeyBindings.Changed -= OnKeysChanged;
     }
 
-    /// <summary>Uses slot <paramref name="index"/> (0 is the key 1, 9 the key 0).</summary>
+    /// <summary>Uses slot <paramref name="index"/> (0 is the key 1, 9 the key 0; 10-19 the second bar's F1-F10).</summary>
     public void Activate(int index)
     {
-        if (index is >= 0 and < SlotCount && _slots[index].Action is { } action) Use(action);
+        if (index >= 0 && index < _slots.Length && _slots[index].Action is { } action) Use(action);
     }
 
     /// <summary>Shows the palette's category at <paramref name="index"/> (of those shown now), if there is one.</summary>
@@ -322,7 +342,7 @@ public partial class QuickBar : VBoxContainer
         {
             if (LoadoutMath.Extra(user, extra) is null)
                 _notify($"{ItemCatalog.Get(extra).Name} gemine takılı değil. Mağazanın Ekstralar bölümünden alıp istasyonda takabilirsin.");
-            else _combat.UseExtra(extra);
+            else ExtraRequested?.Invoke(extra);
             return;
         }
         if (action.Launcher is { } launcher && _hangar.State is { } pilot)
@@ -502,7 +522,7 @@ public partial class QuickBar : VBoxContainer
     private void OnDropped(QuickSlot target, string id, int from)
     {
         if (QuickAction.Find(id) is not { } action || from == target.Index) return;
-        if (from is >= 0 and < SlotCount) _slots[from].SetAction(target.Action); // swap between slots
+        if (from >= 0 && from < _slots.Length) _slots[from].SetAction(target.Action); // swap between slots
         target.SetAction(action);
         _untilRefresh = 0;
         Save();
@@ -583,7 +603,7 @@ public partial class QuickBar : VBoxContainer
         }
         var changed = false;
         foreach (var gone in _fittedExtras.Except(fitted))
-            for (var i = 0; i < SlotCount; i++)
+            for (var i = 0; i < _slots.Length; i++)
                 if (_slots[i].Action?.Extra == gone)
                 {
                     _extraSlots[gone] = i;
@@ -617,7 +637,7 @@ public partial class QuickBar : VBoxContainer
 
     private void Load(string[] ids)
     {
-        for (var i = 0; i < SlotCount; i++)
+        for (var i = 0; i < _slots.Length; i++)
             _slots[i].SetAction(i < ids.Length ? QuickAction.Find(ids[i]) : null);
         _untilRefresh = 0;
     }
@@ -625,17 +645,17 @@ public partial class QuickBar : VBoxContainer
     private void Save()
     {
         if (_pilot is null) return;
-        var ids = new string[SlotCount];
-        for (var i = 0; i < SlotCount; i++) ids[i] = _slots[i].Action?.Id ?? "";
+        var ids = new string[_slots.Length];
+        for (var i = 0; i < _slots.Length; i++) ids[i] = _slots[i].Action?.Id ?? "";
         ClientSettings.SetQuickBar(_pilot, ids);
     }
 
-    /// <summary>The key of slot <paramref name="index"/> (1-9, then 0, unless the player changed them).</summary>
+    /// <summary>The key of slot <paramref name="index"/> (1-9, then 0, then F1-F10, unless the player changed them).</summary>
     private static string KeyText(int index) => KeyBindings.Label(KeyBindings.SlotAction(index));
 
     private void OnKeysChanged()
     {
-        for (var i = 0; i < SlotCount; i++) _slots[i].SetKeyText(KeyText(i));
+        for (var i = 0; i < _slots.Length; i++) _slots[i].SetKeyText(KeyText(i));
     }
 
     /// <summary>A count that fits in the corner of a slot (950, 9,5k, 125k, 1,2M).</summary>
