@@ -130,4 +130,29 @@ public class MapEconomyTests
         Assert.Equal(8000, player.Hull); // another ship: comes repaired
         Assert.Equal(0, player.Stats.LaserDamageMax);
     }
+
+    [Fact]
+    public void Each_configuration_keeps_its_own_shield()
+    {
+        var map = new Map(_events, new Random(5));
+        var hangar = HangarState.CreateStarter(credits: 1_000_000);
+        HangarRules.BuyItem(hangar, ItemType.Shield3);
+        Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id, 2).Ok); // config 2 has a bigger shield
+        var ship = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
+        var smallMax = ship.Stats.MaxShield;
+        ship.Shield = smallMax / 3;
+
+        Assert.True(HangarRules.SwitchConfig(hangar, 2).Ok);
+        map.ApplyLoadout(ship, 0);
+        Assert.True(ship.Stats.MaxShield > smallMax);
+        Assert.Equal(ship.Stats.MaxShield, ship.Shield); // config 2 was full, not config 1's third
+
+        ship.Shield = 100;
+        Assert.True(HangarRules.SwitchConfig(hangar, 1).Ok);
+        map.ApplyLoadout(ship, 0);
+        Assert.Equal(smallMax / 3, ship.Shield);
+        Assert.True(HangarRules.SwitchConfig(hangar, 2).Ok);
+        map.ApplyLoadout(ship, 0);
+        Assert.Equal(100, ship.Shield);
+    }
 }

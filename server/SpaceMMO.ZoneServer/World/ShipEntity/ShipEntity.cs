@@ -57,6 +57,12 @@ public sealed class ShipEntity
     public MoveState Move { get; internal set; }
     public int Hull { get; internal set; }
     public int Shield { get; internal set; }
+    /// <summary>
+    /// The configuration <see cref="Shield"/> belongs to, and the shield each configuration had when it was left
+    /// (index config - 1; -1: full). Switching configurations brings back the other one's shield, not this one's.
+    /// </summary>
+    internal int ShieldConfig { get; set; }
+    internal int[] ConfigShield { get; } = [-1, -1];
 
     /// <summary>Destroyed: an NPC is then removed, a player ship waits for <see cref="RespawnAtMs"/>.</summary>
     public bool IsDead { get; internal set; }
