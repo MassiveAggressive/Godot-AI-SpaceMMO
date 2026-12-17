@@ -263,7 +263,13 @@ public partial class EntityManager : Node3D
         {
             var rocket = new GuidedRocket();
             AddChild(rocket);
-            rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(rockets.Seed, i, rockets.Count), i * 0.06f);
+            rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(rockets.Seed, i, rockets.Count), i * 0.06f,
+                at =>
+                {
+                    var blast = ExplosionScene.Instantiate<Explosion>();
+                    AddChild(blast);
+                    blast.Play(at, 2.5f);
+                });
         }
     }
 

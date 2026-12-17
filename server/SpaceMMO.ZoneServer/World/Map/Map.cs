@@ -685,15 +685,15 @@ public sealed class Map
 
     /// <summary>
     /// Armed mines go off under the first ship that passes over them, whoever it is (their owner and pets too, not
-    /// a player in the safe zone); mines that lay too long, or whose owner left the map, go away.
+    /// a player in the safe zone); mines that lay too long go away. A mine stays when its owner leaves the map (or
+    /// logs out): it then goes off with nobody as the attacker.
     /// </summary>
     private void UpdateMines(long nowMs)
     {
         for (var i = _mines.Count - 1; i >= 0; i--)
         {
             var mine = _mines[i];
-            var owner = Find(mine.OwnerId);
-            if (owner is null || nowMs >= mine.ExpiresMs)
+            if (nowMs >= mine.ExpiresMs)
             {
                 _mines.RemoveAt(i);
                 _events.MineGone(mine, exploded: false);
@@ -703,11 +703,12 @@ public sealed class Map
             if (!_ships.Values.Any(ship => Affects(mine, ship, MineTriggerRadius, nowMs))) continue;
             _mines.RemoveAt(i);
             _events.MineGone(mine, exploded: true);
-            Explode(mine, owner, nowMs);
+            Explode(mine, Find(mine.OwnerId), nowMs);
         }
     }
 
-    private void Explode(Mine mine, ShipEntity owner, long nowMs)
+    /// <param name="owner">Null when the owner is no longer on the map.</param>
+    private void Explode(Mine mine, ShipEntity? owner, long nowMs)
     {
         var stats = AmmoCatalog.Get(mine.Type);
         var hit = _ships.Values.Where(ship => Affects(mine, ship, stats.Radius, nowMs)).ToList();
@@ -717,8 +718,9 @@ public sealed class Map
             {
                 // The owner is the attacker only of those it may fight: its own ship, its pet and its friends are
                 // just caught in the blast (nobody fights back against them).
-                var attacker = ship != owner && ship.OwnerId != owner.Id && MayAttack(owner, ship) ? owner : null;
-                _events.RocketHit(owner.Id, ship, mine.Damage);
+                var attacker = owner is not null && ship != owner && ship.OwnerId != owner.Id && MayAttack(owner, ship)
+                    ? owner : null;
+                _events.RocketHit(mine.OwnerId, ship, mine.Damage);
                 Damage(ship, mine.Damage, attacker, nowMs);
             }
             if (stats.SlowPercent > 0 && !ship.IsDead) Slow(ship, stats.SlowPercent, stats.EffectMs, nowMs);

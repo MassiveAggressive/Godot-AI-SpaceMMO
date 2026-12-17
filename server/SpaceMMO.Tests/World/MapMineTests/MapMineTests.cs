@@ -142,12 +142,21 @@ public class MapMineTests
     }
 
     [Fact]
-    public void Mines_go_away_when_their_layer_leaves_the_map()
+    public void Mines_stay_when_their_layer_leaves_the_map_and_still_go_off()
     {
-        var (map, player, _) = Setup();
+        var (map, player, npc) = Setup();
         map.LayMine(player, AmmoType.BlastMine, 0);
         map.RemovePlayerShip(player);
         map.Update(50);
-        Assert.Equal((_events.MinesLaid[0].Id, false), Assert.Single(_events.MinesGone));
+        Assert.Empty(_events.MinesGone);
+
+        var hull = npc.Hull + npc.Shield;
+        for (var t = 100L; t <= Map.MineArmMs + 100; t += TickMs)
+        {
+            Place(npc, Spot, t);
+            map.Update(t);
+        }
+        Assert.Equal((_events.MinesLaid[0].Id, true), Assert.Single(_events.MinesGone));
+        Assert.True(npc.IsDead || npc.Hull + npc.Shield < hull);
     }
 }

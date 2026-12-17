@@ -1,3 +1,4 @@
+using System;
 using Godot;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Combat;
@@ -9,8 +10,9 @@ namespace SpaceMMO.Client.Combat;
 /// A guided rocket flying from the attacker to its target: it leaves at its launch angle (to the right, the left or
 /// straight ahead) and slowly turns towards the target ship, the way the server flies it (<see cref="RocketFlight"/>).
 /// Purely visual: the hit
-/// and its damage come from the server (<c>RocketHitPacket</c>). It burns out on arrival, when the target is gone
-/// or after <see cref="CombatMath.RocketLifetimeMs"/>. Its body and flame are drawn in two batches shared by all
+/// and its damage come from the server (<c>RocketHitPacket</c>). It burns out on arrival or after
+/// <see cref="CombatMath.RocketLifetimeMs"/>; if the target is gone (destroyed, out of sight) it flies on to where the
+/// target was last seen and blows up there (<c>onFizzle</c>) instead of vanishing in mid-air. Its body and flame are drawn in two batches shared by all
 /// rockets (<see cref="SpaceRenderer"/>).
 /// </summary>
 [GlobalClass]
@@ -39,15 +41,18 @@ public partial class GuidedRocket : Node3D
     private GameVector _heading;
     private float _elapsed;
     private float _delay;
+    private Action<Vector3>? _onFizzle;
 
     /// <summary>
     /// Starts the rocket at <paramref name="origin"/>, leaving <paramref name="angle"/> degrees off the line to the
     /// target (<see cref="RocketFlight.LaunchAngle"/>); <paramref name="delay"/> holds it back a moment so a salvo
     /// leaves one after another.
     /// </summary>
-    public void Launch(Vector3 origin, Node3D target, float angle, float delay)
+    /// <param name="onFizzle">Runs where the rocket ends without its target (gone before the rocket got there).</param>
+    public void Launch(Vector3 origin, Node3D target, float angle, float delay, Action<Vector3>? onFizzle = null)
     {
         _target = target;
+        _onFizzle = onFizzle;
         _delay = delay;
         _lastTargetPosition = target.GlobalPosition with { Y = Height };
         _position = new GameVector(origin.X, origin.Z);
@@ -69,19 +74,17 @@ public partial class GuidedRocket : Node3D
             Visible = true;
         }
         _elapsed += dt;
-        if (_target is not null && IsInstanceValid(_target))
-            _lastTargetPosition = _target.GlobalPosition with { Y = Height };
-        else if (_elapsed > 0.3f)
-        {
-            QueueFree(); // the target is gone: nothing to hit
-            return;
-        }
+        var targetGone = _target is null || !IsInstanceValid(_target);
+        if (!targetGone)
+            _lastTargetPosition = _target!.GlobalPosition with { Y = Height };
 
         var toTarget = _lastTargetPosition - GlobalPosition;
         var distance = toTarget.Length();
         var step = CombatMath.RocketSpeed * dt;
         if (distance <= ArriveDistance + step || _elapsed * 1000f > CombatMath.RocketLifetimeMs)
         {
+            // Without its target it ends with a blast of its own (with one, the hit shows the damage).
+            if (targetGone) _onFizzle?.Invoke(GlobalPosition);
             QueueFree();
             return;
         }
