@@ -36,6 +36,6 @@ public enum HangarError : byte
     NotForSale = 22,
     /// <summary>The pilot has no pet yet.</summary>
     NoPet = 23,
-    /// <summary>The pet was destroyed a moment ago and cannot be launched yet.</summary>
+    /// <summary>No longer sent: a destroyed pet is repaired at once (the value stays taken).</summary>
     PetNotReady = 24,
 }

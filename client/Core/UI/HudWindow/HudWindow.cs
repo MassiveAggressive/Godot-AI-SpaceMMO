@@ -30,8 +30,24 @@ public partial class HudWindow : PanelContainer
     [Export] public string Title { get; set; } = "";
     /// <summary>Icon name in <c>Assets/Icons</c> (see <see cref="UiStyle.Icon"/>).</summary>
     [Export] public string IconName { get; set; } = "";
-    /// <summary>The keyboard shortcut, shown in tooltips ("H").</summary>
-    [Export] public string ShortcutText { get; set; } = "";
+    /// <summary>The keyboard shortcut, shown in tooltips ("H"). The HUD sets it from the player's keys.</summary>
+    [Export]
+    public string ShortcutText
+    {
+        get => _shortcutText;
+        set
+        {
+            if (_shortcutText == value) return;
+            _shortcutText = value;
+            UpdateShortcutTooltips();
+            ShortcutChanged?.Invoke();
+        }
+    }
+
+    private string _shortcutText = "";
+
+    /// <summary>The shortcut changed (the player gave the window another key).</summary>
+    public event System.Action? ShortcutChanged;
     /// <summary>Keep whether the window is open between games (chat, map); others start closed.</summary>
     [Export] public bool RememberOpen { get; set; }
     /// <summary>Whether a window that remembers its state is open the first time.</summary>
@@ -53,6 +69,8 @@ public partial class HudWindow : PanelContainer
     private Label _titleLabel = null!;
     private Control _titleBar = null!;
     private Button? _maximizeButton;
+    private Button? _iconButton;
+    private Button? _closeButton;
     private TextureRect? _grip;
     private bool _dragging;
     private Vector2 _dragOffset;
@@ -216,7 +234,8 @@ public partial class HudWindow : PanelContainer
         var iconSize = Compact ? 14f : 17f;
         if (UiStyle.Icon(IconName) is { } icon)
         {
-            var iconButton = TitleButton(icon, $"Kapat{(ShortcutText.Length > 0 ? $" ({ShortcutText})" : "")}", iconSize);
+            var iconButton = TitleButton(icon, CloseTooltip, iconSize);
+            _iconButton = iconButton;
             iconButton.AddThemeColorOverride("icon_normal_color", UiStyle.Heading);
             iconButton.Pressed += Close;
             row.AddChild(iconButton);
@@ -247,9 +266,10 @@ public partial class HudWindow : PanelContainer
             FocusMode = FocusModeEnum.None,
             Flat = true,
             CustomMinimumSize = new Vector2(TitleHeight, TitleHeight - 2),
-            TooltipText = ShortcutText.Length > 0 ? $"Kapat ({ShortcutText})" : "Kapat",
+            TooltipText = CloseTooltip,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
+        _closeButton = close;
         close.AddThemeFontSizeOverride("font_size", Compact ? 11 : 13);
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
             close.AddThemeStyleboxOverride(state, new StyleBoxEmpty()); // the theme's margins would make the bar taller
@@ -257,6 +277,14 @@ public partial class HudWindow : PanelContainer
         close.Pressed += Close;
         row.AddChild(close);
         return bar;
+    }
+
+    private string CloseTooltip => ShortcutText.Length > 0 ? $"Kapat ({ShortcutText})" : "Kapat";
+
+    private void UpdateShortcutTooltips()
+    {
+        if (_iconButton is not null) _iconButton.TooltipText = CloseTooltip;
+        if (_closeButton is not null) _closeButton.TooltipText = CloseTooltip;
     }
 
     private Button TitleButton(Texture2D icon, string tooltip, float iconSize)

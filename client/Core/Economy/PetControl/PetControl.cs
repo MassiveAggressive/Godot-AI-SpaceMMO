@@ -1,6 +1,4 @@
-using System;
 using System.Linq;
-using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Protocol;
@@ -8,25 +6,20 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.Economy;
 
 /// <summary>
-/// The player's side of the pet (<see cref="PetCatalog"/>): whether it is owned and out, its ship in space, how long
-/// until a destroyed pet can be launched again, and the commands (launch, module, what it collects). The
-/// pet window and the quick bar share it; the server decides, and its hangar answer is what counts.
+/// The player's side of the pet (<see cref="PetCatalog"/>): whether it is owned and out, its ship in space and the
+/// commands (launch, module, what it collects). The pet window and the quick bar share it; the server decides, and its hangar answer is what counts.
 /// </summary>
-public sealed class PetControl : IDisposable
+public sealed class PetControl
 {
     private readonly PlayerHangar _hangar;
     private readonly EntityManager _entities;
     private int _lastPetId;
-    private double _readyAtLocalMs;
 
     public PetControl(PlayerHangar hangar, EntityManager entities)
     {
         _hangar = hangar;
         _entities = entities;
-        NetworkClient.Instance.EntityDied += OnEntityDied;
     }
-
-    public void Dispose() => NetworkClient.Instance.EntityDied -= OnEntityDied;
 
     public OwnedPet? Pet => _hangar.State?.Pet;
 
@@ -41,13 +34,10 @@ public sealed class PetControl : IDisposable
         }
     }
 
-    /// <summary>Milliseconds until a destroyed pet can be launched again (0 when it can).</summary>
-    public double ReadyInMs => Math.Max(0, _readyAtLocalMs - NetworkClient.LocalNowMs);
-
     public void Launch(bool launch)
     {
         if (Pet is not { } pet) return;
-        pet.Out = launch && ReadyInMs <= 0;
+        pet.Out = launch;
         _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0);
         _hangar.NotifyChanged();
     }
@@ -66,13 +56,5 @@ public sealed class PetControl : IDisposable
         pet.CollectGroups = groups;
         _hangar.Send(HangarActionType.SetPetCollect, (int)groups);
         _hangar.NotifyChanged();
-    }
-
-    private void OnEntityDied(DeathPacket death)
-    {
-        var ours = (death.EntityId == _lastPetId && _lastPetId != 0) || _entities.Find(death.EntityId) is { IsOwnPet: true };
-        if (!ours) return;
-        _readyAtLocalMs = NetworkClient.LocalNowMs + PetCatalog.RelaunchDelayMs;
-        _lastPetId = 0;
     }
 }

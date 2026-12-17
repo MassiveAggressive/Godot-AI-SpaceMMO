@@ -177,6 +177,62 @@ public class MapCombatTests
         Assert.True(marauder.Attacking);
     }
 
+    /// <summary>A Marauder spawned within its aggro radius of the default map's first gate, and a player on that gate.</summary>
+    private (Map map, ShipEntity player, ShipEntity npc) PlayerAtGateNextTo(float distance)
+    {
+        var gate = MapCatalog.Default.Gates[0].Position;
+        var towardCentre = Vector2.Normalize(WorldConfig.StationPosition - gate);
+        var spawner = new SpawnerConfig(ShipType.Marauder, gate + towardCentre * distance, Radius: 1, Count: 1, RespawnDelayMs: 8000);
+        var map = new Map(_events, new Random(3), [spawner]);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = map.SpawnPlayerShip("Alpha", 0);
+        Place(player, gate, 0);
+        return (map, player, npc);
+    }
+
+    [Fact]
+    public void Aggressive_npc_leaves_a_player_at_a_gate_alone()
+    {
+        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
+        var (map, player, marauder) = PlayerAtGateNextTo(aggro - 10);
+
+        Run(map, 0, 5000);
+
+        Assert.Equal(0, marauder.TargetId);
+        Assert.Equal(player.Stats.MaxHull, player.Hull);
+    }
+
+    [Fact]
+    public void Aggressive_npc_drops_a_target_that_reaches_a_gate_without_firing()
+    {
+        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
+        var (map, player, marauder) = PlayerAtGateNextTo(aggro - 10);
+        var gate = player.PositionAt(0);
+        Place(player, gate + Vector2.Normalize(marauder.PositionAt(0) - gate) * 70, 0); // out of the gate's range
+        Run(map, 0, 1000);
+        Assert.Equal(player.Id, marauder.TargetId);
+
+        Place(player, gate, 1000);
+        Run(map, 1050, 3000);
+
+        Assert.Equal(0, marauder.TargetId);
+    }
+
+    [Fact]
+    public void Npc_fired_at_from_a_gate_fights_back()
+    {
+        var aggro = ShipCatalog.Get(ShipType.Marauder).AggroRadius;
+        var (map, player, marauder) = PlayerAtGateNextTo(aggro - 10);
+        player.Stats = player.Stats with { LaserRange = aggro + 50 };
+        Attack(map, player, marauder, 0);
+
+        Run(map, 0, 5000);
+
+        Assert.Equal(player.Id, marauder.TargetId);
+        Assert.True(marauder.Attacking);
+    }
+
     [Fact]
     public void Passive_npc_ignores_a_nearby_player()
     {

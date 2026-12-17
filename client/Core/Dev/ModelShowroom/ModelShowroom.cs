@@ -98,6 +98,9 @@ public partial class ModelShowroom : CanvasLayer
         return _scenes[path] = scene;
     }
 
+    /// <summary>The label's fixed width: the panel keeps its size (and the arrows their place) whatever the name.</summary>
+    private const float LabelWidth = 420;
+
     private void BuildPanel()
     {
         var panel = new PanelContainer
@@ -114,21 +117,27 @@ public partial class ModelShowroom : CanvasLayer
         next.Pressed += () => Step(1);
         _label = new Label
         {
-            CustomMinimumSize = new Vector2(300, 0),
+            CustomMinimumSize = new Vector2(LabelWidth, 0),
+            ClipText = true,
+            TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
         row.AddChild(previous);
         row.AddChild(_label);
+        _label.MouseFilter = Control.MouseFilterEnum.Pass; // the full name in the tooltip when it is cut
         row.AddChild(next);
         panel.AddChild(row);
         AddChild(panel);
     }
 
-    private void UpdateLabel() =>
+    private void UpdateLabel()
+    {
         _label.Text = _index < 0
             ? $"Showroom: kendi modeli  (0/{_paths.Count})"
             : $"Showroom: {_paths[_index].GetFile().GetBaseName()}  ({_index + 1}/{_paths.Count})";
+        _label.TooltipText = _label.Text;
+    }
 
     private string LoadChoice()
     {

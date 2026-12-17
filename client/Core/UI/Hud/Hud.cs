@@ -3,6 +3,7 @@ using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Dev;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Client.Settings;
 using SpaceMMO.Client.Social;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Economy;
@@ -18,7 +19,8 @@ namespace SpaceMMO.Client.UI;
 /// and no target panel either (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
-/// with its key: hangar (H), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (P) and settings (F10); the
+/// with its key: hangar (H), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
+/// (F10), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
 /// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
 /// 1-0 do; C changes the ship's configuration (a press on it in the ship window too). Space, Esc and J have no
@@ -68,6 +70,9 @@ public partial class Hud : Control
     [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
 
     private float _noticeTimeLeft;
+    /// <summary>Frames per second in the bottom right corner, when the settings ask for it.</summary>
+    private Label _fps = null!;
+    private double _untilFps;
     private double _jumpAllowedAtMs;
     /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once in game (screenshot tests).</summary>
     private int _openHangarTab = -1;
@@ -121,6 +126,19 @@ public partial class Hud : Control
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
+        _fps = new Label
+        {
+            AnchorLeft = 1, AnchorTop = 1, AnchorRight = 1, AnchorBottom = 1,
+            OffsetLeft = -90, OffsetTop = -24, OffsetRight = -8, OffsetBottom = -4,
+            GrowHorizontal = GrowDirection.Begin, GrowVertical = GrowDirection.Begin,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
+        _fps.AddThemeFontSizeOverride("font_size", 12);
+        _fps.AddThemeColorOverride("font_color", UiStyle.TextDim);
+        AddChild(_fps);
+        ShowShortcuts();
+        KeyBindings.Changed += ShowShortcuts;
 
         if (OS.IsDebugBuild() && (CommandLine.Has("open-hangar") || CommandLine.Value("open-hangar") is not null))
             _openHangarTab = int.TryParse(CommandLine.Value("open-hangar"), out var tab) ? tab : 0;
@@ -141,7 +159,7 @@ public partial class Hud : Control
 
     public override void _ExitTree()
     {
-        _pet?.Dispose();
+        KeyBindings.Changed -= ShowShortcuts;
         Combat.Rewarded -= OnRewarded;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
@@ -152,57 +170,85 @@ public partial class Hud : Control
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (!IsVisibleInTree() || @event is not InputEventKey { Pressed: true, Echo: false } key) return;
-        switch (key.Keycode)
+        if (KeyBindings.ActionFor(key.Keycode) is not { } action) return;
+        switch (action)
         {
-            case Key.H:
+            case KeyAction.Hangar:
                 HangarWindow.Toggle();
                 break;
-            case Key.B:
+            case KeyAction.Shop:
                 ShopWindow.Toggle();
                 break;
-            case Key.J:
+            case KeyAction.Jump:
                 Jump();
                 break;
-            case Key.O:
+            case KeyAction.Social:
                 SocialWindow.Toggle();
                 break;
-            case Key.M:
+            case KeyAction.Map:
                 MapWindow.Toggle();
                 break;
-            case Key.Y:
+            case KeyAction.StarSystem:
                 StarSystemWindow.Toggle();
                 break;
-            case Key.L:
+            case KeyAction.PetWindow:
                 PetWindow.Toggle();
                 break;
-            case Key.C:
+            case KeyAction.PetLaunch:
+                LaunchPet();
+                break;
+            case KeyAction.SwitchConfig:
                 Hangar.ToggleConfig();
                 break;
-            case Key.G:
+            case KeyAction.ShipStats:
                 ShipStatsWindow.Toggle();
                 break;
-            case Key.K:
+            case KeyAction.Materials:
                 MaterialsWindow.Toggle();
                 break;
-            case Key.U:
+            case KeyAction.Upgrade:
                 UpgradeWindow.Toggle();
                 break;
-            case Key.P:
+            case KeyAction.PilotStats:
                 PlayerStatsWindow.Toggle();
                 break;
-            case Key.F10:
+            case KeyAction.Settings:
                 SettingsWindow.Toggle();
                 break;
-            case >= Key.Key1 and <= Key.Key9:
-                QuickBar.Activate((int)(key.Keycode - Key.Key1));
-                break;
-            case Key.Key0:
-                QuickBar.Activate(9);
-                break;
             default:
-                return;
+                if (KeyBindings.SlotOf(action) is not (>= 0 and var slot)) return; // F11 is the main scene's
+                QuickBar.Activate(slot);
+                break;
         }
         GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>Launches the pet or calls it back (the pet window's power button does the same).</summary>
+    private void LaunchPet()
+    {
+        if (_pet.Pet is not { } pet)
+        {
+            ShowNotice("Petin yok. Mağazanın Pet bölümünden alabilirsin.");
+            return;
+        }
+        _pet.Launch(!pet.Out);
+        ShowNotice(pet.Out ? "Pet uzaya çıkıyor." : "Pet geri çağrıldı.");
+    }
+
+    /// <summary>Writes the player's keys into the windows' tooltips (and the window bar's).</summary>
+    private void ShowShortcuts()
+    {
+        HangarWindow.ShortcutText = KeyBindings.Label(KeyAction.Hangar);
+        ShopWindow.ShortcutText = KeyBindings.Label(KeyAction.Shop);
+        UpgradeWindow.ShortcutText = KeyBindings.Label(KeyAction.Upgrade);
+        MaterialsWindow.ShortcutText = KeyBindings.Label(KeyAction.Materials);
+        SocialWindow.ShortcutText = KeyBindings.Label(KeyAction.Social);
+        MapWindow.ShortcutText = KeyBindings.Label(KeyAction.Map);
+        StarSystemWindow.ShortcutText = KeyBindings.Label(KeyAction.StarSystem);
+        PetWindow.ShortcutText = KeyBindings.Label(KeyAction.PetWindow);
+        ShipStatsWindow.ShortcutText = KeyBindings.Label(KeyAction.ShipStats);
+        PlayerStatsWindow.ShortcutText = KeyBindings.Label(KeyAction.PilotStats);
+        SettingsWindow.ShortcutText = KeyBindings.Label(KeyAction.Settings);
     }
 
     public override void _Process(double delta)
@@ -210,6 +256,13 @@ public partial class Hud : Control
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
         UpdateDeath(inGame);
         UpdateWindows(inGame);
+
+        _fps.Visible = ClientSettings.ShowFps;
+        if (_fps.Visible && (_untilFps -= delta) <= 0)
+        {
+            _untilFps = 0.5;
+            _fps.Text = $"{Engine.GetFramesPerSecond():0} FPS";
+        }
 
         if (_noticeTimeLeft > 0f)
         {

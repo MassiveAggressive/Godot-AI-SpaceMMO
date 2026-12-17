@@ -12,7 +12,8 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The quick bar at the bottom centre: <see cref="SlotCount"/> slots, used with the keys 1-9 and 0 or a press.
+/// The quick bar at the bottom centre: <see cref="SlotCount"/> slots, used with the keys 1-9 and 0 (unless changed in
+/// the settings, <see cref="KeyBindings"/>) or a press.
 /// <list type="bullet">
 /// <item>A slot with laser ammunition loads it and, with a target locked, opens fire with it; pressing it again
 /// while firing with it ceases fire. Without a target it only loads it.</item>
@@ -166,6 +167,7 @@ public partial class QuickBar : VBoxContainer
         _pet = pet;
         _notify = notify;
         _hangar.Changed += OnHangarChanged;
+        KeyBindings.Changed += OnKeysChanged;
         foreach (var slot in _paletteSlots) slot.Cleared += OnPaletteCleared;
         NetworkClient.Instance.Joined += OnJoined;
         if (NetworkClient.Instance.Welcome is { } welcome) OnJoined(welcome);
@@ -176,6 +178,7 @@ public partial class QuickBar : VBoxContainer
         if (_hangar is null) return;
         NetworkClient.Instance.Joined -= OnJoined;
         _hangar.Changed -= OnHangarChanged;
+        KeyBindings.Changed -= OnKeysChanged;
     }
 
     /// <summary>Uses slot <paramref name="index"/> (0 is the key 1, 9 the key 0).</summary>
@@ -218,8 +221,7 @@ public partial class QuickBar : VBoxContainer
         }
         if (slot.Action is { PetLaunch: true } && _hangar.State is { } petOwner)
         {
-            var waiting = _pet.ReadyInMs;
-            slot.SetState(waiting > 0 ? $"{Math.Ceiling(waiting / 1000):0}" : "", petOwner.Pet?.Out == true, false);
+            slot.SetState("", petOwner.Pet?.Out == true, false);
             return;
         }
         if (slot.Action?.PetModule is { } module && _hangar.State is { } petPilot)
@@ -308,14 +310,7 @@ public partial class QuickBar : VBoxContainer
             return;
         }
         if (action.PetLaunch)
-        {
-            if (!pet.Out && _pet.ReadyInMs > 0)
-            {
-                _notify($"Pet onarılıyor: {Math.Ceiling(_pet.ReadyInMs / 1000):0} sn.");
-                return;
-            }
             _pet.Launch(!pet.Out);
-        }
         else if (action.PetModule is { } module)
         {
             if (!pet.Fitted.Contains(module))
@@ -359,14 +354,14 @@ public partial class QuickBar : VBoxContainer
 
     /// <summary>
     /// A category's actions in the palette: of the formations, only the default and those bought; the quick
-    /// purchases this pilot added.
+    /// purchases this pilot added, in the shop's order (by ammunition, then by amount), not in the order added.
     /// </summary>
     private List<QuickAction> Actions(QuickCategory category)
     {
         if (category == QuickCategory.QuickBuy)
             return _pilot is null
                 ? []
-                : ClientSettings.QuickBuys(_pilot).Select(QuickAction.Find).OfType<QuickAction>().ToList();
+                : QuickAction.InShopOrder(ClientSettings.QuickBuys(_pilot).Select(QuickAction.Find).OfType<QuickAction>()).ToList();
         return QuickAction.In(category)
             .Where(a => a.Formation is not { } formation || _hangar?.State?.OwnsFormation(formation) == true)
             .ToList();
@@ -527,8 +522,13 @@ public partial class QuickBar : VBoxContainer
         ClientSettings.SetQuickBar(_pilot, ids);
     }
 
-    /// <summary>The key of slot <paramref name="index"/>: 1-9, then 0.</summary>
-    private static string KeyText(int index) => ((index + 1) % 10).ToString();
+    /// <summary>The key of slot <paramref name="index"/> (1-9, then 0, unless the player changed them).</summary>
+    private static string KeyText(int index) => KeyBindings.Label(KeyBindings.SlotAction(index));
+
+    private void OnKeysChanged()
+    {
+        for (var i = 0; i < SlotCount; i++) _slots[i].SetKeyText(KeyText(i));
+    }
 
     /// <summary>A count that fits in the corner of a slot (950, 9,5k, 125k, 1,2M).</summary>
     private static string Short(int count) => QuickAction.ShortCount(count);

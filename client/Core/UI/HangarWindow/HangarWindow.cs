@@ -19,7 +19,8 @@ namespace SpaceMMO.Client.UI;
 /// changed (C or the ship window switches the one in use). On the left the equipment in two tabs: "Gemi", one
 /// foldable section per slot kind of the active ship (lasers, generators), and "Dronlar", one foldable section per
 /// drone with its slots (lasers and shield generators) and a button to sell it, and "Pet", the pet's laser and
-/// shield slots and its module slots (the inventory then shows the items not on the pet). Above them "Tümünü Çıkar" empties the
+/// shield slots and its module slots (the inventory then shows the lasers and shields not on the pet and, in its own
+/// section, the modules not fitted; modules move like items: dragged, double pressed or pressed). Above them "Tümünü Çıkar" empties the
 /// shown configuration (ship and drones), "Kaydet" keeps where every item is and "Geri Yükle" puts them back. On the right
 /// the inventory, a foldable section per item kind with the items the active ship does not use in the shown
 /// configuration (those used in the other one marked), strongest first. Items are a shared pool: an item fitted to
@@ -412,12 +413,14 @@ public partial class HangarWindow : HudWindow
         UiKit.Clear(_inventorySections);
         var free = state.Items.Where(i => !InUse(state, i)).ToList();
         if (showsPet) free = free.Where(i => PetCatalog.Carries(ItemCatalog.Get(i.Type).Category)).ToList();
-        _inventoryTitle.Text = $"Envanter ({free.Count})";
+        var spareModules = showsPet && state.Pet is { } owner ? owner.Modules.Where(m => !owner.Fitted.Contains(m)).ToList() : [];
+        _inventoryTitle.Text = $"Envanter ({free.Count + spareModules.Count})";
         foreach (var category in InventoryCategories)
         {
             if (showsPet && !PetCatalog.Carries(category)) continue;
             AddInventorySection(category, Strongest(free.Where(i => ItemCatalog.Get(i.Type).Category == category)).ToList());
         }
+        if (showsPet && state.Pet is { } pet) AddModuleInventory(pet, spareModules);
 
         FillItemDetail(state);
         ForwardDrops(_equipmentColumn, inventory: false);
@@ -426,21 +429,69 @@ public partial class HangarWindow : HudWindow
 
     /// <summary>
     /// Items dropped anywhere on a side count, not only on a slot: on the equipment they are fitted (to the ship or,
-    /// on the drones tab, to the drones with room), on the inventory they come off.
+    /// on the drones tab, to the drones with room), on the inventory they come off. Pet modules too, on the pet tab.
     /// </summary>
     private void ForwardDrops(Control root, bool inventory)
     {
-        if (root is ItemCell) return;
+        if (root is ItemCell || root.HasMeta(ModuleMeta)) return; // they handle drops themselves
         root.SetDragForwarding(
             Callable.From((Vector2 _) => default(Variant)),
-            Callable.From((Vector2 _, Variant data) =>
-                ItemCell.DraggedItems(data) is { } ids && CanDrop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids)),
-            Callable.From((Vector2 _, Variant data) =>
-            {
-                if (ItemCell.DraggedItems(data) is { } ids) Drop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids);
-            }));
+            Callable.From((Vector2 _, Variant data) => CanDropOnSide(inventory, data)),
+            Callable.From((Vector2 _, Variant data) => DropOnSide(inventory, data)));
         foreach (var child in root.GetChildren())
             if (child is Control control) ForwardDrops(control, inventory);
+    }
+
+    private bool CanDropOnSide(bool inventory, Variant data)
+    {
+        if (DraggedModule(data) is { } module)
+            return _shownDocked && ShowsPet && _hangar.State?.Pet is { } pet && pet.Fitted.Contains(module) == inventory
+                   && (inventory || pet.Fitted.Count < PetCatalog.ModuleSlots(pet.Level));
+        return ItemCell.DraggedItems(data) is { } ids && CanDrop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids);
+    }
+
+    private void DropOnSide(bool inventory, Variant data)
+    {
+        if (DraggedModule(data) is { } module)
+        {
+            if (CanDropOnSide(inventory, data)) FitModule(module, !inventory);
+            return;
+        }
+        if (ItemCell.DraggedItems(data) is { } ids) Drop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids);
+    }
+
+    /// <summary>Marks a pet module's cell (it has its own drag and drop) and names its drag data's key.</summary>
+    private const string ModuleMeta = "pet_module";
+
+    private static PetModule? DraggedModule(Variant data) =>
+        data.VariantType == Variant.Type.Dictionary && data.AsGodotDictionary() is { } dict && dict.ContainsKey(ModuleMeta)
+            ? (PetModule)dict[ModuleMeta].AsInt32()
+            : null;
+
+    private void FitModule(PetModule module, bool fit)
+    {
+        _message.Text = "";
+        _hangar.Send(HangarActionType.FitPetModule, (int)module, fit ? 1 : 0);
+    }
+
+    /// <summary>The inventory's module section on the pet tab: the modules owned but not fitted.</summary>
+    private void AddModuleInventory(OwnedPet pet, List<PetModule> spare)
+    {
+        var section = Foldable($"Modüller   ({spare.Count})", _foldedDrones.Contains(PetModulesInventoryFold),
+            folded => Remember(_foldedDrones, PetModulesInventoryFold, folded));
+        var content = UiKit.Column(4);
+        var grid = new GridContainer { Columns = _inventoryColumns };
+        grid.AddThemeConstantOverride("h_separation", 4);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        var slots = PetCatalog.ModuleSlots(pet.Level);
+        foreach (var module in spare) grid.AddChild(ModuleCell(module, false, pet, slots));
+        for (var i = spare.Count; i < Math.Max(_inventoryColumns, spare.Count); i++)
+            grid.AddChild(new Panel { CustomMinimumSize = new Vector2(ItemCell.CellSize, ItemCell.CellSize) });
+        content.AddChild(grid);
+        if (pet.Modules.Count == 0)
+            content.AddChild(UiKit.Label("Modülün yok; mağazanın Pet ▸ Modüller bölümünden alabilirsin.", 12, UiStyle.TextDim, wrap: true));
+        section.AddChild(content);
+        _inventorySections.AddChild(section);
     }
 
     /// <summary>Whether the shown tab uses the item: on the pet tab the pet, otherwise the active ship (or a drone).</summary>
@@ -469,20 +520,7 @@ public partial class HangarWindow : HudWindow
         foreach (var module in pet.Fitted) grid.AddChild(ModuleCell(module, true, pet, slots));
         for (var i = pet.Fitted.Count; i < slots; i++)
             grid.AddChild(new Panel { CustomMinimumSize = new Vector2(ItemCell.CellSize, ItemCell.CellSize), TooltipText = "Boş modül slotu" });
-        var content = UiKit.Column(4);
-        content.AddChild(grid);
-        var spare = pet.Modules.Where(m => !pet.Fitted.Contains(m)).ToList();
-        if (spare.Count > 0)
-        {
-            content.AddChild(UiKit.Label("Takılı olmayan modüller", 12, UiStyle.TextDim));
-            var row = new GridContainer { Columns = _slotColumns };
-            row.AddThemeConstantOverride("h_separation", 4);
-            foreach (var module in spare) row.AddChild(ModuleCell(module, false, pet, slots));
-            content.AddChild(row);
-        }
-        else if (pet.Modules.Count == 0)
-            content.AddChild(UiKit.Label("Modülün yok; mağazanın Pet ▸ Modüller bölümünden alabilirsin.", 12, UiStyle.TextDim, wrap: true));
-        section.AddChild(content);
+        section.AddChild(grid);
         _sections.AddChild(section);
     }
 
@@ -490,8 +528,12 @@ public partial class HangarWindow : HudWindow
     private const int PetLasersFold = -1;
     private const int PetShieldsFold = -2;
     private const int PetModulesFold = -3;
+    private const int PetModulesInventoryFold = -4;
 
-    /// <summary>A pet module as a cell: a press fits it into a free slot or takes it out (at the station).</summary>
+    /// <summary>
+    /// A pet module as a cell: a press (or a double press) fits it into a free slot or takes it out, and it can be
+    /// dragged to the other side (at the station).
+    /// </summary>
     private Button ModuleCell(PetModule module, bool fitted, OwnedPet pet, int slots)
     {
         var name = PetCatalog.ModuleName(module).Replace(" modülü", "");
@@ -519,11 +561,26 @@ public partial class HangarWindow : HudWindow
         cell.TooltipText = $"{PetCatalog.ModuleName(module)}\n{PetCatalog.ModuleText(module)}\n" +
                            (!_shownDocked ? "Yalnızca üs istasyonunda takılıp çıkarılır."
                                : fitted ? "Basınca çıkarılır." : pet.Fitted.Count >= slots ? "Boş modül slotu yok." : "Basınca takılır.");
-        cell.Pressed += () =>
-        {
-            _message.Text = "";
-            _hangar.Send(HangarActionType.FitPetModule, (int)module, fitted ? 0 : 1);
-        };
+        cell.Pressed += () => FitModule(module, !fitted);
+        cell.SetMeta(ModuleMeta, (int)module);
+        var inventory = !fitted; // the side the cell is on
+        cell.SetDragForwarding(
+            Callable.From((Vector2 _) =>
+            {
+                if (!_shownDocked) return default;
+                var preview = new TextureRect
+                {
+                    Texture = UiStyle.Icon("Pet"),
+                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                    CustomMinimumSize = new Vector2(36, 36),
+                    Modulate = tint,
+                };
+                cell.SetDragPreview(preview);
+                return new Godot.Collections.Dictionary { [ModuleMeta] = (int)module };
+            }),
+            Callable.From((Vector2 _, Variant data) => CanDropOnSide(inventory, data)),
+            Callable.From((Vector2 _, Variant data) => DropOnSide(inventory, data)));
         return cell;
     }
 

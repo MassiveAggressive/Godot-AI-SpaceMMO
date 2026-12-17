@@ -43,6 +43,7 @@ public partial class WindowBar : PanelContainer
             button.SetPressedNoSignal(window.IsOpen);
             button.Pressed += window.Toggle;
             window.OpenChanged += open => button.SetPressedNoSignal(open);
+            window.ShortcutChanged += () => button.TooltipText = window.TitleWithShortcut;
             _row.AddChild(button);
             _buttons[window] = button;
         }

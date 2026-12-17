@@ -6,15 +6,13 @@ namespace SpaceMMO.Shared.Economy;
 /// The pet: a small ship of the pilot's that flies with it, bought once in the shop. It carries lasers and shield
 /// generators (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Upgrading
 /// it (levels 0..<see cref="MaxLevel"/>) raises its hull and opens more slots. It needs no fuel; destroyed (or after
-/// a kamikaze run) it can be launched again after <see cref="RelaunchDelayMs"/>. Client and server read the same values.
+/// a kamikaze run) it is repaired at once and can be launched again right away. Client and server read the same values.
 /// </summary>
 public static class PetCatalog
 {
     public const string Name = "Pet";
     public const long Price = 50_000;
     public const int MaxLevel = 10;
-    /// <summary>How long after it was destroyed the pet can be launched again.</summary>
-    public const int RelaunchDelayMs = 60_000;
     /// <summary>The pet flies this much faster than its pilot, so it keeps up.</summary>
     public const float SpeedFactor = 1.25f;
     /// <summary>A kamikaze run does this many times the pet's hull in damage.</summary>
@@ -59,7 +57,7 @@ public static class PetCatalog
     {
         PetModule.Defense => "Seninle birlikte saldırır; sana saldırılınca seni korur. Önce senin hedefine ateş eder.",
         PetModule.Collect => "Seçtiğin gruptaki toplanabilirleri senin için toplar (şimdilik yaratıkların bıraktığı hammaddeler).",
-        PetModule.Kamikaze => $"Hedefine uçar ve patlar: gövdesinin {KamikazeHullFactor} katı hasar verir. Sonra {RelaunchDelayMs / 1000} sn beklemek gerekir.",
+        PetModule.Kamikaze => $"Hedefine uçar ve patlar: gövdesinin {KamikazeHullFactor} katı hasar verir. Sonra hemen yeniden çıkarılabilir.",
         _ => "Pet yalnızca seni izler.",
     };
 

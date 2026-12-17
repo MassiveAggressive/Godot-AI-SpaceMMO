@@ -45,8 +45,6 @@ public sealed class ShipEntity
     public int OwnerId { get; init; }
     /// <summary>For a player, its pet out in space (0 none).</summary>
     internal int PetId { get; set; }
-    /// <summary>For a player, when its pet (destroyed, or after a kamikaze run) may be launched again.</summary>
-    internal long PetReadyAtMs { get; set; }
     /// <summary>The last ship that damaged this one, and when (the defending pet answers it).</summary>
     internal int LastAttackerId { get; set; }
     internal long LastAttackedMs { get; set; } = long.MinValue / 2;

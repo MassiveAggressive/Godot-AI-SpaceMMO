@@ -20,6 +20,7 @@ public partial class Main : Node
     {
         GameWindow.ApplySaved();
         GameWindow.ApplySavedQuality();
+        GameAudio.ApplySaved();
         Login.Theme = UiStyle.CreateTheme();
         Login.LoggedIn += OnLoggedIn;
         Hud.LogoutRequested += OnLogoutRequested;
@@ -32,7 +33,8 @@ public partial class Main : Node
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
-        if (@event is not InputEventKey { Pressed: true, Echo: false, Keycode: Key.F11 }) return;
+        if (@event is not InputEventKey { Pressed: true, Echo: false } key
+            || key.Keycode != KeyBindings.Get(KeyAction.Fullscreen)) return;
         GameWindow.ToggleFullscreen();
         GetViewport().SetInputAsHandled();
     }

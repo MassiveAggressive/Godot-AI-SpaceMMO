@@ -82,6 +82,16 @@ public sealed class QuickAction
         return Purchase(type, count);
     }
 
+    /// <summary>
+    /// Quick purchases in a fixed order wherever they were added: the shop's ammunition order (lasers, then
+    /// rockets), then the amount, smallest first.
+    /// </summary>
+    public static IEnumerable<QuickAction> InShopOrder(IEnumerable<QuickAction> purchases)
+    {
+        var order = AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets).ToList();
+        return purchases.OrderBy(a => a.Ammo is { } type ? order.IndexOf(type) : int.MaxValue).ThenBy(a => a.BuyCount ?? 0);
+    }
+
     /// <summary>A count short enough for a slot's corner (500, 10k, 1,5M).</summary>
     public static string ShortCount(int count) => count switch
     {

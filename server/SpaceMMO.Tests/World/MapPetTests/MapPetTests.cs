@@ -120,7 +120,7 @@ public class MapPetTests
     }
 
     [Fact]
-    public void A_kamikaze_pet_blows_up_on_the_target_and_needs_repairing()
+    public void A_kamikaze_pet_blows_up_on_the_target_and_can_go_out_again_at_once()
     {
         var (map, player, npc) = Setup(PetModule.Kamikaze);
         player.Stats = player.Stats with { LaserDamageMin = 0, LaserDamageMax = 0 }; // only the pet hurts it
@@ -136,8 +136,7 @@ public class MapPetTests
         Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.damage == PetCatalog.MaxHull(6) * PetCatalog.KamikazeHullFactor);
         Assert.Contains($"pet lost {player.Id}", _events.Log);
         Assert.False(player.Hangar!.Pet!.Out);
-        Assert.Equal(HangarError.PetNotReady, map.LaunchPet(player, true, 10_000));
-        Assert.Equal(HangarError.None, map.LaunchPet(player, true, 10_000 + PetCatalog.RelaunchDelayMs));
+        Assert.Equal(HangarError.None, map.LaunchPet(player, true, 10_000));
     }
 
     [Fact]

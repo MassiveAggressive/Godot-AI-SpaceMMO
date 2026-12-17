@@ -4,8 +4,8 @@ namespace SpaceMMO.Client.Settings;
 
 /// <summary>
 /// The player's local preferences, kept in <c>user://settings.cfg</c>: the window (full screen or its size), the
-/// picture quality, the HUD windows (which are open, where they were dragged) and each pilot's quick bar. Every
-/// change is saved at once.
+/// picture quality, V-Sync and the frame limit, the interface's scale, the sound volumes, the keyboard shortcuts, the
+/// HUD windows (which are open, where they were dragged) and each pilot's quick bar. Every change is saved at once.
 /// </summary>
 public static class ClientSettings
 {
@@ -51,6 +51,67 @@ public static class ClientSettings
         {
             if (value is { } percent) Set("display", "render_scale", percent);
         }
+    }
+
+    /// <summary>V-Sync on or off; null: the project's default (on).</summary>
+    public static bool? VSync
+    {
+        get => File.HasSectionKey("display", "vsync") ? File.GetValue("display", "vsync").AsBool() : null;
+        set
+        {
+            if (value is { } on) Set("display", "vsync", on);
+        }
+    }
+
+    /// <summary>Frames per second at most (0 = no limit); null: never chosen (the command line's or none).</summary>
+    public static int? MaxFps
+    {
+        get => File.HasSectionKey("display", "max_fps") ? File.GetValue("display", "max_fps").AsInt32() : null;
+        set
+        {
+            if (value is { } fps) Set("display", "max_fps", fps);
+        }
+    }
+
+    /// <summary>Whether the frame counter shows in the bottom right corner.</summary>
+    public static bool ShowFps
+    {
+        get => Get("interface", "show_fps", false);
+        set => Set("interface", "show_fps", value);
+    }
+
+    /// <summary>The interface's size in percent of the default; null: 100.</summary>
+    public static int? UiScalePercent
+    {
+        get => File.HasSectionKey("interface", "scale") ? File.GetValue("interface", "scale").AsInt32() : null;
+        set
+        {
+            if (value is { } percent) Set("interface", "scale", percent);
+        }
+    }
+
+    /// <summary>The volume of the audio bus <paramref name="bus"/>, 0..1 (1 if never set).</summary>
+    public static float Volume(string bus) => (float)File.GetValue("audio", bus, 1.0).AsDouble();
+
+    public static void SetVolume(string bus, float volume) => Set("audio", bus, volume);
+
+    public static bool Muted
+    {
+        get => Get("audio", "muted", false);
+        set => Set("audio", "muted", value);
+    }
+
+    /// <summary>The key (a <see cref="Key"/> value) the player gave the shortcut <paramref name="action"/>, or null.</summary>
+    public static long? KeyBinding(string action) =>
+        File.HasSectionKey("keys", action) ? File.GetValue("keys", action).AsInt64() : null;
+
+    public static void SetKeyBinding(string action, long key) => Set("keys", action, key);
+
+    /// <summary>Forgets every changed shortcut: all keys are the defaults again.</summary>
+    public static void ClearKeyBindings()
+    {
+        if (File.HasSection("keys")) File.EraseSection("keys");
+        Save();
     }
 
     /// <summary>Whether the HUD window <paramref name="name"/> was left open (for windows that remember it).</summary>

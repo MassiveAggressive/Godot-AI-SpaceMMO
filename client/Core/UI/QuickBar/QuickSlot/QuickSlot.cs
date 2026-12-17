@@ -46,6 +46,14 @@ public partial class QuickSlot : Control
         return slot;
     }
 
+    /// <summary>The key shown in the corner and the tooltip (the player can change it in the settings).</summary>
+    public void SetKeyText(string keyText)
+    {
+        if (_keyText == keyText) return;
+        _keyText = keyText;
+        SetAction(Action);
+    }
+
     public void SetAction(QuickAction? action)
     {
         Action = action;

@@ -64,6 +64,12 @@ public sealed class Map
         StationSafeZone && Definition.IsAtStation(ship.PositionAt(nowMs));
 
     /// <summary>
+    /// True if <paramref name="ship"/> is at a jump gate: NPCs do not pick it there and leave it alone unless it
+    /// fired at them (<see cref="NpcBrain"/>).
+    /// </summary>
+    public bool IsAtGate(ShipEntity ship, long nowMs) => Definition.GateInRange(ship.PositionAt(nowMs)) is not null;
+
+    /// <summary>
     /// Whether <paramref name="ship"/> may fire at <paramref name="target"/> at all on this map (safe zones aside):
     /// NPCs and players fight each other everywhere; players fight players only on PvP maps and of other factions.
     /// </summary>
@@ -117,8 +123,8 @@ public sealed class Map
     public ShipEntity? PetOf(ShipEntity owner) => owner.PetId == 0 ? null : Find(owner.PetId);
 
     /// <summary>
-    /// Launches the pilot's pet (<paramref name="launch"/>) next to its ship, or calls it back. Refused without a pet,
-    /// while the ship is destroyed or while the pet is being repaired (<see cref="PetCatalog.RelaunchDelayMs"/>).
+    /// Launches the pilot's pet (<paramref name="launch"/>) next to its ship, or calls it back. Refused without a pet
+    /// or while the ship is destroyed; a destroyed pet is repaired at once.
     /// </summary>
     public HangarError LaunchPet(ShipEntity owner, bool launch, long nowMs)
     {
@@ -130,7 +136,6 @@ public sealed class Map
             return HangarError.None;
         }
         if (owner.IsDead) return HangarError.ShipDestroyed;
-        if (nowMs < owner.PetReadyAtMs) return HangarError.PetNotReady;
         pet.Out = true;
         if (owner.PetId == 0) SpawnPet(owner, nowMs);
         return HangarError.None;
@@ -611,7 +616,6 @@ public sealed class Map
             if (Find(ship.OwnerId) is { } owner)
             {
                 owner.PetId = 0;
-                owner.PetReadyAtMs = nowMs + PetCatalog.RelaunchDelayMs;
                 if (owner.Hangar?.Pet is { } pet) pet.Out = false;
                 _events.PetLost(owner);
             }

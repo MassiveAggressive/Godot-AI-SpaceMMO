@@ -7,9 +7,9 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// The pet panel (L), small and fixed in size: on the left the pet's picture with its level; on the right its name,
-/// where it is (in space, in the hangar, being repaired) and its hull and shield bars. Below: the launch / call back
+/// where it is (in space or in the hangar) and its hull and shield bars. Below: the launch / call back
 /// button, a button that opens its equipment in the hangar (Donanım ▸ Pet), the module it uses (its fitted modules,
-/// or none: it only follows) and, with the collecting module fitted, what it collects. Without a pet it points to
+/// or none: it only follows) and, while the collecting module is chosen, what it collects. Without a pet it points to
 /// the shop.
 /// </summary>
 [GlobalClass]
@@ -208,20 +208,16 @@ public partial class PetWindow : HudWindow
 
         _level.Text = $"Sv {pet.Level}";
         var ship = _pet.Ship;
-        var waiting = _pet.ReadyInMs;
-        _status.Text = ship is not null ? "Uzayda"
-            : waiting > 0 ? $"Onarılıyor: {Math.Ceiling(waiting / 1000):0} sn"
-            : pet.Out ? "Çıkıyor..." : "Hangarda";
+        _status.Text = ship is not null ? "Uzayda" : pet.Out ? "Çıkıyor..." : "Hangarda";
         var maxHull = ship?.Stats.MaxHull ?? PetCatalog.MaxHull(pet.Level);
-        var hull = ship?.HullPoints ?? (waiting > 0 ? 0 : maxHull);
+        var hull = ship?.HullPoints ?? maxHull;
         UiKit.SetBar(_hull, hull, maxHull);
         _hullText.Text = $"{hull:N0} / {maxHull:N0}";
         var maxShield = ship?.Stats.MaxShield ?? 0;
         UiKit.SetBar(_shield, ship?.ShieldPoints ?? 0, maxShield);
         _shieldText.Text = ship is null ? "-" : maxShield == 0 ? "Kalkan yok" : $"{ship.ShieldPoints:N0} / {maxShield:N0}";
 
-        _power.Disabled = !pet.Out && waiting > 0;
-        _power.TooltipText = pet.Out ? "Geri çağır" : waiting > 0 ? "Onarılıyor" : "Uzaya çıkar";
+        _power.TooltipText = pet.Out ? "Geri çağır" : "Uzaya çıkar";
         _power.Modulate = pet.Out ? UiStyle.Good : Colors.White;
 
         for (var i = 0; i < _module.ItemCount; i++)
@@ -236,7 +232,7 @@ public partial class PetWindow : HudWindow
         }
         _module.TooltipText = PetCatalog.ModuleText(pet.ActiveModule);
 
-        _collect.Visible = pet.Fitted.Contains(PetModule.Collect);
+        _collect.Visible = pet.ActiveModule == PetModule.Collect;
         var popup = _collect.GetPopup();
         for (var i = 0; i < popup.ItemCount; i++)
             popup.SetItemChecked(i, (pet.CollectGroups & (PetCollectGroup)popup.GetItemId(i)) != 0);

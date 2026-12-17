@@ -84,13 +84,57 @@ public static class GameWindow
         }
     }
 
-    /// <summary>Applies the saved anti-aliasing and render scale choices (the project's defaults otherwise).</summary>
+    public static bool VSync
+    {
+        get => DisplayServer.WindowGetVsyncMode() != DisplayServer.VSyncMode.Disabled;
+        set
+        {
+            DisplayServer.WindowSetVsyncMode(value ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+            ClientSettings.VSync = value;
+        }
+    }
+
+    /// <summary>The frame limit choices (0 = none).</summary>
+    public static readonly int[] MaxFpsChoices = { 0, 30, 60, 120, 144, 165, 240 };
+
+    public static int MaxFps
+    {
+        get => Engine.MaxFps;
+        set
+        {
+            Engine.MaxFps = value;
+            ClientSettings.MaxFps = value;
+        }
+    }
+
+    /// <summary>The interface size choices, in percent (the window's size scales it too).</summary>
+    public static readonly int[] UiScaleChoices = { 80, 90, 100, 110, 125, 150 };
+
+    public static int UiScalePercent
+    {
+        get => Mathf.RoundToInt(((SceneTree)Engine.GetMainLoop()).Root.ContentScaleFactor * 100f);
+        set
+        {
+            ((SceneTree)Engine.GetMainLoop()).Root.ContentScaleFactor = value / 100f;
+            ClientSettings.UiScalePercent = value;
+        }
+    }
+
+    /// <summary>
+    /// Applies the saved anti-aliasing, render scale, V-Sync, frame limit and interface scale (the project's or
+    /// the command line's otherwise).
+    /// </summary>
     public static void ApplySavedQuality()
     {
         var root = ((SceneTree)Engine.GetMainLoop()).Root;
         if (ClientSettings.Msaa is { } msaa && msaa is >= 0 and <= 3) root.Msaa3D = (Viewport.Msaa)msaa;
         if (ClientSettings.RenderScalePercent is { } percent && RenderScaleChoices.Contains(percent))
             root.Scaling3DScale = percent / 100f;
+        if (ClientSettings.UiScalePercent is { } scale && UiScaleChoices.Contains(scale)) root.ContentScaleFactor = scale / 100f;
+        if (!UsesSavedSettings) return; // tests set the frame rate themselves (--max-fps, Movie Maker)
+        if (ClientSettings.VSync is { } vsync)
+            DisplayServer.WindowSetVsyncMode(vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        if (ClientSettings.MaxFps is { } fps && fps >= 0) Engine.MaxFps = fps;
     }
 
     public static void ToggleFullscreen() => SetFullscreen(!IsFullscreen);

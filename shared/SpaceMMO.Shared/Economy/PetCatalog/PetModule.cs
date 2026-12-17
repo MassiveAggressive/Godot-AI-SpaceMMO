@@ -9,6 +9,6 @@ public enum PetModule : byte
     Defense = 1,
     /// <summary>Collects the pilot's loot boxes of the chosen groups (<see cref="PetCollectGroup"/>).</summary>
     Collect = 2,
-    /// <summary>Flies at the pilot's target and blows up (then needs <see cref="PetCatalog.RelaunchDelayMs"/>).</summary>
+    /// <summary>Flies at the pilot's target and blows up (it can be launched again at once).</summary>
     Kamikaze = 3,
 }
