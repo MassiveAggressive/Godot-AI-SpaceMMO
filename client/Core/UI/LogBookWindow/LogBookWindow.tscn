@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://b5jojtau08ro4" path="res://Core/UI/LogBookWindow/LogBookWindow.cs" id="1_window"]
+
+[node name="LogBookWindow" type="PanelContainer"]
+offset_right = 380.0
+offset_bottom = 320.0
+script = ExtResource("1_window")
+Title = "Seyir Defteri"
+IconName = "LogBook"
+ShortcutText = "N"
+Resizable = true
+BackgroundAlpha = 0.9
+metadata/_custom_type_script = "uid://b5jojtau08ro4"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10

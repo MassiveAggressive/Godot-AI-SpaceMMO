@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Client.Combat;
@@ -284,6 +285,9 @@ public partial class EntityManager : Node3D
         flash.Play(ship, ship.Radius, from);
     }
 
+    /// <summary>A creature the player or its pet destroyed (its name).</summary>
+    public event Action<string>? NpcDestroyed;
+
     /// <summary>The player's own ship or its pet.</summary>
     private static bool IsMine(ShipView ship) => ship.IsPlayer || ship.IsOwnPet;
 
@@ -324,6 +328,7 @@ public partial class EntityManager : Node3D
         explosion.Play(ship.GlobalPosition, Mathf.Clamp(ship.Radius * 1.6f, 5f, 24f));
 
         var killer = Find(death.KillerId);
+        if (ship.Kind == EntityKind.Npc && killer is not null && IsMine(killer)) NpcDestroyed?.Invoke(ship.ShipName);
         GD.Print($"[Entities] {ship.ShipName} ({death.EntityId}) destroyed" +
                  (killer is null ? "." : $" by {killer.ShipName} ({killer.EntityId})."));
         Remove(death.EntityId);

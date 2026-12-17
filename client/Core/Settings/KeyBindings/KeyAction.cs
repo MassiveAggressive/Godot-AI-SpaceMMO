@@ -12,6 +12,7 @@ public enum KeyAction
     StarSystem,
     ShipStats,
     PilotStats,
+    LogBook,
     PetWindow,
     PetLaunch,
     SwitchConfig,

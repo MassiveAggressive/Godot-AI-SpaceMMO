@@ -67,6 +67,7 @@ public partial class Hud : Control
     [Export] public PlayerStatsWindow PlayerStatsWindow { get; set; } = null!;
     [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
     [Export] public MaterialsWindow MaterialsWindow { get; set; } = null!;
+    [Export] public LogBookWindow LogBookWindow { get; set; } = null!;
     [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
 
     private float _noticeTimeLeft;
@@ -122,9 +123,10 @@ public partial class Hud : Control
         MaterialsWindow.Setup(Hangar, IsDocked);
         UpgradeWindow.Setup(Hangar);
         Hangar.MaterialsGained += OnMaterialsGained;
+        Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
         Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
-            SettingsWindow);
+            LogBookWindow, SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -214,6 +216,9 @@ public partial class Hud : Control
             case KeyAction.PilotStats:
                 PlayerStatsWindow.Toggle();
                 break;
+            case KeyAction.LogBook:
+                LogBookWindow.Toggle();
+                break;
             case KeyAction.Settings:
                 SettingsWindow.Toggle();
                 break;
@@ -261,6 +266,7 @@ public partial class Hud : Control
         PetWindow.ShortcutText = KeyBindings.Label(KeyAction.PetWindow);
         ShipStatsWindow.ShortcutText = KeyBindings.Label(KeyAction.ShipStats);
         PlayerStatsWindow.ShortcutText = KeyBindings.Label(KeyAction.PilotStats);
+        LogBookWindow.ShortcutText = KeyBindings.Label(KeyAction.LogBook);
         SettingsWindow.ShortcutText = KeyBindings.Label(KeyAction.Settings);
     }
 
@@ -402,13 +408,20 @@ public partial class Hud : Control
     }
 
     private void OnMaterialsGained(MaterialType type, int count) =>
-        Gains.Add($"+{count} {MaterialCatalog.Get(type).Name}", MaterialsWindow.ColorOf(type));
+        Gain($"+{count} {MaterialCatalog.Get(type).Name}", MaterialsWindow.ColorOf(type));
 
     private void OnRewarded(RewardPacket reward)
     {
-        if (reward.Xp > 0) Gains.Add($"+{reward.Xp:N0} XP", UiStyle.Heading);
-        if (reward.Credits > 0) Gains.Add($"+{reward.Credits:N0} kredi", UiStyle.Amber);
-        if (reward.Eter > 0) Gains.Add($"+{reward.Eter:N0} Eter", new Color(0.75f, 0.6f, 1f));
+        if (reward.Xp > 0) Gain($"+{reward.Xp:N0} XP", UiStyle.Heading);
+        if (reward.Credits > 0) Gain($"+{reward.Credits:N0} kredi", UiStyle.Amber);
+        if (reward.Eter > 0) Gain($"+{reward.Eter:N0} Eter", new Color(0.75f, 0.6f, 1f));
+    }
+
+    /// <summary>A gain line on top of the screen, kept in the log book too.</summary>
+    private void Gain(string text, Color color)
+    {
+        Gains.Add(text, color);
+        LogBookWindow.Add(text, color);
     }
 
     private void OnLogoutPressed() => EmitSignal(SignalName.LogoutRequested);

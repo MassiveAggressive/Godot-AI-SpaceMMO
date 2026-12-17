@@ -18,8 +18,9 @@
 [ext_resource type="Script" uid="uid://cy60hyisbnvw3" path="res://Core/UI/GainFeed/GainFeed.cs" id="15_gains"]
 [ext_resource type="PackedScene" path="res://Core/UI/StarSystemWindow/StarSystemWindow.tscn" id="16_stars"]
 [ext_resource type="PackedScene" path="res://Core/UI/PetWindow/PetWindow.tscn" id="17_pet"]
+[ext_resource type="PackedScene" path="res://Core/UI/LogBookWindow/LogBookWindow.tscn" id="18_log"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow", "StarSystemWindow", "PetWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow", "StarSystemWindow", "PetWindow", "LogBookWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -47,6 +48,7 @@ MaterialsWindow = NodePath("Windows/MaterialsWindow")
 UpgradeWindow = NodePath("Windows/UpgradeWindow")
 StarSystemWindow = NodePath("Windows/StarSystemWindow")
 PetWindow = NodePath("Windows/PetWindow")
+LogBookWindow = NodePath("Windows/LogBookWindow")
 metadata/_custom_type_script = "uid://4ad4e1ryj1wo"
 
 [node name="Status" type="Label" parent="."]
@@ -248,3 +250,10 @@ layout_mode = 1
 
 [node name="PetWindow" parent="Windows" instance=ExtResource("17_pet")]
 layout_mode = 1
+
+[node name="LogBookWindow" parent="Windows" instance=ExtResource("18_log")]
+layout_mode = 1
+offset_left = 320.0
+offset_top = 140.0
+offset_right = 700.0
+offset_bottom = 460.0
