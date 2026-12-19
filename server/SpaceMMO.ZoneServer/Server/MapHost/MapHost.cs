@@ -158,7 +158,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     /// <summary>The ore lying on the map, for a pilot who just arrived.</summary>
     public IEnumerable<OrePacket> OrePackets => Map.Ores.Select(OrePacketOf);
 
-    private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y);
+    private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y, ore.Amount);
 
     private void ToEveryone<T>(T packet) where T : IPacket
     {

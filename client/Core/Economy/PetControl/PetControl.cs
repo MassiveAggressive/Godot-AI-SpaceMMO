@@ -38,22 +38,35 @@ public sealed class PetControl
         }
     }
 
-    public void Launch(bool launch)
+    public void Launch(bool launch) => Launch(launch, null);
+
+    /// <summary>Launches (switching to <paramref name="module"/> in the same command) or calls the pet back.</summary>
+    private void Launch(bool launch, PetModule? module)
     {
         if (Pet is not { } pet) return;
         pet.Out = launch;
-        _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0);
+        if (module is { } use && (use == PetModule.None || pet.Fitted.Contains(use))) pet.ActiveModule = use;
+        _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0, module is { } chosen ? (int)chosen + 1 : 0);
         _hangar.NotifyChanged();
         if (launch) Launched?.Invoke();
     }
 
-    /// <summary>The pet does <paramref name="module"/> from now on and goes out if it is not (the pet window opens).</summary>
+    /// <summary>Whether the pet is out in space (it may be marked out while its ship is gone).</summary>
+    public bool IsOut => Pet is { Out: true } && Ship is not null;
+
+    /// <summary>
+    /// The pet does <paramref name="module"/> from now on; if it is not out, it goes out with it, in one command (the
+    /// pet window opens).
+    /// </summary>
     public void LaunchWith(PetModule module)
     {
-        if (Pet is not { } pet) return;
-        if (pet.ActiveModule != module) SetModule(module);
-        if (!pet.Out) Launch(true);
-        else Launched?.Invoke();
+        if (Pet is null) return;
+        if (!IsOut) Launch(true, module);
+        else
+        {
+            SetModule(module);
+            Launched?.Invoke();
+        }
     }
 
     public void SetModule(PetModule module)

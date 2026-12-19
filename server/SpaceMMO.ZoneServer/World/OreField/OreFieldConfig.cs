@@ -1,9 +1,12 @@
 using System.Numerics;
+using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
 /// An area where ore crystals grow: up to <paramref name="Count"/> at once, within <paramref name="Radius"/> of
-/// <paramref name="Center"/>, a new one every <paramref name="GrowMs"/> while there are fewer.
+/// <paramref name="Center"/>, a new one every <paramref name="GrowMs"/> while there are fewer; of
+/// <paramref name="Crystals"/> by their weights (null: all crystals by <see cref="MaterialCatalog.RollCrystal(Random)"/>).
 /// </summary>
-public sealed record OreFieldConfig(Vector2 Center, float Radius, int Count, int GrowMs);
+public sealed record OreFieldConfig(Vector2 Center, float Radius, int Count, int GrowMs,
+    IReadOnlyList<(MaterialType Type, int Weight)>? Crystals = null);

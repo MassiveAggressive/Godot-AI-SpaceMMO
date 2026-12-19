@@ -22,14 +22,34 @@ public static class MaterialCatalog
     /// <summary>How long (ms) a ship or pet must stay on a creature's loot box to take it.</summary>
     public const int LootGatherMs = 300;
 
-    /// <summary>How long (ms) a ship or pet must stay on a crystal of this kind to take it: longer than a box, at most a second.</summary>
-    public static int GatherMs(MaterialType crystal) => crystal switch
+    /// <summary>A ship or pet takes a crystal of this many units by staying on it this long (ms) per unit.</summary>
+    public const int GatherMsPerUnit = 250;
+
+    /// <summary>How long (ms) a ship or pet must stay on a crystal of <paramref name="units"/> units to take it.</summary>
+    public static int GatherMs(int units) => Math.Max(1, units) * GatherMsPerUnit;
+
+    /// <summary>How many units a crystal of this kind holds (at random in between, big ones rarer: <see cref="RollOreAmount"/>).</summary>
+    public static (int Min, int Max) OreAmountRange(MaterialType crystal) => crystal switch
     {
-        MaterialType.Quartz => 600,
-        MaterialType.Amethyst => 800,
-        MaterialType.Iridium => 1000,
-        _ => 1000,
+        MaterialType.Quartz => (1, 10),
+        MaterialType.Amethyst => (1, 8),
+        MaterialType.Iridium => (1, 6),
+        _ => (1, 1),
     };
+
+    /// <summary>The units of a crystal that grows: in its range, a bigger amount less often (weight 1 / n^1.5).</summary>
+    public static int RollOreAmount(MaterialType crystal, Random random)
+    {
+        var (min, max) = OreAmountRange(crystal);
+        var weights = Enumerable.Range(min, max - min + 1).Select(n => 1.0 / Math.Pow(n, 1.5)).ToList();
+        var roll = random.NextDouble() * weights.Sum();
+        for (var i = 0; i < weights.Count; i++)
+        {
+            if (roll < weights[i]) return min + i;
+            roll -= weights[i];
+        }
+        return min;
+    }
 
     private static readonly Dictionary<MaterialType, MaterialStats> Materials = new()
     {
@@ -137,10 +157,13 @@ public static class MaterialCatalog
     }
 
     /// <summary>The crystal that grows next in an ore field, by the weights: common ones more often.</summary>
-    public static MaterialType RollCrystal(Random random)
+    public static MaterialType RollCrystal(Random random) => RollCrystal(random, Crystals);
+
+    /// <summary>The crystal that grows next in a region that grows <paramref name="crystals"/>, by their weights.</summary>
+    public static MaterialType RollCrystal(Random random, IReadOnlyList<(MaterialType Type, int Weight)> crystals)
     {
-        var roll = random.Next(Crystals.Sum(c => c.Weight));
-        foreach (var (type, weight) in Crystals)
+        var roll = random.Next(crystals.Sum(c => c.Weight));
+        foreach (var (type, weight) in crystals)
         {
             if (roll < weight) return type;
             roll -= weight;

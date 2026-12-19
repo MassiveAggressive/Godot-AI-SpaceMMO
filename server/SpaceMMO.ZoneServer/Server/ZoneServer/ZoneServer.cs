@@ -786,7 +786,13 @@ public sealed class ZoneServer
         else if (action.Action == HangarActionType.SetPetCollect)
             result = HangarRules.SetPetCollect(hangar, (PetCollectGroup)action.Arg);
         else if (action.Action == HangarActionType.LaunchPet)
-            result = map.LaunchPet(ship, action.Count != 0, now);
+        {
+            // Target (module + 1) switches the module on the way out, in the same command.
+            result = action.Count != 0 && action.Target > 0
+                ? HangarRules.SetPetModule(hangar, (PetModule)(action.Target - 1))
+                : HangarError.None;
+            if (result.Ok) result = map.LaunchPet(ship, action.Count != 0, now);
+        }
         else if (action.Action == HangarActionType.BuyDrone)
             result = HangarRules.BuyDrone(hangar, (DroneType)action.Arg, action.Count);
         else if (action.Action is HangarActionType.SellDrone or HangarActionType.SellItem && !session.SellUnlocked)
@@ -807,6 +813,11 @@ public sealed class ZoneServer
             result = map.Definition.IsAtTradePost(ship.PositionAt(now))
                 ? HangarRules.SellMaterials(hangar, (MaterialType)action.Arg, action.Count, map.Definition.Outpost)
                 : HangarError.NotAtTradePost;
+        else if (action.Action == HangarActionType.PetTransfer)
+            result = map.PetOf(ship) is { IsDead: false } pet
+                     && System.Numerics.Vector2.Distance(pet.PositionAt(now), ship.PositionAt(now)) <= PetCatalog.TransferRange
+                ? HangarRules.TransferMaterial(hangar, (MaterialType)action.Arg, action.Count, toPet: action.Target == 1)
+                : HangarError.PetTooFar;
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
         else if (map.Definition.Outpost)

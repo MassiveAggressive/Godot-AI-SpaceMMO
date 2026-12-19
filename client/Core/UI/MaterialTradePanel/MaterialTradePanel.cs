@@ -58,7 +58,7 @@ public partial class MaterialTradePanel : VBoxContainer
     {
         if (_hangar?.State is not { } state) return;
         var outpost = _atOutpost();
-        var held = MaterialCatalog.All.Where(type => state.MaterialCount(type) > 0).ToList();
+        var held = HangarRules.HeldMaterials(state).ToList();
         var key = $"{outpost}:{string.Join(",", held)}";
         if (key != _builtFor)
         {
@@ -67,7 +67,7 @@ public partial class MaterialTradePanel : VBoxContainer
         }
         foreach (var (type, (count, amount, _)) in _controls)
         {
-            var have = state.MaterialCount(type);
+            var have = state.AllMaterialCount(type);
             count.Text = have.ToString("N0");
             amount.Max = Math.Max(1, have);
         }
@@ -96,7 +96,7 @@ public partial class MaterialTradePanel : VBoxContainer
                 stats.Pirate ? MaterialsWindow.EnergyColor : UiStyle.TextDim);
             var amount = new AmountPicker
             {
-                Presets = AmountPicker.SellAmounts, UpToMax = true, Max = Math.Max(1, state.MaterialCount(type)),
+                Presets = AmountPicker.SellAmounts, UpToMax = true, Max = Math.Max(1, state.AllMaterialCount(type)),
                 CustomMinimumSize = new Vector2(90, 0), Disabled = !takes,
             };
             var material = type;

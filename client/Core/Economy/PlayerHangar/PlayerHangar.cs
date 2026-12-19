@@ -195,10 +195,11 @@ public partial class PlayerHangar : Node
     {
         if (State is null) return;
         var gained = MaterialCatalog.All
-            .Select(type => (type, count: packet.State.MaterialCount(type) - State.MaterialCount(type)))
+            .Select(type => (type, count: packet.State.AllMaterialCount(type) - State.AllMaterialCount(type)))
             .Where(change => change.count > 0)
             .ToList();
         State.Materials = packet.State.Materials;
+        if (State.Pet is { } pet) pet.Materials = packet.State.Pet!.Materials;
         State.BoostEndsMs = packet.State.BoostEndsMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;
         State.RocketBoostRounds = packet.State.RocketBoostRounds;

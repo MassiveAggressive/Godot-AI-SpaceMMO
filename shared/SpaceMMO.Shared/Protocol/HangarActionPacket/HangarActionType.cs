@@ -73,11 +73,19 @@ public enum HangarActionType : byte
     SetPetModule = 31,
     /// <summary>Arg: the <see cref="Economy.PetCollectGroup"/> bits the collecting pet picks up; allowed anywhere.</summary>
     SetPetCollect = 32,
-    /// <summary>Launches the pet (Count 1) or calls it back (Count 0); allowed anywhere.</summary>
+    /// <summary>
+    /// Launches the pet (Count 1) or calls it back (Count 0); allowed anywhere. Target (module + 1, 0: keep it) switches
+    /// the module as it goes out.
+    /// </summary>
     LaunchPet = 33,
     /// <summary>
     /// Development servers only (testing): the ship goes to map Arg at once, any map, the pirate ones too, keeping its
     /// damage. The answer is the new map (or a notice), not a hangar.
     /// </summary>
     DevTeleport = 35,
+    /// <summary>
+    /// Moves Count units (0: all) of material Arg between the ship's hold and the pet's: Target 1 into the pet's,
+    /// 0 into the ship's. Only while the pet is out and within <see cref="Economy.PetCatalog.TransferRange"/>.
+    /// </summary>
+    PetTransfer = 36,
 }

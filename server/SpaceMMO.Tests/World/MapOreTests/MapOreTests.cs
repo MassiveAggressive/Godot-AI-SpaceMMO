@@ -40,16 +40,19 @@ public class MapOreTests
         var ore = map.Ores[0];
         var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(30, 0));
 
+        var amount = ore.Amount;
         map.CollectOre(player, ore.Id, 0);
-        Run(map, 0, 1500); // there, but taking it lasts a while
+        var t = 0L;
+        for (; Vector2.Distance(player.PositionAt(t), ore.Position) > Map.LootPickupRange; t += TickMs) map.Update(t);
+        Run(map, t, t + MaterialCatalog.GatherMs(amount) - 2 * TickMs); // there, but taking it lasts a while
         Assert.Empty(_events.OresCollected);
-        Run(map, 1550, 1500 + MaterialCatalog.GatherMs(ore.Type));
+        var after = t + MaterialCatalog.GatherMs(amount) + 2 * TickMs;
+        Run(map, t + MaterialCatalog.GatherMs(amount) - TickMs, after);
 
         Assert.Equal([(player.Id, ore)], _events.OresCollected);
         Assert.Equal(0, player.CollectOreId);
-        Assert.Equal(1, player.Hangar!.MaterialCount(ore.Type)); // into the hold
+        Assert.Equal(amount, player.Hangar!.MaterialCount(ore.Type)); // all its units into the hold
         Assert.DoesNotContain(ore, map.Ores);
-        var after = 1550L + MaterialCatalog.GatherMs(ore.Type);
         Run(map, after, after + 3000); // grows back within its time
         Assert.Equal(3, map.Ores.Count);
     }
@@ -84,7 +87,7 @@ public class MapOreTests
 
         map.CollectOre(near, ore.Id, 0);
         map.CollectOre(far, ore.Id, 0);
-        Run(map, 0, 3000 + MaterialCatalog.GatherMs(ore.Type));
+        Run(map, 0, 3000 + MaterialCatalog.GatherMs(ore.Amount));
 
         Assert.Equal([(near.Id, ore)], _events.OresCollected);
         Assert.Equal(0, far.CollectOreId); // the other one gave up
@@ -118,7 +121,7 @@ public class MapOreTests
         hangar.Materials[MaterialType.Lumen] -= 1; // room again, but full by the time it is taken
         map.CollectOre(player, ore.Id, 0);
         hangar.Materials[MaterialType.Lumen] += 1;
-        Run(map, 0, 2000 + MaterialCatalog.GatherMs(ore.Type));
+        Run(map, 0, 2000 + MaterialCatalog.GatherMs(ore.Amount));
         Assert.Empty(_events.OresCollected);
         Assert.Single(map.Ores);
         Assert.Equal(2, _events.CargoFullCount);
@@ -137,9 +140,45 @@ public class MapOreTests
         var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(40, 0), hangar: hangar);
         Assert.Equal(HangarError.None, map.LaunchPet(player, true, 0));
 
+        var amount = ore.Amount;
         Run(map, 0, 15_000);
         Assert.Single(_events.OresCollected);
-        Assert.Equal(1, hangar.MaterialCount(ore.Type));
+        Assert.Equal(amount, hangar.PetMaterialCount(ore.Type)); // into the pet's own hold
+        Assert.Equal(0, hangar.MaterialCount(ore.Type));
         Assert.NotEqual(player.Id, _events.OresCollected[0].collector); // the pet got it
+    }
+
+    [Fact]
+    public void A_crystal_holds_several_units_and_a_hold_with_less_room_takes_part_of_it()
+    {
+        var map = FieldMap(count: 30);
+        map.Update(0);
+        Assert.All(map.Ores, ore =>
+        {
+            var (min, max) = MaterialCatalog.OreAmountRange(ore.Type);
+            Assert.InRange(ore.Amount, min, max);
+        });
+        var ore = map.Ores.First(o => o.Amount >= 2);
+        var amount = ore.Amount;
+        var hangar = HangarState.CreateStarter();
+        hangar.Materials[MaterialType.Lumen] = hangar.CargoCapacity - 1; // room for one
+        var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(5, 0), hangar: hangar);
+        map.CollectOre(player, ore.Id, 0);
+        Run(map, 0, 2000 + MaterialCatalog.GatherMs(amount));
+
+        Assert.Equal(1, hangar.MaterialCount(ore.Type));
+        Assert.Contains(ore, map.Ores); // the rest stays
+        Assert.Equal(amount - 1, ore.Amount);
+    }
+
+    [Fact]
+    public void Bigger_crystals_are_rarer_and_take_longer()
+    {
+        var random = new Random(3);
+        var rolls = Enumerable.Range(0, 20_000).Select(_ => MaterialCatalog.RollOreAmount(MaterialType.Quartz, random)).ToList();
+        Assert.True(rolls.Count(n => n == 1) > rolls.Count(n => n == 5));
+        Assert.True(rolls.Count(n => n == 5) > rolls.Count(n => n == 10));
+        Assert.Equal(250, MaterialCatalog.GatherMs(1));
+        Assert.Equal(2500, MaterialCatalog.GatherMs(10));
     }
 }

@@ -216,35 +216,37 @@ public sealed class Map
         if (!target.IsDead) Damage(target, damage, pet, nowMs);
     }
 
-    /// <summary>The collecting pet reached one of its pilot's loot boxes: what fits goes into the pilot's hold.</summary>
+    /// <summary>The collecting pet took one of its pilot's loot boxes: what fits goes into the pet's own hold.</summary>
     internal void CollectForOwner(ShipEntity owner, int lootId)
     {
         var index = _loot.FindIndex(loot => loot.Id == lootId && loot.OwnerId == owner.Id);
-        if (index >= 0) TakeLoot(owner, index);
+        if (index >= 0) TakeLoot(owner, index, intoPet: true);
     }
 
-    /// <summary>The collecting pet reached a crystal: it goes into the pilot's hold if there is room.</summary>
+    /// <summary>The collecting pet took a crystal: what fits goes into the pet's own hold.</summary>
     internal void CollectOreForOwner(ShipEntity owner, ShipEntity pet, int oreId)
     {
         var index = _ores.FindIndex(ore => ore.Id == oreId);
-        if (index >= 0) TakeOre(pet, owner, index);
+        if (index >= 0) TakeOre(pet, owner, index, intoPet: true);
     }
 
     /// <summary>
-    /// Moves what fits of a loot box into its owner's hold; the box goes once empty. Returns whether it went (a full
-    /// hold says so and leaves the box).
+    /// Moves what fits of a loot box into its owner's hold (or, <paramref name="intoPet"/>, its pet's); the box goes
+    /// once empty. Returns whether it went (a full ship's hold says so and leaves the box).
     /// </summary>
-    private bool TakeLoot(ShipEntity owner, int index)
+    private bool TakeLoot(ShipEntity owner, int index, bool intoPet = false)
     {
         var loot = _loot[index];
         if (owner.Hangar is { } hangar)
         {
+            var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
             var took = false;
             foreach (var type in loot.Materials.Keys.ToList())
             {
-                var units = Math.Min(loot.Materials[type], hangar.CargoRoom);
+                if (hold is null) break;
+                var units = Math.Min(loot.Materials[type], intoPet ? hangar.PetCargoRoom : hangar.CargoRoom);
                 if (units <= 0) continue;
-                hangar.Materials[type] = hangar.MaterialCount(type) + units;
+                hold[type] = hold.GetValueOrDefault(type) + units;
                 if (units == loot.Materials[type]) loot.Materials.Remove(type);
                 else loot.Materials[type] -= units;
                 took = true;
@@ -252,6 +254,7 @@ public sealed class Map
             if (took) _events.MaterialsChanged(owner);
             if (loot.Materials.Count > 0)
             {
+                if (intoPet) return false; // the pet just stops collecting
                 if (owner.CollectLootId == loot.Id) owner.CollectLootId = 0;
                 _events.CargoFull(owner);
                 return false;
@@ -264,26 +267,36 @@ public sealed class Map
     }
 
     /// <summary>
-    /// <paramref name="collector"/> (the pilot's ship or its pet) is on a crystal: it goes into the pilot's hold, or,
-    /// when the hold is full, stays where it is.
+    /// <paramref name="collector"/> (the pilot's ship or its pet) took a crystal: what fits of its units goes into the
+    /// pilot's hold (or, <paramref name="intoPet"/>, the pet's); the rest stays where it was. A full hold takes nothing.
     /// </summary>
-    private void TakeOre(ShipEntity collector, ShipEntity owner, int index)
+    private void TakeOre(ShipEntity collector, ShipEntity owner, int index, bool intoPet = false)
     {
         var ore = _ores[index];
         if (owner.CollectOreId == ore.Id) owner.CollectOreId = 0;
         if (owner.Hangar is { } hangar)
         {
-            if (hangar.CargoRoom <= 0)
+            var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
+            var room = intoPet ? hangar.PetCargoRoom : hangar.CargoRoom;
+            if (hold is null || room <= 0)
             {
-                _events.CargoFull(owner);
+                if (!intoPet) _events.CargoFull(owner);
                 return;
             }
-            hangar.Materials[ore.Type] = hangar.MaterialCount(ore.Type) + 1;
+            var units = Math.Min(ore.Amount, room);
+            hold[ore.Type] = hold.GetValueOrDefault(ore.Type) + units;
+            _events.MaterialsChanged(owner);
+            if (units < ore.Amount)
+            {
+                ore.Amount -= units; // the rest stays for later (or for someone else)
+                _events.OreSpawned(ore);
+                if (!intoPet) _events.CargoFull(owner);
+                return;
+            }
         }
         _ores.RemoveAt(index);
         ore.Field.Lying--;
         _events.OreCollected(collector, ore);
-        if (owner.Hangar is not null) _events.MaterialsChanged(owner);
     }
 
     /// <summary>The pilot's loot boxes on the map.</summary>
@@ -605,7 +618,7 @@ public sealed class Map
             }
             if (Vector2.Distance(ship.PositionAt(nowMs), _ores[index].Position) > LootPickupRange) continue;
             if (ship.GatherSinceMs == 0) ship.GatherSinceMs = nowMs;
-            if (nowMs - ship.GatherSinceMs < MaterialCatalog.GatherMs(_ores[index].Type)) continue;
+            if (nowMs - ship.GatherSinceMs < MaterialCatalog.GatherMs(_ores[index].Amount)) continue;
             ship.GatherSinceMs = 0;
             TakeOre(ship, ship, index);
         }
@@ -613,7 +626,12 @@ public sealed class Map
 
     private void GrowOre(OreField field)
     {
-        var ore = new Ore { Id = _nextOreId++, Type = MaterialCatalog.RollCrystal(Random), Position = field.RandomPoint(Random), Field = field };
+        var type = field.Config.Crystals is { Count: > 0 } crystals ? MaterialCatalog.RollCrystal(Random, crystals) : MaterialCatalog.RollCrystal(Random);
+        var ore = new Ore
+        {
+            Id = _nextOreId++, Type = type, Amount = MaterialCatalog.RollOreAmount(type, Random),
+            Position = field.RandomPoint(Random), Field = field,
+        };
         _ores.Add(ore);
         field.Lying++;
         _events.OreSpawned(ore);

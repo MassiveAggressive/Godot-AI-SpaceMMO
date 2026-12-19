@@ -172,4 +172,52 @@ public class MaterialRulesTests
         Assert.InRange(iridium, 700, 1300);
         Assert.All(MaterialCatalog.CrystalTypes, type => Assert.Contains(type, rolls));
     }
+
+    private static HangarState WithPet()
+    {
+        var state = HangarState.CreateStarter(credits: 10_000_000);
+        Assert.True(HangarRules.BuyPet(state).Ok);
+        return state;
+    }
+
+    [Fact]
+    public void Materials_pass_between_the_ship_and_the_pet_as_far_as_they_fit()
+    {
+        var state = WithPet();
+        state.Materials[MaterialType.Lumen] = 50;
+        Assert.True(HangarRules.TransferMaterial(state, MaterialType.Lumen, 20, toPet: true).Ok);
+        Assert.Equal(30, state.MaterialCount(MaterialType.Lumen));
+        Assert.Equal(20, state.PetMaterialCount(MaterialType.Lumen));
+
+        Assert.True(HangarRules.TransferMaterial(state, MaterialType.Lumen, 0, toPet: false).Ok); // all of it back
+        Assert.Equal(50, state.MaterialCount(MaterialType.Lumen));
+        Assert.Equal(0, state.PetMaterialCount(MaterialType.Lumen));
+        Assert.Equal(HangarError.NotOwned, HangarRules.TransferMaterial(state, MaterialType.Lumen, 5, toPet: false).Error);
+
+        state.Pet!.Materials[MaterialType.Quartz] = state.PetCargoCapacity - 10; // room for ten
+        Assert.True(HangarRules.TransferMaterial(state, MaterialType.Lumen, 0, toPet: true).Ok);
+        Assert.Equal(10, state.PetMaterialCount(MaterialType.Lumen));
+        Assert.Equal(40, state.MaterialCount(MaterialType.Lumen));
+        Assert.Equal(HangarError.HoldFull, HangarRules.TransferMaterial(state, MaterialType.Lumen, 1, toPet: true).Error);
+        Assert.Equal(HangarError.NoPet, HangarRules.TransferMaterial(HangarState.CreateStarter(), MaterialType.Lumen, 1, true).Error);
+    }
+
+    [Fact]
+    public void Selling_takes_from_the_pets_hold_too_after_the_ships()
+    {
+        var state = WithPet();
+        state.Materials[MaterialType.Lumen] = 5;
+        state.Pet!.Materials[MaterialType.Lumen] = 7;
+        var price = MaterialCatalog.Get(MaterialType.Lumen).SellPrice;
+        Assert.Equal((12 * price, 0L), HangarRules.MaterialsValue(state, atOutpost: false));
+        var credits = state.Credits;
+
+        Assert.True(HangarRules.SellMaterials(state, MaterialType.Lumen, 8, atOutpost: false).Ok);
+        Assert.Equal(0, state.MaterialCount(MaterialType.Lumen));
+        Assert.Equal(4, state.PetMaterialCount(MaterialType.Lumen));
+        Assert.Equal(credits + 8 * price, state.Credits);
+
+        Assert.True(HangarRules.SellMaterials(state, 0, 0, atOutpost: false).Ok);
+        Assert.Equal(0, state.AllMaterialCount(MaterialType.Lumen));
+    }
 }

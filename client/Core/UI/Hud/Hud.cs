@@ -129,7 +129,7 @@ public partial class Hud : Control
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
-        MaterialsWindow.Setup(Hangar, IsAtTradePost, IsAtOutpost);
+        MaterialsWindow.Setup(Hangar, IsAtTradePost, IsAtOutpost, IsPetNear);
         BoostWindow.Setup(Hangar);
         TradeWindow.Setup(Hangar, IsAtOutpost);
         UpgradeWindow.Setup(Hangar);
@@ -414,6 +414,11 @@ public partial class Hud : Control
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtHangar(me.GamePosition) == true;
 
     /// <summary>At a station's trade post (every station has one, the outpost too), where materials are sold.</summary>
+    /// <summary>Whether the pet is out and close enough to pass materials (the server checks it too).</summary>
+    private bool IsPetNear() =>
+        IsInGame() && Entities.PlayerShip is { } me && _pet.Ship is { } pet
+        && System.Numerics.Vector2.Distance(pet.GamePosition, me.GamePosition) <= PetCatalog.TransferRange;
+
     private bool IsAtTradePost() =>
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtTradePost(me.GamePosition) == true;
 

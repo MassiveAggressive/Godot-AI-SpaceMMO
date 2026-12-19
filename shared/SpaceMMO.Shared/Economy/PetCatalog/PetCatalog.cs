@@ -36,6 +36,10 @@ public static class PetCatalog
     public static bool IsKnown(PetModule module) => module is PetModule.Defense or PetModule.Collect or PetModule.Kamikaze;
 
     public static int MaxHull(int level) => 3000 + 1500 * level;
+    /// <summary>The pet's own hold (units of material) at a level: what it collects goes there.</summary>
+    public static int Cargo(int level) => 300 + 70 * level;
+    /// <summary>Materials pass between the ship and its pet only while the pet is this close (m).</summary>
+    public const float TransferRange = 30f;
 
     public static int LaserSlots(int level) => 1 + level / 3;
 

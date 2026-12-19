@@ -59,4 +59,8 @@ public enum HangarError : byte
     NotAtTradePost = 35,
     /// <summary>The material strengthens nothing.</summary>
     CannotBoost = 36,
+    /// <summary>The pet is not out or not close enough to pass materials.</summary>
+    PetTooFar = 37,
+    /// <summary>The hold it should go into is full.</summary>
+    HoldFull = 38,
 }

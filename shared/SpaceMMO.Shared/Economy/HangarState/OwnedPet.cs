@@ -16,4 +16,6 @@ public sealed class OwnedPet
     public PetCollectGroup CollectGroups { get; set; } = PetCollectGroup.All;
     /// <summary>Launched: flies with the ship (again after a jump or a login).</summary>
     public bool Out { get; set; }
+    /// <summary>The pet's own hold (at most <see cref="PetCatalog.Cargo"/> units): what it collects goes here.</summary>
+    public Dictionary<MaterialType, int> Materials { get; set; } = new();
 }

@@ -15,6 +15,8 @@ public partial class MaterialCell : Control
 
     public MaterialType Material { get; private set; }
     public int Count { get; set; }
+    /// <summary>Whether a boosting material can be dragged from it (not from the pet's hold).</summary>
+    public bool Draggable { get; set; } = true;
 
     private bool _hovered;
     private PopupPanel? _info;
@@ -120,7 +122,7 @@ public partial class MaterialCell : Control
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (Count <= 0 || MaterialCatalog.Get(Material).Use == MaterialUse.None) return default;
+        if (!Draggable || Count <= 0 || MaterialCatalog.Get(Material).Use == MaterialUse.None) return default;
         var preview = new TextureRect
         {
             Texture = UiStyle.Icon("Material"),

@@ -126,7 +126,13 @@ public partial class PetWindow : HudWindow
         _module.AddThemeFontSizeOverride("font_size", 12);
         _module.AddItem(PetCatalog.ModuleName(PetModule.None), (int)PetModule.None);
         foreach (var module in PetCatalog.Modules) _module.AddItem(PetCatalog.ModuleName(module), (int)module);
-        _module.ItemSelected += index => _pet.SetModule((PetModule)_module.GetItemId((int)index));
+        // Choosing a module while the pet is in launches it with that module.
+        _module.ItemSelected += index =>
+        {
+            var module = (PetModule)_module.GetItemId((int)index);
+            if (_pet.IsOut || module == PetModule.None) _pet.SetModule(module);
+            else _pet.LaunchWith(module);
+        };
         bottom.AddChild(_module);
         _collect = new Button
         {

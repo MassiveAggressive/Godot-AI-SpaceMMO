@@ -341,6 +341,51 @@ public class MapPetTests
         Assert.NotEmpty(_events.Loot);
         Assert.Contains(_events.LootGone, gone => gone.collected);
         Assert.Empty(map.LootBoxes);
+        Assert.True(player.Hangar.PetMaterialsHeld > 0); // into the pet's own hold
+        Assert.Equal(0, player.Hangar.MaterialsHeld);
+    }
+
+    [Fact]
+    public void A_collecting_pet_with_a_full_hold_leaves_the_loot_and_follows()
+    {
+        var (map, player, npc) = Setup(PetModule.Collect, ShipType.Ikarus);
+        player.Hangar!.Pet!.Materials[MaterialType.Quartz] = player.Hangar.PetCargoCapacity;
+        player.Stats = player.Stats with { LaserDamageMin = 2000, LaserDamageMax = 2000, HitChance = 1f };
+        map.LaunchPet(player, true, 0);
+        map.SelectTarget(player, npc.Id, 0);
+        map.SetAttacking(player, true, 0);
+
+        Run(map, 0, 20_000);
+
+        Assert.True(npc.IsDead);
+        Assert.NotEmpty(map.LootBoxes); // nobody took it
+        var pet = map.PetOf(player)!;
+        Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) <= PetBrain.StayDistance + 1f);
+    }
+
+    [Fact]
+    public void A_kamikaze_pet_blows_up_on_a_moving_target_without_flying_past_it()
+    {
+        var (map, player, npc) = Setup(PetModule.Kamikaze, ShipType.Korybant);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        Run(map, 0, 1000);
+        map.MoveTo(npc, npc.PositionAt(1000) + new Vector2(300, 0), 1000); // crossing in front of it
+        map.SelectTarget(player, npc.Id, 1000);
+        map.SetAttacking(player, true, 1000);
+        var closest = float.MaxValue;
+        var turnedBack = false;
+        var last = pet.Move.Direction;
+        for (var t = 1050L; t <= 20_000 && !pet.IsDead; t += TickMs)
+        {
+            map.Update(t);
+            if (pet.IsDead) break;
+            closest = Math.Min(closest, Vector2.Distance(pet.PositionAt(t), npc.PositionAt(t)));
+            if (pet.Move.Direction != Vector2.Zero && last != Vector2.Zero && Vector2.Dot(pet.Move.Direction, last) < 0f) turnedBack = true;
+            if (pet.Move.Direction != Vector2.Zero) last = pet.Move.Direction;
+        }
+        Assert.True(pet.IsDead, $"never hit (closest {closest:F1} m)");
+        Assert.False(turnedBack);
     }
 
     [Fact]

@@ -12,6 +12,8 @@ public sealed class Ore
     public required int Id { get; init; }
     public required MaterialType Type { get; init; }
     public required Vector2 Position { get; init; }
+    /// <summary>How many units it holds (<see cref="MaterialCatalog.RollOreAmount"/>); less once someone took part of it.</summary>
+    public required int Amount { get; set; }
     /// <summary>The field it grew in.</summary>
     public required OreField Field { get; init; }
 }

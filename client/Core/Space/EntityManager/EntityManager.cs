@@ -415,9 +415,13 @@ public partial class EntityManager : Node3D
 
     private void OnOreSpawned(OrePacket ore)
     {
-        if (_ores.ContainsKey(ore.OreId)) return;
+        if (_ores.TryGetValue(ore.OreId, out var known))
+        {
+            known.OreAmount = ore.Amount; // someone took part of it
+            return;
+        }
         var at = new GameVector(ore.X, ore.Y);
-        var crystal = new LootBox { OreId = ore.OreId, Ore = ore.Ore, GamePosition = at, Name = $"Ore{ore.OreId}" };
+        var crystal = new LootBox { OreId = ore.OreId, Ore = ore.Ore, OreAmount = ore.Amount, GamePosition = at, Name = $"Ore{ore.OreId}" };
         AddChild(crystal);
         crystal.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
         _ores[ore.OreId] = crystal;

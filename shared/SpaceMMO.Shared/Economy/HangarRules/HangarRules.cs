@@ -310,12 +310,20 @@ public static class HangarRules
     public static bool SellsHere(MaterialType type, bool atOutpost) =>
         MaterialCatalog.IsKnown(type) && (!MaterialCatalog.Get(type).Pirate || atOutpost);
 
-    /// <summary>What a trade post pays for all the materials carried that it takes: credits and energy.</summary>
+    /// <summary>The materials in the ship's or the pet's hold.</summary>
+    public static IEnumerable<MaterialType> HeldMaterials(HangarState state) =>
+        MaterialCatalog.All.Where(type => state.AllMaterialCount(type) > 0);
+
+    /// <summary>
+    /// What a trade post pays for all the materials carried (in the ship's and the pet's holds) that it takes:
+    /// credits and energy.
+    /// </summary>
     public static (long Credits, long Energy) MaterialsValue(HangarState state, bool atOutpost)
     {
         long credits = 0, energy = 0;
-        foreach (var (type, count) in state.Materials)
+        foreach (var type in HeldMaterials(state))
         {
+            var count = state.AllMaterialCount(type);
             if (!SellsHere(type, atOutpost)) continue;
             var stats = MaterialCatalog.Get(type);
             credits += (long)stats.SellPrice * count;
@@ -327,31 +335,63 @@ public static class HangarRules
     /// <summary>
     /// Sells <paramref name="count"/> units (0: all) of a material (<paramref name="type"/> 0: every one the trade post
     /// takes) at a station's trade post: the usual materials for credits, the pirate ones for energy and only at the
-    /// outpost (<paramref name="atOutpost"/>). That the ship is at a trade post is the server's check.
+    /// outpost (<paramref name="atOutpost"/>). The pet's hold counts too: the ship's units go first. That the ship is at
+    /// a trade post is the server's check.
     /// </summary>
     public static HangarResult SellMaterials(HangarState state, MaterialType type, int count, bool atOutpost)
     {
         if (type != 0 && !MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (type != 0 && !SellsHere(type, atOutpost)) return HangarError.NotAtOutpost;
         var types = type == 0
-            ? state.Materials.Keys.Where(t => SellsHere(t, atOutpost)).ToList()
+            ? HeldMaterials(state).Where(t => SellsHere(t, atOutpost)).ToList()
             : [type];
         long credits = 0, energy = 0;
         foreach (var sold in types)
         {
-            var held = state.MaterialCount(sold);
+            var held = state.AllMaterialCount(sold);
             var units = type == 0 || count <= 0 ? held : Math.Min(count, held);
             if (units <= 0) continue;
             var stats = MaterialCatalog.Get(sold);
             credits += (long)stats.SellPrice * units;
             energy += (long)stats.Energy * units;
-            if (units == held) state.Materials.Remove(sold);
-            else state.Materials[sold] = held - units;
+            var left = Take(state.Materials, sold, units);
+            if (left > 0 && state.Pet is { } pet) Take(pet.Materials, sold, left);
         }
         if (credits == 0 && energy == 0) return HangarError.NotOwned;
         state.Credits += credits;
         state.Energy += energy;
         return new HangarResult(HangarError.None, -credits, credits > 0 ? "sell-materials" : "");
+    }
+
+    /// <summary>Takes up to <paramref name="units"/> of a material from a hold; returns how many it still lacked.</summary>
+    private static int Take(Dictionary<MaterialType, int> hold, MaterialType type, int units)
+    {
+        var held = hold.GetValueOrDefault(type);
+        var taken = Math.Min(held, units);
+        if (taken == held) hold.Remove(type);
+        else hold[type] = held - taken;
+        return units - taken;
+    }
+
+    /// <summary>
+    /// Moves <paramref name="count"/> units (0: all) of a material between the ship's hold and the pet's
+    /// (<paramref name="toPet"/>: into the pet's), as many as fit. That the pet is out and close
+    /// (<see cref="PetCatalog.TransferRange"/>) is the server's check.
+    /// </summary>
+    public static HangarResult TransferMaterial(HangarState state, MaterialType type, int count, bool toPet)
+    {
+        if (state.Pet is not { } pet) return HangarError.NoPet;
+        if (!MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (count < 0) return HangarError.InvalidCount;
+        var (from, into) = toPet ? (state.Materials, pet.Materials) : (pet.Materials, state.Materials);
+        var held = from.GetValueOrDefault(type);
+        if (held <= 0) return HangarError.NotOwned;
+        var room = toPet ? state.PetCargoRoom : state.CargoRoom;
+        if (room <= 0) return HangarError.HoldFull;
+        var units = Math.Min(count == 0 ? held : Math.Min(count, held), room);
+        Take(from, type, units);
+        into[type] = into.GetValueOrDefault(type) + units;
+        return HangarError.None;
     }
 
     /// <summary>
@@ -649,6 +689,8 @@ public static class HangarRules
         HangarError.CannotBoost => "Bu hammadde hiçbir şeyi güçlendirmez.",
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
+        HangarError.PetTooFar => $"Hammadde aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.",
+        HangarError.HoldFull => "Aktarılacak depoda yer yok.",
         HangarError.PetNotReady => "Pet onarılıyor; biraz sonra yeniden çıkarabilirsin.",
         _ => "İşlem yapılamadı.",
     };

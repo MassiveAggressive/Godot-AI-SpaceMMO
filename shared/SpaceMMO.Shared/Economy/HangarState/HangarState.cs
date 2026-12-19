@@ -147,6 +147,15 @@ public sealed class HangarState
     [JsonIgnore]
     public int CargoRoom => Math.Max(0, CargoCapacity - MaterialsHeld);
 
+    /// <summary>The pet's hold: its size, what is in it and the room left (0 without a pet).</summary>
+    public int PetCargoCapacity => Pet is null ? 0 : PetCatalog.Cargo(Pet.Level);
+    public int PetMaterialsHeld => Pet?.Materials.Values.Sum() ?? 0;
+    public int PetCargoRoom => Math.Max(0, PetCargoCapacity - PetMaterialsHeld);
+    public int PetMaterialCount(MaterialType type) => Pet?.Materials.GetValueOrDefault(type) ?? 0;
+
+    /// <summary>Units of a material in the ship's and the pet's holds together (what can be sold).</summary>
+    public int AllMaterialCount(MaterialType type) => MaterialCount(type) + PetMaterialCount(type);
+
     /// <summary>Real time (ms) left of a generator boost (0 when it is not running).</summary>
     public long BoostLeft(MaterialType type) => Math.Max(0, BoostEndsMs.GetValueOrDefault(type) - UtcNowMs());
 
@@ -179,6 +188,9 @@ public sealed class HangarState
         if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
         foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
             Materials.Remove(type);
+        if (Pet is { } petHold)
+            foreach (var type in petHold.Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || petHold.Materials[type] <= 0).ToList())
+                petHold.Materials.Remove(type);
         if (BoostLeftMs is { } playLeft)
         {
             foreach (var (type, left) in playLeft)
@@ -340,6 +352,13 @@ public sealed class HangarState
         }
         writer.Put(LaserBoostRounds);
         writer.Put(RocketBoostRounds);
+        var pet = Pet?.Materials ?? [];
+        writer.Put((byte)pet.Count);
+        foreach (var (type, count) in pet)
+        {
+            writer.Put((byte)type);
+            writer.Put(count);
+        }
     }
 
     /// <summary>Replaces the materials part with what <see cref="SerializeMaterials"/> wrote.</summary>
@@ -353,6 +372,10 @@ public sealed class HangarState
         for (var i = 0; i < count; i++) BoostEndsMs[(MaterialType)reader.GetByte()] = UtcNowMs() + reader.GetInt();
         LaserBoostRounds = reader.GetInt();
         RocketBoostRounds = reader.GetInt();
+        var pet = Pet?.Materials ?? new Dictionary<MaterialType, int>();
+        pet.Clear();
+        count = reader.GetByte();
+        for (var i = 0; i < count; i++) pet[(MaterialType)reader.GetByte()] = reader.GetInt();
     }
 
     public static HangarState Read(NetDataReader reader)

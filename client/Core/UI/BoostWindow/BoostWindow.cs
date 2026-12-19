@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
@@ -84,20 +85,14 @@ public partial class BoostWindow : HudWindow
     }
 
     /// <summary>
-    /// The small dialog: which material (those that strengthen <paramref name="use"/> and are in the hold; the dropped
-    /// one chosen) and how many units.
+    /// The small dialog: which material (those that strengthen <paramref name="use"/>; the dropped one, else one in the
+    /// hold, chosen) and how many units. Without any in the hold the amount is 0 and "Güçlendir" is off.
     /// </summary>
     private void Ask(MaterialUse use, MaterialType? dropped)
     {
         if (_hangar?.State is not { } state) return;
-        var usable = MaterialCatalog.For(use).Where(type => state.MaterialCount(type) > 0).ToList();
+        var usable = MaterialCatalog.For(use).ToList();
         var title = _boosts[use].Title;
-        if (usable.Count == 0)
-        {
-            var names = string.Join(", ", MaterialCatalog.For(use).Select(type => MaterialCatalog.Get(type).Name));
-            ShowEmpty($"{title}: deponda onu güçlendirecek hammadde yok ({names}).");
-            return;
-        }
         if (_dialog is null)
         {
             _dialog = new ConfirmationDialog { OkButtonText = "Güçlendir", CancelButtonText = "Vazgeç" };
@@ -115,19 +110,10 @@ public partial class BoostWindow : HudWindow
         _material.Clear();
         foreach (var type in usable)
             _material.AddItem($"{MaterialCatalog.Get(type).Name} ({state.MaterialCount(type):N0})", (int)type);
-        _material.Select(dropped is { } one && usable.Contains(one) ? usable.IndexOf(one) : 0);
+        var held = usable.FindIndex(type => state.MaterialCount(type) > 0);
+        _material.Select(dropped is { } one && usable.Contains(one) ? usable.IndexOf(one) : Math.Max(0, held));
         FillAmounts();
         _dialog.PopupCentered();
-    }
-
-    private AcceptDialog? _emptyDialog;
-
-    private void ShowEmpty(string text)
-    {
-        _emptyDialog ??= new AcceptDialog { Title = "Güçlendir", OkButtonText = "Tamam" };
-        if (_emptyDialog.GetParent() is null) AddChild(_emptyDialog);
-        _emptyDialog.DialogText = text;
-        _emptyDialog.PopupCentered();
     }
 
     private void FillAmounts()
@@ -135,7 +121,9 @@ public partial class BoostWindow : HudWindow
         if (_hangar?.State is not { } state || _material.Selected < 0) return;
         var owned = state.MaterialCount((MaterialType)_material.GetItemId(_material.Selected));
         _amount.Max = owned;
-        _amount.Value = 1;
+        _amount.Value = owned > 0 ? 1 : 0;
+        _amount.Disabled = owned == 0;
+        _dialog!.GetOkButton().Disabled = owned == 0;
     }
 
     private void OnConfirmed()

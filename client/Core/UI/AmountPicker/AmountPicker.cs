@@ -8,7 +8,8 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// An amount box used wherever an amount is set (buying, selling, boosting). A press opens a list of the usual
 /// amounts under it, one above the other (<see cref="Presets"/>); pressing the box again lets the amount be typed
-/// (Enter or leaving the box takes it); the next press opens the list again, and so on: every press switches. Nothing above <see cref="Max"/> is offered or taken. With
+/// (Enter or leaving the box takes it); while typing, a press on the digits puts the caret there and a press beside
+/// them opens the list again. Nothing is ever highlighted. Nothing above <see cref="Max"/> is offered or taken. With
 /// <see cref="UpToMax"/> (selling or using what is held) the max itself is the list's last entry: 15 held with
 /// 1, 5, 10, 20 offers 1, 5, 10, 15.
 /// </summary>
@@ -37,13 +38,13 @@ public partial class AmountPicker : LineEdit
         set => _presets = value;
     }
 
-    /// <summary>The most that can be taken (at least 1).</summary>
+    /// <summary>The most that can be taken; 0 (nothing held) makes the amount 0.</summary>
     public int Max
     {
         get => _max;
         set
         {
-            _max = Math.Max(1, value);
+            _max = Math.Max(0, value);
             if (_value > _max) Value = _max;
         }
     }
@@ -56,7 +57,7 @@ public partial class AmountPicker : LineEdit
         get => _value;
         set
         {
-            var clamped = Math.Clamp(value, 1, _max);
+            var clamped = Math.Clamp(value, Math.Min(1, _max), _max);
             var changed = clamped != _value;
             _value = clamped;
             if (!Editable) ShowValue();
@@ -78,6 +79,7 @@ public partial class AmountPicker : LineEdit
     /// <summary>The amounts offered: the presets up to the max, and the max itself with <see cref="UpToMax"/>.</summary>
     public IReadOnlyList<int> Offered()
     {
+        if (_max <= 0) return [];
         var offered = _presets.Where(amount => UpToMax ? amount < _max : amount <= _max).ToList();
         if (UpToMax || offered.Count == 0) offered.Add(_max);
         return offered;
@@ -91,7 +93,7 @@ public partial class AmountPicker : LineEdit
         Alignment = HorizontalAlignment.Center;
         CustomMinimumSize = new Vector2(Math.Max(CustomMinimumSize.X, 80), Math.Max(CustomMinimumSize.Y, 28));
         MouseDefaultCursorShape = CursorShape.PointingHand;
-        TooltipText = "Bas: hazır miktarlar / miktarı yaz (her basış değiştirir)";
+        TooltipText = "Bas: hazır miktarlar; yeniden bas: miktarı yaz (yazarken rakamların yanına basınca liste)";
         TextSubmitted += _ => StopEditing();
         FocusExited += StopEditing;
         ShowValue();
@@ -100,11 +102,32 @@ public partial class AmountPicker : LineEdit
     public override void _GuiInput(InputEvent @event)
     {
         if (_disabled) return;
-        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+        if (@event is InputEventMouseMotion && Editable)
+        {
+            AcceptEvent(); // no selecting by dragging while typing
+            return;
+        }
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
+        if (Editable)
+        {
+            // Typing: a press on the digits puts the caret there; a press beside them goes back to the list.
+            if (OnText(button.Position.X))
+            {
+                if (!button.Pressed) return;
+                AcceptEvent();
+                CaretColumn = CaretAt(button.Position.X);
+                return;
+            }
+            AcceptEvent();
+            if (!button.Pressed) return;
+            StopEditing();
+            OpenList();
+            return;
+        }
+        if (!button.Pressed) return;
         AcceptEvent();
         if (Editable)
         {
-            // Typing: this press takes what was typed and opens the list again.
             StopEditing();
             OpenList();
         }
@@ -148,11 +171,45 @@ public partial class AmountPicker : LineEdit
     {
         if (_disabled || Editable) return;
         Editable = true;
-        SelectingEnabled = true;
         Text = _value.ToString();
         GrabFocus();
-        SelectAll();
-        CaretColumn = Text.Length;
+        Deselect();
+        CaretColumn = Text.Length; // nothing highlighted: the caret after the last digit
+    }
+
+    /// <summary>The text's left edge and width in the box (it is centred).</summary>
+    private (float Left, float Width) TextSpan()
+    {
+        var font = GetThemeFont("font");
+        var size = GetThemeFontSize("font_size");
+        var width = font.GetStringSize(Text, HorizontalAlignment.Left, -1, size).X;
+        return ((Size.X - width) / 2f, width);
+    }
+
+    /// <summary>Whether <paramref name="x"/> is on the digits (a little beside them counts).</summary>
+    private bool OnText(float x)
+    {
+        var (left, width) = TextSpan();
+        return x >= left - 6f && x <= left + width + 6f;
+    }
+
+    /// <summary>The caret column nearest <paramref name="x"/>: between the two digits it falls between.</summary>
+    private int CaretAt(float x)
+    {
+        var font = GetThemeFont("font");
+        var size = GetThemeFontSize("font_size");
+        var (left, _) = TextSpan();
+        var best = 0;
+        var bestGap = float.MaxValue;
+        for (var column = 0; column <= Text.Length; column++)
+        {
+            var at = left + font.GetStringSize(Text[..column], HorizontalAlignment.Left, -1, size).X;
+            var gap = Math.Abs(at - x);
+            if (gap >= bestGap) continue;
+            bestGap = gap;
+            best = column;
+        }
+        return best;
     }
 
     private void StopEditing()
@@ -160,7 +217,6 @@ public partial class AmountPicker : LineEdit
         if (!Editable) return;
         var digits = new string(Text.Where(char.IsDigit).ToArray());
         Editable = false;
-        SelectingEnabled = false;
         Deselect();
         if (digits.Length > 0 && long.TryParse(digits, out var typed))
             Value = (int)Math.Min(typed, int.MaxValue);
@@ -173,7 +229,7 @@ public partial class AmountPicker : LineEdit
     {
         if (!Editable) return _value;
         var digits = new string(Text.Where(char.IsDigit).ToArray());
-        return digits.Length > 0 && long.TryParse(digits, out var typed) ? (int)Math.Clamp(typed, 1, _max) : _value;
+        return digits.Length > 0 && long.TryParse(digits, out var typed) ? (int)Math.Clamp(typed, Math.Min(1, _max), _max) : _value;
     }
 
     private void ShowValue() => Text = _value.ToString("N0");

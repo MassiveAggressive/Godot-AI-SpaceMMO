@@ -41,6 +41,8 @@ public partial class LootBox : Node3D
     public int OreId { get; set; }
     /// <summary>What the crystal is (only with <see cref="OreId"/>).</summary>
     public MaterialType Ore { get; set; }
+    /// <summary>How many units the crystal holds: a bigger one is drawn bigger and takes longer to gather.</summary>
+    public int OreAmount { get; set; } = 1;
 
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
@@ -56,7 +58,7 @@ public partial class LootBox : Node3D
     public float GatherProgress { get; private set; } = -1f;
 
     /// <summary>How long the server makes the ship wait on it.</summary>
-    public int GatherMs => OreId != 0 ? MaterialCatalog.GatherMs(Ore) : MaterialCatalog.LootGatherMs;
+    public int GatherMs => OreId != 0 ? MaterialCatalog.GatherMs(OreAmount) : MaterialCatalog.LootGatherMs;
 
     /// <summary>Within this of it the ship gathers (the server's <c>Map.LootPickupRange</c>).</summary>
     private const float PickupRange = 1.5f;
@@ -157,10 +159,12 @@ public partial class LootBox : Node3D
         {
             // Upright, turning slowly; its colour comes from the ore.
             var color = UI.MaterialsWindow.ColorOf(Ore);
-            var crystal = new Transform3D(Basis.FromEuler(new Vector3(0f, _phase * 0.6f, 0f)),
+            // Bigger the more units it holds (1: 0.75, 10: 1.65).
+            var size = 0.65f + 0.1f * Mathf.Clamp(OreAmount, 1, 10);
+            var crystal = new Transform3D(Basis.FromEuler(new Vector3(0f, _phase * 0.6f, 0f)).Scaled(Vector3.One * size),
                 new Vector3(0f, Mathf.Sin(_phase * 1.5f) * 0.15f, 0f));
             _cube?.Add(at * crystal, color);
-            _glow?.Add(at, color); // the halo material keeps it faint
+            _glow?.Add(at * new Transform3D(Basis.Identity.Scaled(Vector3.One * size), Vector3.Zero), color); // the halo material keeps it faint
             return;
         }
         var cube = new Transform3D(Basis.FromEuler(new Vector3(0.6f, _phase * 1.4f, 0.3f)),
