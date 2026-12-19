@@ -14,6 +14,8 @@ public enum KeyAction
     ShipStats,
     PilotStats,
     LogBook,
+    Quests,
+    Skills,
     PetWindow,
     PetLaunch,
     SwitchConfig,

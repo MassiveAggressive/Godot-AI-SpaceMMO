@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://dxldql2gk40km" path="res://Core/UI/QuestWindow/QuestWindow.cs" id="1_window"]
+
+[node name="QuestWindow" type="PanelContainer"]
+offset_right = 460.0
+offset_bottom = 520.0
+script = ExtResource("1_window")
+Title = "Görevler"
+IconName = "Quest"
+ShortcutText = "Q"
+BackgroundAlpha = 0.9
+Resizable = true
+metadata/_custom_type_script = "uid://dxldql2gk40km"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10

@@ -13,7 +13,9 @@ namespace SpaceMMO.Client.UI;
 /// Upgrades (U), anywhere: on the left the items in foldable sections by kind (lasers, rocket launchers, shields...;
 /// strongest first, like the hangar's inventory) or the drones by kind, on the right the chosen one's level, what the
 /// next level gives and what it costs (Eter items in Eter, everything else in credits). Folded sections stay folded.
-/// The Pet tab raises the pet's level (<see cref="PetCatalog"/>): more hull, and slots open now and then.
+/// The Pet tab raises the pet's level (<see cref="PetCatalog"/>): more hull, and slots open now and then. The Ships
+/// tab raises the ships owned (<see cref="HangarRules.UpgradeShip"/>): more hull and a little speed. Engineering
+/// skills make every cost here lower.
 /// </summary>
 [GlobalClass]
 public partial class UpgradeWindow : HudWindow
@@ -28,6 +30,7 @@ public partial class UpgradeWindow : HudWindow
     private readonly HashSet<DroneType> _foldedDrones = new();
     private int? _selectedItem;
     private int? _selectedDrone;
+    private ShipType? _selectedShip;
 
     private Label _name = null!;
     private Label _level = null!;
@@ -48,6 +51,7 @@ public partial class UpgradeWindow : HudWindow
         _tabs.AddTab("Eşyalar");
         _tabs.AddTab("Dronlar");
         _tabs.AddTab("Pet");
+        _tabs.AddTab("Gemiler");
         _tabs.TabChanged += _ => Refresh();
         left.AddChild(_tabs);
         _sections = UiKit.Column(6);
@@ -91,7 +95,7 @@ public partial class UpgradeWindow : HudWindow
         _hangar.Refused -= ShowMessage;
     }
 
-    /// <summary>Opens a tab: 0 items, 1 drones, 2 the pet.</summary>
+    /// <summary>Opens a tab: 0 items, 1 drones, 2 the pet, 3 ships.</summary>
     public void OpenTab(int tab)
     {
         if (tab >= 0 && tab < _tabs.TabCount) _tabs.CurrentTab = tab;
@@ -123,12 +127,14 @@ public partial class UpgradeWindow : HudWindow
 
     private bool ShowsDrones => _tabs.CurrentTab == 1;
     private bool ShowsPet => _tabs.CurrentTab == 2;
+    private bool ShowsShips => _tabs.CurrentTab == 3;
 
     private void Refresh()
     {
         if (!Visible || _hangar?.State is not { } state) return;
         UiKit.Clear(_sections);
-        if (ShowsPet) FillPet(state);
+        if (ShowsShips) FillShips(state);
+        else if (ShowsPet) FillPet(state);
         else if (ShowsDrones) FillDrones(state);
         else FillItems(state);
         FillDetail(state);
@@ -206,6 +212,35 @@ public partial class UpgradeWindow : HudWindow
         _sections.AddChild(grid);
     }
 
+    private void FillShips(HangarState state)
+    {
+        var owned = ShipCatalog.PlayerShips.Where(state.Owns).ToList();
+        if (_selectedShip is not { } chosen || !state.Owns(chosen)) _selectedShip = state.ActiveShip;
+        foreach (var ship in owned)
+        {
+            var level = state.ShipLevel(ship);
+            var name = ShipCatalog.Get(ship).Name + (level > 0 ? $" +{level}" : "");
+            var button = UiKit.Button($"{name}   (seviye {level} / {HangarRules.MaxLevel})", () =>
+            {
+                _selectedShip = ship;
+                _message.Text = "";
+                Refresh();
+            }, 34);
+            button.ToggleMode = true;
+            button.ButtonPressed = ship == _selectedShip;
+            button.Alignment = HorizontalAlignment.Left;
+            _sections.AddChild(button);
+        }
+    }
+
+    /// <summary>A ship's hull and speed at upgrade <paramref name="level"/>.</summary>
+    private static string ShipLevel(ShipType ship, int level)
+    {
+        var stats = ShipCatalog.Get(ship);
+        return $"Gövde {MathF.Round(stats.MaxHull * (1f + HangarRules.ShipHullBonus * level)):N0}, " +
+               $"hız {stats.Speed * (1f + HangarRules.ShipSpeedBonus * level):0.#}";
+    }
+
     /// <summary>What the pet has at <paramref name="level"/>.</summary>
     private static string PetLevel(int level) =>
         $"Gövde {PetCatalog.MaxHull(level):N0}\nLazer slotu {PetCatalog.LaserSlots(level)}, kalkan slotu {PetCatalog.ShieldSlots(level)}, modül slotu {PetCatalog.ModuleSlots(level)}";
@@ -237,7 +272,21 @@ public partial class UpgradeWindow : HudWindow
         long cost = 0;
         var currency = Currency.Credits;
         var any = true;
-        if (ShowsPet)
+        if (ShowsShips)
+        {
+            if (_selectedShip is { } ship && state.Owns(ship))
+            {
+                var level = state.ShipLevel(ship);
+                _name.Text = ShipCatalog.Get(ship).Name;
+                _level.Text = $"Seviye {level} / {HangarRules.MaxLevel}";
+                _now.Text = ShipLevel(ship, level);
+                maxed = level >= HangarRules.MaxLevel;
+                _next.Text = maxed ? "" : $"Sonraki seviye: {ShipLevel(ship, level + 1)}";
+                cost = maxed ? 0 : HangarRules.ShipUpgradeCost(ship, level, state);
+            }
+            else any = false;
+        }
+        else if (ShowsPet)
         {
             if (state.Pet is { } pet)
             {
@@ -246,7 +295,7 @@ public partial class UpgradeWindow : HudWindow
                 _now.Text = PetLevel(pet.Level);
                 maxed = pet.Level >= PetCatalog.MaxLevel;
                 _next.Text = maxed ? "" : $"Sonraki seviye:\n{PetLevel(pet.Level + 1)}";
-                cost = maxed ? 0 : PetCatalog.UpgradeCost(pet.Level);
+                cost = maxed ? 0 : HangarRules.PetUpgradeCost(pet.Level, state);
             }
             else any = false;
         }
@@ -260,7 +309,7 @@ public partial class UpgradeWindow : HudWindow
                 _now.Text = $"Taşıdığı eşyalar +%{Bonus(drone.Level)}";
                 maxed = drone.Level >= HangarRules.MaxLevel;
                 _next.Text = maxed ? "" : $"Sonraki seviye: +%{Bonus(drone.Level + 1)}";
-                cost = HangarRules.UpgradeCost(drone);
+                cost = HangarRules.UpgradeCost(drone, state);
             }
             else any = false;
         }
@@ -272,7 +321,7 @@ public partial class UpgradeWindow : HudWindow
             _now.Text = HangarWindow.ItemEffect(stats, item.Level);
             maxed = item.Level >= HangarRules.MaxLevel;
             _next.Text = maxed ? "" : $"Sonraki seviye: {HangarWindow.ItemEffect(stats, item.Level + 1)}";
-            cost = HangarRules.UpgradeCost(item);
+            cost = HangarRules.UpgradeCost(item, state);
             currency = stats.Currency;
         }
         else any = false;
@@ -295,8 +344,9 @@ public partial class UpgradeWindow : HudWindow
     private void OnUpgradePressed()
     {
         _message.Text = "";
-        if (ShowsPet) _hangar.Send(HangarActionType.UpgradePet, 0);
+        if (ShowsShips && _selectedShip is { } ship) _hangar.Send(HangarActionType.UpgradeShip, (int)ship);
+        else if (ShowsPet) _hangar.Send(HangarActionType.UpgradePet, 0);
         else if (ShowsDrones && _selectedDrone is { } drone) _hangar.Send(HangarActionType.UpgradeDrone, drone);
-        else if (!ShowsDrones && _selectedItem is { } item) _hangar.Send(HangarActionType.Upgrade, item);
+        else if (!ShowsDrones && !ShowsShips && !ShowsPet && _selectedItem is { } item) _hangar.Send(HangarActionType.Upgrade, item);
     }
 }

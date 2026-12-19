@@ -9,6 +9,7 @@ using SpaceMMO.Client.Social;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 
@@ -73,6 +74,8 @@ public partial class Hud : Control
     [Export] public TradeWindow TradeWindow { get; set; } = null!;
     [Export] public LogBookWindow LogBookWindow { get; set; } = null!;
     [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
+    [Export] public QuestWindow QuestWindow { get; set; } = null!;
+    [Export] public SkillWindow SkillWindow { get; set; } = null!;
 
     private float _noticeTimeLeft;
     /// <summary>Shows while the ship is at a station's trade post; opens the <see cref="TradeWindow"/>.</summary>
@@ -102,6 +105,9 @@ public partial class Hud : Control
     private bool _openStars;
     /// <summary>Debug builds with <c>--open-pet</c> open the pet window once in game.</summary>
     private bool _openPet;
+    /// <summary>Debug builds with <c>--open-progress[=skills]</c> open the quest (or skill) window once in game.</summary>
+    private bool _openProgress;
+    private bool _openSkills;
     private int _openUpgrade = -1;
 
     public override void _Ready()
@@ -133,12 +139,21 @@ public partial class Hud : Control
         BoostWindow.Setup(Hangar);
         TradeWindow.Setup(Hangar, IsAtOutpost);
         UpgradeWindow.Setup(Hangar);
+        QuestWindow.Setup(Hangar);
+        SkillWindow.Setup(Hangar);
+        Hangar.QuestCompleted += quest =>
+        {
+            ShowNotice($"Görev tamamlandı: {quest.Title}. Ödülünü Görevler penceresinden ({KeyBindings.Label(KeyAction.Quests)}) al.");
+            LogBookWindow.Add($"Görev tamamlandı: {quest.Title}", UiStyle.Good);
+        };
+        Hangar.SkillPointsGained += (tree, points) =>
+            Gain($"+{points} {SkillCatalog.TreeName(tree)} puanı", UiStyle.Good);
         Hangar.MaterialsGained += OnMaterialsGained;
         Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
         Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
-            LogBookWindow, SettingsWindow);
+            LogBookWindow, QuestWindow, SkillWindow, SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -183,6 +198,8 @@ public partial class Hud : Control
         _openStars = OS.IsDebugBuild() && CommandLine.Has("open-stars");
         _openTrade = OS.IsDebugBuild() && CommandLine.Has("open-trade");
         _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
+        _openProgress = OS.IsDebugBuild() && (CommandLine.Has("open-progress") || CommandLine.Value("open-progress") is not null);
+        _openSkills = CommandLine.Value("open-progress") == "skills";
         if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
             _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
     }
@@ -249,6 +266,12 @@ public partial class Hud : Control
             case KeyAction.LogBook:
                 LogBookWindow.Toggle();
                 break;
+            case KeyAction.Quests:
+                QuestWindow.Toggle();
+                break;
+            case KeyAction.Skills:
+                SkillWindow.Toggle();
+                break;
             case KeyAction.Settings:
                 SettingsWindow.Toggle();
                 break;
@@ -298,6 +321,8 @@ public partial class Hud : Control
         ShipStatsWindow.ShortcutText = KeyBindings.Label(KeyAction.ShipStats);
         PlayerStatsWindow.ShortcutText = KeyBindings.Label(KeyAction.PilotStats);
         LogBookWindow.ShortcutText = KeyBindings.Label(KeyAction.LogBook);
+        QuestWindow.ShortcutText = KeyBindings.Label(KeyAction.Quests);
+        SkillWindow.ShortcutText = KeyBindings.Label(KeyAction.Skills);
         SettingsWindow.ShortcutText = KeyBindings.Label(KeyAction.Settings);
     }
 
@@ -393,6 +418,12 @@ public partial class Hud : Control
         {
             StarSystemWindow.Open();
             _openStars = false;
+        }
+        if (_openProgress)
+        {
+            if (_openSkills) SkillWindow.Open();
+            else QuestWindow.Open();
+            _openProgress = false;
         }
         if (_openPet)
         {

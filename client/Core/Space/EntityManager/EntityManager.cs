@@ -303,11 +303,12 @@ public partial class EntityManager : Node3D
         var attackerMine = _ships.TryGetValue(hit.AttackerId, out var attacker) && IsMine(attacker)
                            || hit.AttackerId == NetworkClient.Instance.PlayerEntityId;
         if (!attackerMine && !IsMine(target) && hit.TargetId != _selectedId) return;
-        if (IsMine(target) && target.ShieldPoints > 0 && attacker is not null) FlashShield(target, attacker.GlobalPosition);
+        var missed = hit.Damage == 0; // a rocket that missed (accuracy skill)
+        if (!missed && IsMine(target) && target.ShieldPoints > 0 && attacker is not null) FlashShield(target, attacker.GlobalPosition);
         var number = DamageNumberScene.Instantiate<DamageNumber>();
         AddChild(number);
-        number.Pop(target.GlobalPosition with { Y = 0f }, $"-{hit.Damage}",
-            target.IsPlayer ? DamageTakenColor : attackerMine || IsMine(target) ? DamageDealtColor : OthersDamageColor);
+        number.Pop(target.GlobalPosition with { Y = 0f }, missed ? "Iska" : $"-{hit.Damage}",
+            missed ? MissColor : target.IsPlayer ? DamageTakenColor : attackerMine || IsMine(target) ? DamageDealtColor : OthersDamageColor);
     }
 
     private void OnShipChanged(ShipChangedPacket change)

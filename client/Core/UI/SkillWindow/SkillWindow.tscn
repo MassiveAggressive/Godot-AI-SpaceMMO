@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bu6l088dwmxe0" path="res://Core/UI/SkillWindow/SkillWindow.cs" id="1_window"]
+
+[node name="SkillWindow" type="PanelContainer"]
+offset_right = 720.0
+offset_bottom = 460.0
+script = ExtResource("1_window")
+Title = "Yetenekler"
+IconName = "Skill"
+ShortcutText = "V"
+BackgroundAlpha = 0.9
+Resizable = false
+metadata/_custom_type_script = "uid://bu6l088dwmxe0"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10

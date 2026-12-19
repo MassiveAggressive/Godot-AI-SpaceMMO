@@ -70,6 +70,8 @@ public partial class NetworkClient : Node
     public event Action<LootPacket>? LootDropped;
     public event Action<LootGonePacket>? LootGone;
     public event Action<MaterialsPacket>? MaterialsChanged;
+    /// <summary>The pilot's skills and quests moved on in play.</summary>
+    public event Action<ProgressPacket>? ProgressChanged;
     public event Action<SellLockPacket>? SellLockChanged;
     /// <summary>The player's launchers and mine layer: what is loaded and when the next is ready.</summary>
     public event Action<LauncherPacket>? LaunchersChanged;
@@ -415,6 +417,9 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.Materials:
                 MaterialsChanged?.Invoke(MaterialsPacket.Read(reader));
+                break;
+            case PacketType.Progress:
+                ProgressChanged?.Invoke(ProgressPacket.Read(reader));
                 break;
             case PacketType.SellLock:
                 SellLockChanged?.Invoke(SellLockPacket.Read(reader));

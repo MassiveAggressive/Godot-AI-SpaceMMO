@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Godot;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Client.Economy;
@@ -32,6 +33,12 @@ public partial class PlayerHangar : Node
     /// <summary>Energy just paid for pirate materials at the outpost.</summary>
     public event Action<long>? EnergyGained;
 
+    /// <summary>A quest taken reached its target (its reward waits in the quest window).</summary>
+    public event Action<QuestDefinition>? QuestCompleted;
+
+    /// <summary>Skill points of a branch were earned.</summary>
+    public event Action<SkillTree, int>? SkillPointsGained;
+
     /// <summary>The hangar changed (any field).</summary>
     public event Action? Changed;
 
@@ -50,6 +57,7 @@ public partial class PlayerHangar : Node
         net.ConnectionLost += OnConnectionLost;
         net.MaterialsChanged += OnMaterials;
         net.SellLockChanged += OnSellLock;
+        net.ProgressChanged += OnProgress;
     }
 
     public override void _ExitTree()
@@ -61,6 +69,7 @@ public partial class PlayerHangar : Node
         net.ConnectionLost -= OnConnectionLost;
         net.MaterialsChanged -= OnMaterials;
         net.SellLockChanged -= OnSellLock;
+        net.ProgressChanged -= OnProgress;
     }
 
     public void Send(HangarActionType action, int arg, int count = 0, int target = 0) =>
@@ -161,7 +170,9 @@ public partial class PlayerHangar : Node
     private void OnHangar(HangarPacket packet)
     {
         var energy = State is { } before ? packet.State.Energy - before.Energy : 0;
+        var previous = State;
         State = packet.State;
+        if (previous is not null) TellProgress(previous.Skills, previous.Quests, State.Skills, State.Quests);
         if (energy > 0) EnergyGained?.Invoke(energy);
         if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error));
         Changed?.Invoke();
@@ -206,6 +217,36 @@ public partial class PlayerHangar : Node
         foreach (var (type, count) in gained) MaterialsGained?.Invoke(type, count); // only collecting adds any
         Changed?.Invoke();
     }
+
+    private void OnProgress(ProgressPacket packet)
+    {
+        if (State is null) return;
+        TellProgress(State.Skills, State.Quests, packet.Skills, packet.Quests);
+        State.Skills = packet.Skills;
+        State.Quests = packet.Quests;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Notes on screen for skill points earned and quests that just reached their target.</summary>
+    private void TellProgress(SkillState oldSkills, QuestState oldQuests, SkillState skills, QuestState quests)
+    {
+        foreach (var tree in SkillCatalog.Trees)
+        {
+            // Points spent lower the count; only progress turned into points counts as gained.
+            var gained = skills.PointsIn(tree) - oldSkills.PointsIn(tree);
+            if (gained > 0 && skills.Levels.Values.Sum() == oldSkills.Levels.Values.Sum()) SkillPointsGained?.Invoke(tree, gained);
+        }
+        foreach (var id in quests.Active.Keys)
+            if (quests.IsComplete(id) && oldQuests.IsActive(id) && !oldQuests.IsComplete(id))
+                QuestCompleted?.Invoke(QuestCatalog.Find(id)!);
+    }
+
+    /// <summary>Raises a skill a level with the points of its branch.</summary>
+    public void LearnSkill(SkillType skill) => Send(HangarActionType.LearnSkill, (int)skill);
+
+    public void AcceptQuest(int id) => Send(HangarActionType.AcceptQuest, id);
+    public void AbandonQuest(int id) => Send(HangarActionType.AbandonQuest, id);
+    public void ClaimQuest(int id) => Send(HangarActionType.ClaimQuest, id);
 
     private void OnSellLock(SellLockPacket packet)
     {

@@ -291,6 +291,9 @@ public partial class HangarWindow : HudWindow
     {
         ShipType.Lancer => new Color(0.55f, 1f, 0.65f),
         ShipType.Bastion => new Color(1f, 0.78f, 0.4f),
+        ShipType.Falcon => new Color(0.45f, 1f, 1f),
+        ShipType.Titan => new Color(1f, 0.6f, 0.35f),
+        ShipType.Admiral => new Color(1f, 0.9f, 0.5f),
         _ => new Color(0.6f, 0.85f, 1f),
     };
 
