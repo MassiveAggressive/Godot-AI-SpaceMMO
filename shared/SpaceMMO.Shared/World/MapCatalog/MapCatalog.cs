@@ -11,6 +11,11 @@ namespace SpaceMMO.Shared.World;
 /// 4-2 (<see cref="UberMap"/>, the only map with the uber NPCs) and, beyond it, 4-3 (<see cref="DeepMap"/>, the
 /// bosses' map). Players may fight players of other factions everywhere (stations' safe zones aside). Anyone may
 /// visit any map.
+/// <para>
+/// From 4-3 a one-way gate leads to the pirate maps (<see cref="Pirate"/>, region 5): 5-1, then 5-2 (an outpost
+/// station, <see cref="MapDefinition.Outpost"/>), then 5-3, whose gate leads back to 4-3. Every link of that ring goes
+/// one way only: the gate on the far side is <see cref="GateDefinition.ExitOnly"/>.
+/// </para>
 /// </summary>
 public static class MapCatalog
 {
@@ -20,6 +25,14 @@ public static class MapCatalog
     public const int UberMap = 42;
     /// <summary>4-3, reached from 4-2: the bosses' map.</summary>
     public const int DeepMap = 43;
+    /// <summary>The pirates' region in map codes (5-1 .. 5-3).</summary>
+    public const int PirateRegion = 5;
+    /// <summary>5-1, reached one way from 4-3.</summary>
+    public const int PirateGate = 51;
+    /// <summary>5-2, the outpost: a station without hangar, where ore is traded for energy.</summary>
+    public const int PirateOutpost = 52;
+    /// <summary>5-3, the ore fields; its gate leads back to 4-3.</summary>
+    public const int PirateFields = 53;
 
     // Gate spots on a map, away from the station in the middle.
     private static readonly Vector2 North = new(1000, 120);
@@ -63,7 +76,7 @@ public static class MapCatalog
     /// <summary>The map a new pilot starts on, and tests use by default.</summary>
     public static MapDefinition Default => All[0];
 
-    /// <summary>Map id of a code: faction number 1..3 (4 for the shared map) and map number.</summary>
+    /// <summary>Map id of a code: faction number 1..3 (4 for the shared maps, 5 for the pirates') and map number.</summary>
     public static int IdOf(int region, int number) => region * 10 + number;
 
     /// <summary>The faction's number in map codes (Helion 1, Vanta 2, Kestrel 3).</summary>
@@ -119,6 +132,22 @@ public static class MapCatalog
     /// <summary>A gate's id: its map's id and the id of the map it leads to (unique: two maps share one link).</summary>
     private static int GateId(int from, int to) => from * 100 + to;
 
+    /// <summary>
+    /// A one-way link from <paramref name="from"/> (its gate at <paramref name="at"/>) to <paramref name="to"/>, coming
+    /// out of an exit-only gate at <paramref name="exitAt"/>.
+    /// </summary>
+    private static (GateDefinition Gate, GateDefinition Exit) OneWay(int from, Vector2 at, int to, Vector2 exitAt) =>
+        (new GateDefinition(GateId(from, to), at, to, GateId(to, from)),
+         new GateDefinition(GateId(to, from), exitAt, from, GateId(from, to)) { ExitOnly = true });
+
+    private static MapDefinition Pirate(int id, bool hasStation, IReadOnlyList<GateDefinition> gates) =>
+        new(id, $"{PirateRegion}-{id % 10}", HomeOf: null, hasStation, PvpAllowed: true, gates)
+        {
+            Tier = 8,
+            Pirate = true,
+            Outpost = hasStation,
+        };
+
     private static MapDefinition[] Build()
     {
         var maps = new List<MapDefinition>();
@@ -163,11 +192,19 @@ public static class MapCatalog
         {
             Tier = 7,
         });
+        // The pirates' ring: 4-3 -> 5-1 -> 5-2 -> 5-3 -> 4-3, one way all round.
+        var (toPirates, intoPirates) = OneWay(DeepMap, East, PirateGate, West);
+        var (toOutpost, intoOutpost) = OneWay(PirateGate, East, PirateOutpost, West);
+        var (toFields, intoFields) = OneWay(PirateOutpost, East, PirateFields, West);
+        var (homeward, outOfPirates) = OneWay(PirateFields, East, DeepMap, South);
         maps.Add(new MapDefinition(DeepMap, "4-3", HomeOf: null, HasStation: false, PvpAllowed: true,
-            [new GateDefinition(GateId(DeepMap, UberMap), West, UberMap, GateId(UberMap, DeepMap))])
+            [new GateDefinition(GateId(DeepMap, UberMap), West, UberMap, GateId(UberMap, DeepMap)), toPirates, outOfPirates])
         {
             Tier = 7,
         });
+        maps.Add(Pirate(PirateGate, hasStation: false, [intoPirates, toOutpost]));
+        maps.Add(Pirate(PirateOutpost, hasStation: true, [intoOutpost, toFields]));
+        maps.Add(Pirate(PirateFields, hasStation: false, [intoFields, homeward]));
         return maps.ToArray();
     }
 }

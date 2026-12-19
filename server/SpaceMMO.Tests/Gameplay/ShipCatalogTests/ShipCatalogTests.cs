@@ -32,6 +32,21 @@ public class ShipCatalogTests
             Assert.True(MaterialCatalog.DropAmount(boss) < MaterialCatalog.DropAmount(uber));
             Assert.True(u.Aggressive);
         }
-        Assert.False(ShipCatalog.IsKnown((ShipType)135));
+        Assert.False(ShipCatalog.IsKnown((ShipType)116));
+        Assert.False(ShipCatalog.IsKnown((ShipType)136));
+    }
+
+    [Fact]
+    public void Pirates_are_the_three_new_kinds_with_their_bosses_and_ubers()
+    {
+        Assert.True(ShipCatalog.IsPirate(ShipType.Korsar));
+        Assert.True(ShipCatalog.IsPirate(ShipType.BossTurgut));
+        Assert.True(ShipCatalog.IsPirate(ShipType.UberBarbaros));
+        Assert.False(ShipCatalog.IsPirate(ShipType.Maya));
+        Assert.False(ShipCatalog.IsPirate(ShipType.BossYmir));
+        Assert.False(ShipCatalog.IsPirate(ShipType.Starter));
+        // Stronger than anything before them, the weakest pirate included.
+        var korsar = ShipCatalog.Get(ShipType.Korsar);
+        Assert.True(korsar.LaserDamageMax > ShipCatalog.Get(ShipType.Fenrir).LaserDamageMax);
     }
 }

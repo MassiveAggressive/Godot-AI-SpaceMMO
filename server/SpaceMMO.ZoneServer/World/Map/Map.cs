@@ -34,6 +34,9 @@ public sealed class Map
     private readonly List<Mine> _mines = new();
     private readonly List<Loot> _loot = new();
     private int _nextLootId = 1;
+    private readonly List<Ore> _ores = new();
+    private readonly List<OreField> _oreFields;
+    private int _nextOreId = 1;
 
     /// <summary>How close the owner must fly to a loot box to collect it.</summary>
     public const float LootPickupRange = 1.5f;
@@ -44,9 +47,11 @@ public sealed class Map
 
     /// <param name="definition">The map (default: <see cref="MapCatalog.Default"/>).</param>
     /// <param name="ids">Entity ids, shared by all maps of a server (default: this map's own).</param>
+    /// <param name="oreFields">Where ore crystals grow (none by default).</param>
     public Map(IMapEvents events, Random? random = null, IEnumerable<SpawnerConfig>? spawners = null,
-        MapDefinition? definition = null, EntityIdSource? ids = null)
+        MapDefinition? definition = null, EntityIdSource? ids = null, IEnumerable<OreFieldConfig>? oreFields = null)
     {
+        _oreFields = (oreFields ?? []).Select(config => new OreField(config)).ToList();
         _events = events;
         Random = random ?? new Random();
         Definition = definition ?? MapCatalog.Default;
@@ -293,6 +298,7 @@ public sealed class Map
     {
         if (ship.IsDead) return;
         ship.CollectLootId = 0;
+        ship.CollectOreId = 0;
         var pace = speed is { } slower ? Math.Min(slower, ship.MoveSpeed) : ship.MoveSpeed;
         ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), pace, nowMs);
         _events.ShipMoved(ship);
@@ -304,6 +310,17 @@ public sealed class Map
         if (ship.IsDead || _loot.Find(l => l.Id == lootId) is not { } loot || loot.OwnerId != ship.Id) return;
         MoveTo(ship, loot.Position, nowMs);
         ship.CollectLootId = lootId;
+    }
+
+    /// <summary>
+    /// Sends a player's ship right onto an ore crystal, to pick it up there if nobody gets there first (pets and NPCs
+    /// do not collect ore).
+    /// </summary>
+    public void CollectOre(ShipEntity ship, int oreId, long nowMs)
+    {
+        if (ship.IsDead || !ship.IsPlayer || _ores.Find(o => o.Id == oreId) is not { } ore) return;
+        MoveTo(ship, ore.Position, nowMs);
+        ship.CollectOreId = oreId;
     }
 
     /// <summary>
@@ -378,6 +395,7 @@ public sealed class Map
         FlyRockets(nowMs);
         UpdateMines(nowMs);
         UpdateLoot(nowMs);
+        UpdateOres(nowMs);
 
         foreach (var ship in _updateBuffer)
         {
@@ -478,6 +496,56 @@ public sealed class Map
                 _events.LootGone(owner, loot, collected: false);
             }
         }
+    }
+
+    /// <summary>Ore crystals lying on the map (everyone on it sees them).</summary>
+    public IReadOnlyList<Ore> Ores => _ores;
+
+    /// <summary>
+    /// Fields grow their crystals (all at once the first time, then one every <see cref="OreFieldConfig.GrowMs"/>);
+    /// a player's ship sent to a crystal (<see cref="CollectOre"/>) picks it up once on it; flying over it does not.
+    /// </summary>
+    private void UpdateOres(long nowMs)
+    {
+        foreach (var field in _oreFields)
+        {
+            if (field.NextGrowMs < 0)
+            {
+                while (field.Lying < field.Config.Count) GrowOre(field);
+                field.NextGrowMs = nowMs + field.Config.GrowMs;
+            }
+            else if (field.Lying >= field.Config.Count) field.NextGrowMs = nowMs + field.Config.GrowMs;
+            else if (nowMs >= field.NextGrowMs)
+            {
+                GrowOre(field);
+                field.NextGrowMs = nowMs + field.Config.GrowMs;
+            }
+        }
+        if (_ores.Count == 0) return;
+        foreach (var ship in _ships.Values)
+        {
+            if (ship.CollectOreId == 0 || ship.IsDead) continue;
+            var index = _ores.FindIndex(ore => ore.Id == ship.CollectOreId);
+            if (index < 0)
+            {
+                ship.CollectOreId = 0; // someone else got it
+                continue;
+            }
+            var ore = _ores[index];
+            if (Vector2.Distance(ship.PositionAt(nowMs), ore.Position) > LootPickupRange) continue;
+            _ores.RemoveAt(index);
+            ore.Field.Lying--;
+            ship.CollectOreId = 0;
+            _events.OreCollected(ship, ore);
+        }
+    }
+
+    private void GrowOre(OreField field)
+    {
+        var ore = new Ore { Id = _nextOreId++, Type = OreCatalog.Roll(Random), Position = field.RandomPoint(Random), Field = field };
+        _ores.Add(ore);
+        field.Lying++;
+        _events.OreSpawned(ore);
     }
 
     private bool IsSheltered(ShipEntity ship, ShipEntity target, long nowMs) =>
@@ -694,8 +762,9 @@ public sealed class Map
         if (ship.IsDead) return HangarError.ShipDestroyed;
         if (LoadoutMath.Extra(hangar, type) is not { } extra) return HangarError.NoExtra;
         if (type != ItemType.Teleporter) return HangarError.UnknownItem;
-        if (!MapCatalog.Exists(mapId)) return HangarError.NoSuchMap;
+        if (MapCatalog.Find(mapId) is not { } destination) return HangarError.NoSuchMap;
         if (mapId == Definition.Id) return HangarError.SameMap;
+        if (destination.Pirate) return HangarError.NoTeleport; // only the way through 4-3 leads there
         if (ship.TeleportMapId != 0 || nowMs < ship.NextTeleportMs) return HangarError.NotReady;
         ship.TeleportMapId = mapId;
         ship.TeleportAtMs = nowMs + HangarRules.TeleportDelayMs;
@@ -833,6 +902,7 @@ public sealed class Map
         ship.TeleportAtMs = 0; // a teleport under way is lost
         ship.TeleportMapId = 0;
         ship.TargetId = 0;
+        ship.CollectOreId = 0;
         ship.HealthDirty = false;
         ship.Move = MoveState.Stationary(ship.PositionAt(nowMs), nowMs);
         _events.ShipDied(ship, killer);

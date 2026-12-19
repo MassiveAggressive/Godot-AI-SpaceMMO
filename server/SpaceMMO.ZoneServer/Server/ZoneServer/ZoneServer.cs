@@ -316,6 +316,9 @@ public sealed class ZoneServer
                 case PacketType.CollectLoot:
                     session.Host!.Map.CollectLoot(session.Ship!, CollectLootPacket.Read(reader).LootId, NowMs);
                     break;
+                case PacketType.CollectOre:
+                    session.Host!.Map.CollectOre(session.Ship!, CollectOrePacket.Read(reader).OreId, NowMs);
+                    break;
                 case PacketType.LaunchRockets:
                     session.Host!.Map.LaunchRockets(session.Ship!, LaunchRocketsPacket.Read(reader).Launcher);
                     break;
@@ -503,6 +506,7 @@ public sealed class ZoneServer
         if (ship.SlowUntilMs != 0) Send(session, new SpeedPacket(ship.SlowFactor)); // still slowed by a mine
         host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
         foreach (var mine in host.MinePackets) Enqueue(session, mine); // mines are seen map-wide
+        foreach (var ore in host.OrePackets) Enqueue(session, ore); // so is ore
         Flush(session);
     }
 
@@ -790,8 +794,12 @@ public sealed class ZoneServer
             result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.SaveLayout)
             result = HangarRules.SaveLayout(hangar);
+        else if (action.Action == HangarActionType.SellOres)
+            result = map.Definition.IsAtOutpost(ship.PositionAt(now)) ? HangarRules.SellOres(hangar) : HangarError.NotAtOutpost;
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
+        else if (action.Action != HangarActionType.SellMaterials && map.Definition.Outpost)
+            result = HangarError.NoHangar;
         else
             result = action.Action switch
             {
@@ -844,6 +852,8 @@ public sealed class ZoneServer
         else if (bulk.Action == HangarActionType.SellItem && !session.SellUnlocked) error = HangarError.SellLocked;
         else if (bulk.Action != HangarActionType.SellItem && !map.Definition.IsAtStation(ship.PositionAt(now)))
             error = HangarError.NotDocked;
+        else if (bulk.Action != HangarActionType.SellItem && map.Definition.Outpost)
+            error = HangarError.NoHangar;
         else
             foreach (var id in bulk.ItemIds)
             {
@@ -978,6 +988,15 @@ public sealed class ZoneServer
     {
         if (SessionOf(owner) is { } session)
             Enqueue(session, new LootPacket(loot.Id, loot.Position.X, loot.Position.Y));
+    }
+
+    /// <summary>A ship picked up an ore crystal: one unit for its pilot.</summary>
+    internal void OnOreCollected(ShipEntity collector, Ore ore)
+    {
+        if (SessionOf(collector) is not { } session) return;
+        session.Hangar.Ores[ore.Type] = session.Hangar.OreCount(ore.Type) + 1;
+        session.HangarDirty = true;
+        Enqueue(session, new MaterialsPacket(session.Hangar));
     }
 
     /// <summary>A loot box is gone; if its owner collected it, the materials go into its hangar.</summary>

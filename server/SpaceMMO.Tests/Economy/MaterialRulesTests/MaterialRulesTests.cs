@@ -79,4 +79,30 @@ public class MaterialRulesTests
         Assert.Equal(MaterialCatalog.DropAmount(Shared.Gameplay.ShipType.Ikarus), weak);
         Assert.True(strong > weak);
     }
+
+    [Fact]
+    public void Ore_is_traded_for_energy_all_at_once()
+    {
+        var state = HangarState.CreateStarter(credits: 500);
+        state.Ores[OreType.Quartz] = 10;
+        state.Ores[OreType.Plasmite] = 2;
+        var result = HangarRules.SellOres(state);
+        Assert.True(result.Ok);
+        Assert.Equal(10 * OreCatalog.Get(OreType.Quartz).Energy + 2 * OreCatalog.Get(OreType.Plasmite).Energy, state.Energy);
+        Assert.Equal(500, state.Credits); // energy only
+        Assert.Empty(state.Ores);
+        Assert.False(HangarRules.SellOres(state).Ok);
+    }
+
+    [Fact]
+    public void Ore_rolls_follow_the_weights()
+    {
+        var random = new Random(5);
+        var rolls = Enumerable.Range(0, 10_000).Select(_ => OreCatalog.Roll(random)).ToList();
+        var quartz = rolls.Count(r => r == OreType.Quartz);
+        var plasmite = rolls.Count(r => r == OreType.Plasmite);
+        Assert.InRange(quartz, 5500, 6500);
+        Assert.InRange(plasmite, 700, 1300);
+        Assert.All(OreCatalog.All, type => Assert.Contains(type, rolls));
+    }
 }

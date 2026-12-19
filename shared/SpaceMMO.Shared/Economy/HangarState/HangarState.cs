@@ -5,7 +5,7 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// What a pilot owns: credits, Eter, ships (one of them active), drones, items, ammunition and raw materials. There are
+/// What a pilot owns: credits, Eter, energy, ships (one of them active), drones, items, ammunition, raw materials and ore. There are
 /// <see cref="ConfigCount"/> configurations, each its own layout of fitted items on the ships and drones (see
 /// <see cref="OwnedItem"/>: items are a shared pool, one item can be fitted to several ships); <see cref="ActiveConfig"/> is the one in use, on whichever ship is active. Drones follow
 /// the active ship. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
@@ -22,6 +22,8 @@ public sealed class HangarState
     public long Credits { get; set; }
     /// <summary>The second currency, from NPCs on maps of tier 5 and beyond; buys the special equipment.</summary>
     public long Eter { get; set; }
+    /// <summary>The pirates' currency: paid at the outpost (5-2) for ore picked up on 5-3. Nothing costs it yet.</summary>
+    public long Energy { get; set; }
     public ShipType ActiveShip { get; set; } = ShipType.Starter;
     public List<ShipType> Ships { get; set; } = [];
     public List<OwnedItem> Items { get; set; } = [];
@@ -41,6 +43,8 @@ public sealed class HangarState
     public List<ItemPlacement>? SavedLayout { get; set; }
     /// <summary>Raw materials carried.</summary>
     public Dictionary<MaterialType, int> Materials { get; set; } = new();
+    /// <summary>Ore crystals carried (picked up on 5-3, sold for energy at the outpost on 5-2).</summary>
+    public Dictionary<OreType, int> Ores { get; set; } = new();
     /// <summary>Play time left (ms) of each generator boost paid for with Aegit or Velox.</summary>
     public Dictionary<MaterialType, int> BoostLeftMs { get; set; } = new();
     /// <summary>Laser rounds still strengthened by the Lumen put in (one unit covers <see cref="MaterialCatalog.LaserRoundsPerUnit"/>).</summary>
@@ -124,6 +128,8 @@ public sealed class HangarState
 
     public int MaterialCount(MaterialType type) => Materials.GetValueOrDefault(type);
 
+    public int OreCount(OreType type) => Ores.GetValueOrDefault(type);
+
     /// <summary>Whether what a material strengthens is strengthened now (some of the boost is left).</summary>
     public bool IsActive(MaterialType type) => MaterialCatalog.Get(type).Use switch
     {
@@ -153,6 +159,8 @@ public sealed class HangarState
         if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
         foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
             Materials.Remove(type);
+        foreach (var type in Ores.Keys.Where(type => !OreCatalog.IsKnown(type) || Ores[type] <= 0).ToList())
+            Ores.Remove(type);
         foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
         PickRocketInStock();
         PickSalvoInStock();
@@ -224,6 +232,7 @@ public sealed class HangarState
     {
         writer.Put(Credits);
         writer.Put(Eter);
+        writer.Put(Energy);
         writer.Put((byte)ActiveShip);
         writer.Put((byte)SelectedAmmo);
         writer.Put((byte)ActiveConfig);
@@ -286,7 +295,7 @@ public sealed class HangarState
         }
     }
 
-    /// <summary>The materials part (also sent alone in a <c>MaterialsPacket</c>).</summary>
+    /// <summary>The materials part, ores included (also sent alone in a <c>MaterialsPacket</c>).</summary>
     public void SerializeMaterials(NetDataWriter writer)
     {
         writer.Put((byte)Materials.Count);
@@ -303,6 +312,12 @@ public sealed class HangarState
         }
         writer.Put(LaserBoostRounds);
         writer.Put(RocketBoostRounds);
+        writer.Put((byte)Ores.Count);
+        foreach (var (type, count) in Ores)
+        {
+            writer.Put((byte)type);
+            writer.Put(count);
+        }
     }
 
     /// <summary>Replaces the materials part with what <see cref="SerializeMaterials"/> wrote.</summary>
@@ -316,6 +331,9 @@ public sealed class HangarState
         for (var i = 0; i < count; i++) BoostLeftMs[(MaterialType)reader.GetByte()] = reader.GetInt();
         LaserBoostRounds = reader.GetInt();
         RocketBoostRounds = reader.GetInt();
+        Ores.Clear();
+        count = reader.GetByte();
+        for (var i = 0; i < count; i++) Ores[(OreType)reader.GetByte()] = reader.GetInt();
     }
 
     public static HangarState Read(NetDataReader reader)
@@ -324,6 +342,7 @@ public sealed class HangarState
         {
             Credits = reader.GetLong(),
             Eter = reader.GetLong(),
+            Energy = reader.GetLong(),
             ActiveShip = (ShipType)reader.GetByte(),
             SelectedAmmo = (AmmoType)reader.GetByte(),
             ActiveConfig = reader.GetByte(),

@@ -49,4 +49,10 @@ public enum HangarError : byte
     NoExtra = 29,
     NoSuchMap = 30,
     SameMap = 31,
+    /// <summary>The station is an outpost (5-2): nothing is fitted, taken off or changed there.</summary>
+    NoHangar = 32,
+    /// <summary>The teleporter does not go there (the pirate maps).</summary>
+    NoTeleport = 33,
+    /// <summary>Ore is traded only at the outpost (5-2).</summary>
+    NotAtOutpost = 34,
 }

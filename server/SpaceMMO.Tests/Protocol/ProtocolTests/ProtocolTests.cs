@@ -359,6 +359,30 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void Ore_packets_and_the_hangars_ore_and_energy_round_trip()
+    {
+        var ore = new OrePacket(77, OreType.Plasmite, 1000.5f, 330.25f);
+        Assert.Equal(ore, OrePacket.Read(RoundTrip(ore, PacketType.Ore)));
+        var gone = new OreGonePacket(77, 12);
+        Assert.Equal(gone, OreGonePacket.Read(RoundTrip(gone, PacketType.OreGone)));
+        var collect = new CollectOrePacket(77);
+        Assert.Equal(collect, CollectOrePacket.Read(RoundTrip(collect, PacketType.CollectOre)));
+        var sell = new HangarActionPacket(HangarActionType.SellOres, 0, 0);
+        Assert.Equal(sell, HangarActionPacket.Read(RoundTrip(sell, PacketType.HangarAction)));
+
+        var state = HangarState.CreateStarter();
+        state.Energy = 4321;
+        state.Ores[OreType.Quartz] = 15;
+        state.Ores[OreType.Amethyst] = 2;
+        var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
+        Assert.Equal(4321, read.Energy);
+        Assert.Equal(15, read.OreCount(OreType.Quartz));
+        Assert.Equal(2, read.OreCount(OreType.Amethyst));
+        var materials = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
+        Assert.Equal(15, materials.OreCount(OreType.Quartz));
+    }
+
+    [Fact]
     public void Hangar_with_eter_materials_drone_levels_and_many_items_round_trips()
     {
         var state = HangarState.CreateStarter(credits: 100_000_000);

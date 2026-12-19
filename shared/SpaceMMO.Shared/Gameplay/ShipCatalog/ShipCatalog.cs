@@ -103,6 +103,23 @@ public static class ShipCatalog
         LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 75f, XpReward: 8000, CreditReward: 35_000, EterReward: 150);
 
+    // Pirates, only on the pirate maps beyond 4-3: stronger than anything before them. Korsar is a fast raider,
+    // Turgut a gunship, Barbaros the flagship.
+    private static readonly ShipStats Korsar = new(
+        Name: "Korsar", MaxHull: 40_000, MaxShield: 30_000, Speed: 38f,
+        LaserDamageMin: 700, LaserDamageMax: 900, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 90f, XpReward: 45_000, CreditReward: 200_000, EterReward: 450);
+
+    private static readonly ShipStats Turgut = new(
+        Name: "Turgut", MaxHull: 90_000, MaxShield: 70_000, Speed: 26f,
+        LaserDamageMin: 1300, LaserDamageMax: 1600, LaserRange: 36f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 90f, XpReward: 100_000, CreditReward: 600_000, EterReward: 900);
+
+    private static readonly ShipStats Barbaros = new(
+        Name: "Barbaros", MaxHull: 260_000, MaxShield: 200_000, Speed: 20f,
+        LaserDamageMin: 2400, LaserDamageMax: 3000, LaserRange: 42f, FireIntervalMs: 1000, HitChance: 0.8f,
+        Aggressive: true, AggroRadius: 95f, XpReward: 350_000, CreditReward: 2_500_000, EterReward: 3000);
+
     /// <summary>A boss's type is its kind's + this; an uber's + <see cref="UberOffset"/>.</summary>
     public const int BossOffset = 20;
     public const int UberOffset = 40;
@@ -114,7 +131,7 @@ public static class ShipCatalog
     [
         ShipType.Ikarus, ShipType.Hermes, ShipType.Spartakus, ShipType.Atalanta, ShipType.Maya, ShipType.Attila,
         ShipType.Fenrir, ShipType.Kybele, ShipType.Atlas, ShipType.Athena, ShipType.Leonidas, ShipType.Ymir,
-        ShipType.Korybant,
+        ShipType.Korybant, ShipType.Korsar, ShipType.Turgut, ShipType.Barbaros,
     ];
 
     private static readonly Dictionary<ShipType, ShipStats> RankedStats = NpcKinds
@@ -124,8 +141,8 @@ public static class ShipCatalog
     /// <summary>Whether <paramref name="type"/> is an ordinary NPC, a boss or an uber.</summary>
     public static ShipRank RankOf(ShipType type) => (int)type switch
     {
-        >= (int)ShipType.UberIkarus and <= (int)ShipType.UberMaya => ShipRank.Uber,
-        >= (int)ShipType.BossIkarus and <= (int)ShipType.BossMaya => ShipRank.Boss,
+        >= (int)ShipType.UberIkarus and <= (int)ShipType.UberBarbaros => ShipRank.Uber,
+        >= (int)ShipType.BossIkarus and <= (int)ShipType.BossBarbaros => ShipRank.Boss,
         _ => ShipRank.Normal,
     };
 
@@ -190,12 +207,19 @@ public static class ShipCatalog
         ShipType.Kybele => Kybele,
         ShipType.Korybant => Korybant,
         ShipType.Maya => Maya,
+        ShipType.Korsar => Korsar,
+        ShipType.Turgut => Turgut,
+        ShipType.Barbaros => Barbaros,
         _ when RankedStats is not null && RankedStats.TryGetValue(type, out var ranked) => ranked,
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown ship type."),
     };
 
     public static bool IsKnown(ShipType type) =>
-        IsPlayerShip(type) || type == ShipType.Pet || type is >= ShipType.Ikarus and <= ShipType.Maya || RankOf(type) != ShipRank.Normal;
+        IsPlayerShip(type) || type == ShipType.Pet || type is >= ShipType.Ikarus and <= ShipType.Barbaros || RankOf(type) != ShipRank.Normal;
+
+    /// <summary>A pirate (Korsar, Turgut, Barbaros, their bosses and ubers): found only on the pirate maps.</summary>
+    public static bool IsPirate(ShipType type) =>
+        KindOf(type) is ShipType.Korsar or ShipType.Turgut or ShipType.Barbaros;
 
     public static bool IsPlayerShip(ShipType type) => type is ShipType.Starter or ShipType.Lancer or ShipType.Bastion;
 }

@@ -81,6 +81,8 @@ public sealed class ShipEntity
     public bool Attacking { get; internal set; }
     /// <summary>The loot box the player sent the ship to (0 none): collected once the ship is on it.</summary>
     public int CollectLootId { get; internal set; }
+    /// <summary>The ore crystal the player sent the ship to (0 none): picked up once the ship is on it, if still there.</summary>
+    public int CollectOreId { get; internal set; }
     internal long NextFireMs { get; set; }
     /// <summary>When the rocket launcher may fire again, and the rockets it is loading (null: not known yet).</summary>
     internal long NextRocketMs { get; set; }

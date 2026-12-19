@@ -59,6 +59,8 @@ public class MapExtraTests
         var (map, player) = Setup();
         Assert.Equal(HangarError.NoSuchMap, map.UseExtra(player, ItemType.Teleporter, 99, 0));
         Assert.Equal(HangarError.SameMap, map.UseExtra(player, ItemType.Teleporter, map.Definition.Id, 0));
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.PirateOutpost, 0));
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.PirateGate, 0));
     }
 
     [Fact]

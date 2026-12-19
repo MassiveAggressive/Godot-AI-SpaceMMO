@@ -11,6 +11,10 @@ namespace SpaceMMO.ZoneServer;
 /// Every map has a few bosses of its kinds (<see cref="ShipRank.Boss"/>); 4-2 holds all the ubers and nothing else,
 /// 4-3 beyond it the strongest bosses. Packs are spread over areas around the middle of the map, clear of the
 /// station and of the gates on the edges. f-1 keeps passive Ikarus close to the station for new players.
+/// <para>
+/// The pirate maps hold only the pirates (Korsar, Turgut, Barbaros and their bosses), stronger from 5-1 to 5-3; 5-3
+/// also has the ore fields (<see cref="OreFieldsFor"/>), with pirates around them.
+/// </para>
 /// </summary>
 public static class MapLayout
 {
@@ -55,6 +59,26 @@ public static class MapLayout
         (ShipType.BossYmir, 3),
     ];
 
+    /// <summary>The pirate maps, 5-1 .. 5-3.</summary>
+    private static readonly Dictionary<int, (ShipType Type, int Count)[]> Pirates = new()
+    {
+        [MapCatalog.PirateGate] = [(ShipType.Korsar, 14), (ShipType.Turgut, 4), (ShipType.BossKorsar, 1)],
+        [MapCatalog.PirateOutpost] = [(ShipType.Korsar, 10), (ShipType.Turgut, 8), (ShipType.Barbaros, 1), (ShipType.BossKorsar, 1), (ShipType.BossTurgut, 1)],
+        [MapCatalog.PirateFields] = [(ShipType.Korsar, 12), (ShipType.Turgut, 8), (ShipType.Barbaros, 3), (ShipType.BossTurgut, 1), (ShipType.BossBarbaros, 1)],
+    };
+
+    /// <summary>5-3's ore fields: three of them, off the line between its two gates.</summary>
+    private static readonly IReadOnlyList<OreFieldConfig> PirateOreFields =
+    [
+        new(new Vector2(650, 330), Radius: 110, Count: 14, GrowMs: 6000),
+        new(new Vector2(1350, 330), Radius: 110, Count: 14, GrowMs: 6000),
+        new(new Vector2(1000, 900), Radius: 140, Count: 20, GrowMs: 4000),
+    ];
+
+    /// <summary>Where ore grows on a map: only on 5-3.</summary>
+    public static IReadOnlyList<OreFieldConfig> OreFieldsFor(MapDefinition map) =>
+        map.Id == MapCatalog.PirateFields ? PirateOreFields : [];
+
     /// <summary>f-1: passive Ikarus around the station for new players, a few Hermes further out, one boss.</summary>
     public static readonly IReadOnlyList<SpawnerConfig> HomeSpawners =
     [
@@ -69,15 +93,16 @@ public static class MapLayout
 
     public static IReadOnlyList<SpawnerConfig> For(MapDefinition map)
     {
-        if (map.Id != MapCatalog.Crossing && map.Id != MapCatalog.UberMap && map.Id != MapCatalog.DeepMap && map.Tier <= 1)
-            return HomeSpawners;
-        var key = map.Id is MapCatalog.Crossing or MapCatalog.UberMap or MapCatalog.DeepMap ? map.Id : map.Tier;
+        var special = map.Id is MapCatalog.Crossing or MapCatalog.UberMap or MapCatalog.DeepMap || map.Pirate;
+        if (!special && map.Tier <= 1) return HomeSpawners;
+        var key = special ? map.Id : map.Tier;
         if (Cache.TryGetValue(key, out var cached)) return cached;
         var kinds = map.Id switch
         {
             MapCatalog.Crossing => Crossing,
             MapCatalog.UberMap => Ubers,
             MapCatalog.DeepMap => Deep,
+            _ when map.Pirate => Pirates[map.Id],
             _ => ByTier[Math.Min(map.Tier, 8)],
         };
         return Cache[key] = Spread(kinds);
@@ -110,6 +135,8 @@ public static class MapLayout
             ShipType.Spartakus or ShipType.Atalanta or ShipType.Maya => 12_000,
             ShipType.Atlas or ShipType.Athena or ShipType.Leonidas or ShipType.Ymir => 60_000,
             ShipType.Korybant => 180_000,
+            ShipType.Turgut => 40_000,
+            ShipType.Barbaros => 90_000,
             _ => 20_000,
         };
         return ShipCatalog.RankOf(type) switch

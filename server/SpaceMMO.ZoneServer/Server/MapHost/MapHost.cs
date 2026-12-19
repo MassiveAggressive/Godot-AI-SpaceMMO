@@ -17,7 +17,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     {
         _server = server;
         Definition = definition;
-        Map = new Map(this, spawners: MapLayout.For(definition), definition: definition, ids: ids)
+        Map = new Map(this, spawners: MapLayout.For(definition), definition: definition, ids: ids,
+            oreFields: MapLayout.OreFieldsFor(definition))
         {
             StationSafeZone = true,
         };
@@ -145,6 +146,27 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     private static MinePacket MinePacketOf(Mine mine) =>
         new(mine.Id, mine.Type, mine.Position.X, mine.Position.Y, mine.ArmedAtMs, mine.OwnerId);
+
+    /// <summary>Everyone on the map sees ore (those who come later get it on arrival, <see cref="OrePackets"/>).</summary>
+    void IMapEvents.OreSpawned(Ore ore) => ToEveryone(OrePacketOf(ore));
+
+    /// <summary>The crystal goes from everyone's view; the collector's pilot gets the unit.</summary>
+    void IMapEvents.OreCollected(ShipEntity collector, Ore ore)
+    {
+        ToEveryone(new OreGonePacket(ore.Id, collector.Id));
+        _server.OnOreCollected(collector, ore);
+    }
+
+    /// <summary>The ore lying on the map, for a pilot who just arrived.</summary>
+    public IEnumerable<OrePacket> OrePackets => Map.Ores.Select(OrePacketOf);
+
+    private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y);
+
+    private void ToEveryone<T>(T packet) where T : IPacket
+    {
+        foreach (var ship in Map.Ships)
+            if (ship.IsPlayer && _server.SessionOf(ship) is { } session) _server.Enqueue(session, packet);
+    }
 
     /// <summary>Everyone on the map hears of it.</summary>
     void IMapEvents.MineGone(Mine mine, bool exploded)

@@ -320,6 +320,20 @@ public static class HangarRules
         return new HangarResult(HangarError.None, -value, "sell-materials");
     }
 
+    /// <summary>The energy the outpost pays for all the ore carried.</summary>
+    public static long OresValue(HangarState state) =>
+        state.Ores.Sum(pair => (long)OreCatalog.Get(pair.Key).Energy * pair.Value);
+
+    /// <summary>Trades every ore carried for energy (that it happens at the outpost is the server's check).</summary>
+    public static HangarResult SellOres(HangarState state)
+    {
+        var value = OresValue(state);
+        if (value == 0) return HangarError.NotOwned;
+        state.Ores.Clear();
+        state.Energy += value;
+        return HangarError.None;
+    }
+
     /// <summary>
     /// Puts <paramref name="count"/> units of a material into what it strengthens (all the pilot has at most): Lumen
     /// adds <see cref="MaterialCatalog.LaserRoundsPerUnit"/> strengthened laser rounds a unit, Pyrox one rocket a unit,
@@ -611,6 +625,9 @@ public static class HangarRules
         HangarError.NoExtra => "Bu ekstra gemine takılı değil.",
         HangarError.NoSuchMap => "Böyle bir harita yok.",
         HangarError.SameMap => "Zaten bu haritadasın.",
+        HangarError.NoHangar => "Bu istasyonda hangar yok: donanım değiştirilemez.",
+        HangarError.NoTeleport => "Işınlayıcı korsan haritalarına götürmez.",
+        HangarError.NotAtOutpost => "Kristaller yalnızca 5-2'deki karakolda satılır.",
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetNotReady => "Pet onarılıyor; biraz sonra yeniden çıkarabilirsin.",

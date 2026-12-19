@@ -93,6 +93,13 @@ public sealed class RecordingMapEvents : IMapEvents
         Log.Add($"mine gone {mine.Id} {exploded}");
     }
 
+    public List<Ore> OresSpawned { get; } = [];
+    public List<(int collector, Ore ore)> OresCollected { get; } = [];
+
+    public void OreSpawned(Ore ore) => OresSpawned.Add(ore);
+
+    public void OreCollected(ShipEntity collector, Ore ore) => OresCollected.Add((collector.Id, ore));
+
     public List<int> Teleports { get; } = [];
 
     public List<int> TeleportMaps { get; } = [];

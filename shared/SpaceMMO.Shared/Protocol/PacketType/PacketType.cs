@@ -22,6 +22,7 @@ public enum PacketType : byte
     LaunchRockets = 13,
     LayMine = 14,
     UseExtra = 15,
+    CollectOre = 16,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -56,4 +57,6 @@ public enum PacketType : byte
     Mine = 128,
     MineGone = 129,
     Speed = 130,
+    Ore = 131,
+    OreGone = 132,
 }

@@ -16,7 +16,36 @@ public class MapLayoutTests
             else Assert.DoesNotContain(ShipRank.Uber, ranks);
         }
         var ubers = MapLayout.For(MapCatalog.Get(MapCatalog.UberMap)).Select(s => ShipCatalog.KindOf(s.Type)).ToHashSet();
-        Assert.Equal(ShipCatalog.NpcKinds.ToHashSet(), ubers);
+        Assert.Equal(ShipCatalog.NpcKinds.Where(kind => !ShipCatalog.IsPirate(kind)).ToHashSet(), ubers);
+    }
+
+    [Fact]
+    public void Pirates_live_only_on_the_pirate_maps_and_alone_there()
+    {
+        foreach (var map in MapCatalog.All)
+        {
+            var spawners = MapLayout.For(map);
+            Assert.NotEmpty(spawners);
+            Assert.All(spawners, s => Assert.Equal(map.Pirate, ShipCatalog.IsPirate(s.Type)));
+        }
+    }
+
+    [Fact]
+    public void Ore_grows_only_on_5_3_clear_of_its_gates()
+    {
+        foreach (var map in MapCatalog.All)
+        {
+            var fields = MapLayout.OreFieldsFor(map);
+            if (map.Id != MapCatalog.PirateFields)
+            {
+                Assert.Empty(fields);
+                continue;
+            }
+            Assert.True(fields.Count >= 2);
+            foreach (var field in fields)
+            foreach (var gate in map.Gates)
+                Assert.True(System.Numerics.Vector2.Distance(field.Center, gate.Position) - field.Radius > NpcBrain.GateKeepOut);
+        }
     }
 
     [Fact]

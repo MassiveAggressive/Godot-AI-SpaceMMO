@@ -61,6 +61,9 @@ public static class MaterialCatalog
         ShipType.Leonidas => 30,
         ShipType.Ymir => 45,
         ShipType.Korybant => 120,
+        ShipType.Korsar => 14,
+        ShipType.Turgut => 28,
+        ShipType.Barbaros => 60,
         _ => 0,
     };
 

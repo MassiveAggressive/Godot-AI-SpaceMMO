@@ -72,4 +72,6 @@ public enum HangarActionType : byte
     SetPetCollect = 32,
     /// <summary>Launches the pet (Count 1) or calls it back (Count 0); allowed anywhere.</summary>
     LaunchPet = 33,
+    /// <summary>Trades every ore carried for energy; only at the outpost's station (5-2).</summary>
+    SellOres = 34,
 }
