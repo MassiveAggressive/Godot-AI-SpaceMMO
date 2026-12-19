@@ -16,7 +16,7 @@ public class MapLayoutTests
             else Assert.DoesNotContain(ShipRank.Uber, ranks);
         }
         var ubers = MapLayout.For(MapCatalog.Get(MapCatalog.UberMap)).Select(s => ShipCatalog.KindOf(s.Type)).ToHashSet();
-        Assert.Equal(ShipCatalog.NpcKinds.Where(kind => !ShipCatalog.IsPirate(kind)).ToHashSet(), ubers);
+        Assert.Equal(ShipCatalog.NpcKinds.ToHashSet(), ubers);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public class MapLayoutTests
     [Fact]
     public void Every_map_has_bosses()
     {
-        foreach (var map in MapCatalog.All.Where(m => m.Id != MapCatalog.UberMap))
+        foreach (var map in MapCatalog.All.Where(m => m.Id != MapCatalog.UberMap && !m.Pirate))
             Assert.Contains(MapLayout.For(map), s => ShipCatalog.RankOf(s.Type) == ShipRank.Boss);
     }
 }

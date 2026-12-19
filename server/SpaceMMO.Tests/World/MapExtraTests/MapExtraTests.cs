@@ -64,6 +64,18 @@ public class MapExtraTests
     }
 
     [Fact]
+    public void Nobody_teleports_out_of_a_pirate_map()
+    {
+        var map = new Map(_events, new Random(1), definition: MapCatalog.Get(MapCatalog.PirateFields));
+        var hangar = HangarState.CreateStarter(credits: 1_000_000);
+        Assert.True(HangarRules.BuyItem(hangar, ItemType.Teleporter).Ok);
+        Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id, 1).Ok);
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.DeepMap, 0));
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.HomeOf(Shared.Gameplay.Faction.Helion), 0));
+    }
+
+    [Fact]
     public void Only_a_fitted_teleporter_works_it_has_no_levels_and_dying_cancels_it()
     {
         var (bare, pilot) = Setup(teleporter: false);

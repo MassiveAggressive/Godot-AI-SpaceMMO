@@ -33,15 +33,20 @@ public class ShipCatalogTests
             Assert.True(u.Aggressive);
         }
         Assert.False(ShipCatalog.IsKnown((ShipType)116));
-        Assert.False(ShipCatalog.IsKnown((ShipType)136));
+        Assert.False(ShipCatalog.IsKnown((ShipType)133));
     }
 
     [Fact]
-    public void Pirates_are_the_three_new_kinds_with_their_bosses_and_ubers()
+    public void Pirates_are_three_kinds_without_bosses_or_ubers()
     {
-        Assert.True(ShipCatalog.IsPirate(ShipType.Korsar));
-        Assert.True(ShipCatalog.IsPirate(ShipType.BossTurgut));
-        Assert.True(ShipCatalog.IsPirate(ShipType.UberBarbaros));
+        foreach (var pirate in ShipCatalog.PirateKinds)
+        {
+            Assert.True(ShipCatalog.IsPirate(pirate) && ShipCatalog.IsKnown(pirate));
+            Assert.Equal(ShipRank.Normal, ShipCatalog.RankOf(pirate));
+            Assert.False(ShipCatalog.IsKnown(ShipCatalog.Of(pirate, ShipRank.Boss)));
+            Assert.False(ShipCatalog.IsKnown(ShipCatalog.Of(pirate, ShipRank.Uber)));
+        }
+        Assert.DoesNotContain(ShipCatalog.NpcKinds, ShipCatalog.IsPirate);
         Assert.False(ShipCatalog.IsPirate(ShipType.Maya));
         Assert.False(ShipCatalog.IsPirate(ShipType.BossYmir));
         Assert.False(ShipCatalog.IsPirate(ShipType.Starter));

@@ -59,11 +59,16 @@ public partial class StarSystemWindow : HudWindow
         if (_hangar is not null) _hangar.Changed -= OnHangarChanged;
     }
 
+    /// <summary>The map may have changed since it was last open.</summary>
+    protected override void OnOpened() => OnHangarChanged();
+
+    private static bool OnPirateMap => SpaceMMO.Client.Net.NetworkClient.Instance.CurrentMap?.Pirate == true;
+
     /// <summary>The jump bar and selecting maps come and go with the teleporter.</summary>
     private void OnHangarChanged()
     {
         var fitted = _hangar?.State is { } state && LoadoutMath.Extra(state, ItemType.Teleporter) is not null;
-        Map.Picking = fitted;
+        Map.Picking = fitted && !OnPirateMap; // nobody teleports out of the pirate maps
         _jumpBar.Visible = fitted;
         ShowTarget();
     }
@@ -71,8 +76,8 @@ public partial class StarSystemWindow : HudWindow
     private void ShowTarget()
     {
         var selected = Map.Selected;
-        _target.Text = selected == 0
-            ? "Işınlanmak için bir harita seç."
+        _target.Text = OnPirateMap ? "Korsan haritalarından ışınlanılamaz."
+            : selected == 0 ? "Işınlanmak için bir harita seç."
             : $"Hedef: {MapCatalog.Get(selected).Name}";
         _jump.Disabled = selected == 0;
     }

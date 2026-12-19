@@ -626,7 +626,7 @@ public static class HangarRules
         HangarError.NoSuchMap => "Böyle bir harita yok.",
         HangarError.SameMap => "Zaten bu haritadasın.",
         HangarError.NoHangar => "Bu istasyonda hangar yok: donanım değiştirilemez.",
-        HangarError.NoTeleport => "Işınlayıcı korsan haritalarına götürmez.",
+        HangarError.NoTeleport => "Korsan haritalarına ve oradan dışarı ışınlanılamaz.",
         HangarError.NotAtOutpost => "Kristaller yalnızca 5-2'deki karakolda satılır.",
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",

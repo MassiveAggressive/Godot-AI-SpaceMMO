@@ -269,6 +269,28 @@ public class MapPetTests
     }
 
     [Fact]
+    public void Npcs_never_fire_at_pets_a_pets_attack_turns_them_on_its_pilot()
+    {
+        var (map, player, npc) = Setup(PetModule.Defense, ShipType.Ikarus);
+        player.Stats = player.Stats with { LaserRange = 1 }; // the pilot never hits: only the pet does
+        npc.Stats = npc.Stats with { MaxHull = 10_000_000 }; // outlives the pet's lasers
+        npc.Hull = npc.Stats.MaxHull;
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        Assert.False(map.MayAttack(npc, pet));
+        map.SelectTarget(player, npc.Id, 0);
+        map.SetAttacking(player, true, 0);
+
+        Run(map, 0, 6000);
+
+        Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
+        Assert.DoesNotContain(_events.Shots, s => s.attacker == player.Id);
+        Assert.Equal(player.Id, npc.TargetId);
+        Assert.DoesNotContain(_events.Shots, s => s.attacker == npc.Id && s.target == pet.Id);
+        Assert.Contains(_events.Shots, s => s.attacker == npc.Id && s.target == player.Id);
+    }
+
+    [Fact]
     public void A_kamikaze_pet_blows_up_on_the_target_and_can_go_out_again_at_once()
     {
         var (map, player, npc) = Setup(PetModule.Kamikaze);

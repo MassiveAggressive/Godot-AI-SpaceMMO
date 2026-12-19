@@ -12,7 +12,7 @@ namespace SpaceMMO.ZoneServer;
 /// 4-3 beyond it the strongest bosses. Packs are spread over areas around the middle of the map, clear of the
 /// station and of the gates on the edges. f-1 keeps passive Ikarus close to the station for new players.
 /// <para>
-/// The pirate maps hold only the pirates (Korsar, Turgut, Barbaros and their bosses), stronger from 5-1 to 5-3; 5-3
+/// The pirate maps hold only the pirates (Korsar, Turgut, Barbaros; no bosses), stronger from 5-1 to 5-3; 5-3
 /// also has the ore fields (<see cref="OreFieldsFor"/>), with pirates around them.
 /// </para>
 /// </summary>
@@ -62,9 +62,9 @@ public static class MapLayout
     /// <summary>The pirate maps, 5-1 .. 5-3.</summary>
     private static readonly Dictionary<int, (ShipType Type, int Count)[]> Pirates = new()
     {
-        [MapCatalog.PirateGate] = [(ShipType.Korsar, 14), (ShipType.Turgut, 4), (ShipType.BossKorsar, 1)],
-        [MapCatalog.PirateOutpost] = [(ShipType.Korsar, 10), (ShipType.Turgut, 8), (ShipType.Barbaros, 1), (ShipType.BossKorsar, 1), (ShipType.BossTurgut, 1)],
-        [MapCatalog.PirateFields] = [(ShipType.Korsar, 12), (ShipType.Turgut, 8), (ShipType.Barbaros, 3), (ShipType.BossTurgut, 1), (ShipType.BossBarbaros, 1)],
+        [MapCatalog.PirateGate] = [(ShipType.Korsar, 14), (ShipType.Turgut, 4)],
+        [MapCatalog.PirateOutpost] = [(ShipType.Korsar, 10), (ShipType.Turgut, 8), (ShipType.Barbaros, 2)],
+        [MapCatalog.PirateFields] = [(ShipType.Korsar, 12), (ShipType.Turgut, 8), (ShipType.Barbaros, 4)],
     };
 
     /// <summary>5-3's ore fields: three of them, off the line between its two gates.</summary>

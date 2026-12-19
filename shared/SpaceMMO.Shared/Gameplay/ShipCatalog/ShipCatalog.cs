@@ -104,7 +104,7 @@ public static class ShipCatalog
         Aggressive: true, AggroRadius: 75f, XpReward: 8000, CreditReward: 35_000, EterReward: 150);
 
     // Pirates, only on the pirate maps beyond 4-3: stronger than anything before them. Korsar is a fast raider,
-    // Turgut a gunship, Barbaros the flagship.
+    // Turgut a gunship, Barbaros the flagship. They have no bosses or ubers.
     private static readonly ShipStats Korsar = new(
         Name: "Korsar", MaxHull: 40_000, MaxShield: 30_000, Speed: 38f,
         LaserDamageMin: 700, LaserDamageMax: 900, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.8f,
@@ -131,8 +131,11 @@ public static class ShipCatalog
     [
         ShipType.Ikarus, ShipType.Hermes, ShipType.Spartakus, ShipType.Atalanta, ShipType.Maya, ShipType.Attila,
         ShipType.Fenrir, ShipType.Kybele, ShipType.Atlas, ShipType.Athena, ShipType.Leonidas, ShipType.Ymir,
-        ShipType.Korybant, ShipType.Korsar, ShipType.Turgut, ShipType.Barbaros,
+        ShipType.Korybant,
     ];
+
+    /// <summary>The pirates, weakest first: only on the pirate maps, with no bosses or ubers.</summary>
+    public static readonly IReadOnlyList<ShipType> PirateKinds = [ShipType.Korsar, ShipType.Turgut, ShipType.Barbaros];
 
     private static readonly Dictionary<ShipType, ShipStats> RankedStats = NpcKinds
         .SelectMany(kind => new[] { (Of(kind, ShipRank.Boss), Scale(kind, ShipRank.Boss)), (Of(kind, ShipRank.Uber), Scale(kind, ShipRank.Uber)) })
@@ -141,8 +144,8 @@ public static class ShipCatalog
     /// <summary>Whether <paramref name="type"/> is an ordinary NPC, a boss or an uber.</summary>
     public static ShipRank RankOf(ShipType type) => (int)type switch
     {
-        >= (int)ShipType.UberIkarus and <= (int)ShipType.UberBarbaros => ShipRank.Uber,
-        >= (int)ShipType.BossIkarus and <= (int)ShipType.BossBarbaros => ShipRank.Boss,
+        >= (int)ShipType.UberIkarus and <= (int)ShipType.UberMaya => ShipRank.Uber,
+        >= (int)ShipType.BossIkarus and <= (int)ShipType.BossMaya => ShipRank.Boss,
         _ => ShipRank.Normal,
     };
 
@@ -217,9 +220,8 @@ public static class ShipCatalog
     public static bool IsKnown(ShipType type) =>
         IsPlayerShip(type) || type == ShipType.Pet || type is >= ShipType.Ikarus and <= ShipType.Barbaros || RankOf(type) != ShipRank.Normal;
 
-    /// <summary>A pirate (Korsar, Turgut, Barbaros, their bosses and ubers): found only on the pirate maps.</summary>
-    public static bool IsPirate(ShipType type) =>
-        KindOf(type) is ShipType.Korsar or ShipType.Turgut or ShipType.Barbaros;
+    /// <summary>A pirate (Korsar, Turgut, Barbaros): found only on the pirate maps.</summary>
+    public static bool IsPirate(ShipType type) => type is ShipType.Korsar or ShipType.Turgut or ShipType.Barbaros;
 
     public static bool IsPlayerShip(ShipType type) => type is ShipType.Starter or ShipType.Lancer or ShipType.Bastion;
 }

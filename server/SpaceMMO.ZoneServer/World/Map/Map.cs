@@ -79,11 +79,12 @@ public sealed class Map
     /// <summary>
     /// Whether <paramref name="ship"/> may fire at <paramref name="target"/> at all on this map (safe zones aside):
     /// NPCs and players fight each other everywhere; players fight players only on PvP maps and of other factions. A
-    /// pilot may also fire at its own pet.
+    /// pilot may also fire at its own pet. NPCs never fire at pets.
     /// </summary>
     public bool MayAttack(ShipEntity ship, ShipEntity target) =>
-        !ship.IsPlayerSide || !target.IsPlayerSide || (Definition.PvpAllowed && ship.Faction != target.Faction)
-        || (target.IsPet && target.OwnerId == ship.Id);
+        !ship.IsPlayerSide ? !target.IsPet
+        : !target.IsPlayerSide || (Definition.PvpAllowed && ship.Faction != target.Faction)
+          || (target.IsPet && target.OwnerId == ship.Id);
 
     /// <summary>All ships, including destroyed player ships waiting to respawn.</summary>
     public IReadOnlyCollection<ShipEntity> Ships => _ships.Values;
@@ -764,7 +765,7 @@ public sealed class Map
         if (type != ItemType.Teleporter) return HangarError.UnknownItem;
         if (MapCatalog.Find(mapId) is not { } destination) return HangarError.NoSuchMap;
         if (mapId == Definition.Id) return HangarError.SameMap;
-        if (destination.Pirate) return HangarError.NoTeleport; // only the way through 4-3 leads there
+        if (destination.Pirate || Definition.Pirate) return HangarError.NoTeleport; // only the gates lead in and out
         if (ship.TeleportMapId != 0 || nowMs < ship.NextTeleportMs) return HangarError.NotReady;
         ship.TeleportMapId = mapId;
         ship.TeleportAtMs = nowMs + HangarRules.TeleportDelayMs;
