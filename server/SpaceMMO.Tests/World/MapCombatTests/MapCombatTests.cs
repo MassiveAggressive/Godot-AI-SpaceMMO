@@ -203,6 +203,27 @@ public class MapCombatTests
     }
 
     [Fact]
+    public void An_npc_looks_where_its_fleeing_target_went_only_once_a_second()
+    {
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerNextTo(ShipType.Spartakus, distance: aggro - 5);
+        Run(map, 0, 12_000); // closed in and settled on the ring
+        map.MoveTo(player, player.PositionAt(12_000) + new Vector2(-400, 0), 12_000); // flees
+        var turns = new List<long>();
+        var heading = spartakus.Move.To;
+        for (var t = 12_050L; t <= 18_000; t += TickMs)
+        {
+            map.Update(t);
+            if (spartakus.Move.To == heading) continue;
+            heading = spartakus.Move.To;
+            turns.Add(t);
+        }
+        Assert.NotEmpty(turns);
+        for (var i = 1; i < turns.Count; i++)
+            Assert.True(turns[i] - turns[i - 1] >= NpcBrain.ChaseCheckMs, $"turned at {turns[i - 1]} and {turns[i]}");
+    }
+
+    [Fact]
     public void A_pack_spreads_around_its_target_within_its_short_range()
     {
         var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1000, 600), Radius: 40, Count: 6, RespawnDelayMs: 8000);

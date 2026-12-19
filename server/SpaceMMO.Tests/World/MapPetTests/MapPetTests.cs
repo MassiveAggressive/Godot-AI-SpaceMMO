@@ -81,21 +81,17 @@ public class MapPetTests
         Run(map, 2050, 6000);
         Assert.Equal(settled, pet.PositionAt(6000));
 
-        // A long flight: the pet follows behind, picking new spots.
-        map.MoveTo(player, player.PositionAt(6000) + new Vector2(0, 300), 6000);
-        var spots = new HashSet<Vector2>();
-        for (var t = 6050L; t <= 12_000; t += TickMs)
-        {
-            map.Update(t);
-            spots.Add(pet.Move.To);
-        }
-        Assert.True(spots.Count >= 3);
-        var behind = Vector2.Dot(pet.PositionAt(12_000) - player.PositionAt(12_000), player.Move.Direction);
+        // A long flight: the pet follows behind, never faster than the pilot once it has caught up.
+        map.MoveTo(player, player.PositionAt(6000) + new Vector2(0, 900), 6000);
+        Run(map, 6050, 30_000);
+        Assert.True(pet.Move.IsMovingAt(30_000));
+        Assert.True(pet.Move.Speed <= player.Move.Speed + 0.01f, $"{pet.Move.Speed} > {player.Move.Speed}");
+        var behind = Vector2.Dot(pet.PositionAt(30_000) - player.PositionAt(30_000), player.Move.Direction);
         Assert.True(behind < 0); // it trails the pilot
 
-        Run(map, 12_050, 30_000); // the pilot has stopped; the pet comes to rest near it
-        Assert.True(Vector2.Distance(pet.PositionAt(30_000), player.PositionAt(30_000)) <= PetBrain.StayDistance);
-        Assert.False(pet.Move.IsMovingAt(30_000));
+        Run(map, 30_050, 50_000); // the pilot has stopped; the pet comes to rest near it
+        Assert.True(Vector2.Distance(pet.PositionAt(50_000), player.PositionAt(50_000)) <= PetBrain.StayDistance);
+        Assert.False(pet.Move.IsMovingAt(50_000));
     }
 
     [Fact]
@@ -126,7 +122,7 @@ public class MapPetTests
     }
 
     [Fact]
-    public void A_pet_sets_off_slowly_and_gathers_speed()
+    public void A_pet_sets_off_slowly_catches_up_and_then_keeps_its_pilots_speed()
     {
         var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None);
@@ -135,18 +131,20 @@ public class MapPetTests
         Run(map, 0, 2000);
         Assert.False(pet.Move.IsMovingAt(2000));
 
-        map.MoveTo(player, player.PositionAt(2000) + new Vector2(0, 400), 2000);
+        map.MoveTo(player, player.PositionAt(2000) + new Vector2(0, 900), 2000);
         var speeds = new List<float>();
-        for (var t = 2050L; t <= 8000; t += TickMs)
+        for (var t = 2050L; t <= 26_000; t += TickMs)
         {
             map.Update(t);
             if (pet.Move.IsMovingAt(t) && (speeds.Count == 0 || speeds[^1] != pet.Move.Speed)) speeds.Add(pet.Move.Speed);
         }
         Assert.True(speeds[0] <= PetBrain.StartSpeed + 0.01f, $"set off at {speeds[0]}");
-        Assert.True(speeds.Max() > pet.MoveSpeed * 0.9f, $"reached only {speeds.Max()} of {pet.MoveSpeed}");
+        Assert.True(speeds.Max() > player.Move.Speed + 1f, $"never sped up past {player.Move.Speed} to catch up: {speeds.Max()}");
         Assert.True(speeds.Count >= 4); // in steps, not at once
         for (var i = 1; i < speeds.Count; i++)
-            Assert.True(speeds[i] - speeds[i - 1] <= PetBrain.Acceleration * 0.5f, $"{speeds[i - 1]} -> {speeds[i]}");
+            if (speeds[i] > speeds[i - 1])
+                Assert.True(speeds[i] - speeds[i - 1] <= PetBrain.Acceleration * 0.5f, $"{speeds[i - 1]} -> {speeds[i]}");
+        Assert.Equal(player.Move.Speed, pet.Move.Speed, 0.01f); // caught up: the pilot's speed
     }
 
     /// <summary>Gives the pilot a rocket launcher with rockets; it fires only those, no lasers.</summary>
@@ -187,6 +185,25 @@ public class MapPetTests
 
         Assert.True(pet.IsDead);
         Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.target == npc.Id);
+    }
+
+    [Fact]
+    public void A_kamikaze_pet_flies_at_full_speed_from_the_start()
+    {
+        var (map, player, npc) = Setup(PetModule.Kamikaze, ShipType.Korybant);
+        player.Move = MoveState.Stationary(npc.PositionAt(0) + new Vector2(200, 0), 0);
+        player.Stats = player.Stats with { LaserDamageMin = 0, LaserDamageMax = 0, LaserRange = 1000 };
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        Run(map, 0, 1000);
+        map.SelectTarget(player, npc.Id, 1000);
+        map.SetAttacking(player, true, 1000);
+        for (var t = 1050L; t <= 10_000 && !pet.IsDead; t += TickMs)
+        {
+            map.Update(t);
+            if (pet.Move.IsMovingAt(t)) Assert.Equal(pet.MoveSpeed, pet.Move.Speed, 0.01f);
+        }
+        Assert.True(pet.IsDead);
     }
 
     [Fact]

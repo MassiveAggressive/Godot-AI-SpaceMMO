@@ -71,7 +71,7 @@ public class MapLootTests
 
         player.Move = MoveState.Stationary(loot.Position, diedAt);
         map.CollectLoot(player, loot.Id, diedAt);
-        map.Update(diedAt + TickMs);
+        for (var t = diedAt + TickMs; t <= diedAt + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
         Assert.Equal(0, hangar.CargoRoom);
         Assert.Equal(dropped - 1, loot.Materials.Values.Sum());
         Assert.Empty(_events.LootGone);
@@ -79,8 +79,9 @@ public class MapLootTests
         Assert.Equal(1, _events.CargoFullCount);
 
         hangar.Materials[MaterialType.Quartz] = 0; // sold: room again
-        map.CollectLoot(player, loot.Id, diedAt + 2 * TickMs);
-        map.Update(diedAt + 3 * TickMs);
+        var again = diedAt + 3 * MaterialCatalog.LootGatherMs;
+        map.CollectLoot(player, loot.Id, again);
+        for (var t = again + TickMs; t <= again + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
         Assert.Equal((loot.Id, true), Assert.Single(_events.LootGone));
         Assert.Equal(dropped, hangar.MaterialsHeld);
     }

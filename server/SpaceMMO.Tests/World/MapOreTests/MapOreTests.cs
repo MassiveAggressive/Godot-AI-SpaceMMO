@@ -41,13 +41,16 @@ public class MapOreTests
         var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(30, 0));
 
         map.CollectOre(player, ore.Id, 0);
-        Run(map, 0, 3000);
+        Run(map, 0, 1500); // there, but taking it lasts a while
+        Assert.Empty(_events.OresCollected);
+        Run(map, 1550, 1500 + MaterialCatalog.GatherMs(ore.Type));
 
         Assert.Equal([(player.Id, ore)], _events.OresCollected);
         Assert.Equal(0, player.CollectOreId);
         Assert.Equal(1, player.Hangar!.MaterialCount(ore.Type)); // into the hold
         Assert.DoesNotContain(ore, map.Ores);
-        Run(map, 3050, 6000); // grows back within its time
+        var after = 1550L + MaterialCatalog.GatherMs(ore.Type);
+        Run(map, after, after + 3000); // grows back within its time
         Assert.Equal(3, map.Ores.Count);
     }
 
@@ -81,7 +84,7 @@ public class MapOreTests
 
         map.CollectOre(near, ore.Id, 0);
         map.CollectOre(far, ore.Id, 0);
-        Run(map, 0, 3000);
+        Run(map, 0, 3000 + MaterialCatalog.GatherMs(ore.Type));
 
         Assert.Equal([(near.Id, ore)], _events.OresCollected);
         Assert.Equal(0, far.CollectOreId); // the other one gave up
@@ -112,10 +115,10 @@ public class MapOreTests
         Assert.Equal(1, _events.CargoFullCount);
         Assert.Equal(0, player.CollectOreId);
 
-        hangar.Materials[MaterialType.Lumen] -= 1; // room again, but full by the time it gets there
+        hangar.Materials[MaterialType.Lumen] -= 1; // room again, but full by the time it is taken
         map.CollectOre(player, ore.Id, 0);
         hangar.Materials[MaterialType.Lumen] += 1;
-        Run(map, 0, 2000);
+        Run(map, 0, 2000 + MaterialCatalog.GatherMs(ore.Type));
         Assert.Empty(_events.OresCollected);
         Assert.Single(map.Ores);
         Assert.Equal(2, _events.CargoFullCount);

@@ -14,7 +14,7 @@ public static class PetCatalog
     public const long Price = 50_000;
     public const int MaxLevel = 10;
     /// <summary>The pet flies this much faster than its pilot, so it keeps up.</summary>
-    public const float SpeedFactor = 1.1f;
+    public const float SpeedFactor = 1.25f;
     /// <summary>A kamikaze run does this many times the pet's hull in damage.</summary>
     public const int KamikazeHullFactor = 3;
 

@@ -28,6 +28,11 @@ namespace SpaceMMO.ZoneServer;
 public sealed class NpcBrain(NpcSpawner home)
 {
     private const int ThinkIntervalMs = 500;
+    /// <summary>
+    /// While attacking it looks where its target went only this often (ms): a target that flies off is followed a
+    /// moment later, not at once.
+    /// </summary>
+    public const int ChaseCheckMs = 1000;
     private const float PreferredRangeShare = 0.7f;
     /// <summary>The NPC only re-positions when farther than this share of its range.</summary>
     private const float ApproachRangeShare = 0.9f;
@@ -77,6 +82,8 @@ public sealed class NpcBrain(NpcSpawner home)
     private long _fireAtMs;
     /// <summary>Whether it has closed in on its target and holds a place on the ring (otherwise it flies straight at it).</summary>
     private bool _settled;
+    /// <summary>When it next looks where its target went (<see cref="ChaseCheckMs"/>).</summary>
+    private long _nextChaseMs;
 
     public NpcSpawner Home { get; } = home;
 
@@ -141,6 +148,7 @@ public sealed class NpcBrain(NpcSpawner home)
                 // Close enough to fire: now a random place on the ring, not across the target.
                 _settled = true;
                 _ringAngle = FreeAngle(map, npc, target, targetPosition, sideAngle, SettleAngle, nowMs);
+                _nextChaseMs = nowMs; // take the place at once
                 _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
             }
             else _ringAngle = sideAngle; // straight at it, from the side it is on
@@ -154,8 +162,11 @@ public sealed class NpcBrain(NpcSpawner home)
         var to = provoked ? WorldConfig.ClampToMap(place) : OutsideGates(map, WorldConfig.ClampToMap(place));
         var offPlace = Vector2.Distance(position, to) > Math.Max(3f, range * PlaceToleranceShare);
         var headingThere = npc.Move.IsMovingAt(nowMs) && Vector2.Distance(npc.Move.To, to) <= Math.Max(3f, range * PlaceToleranceShare);
-        if ((offPlace || distance > range * ApproachRangeShare || trespassing) && !headingThere)
+        if ((offPlace || distance > range * ApproachRangeShare || trespassing) && !headingThere && nowMs >= _nextChaseMs)
+        {
             map.MoveTo(npc, to, nowMs);
+            _nextChaseMs = nowMs + ChaseCheckMs;
+        }
         if (!npc.Attacking && nowMs >= _fireAtMs) map.SetAttacking(npc, true, nowMs);
     }
 
@@ -221,6 +232,7 @@ public sealed class NpcBrain(NpcSpawner home)
         _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
         _fireAtMs = nowMs + map.Random.Next(reactionMs.Min, reactionMs.Max + 1);
         _nextThinkMs = nowMs; // move into place right away
+        _nextChaseMs = nowMs;
     }
 
     private void Roam(Map map, ShipEntity npc, long nowMs)

@@ -359,6 +359,7 @@ public sealed class Map
         if (ship.IsDead) return;
         ship.CollectLootId = 0;
         ship.CollectOreId = 0;
+        ship.GatherSinceMs = 0;
         var pace = speed is { } slower ? Math.Min(slower, ship.MoveSpeed) : ship.MoveSpeed;
         ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), pace, nowMs);
         _events.ShipMoved(ship);
@@ -370,6 +371,7 @@ public sealed class Map
         if (ship.IsDead || _loot.Find(l => l.Id == lootId) is not { } loot || loot.OwnerId != ship.Id) return;
         MoveTo(ship, loot.Position, nowMs);
         ship.CollectLootId = lootId;
+        ship.GatherSinceMs = 0;
     }
 
     /// <summary>
@@ -386,6 +388,7 @@ public sealed class Map
         }
         MoveTo(ship, ore.Position, nowMs);
         ship.CollectOreId = oreId;
+        ship.GatherSinceMs = 0;
     }
 
     /// <summary>
@@ -540,8 +543,9 @@ public sealed class Map
     }
 
     /// <summary>
-    /// A box is collected when its owner, sent to it (<see cref="CollectLoot"/>), is on it (within
-    /// <see cref="LootPickupRange"/>); flying over it does not. Boxes past their time go.
+    /// A box is collected when its owner, sent to it (<see cref="CollectLoot"/>), has stayed on it (within
+    /// <see cref="LootPickupRange"/>) for <see cref="MaterialCatalog.LootGatherMs"/>; flying over it does not. Boxes
+    /// past their time go.
     /// </summary>
     private void UpdateLoot(long nowMs)
     {
@@ -550,7 +554,12 @@ public sealed class Map
             var loot = _loot[i];
             var owner = Find(loot.OwnerId);
             if (owner is { IsDead: false } && owner.CollectLootId == loot.Id && Vector2.Distance(owner.PositionAt(nowMs), loot.Position) <= LootPickupRange)
+            {
+                if (owner.GatherSinceMs == 0) owner.GatherSinceMs = nowMs;
+                if (nowMs - owner.GatherSinceMs < MaterialCatalog.LootGatherMs) continue;
+                owner.GatherSinceMs = 0;
                 TakeLoot(owner, i);
+            }
             else if (nowMs >= loot.ExpiresMs || owner is null)
             {
                 _loot.RemoveAt(i);
@@ -564,7 +573,8 @@ public sealed class Map
 
     /// <summary>
     /// Fields grow their crystals (all at once the first time, then one every <see cref="OreFieldConfig.GrowMs"/>);
-    /// a player's ship sent to a crystal (<see cref="CollectOre"/>) picks it up once on it; flying over it does not.
+    /// a player's ship sent to a crystal (<see cref="CollectOre"/>) picks it up once it has stayed on it for the
+    /// crystal's <see cref="MaterialCatalog.GatherMs"/>; flying over it does not, and the first to finish gets it.
     /// </summary>
     private void UpdateOres(long nowMs)
     {
@@ -590,9 +600,13 @@ public sealed class Map
             if (index < 0)
             {
                 ship.CollectOreId = 0; // someone else got it
+                ship.GatherSinceMs = 0;
                 continue;
             }
             if (Vector2.Distance(ship.PositionAt(nowMs), _ores[index].Position) > LootPickupRange) continue;
+            if (ship.GatherSinceMs == 0) ship.GatherSinceMs = nowMs;
+            if (nowMs - ship.GatherSinceMs < MaterialCatalog.GatherMs(_ores[index].Type)) continue;
+            ship.GatherSinceMs = 0;
             TakeOre(ship, ship, index);
         }
     }
@@ -960,6 +974,7 @@ public sealed class Map
         ship.TeleportMapId = 0;
         ship.TargetId = 0;
         ship.CollectOreId = 0;
+        ship.GatherSinceMs = 0;
         ship.HealthDirty = false;
         ship.Move = MoveState.Stationary(ship.PositionAt(nowMs), nowMs);
         _events.ShipDied(ship, killer);
