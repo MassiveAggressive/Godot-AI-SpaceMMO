@@ -65,20 +65,24 @@ public sealed class PetBrain
     public const float WanderMinDistance = 6f;
     public const float WanderMaxDistance = 14f;
     /// <summary>Its place behind the flying pilot is this far from it (m, at random in between).</summary>
-    public const float TrailMinDistance = 12f;
-    public const float TrailMaxDistance = 20f;
+    public const float TrailMinDistance = 20f;
+    public const float TrailMaxDistance = 30f;
     /// <summary>
     /// The pet farther than this (m) from its flying pilot heads straight at it, at full speed, before it takes a
     /// place round it...
     /// </summary>
-    public const float ApproachUntil = 24f;
+    public const float ApproachUntil = 36f;
     /// <summary>...and starts approaching again once it falls this far (m) away from its pilot.</summary>
-    public const float LostAt = 50f;
+    public const float LostAt = 70f;
     /// <summary>
     /// Following its pilot, the pet slows down in a turn, the more the sharper: turning right round it keeps only
-    /// this share of its speed (a quarter turn about 70 %), then gathers speed again (<see cref="Acceleration"/>).
+    /// this share of its speed (a quarter turn about 60 %)...
     /// </summary>
-    public const float SharpestTurnSpeedShare = 0.4f;
+    public const float SharpestTurnSpeedShare = 0.2f;
+    /// <summary>...and then gathers speed again only this slowly (m/s²), so the slowing shows.</summary>
+    public const float TurnRecovery = 8f;
+    /// <summary>Once its pilot stops, the following pet comes up next to it braking this gently (m/s²).</summary>
+    public const float ArriveBraking = 6f;
     /// <summary>The following pet speeds up beyond the pilot's speed only once it is this far (m) behind its place...</summary>
     public const float CatchUpFrom = 6f;
     /// <summary>...and is back at the pilot's speed once within this (m).</summary>
@@ -115,6 +119,8 @@ public sealed class PetBrain
     private long _gatherSinceMs;
     /// <summary>The fastest it may fly now: grows while it moves, back to <see cref="StartSpeed"/> when it stops.</summary>
     private float _speedLimit = StartSpeed;
+    /// <summary>Whether it is gathering speed again after slowing down in a turn (<see cref="TurnRecovery"/>).</summary>
+    private bool _recoveringFromTurn;
     private long _lastThinkMs;
 
     public PetBrain(int seed) => _random = new Random(seed);
@@ -210,9 +216,12 @@ public sealed class PetBrain
             Follow(map, pet, aim, nowMs, pace, exact: true, slowInTurns: true);
             return;
         }
+        // The pilot stopped: a pet that was following comes up next to it, slowing down on the way.
+        var wasFollowing = _trail is not null;
         _trail = null;
         _catchingUp = false;
         _approaching = false;
+        if (wasFollowing && _spot is null) _spot = WorldConfig.ClampToMap(center + RandomOffset());
         if (_spot is null)
         {
             if (Vector2.Distance(position, center) <= StayDistance)
@@ -228,7 +237,9 @@ public sealed class PetBrain
             _spot = null; // there, and the pilot stays: rest
             return;
         }
-        Follow(map, pet, _spot.Value, nowMs, ArrivePace(pet, _spot.Value, nowMs));
+        // Braking all the way: the pace is set again every think, a little slower each time.
+        Follow(map, pet, _spot.Value, nowMs, Math.Min(pet.Move.IsMovingAt(nowMs) ? pet.Move.Speed : pet.MoveSpeed,
+            ArrivePace(pet, _spot.Value, nowMs, ArriveBraking)), exact: true);
     }
 
     /// <summary>
@@ -239,9 +250,11 @@ public sealed class PetBrain
     {
         var seconds = Math.Clamp((nowMs - _lastThinkMs) / 1000f, 0f, 1f);
         _lastThinkMs = nowMs;
+        if (_recoveringFromTurn) acceleration = Math.Min(acceleration, TurnRecovery);
         _speedLimit = pet.Move.IsMovingAt(nowMs)
             ? Math.Min(pet.MoveSpeed, Math.Max(_speedLimit, pet.Move.Speed) + acceleration * seconds)
             : StartSpeed;
+        if (_speedLimit >= pet.MoveSpeed - 0.01f || !pet.Move.IsMovingAt(nowMs)) _recoveringFromTurn = false;
     }
 
     /// <summary>
@@ -263,7 +276,7 @@ public sealed class PetBrain
     }
 
     /// <summary>The following pet's place is at most this far (radians) off straight behind its pilot.</summary>
-    private const float BehindSpread = 0.8f;
+    private const float BehindSpread = 0.6f;
 
     /// <summary><paramref name="local"/> (X forward, Y left) turned to face <paramref name="forward"/>.</summary>
     private static Vector2 Turn(Vector2 local, Vector2 forward) =>
@@ -455,8 +468,13 @@ public sealed class PetBrain
         if (!moving && Vector2.Distance(position, spot) <= RepathDistance) return;
         if (slowInTurns && moving && TurnSpeedShare(pet.Move.Direction, spot - position) is var share and < 1f)
         {
-            // A sharp turn costs speed, which it then gathers again like a pet setting off.
-            _speedLimit = Math.Max(StartSpeed, Math.Min(_speedLimit, pet.Move.Speed * share));
+            // A sharp turn costs speed, which it then gathers again slowly.
+            var slowed = Math.Max(StartSpeed, pet.Move.Speed * share);
+            if (slowed < _speedLimit)
+            {
+                _speedLimit = slowed;
+                _recoveringFromTurn = true;
+            }
             speed = Math.Min(speed, _speedLimit);
         }
         map.MoveTo(pet, spot, nowMs, speed);

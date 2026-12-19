@@ -45,11 +45,35 @@ public class MapPetTests
     }
 
     [Fact]
+    public void FollowingPetSlowsDownInATurnAndGathersSpeedAgain()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        map.MoveTo(player, player.PositionAt(0) + new Vector2(500, 0), 0);
+        Run(map, 50, 12_000);
+        var cruising = pet.Move.Speed;
+        Assert.True(cruising > player.Move.Speed * 0.9f, $"{cruising}");
+
+        map.MoveTo(player, player.PositionAt(12_000) + new Vector2(0, 500), 12_000); // a quarter turn
+        var slowest = cruising;
+        for (var t = 12_050L; t <= 13_000; t += TickMs)
+        {
+            map.Update(t);
+            slowest = Math.Min(slowest, pet.Move.Speed);
+        }
+        Assert.True(slowest < cruising * 0.75f, $"{slowest} of {cruising}");
+        Run(map, 13_050, 20_000);
+        Assert.True(pet.Move.Speed > slowest + 3f, $"{pet.Move.Speed} after {slowest}");
+    }
+
+    [Fact]
     public void FollowingPetSlowsTheMoreTheSharperItTurns()
     {
         var east = new Vector2(1, 0);
         Assert.Equal(1f, PetBrain.TurnSpeedShare(east, east), 3);
-        Assert.Equal(0.7f, PetBrain.TurnSpeedShare(east, new Vector2(0, 1)), 3);
+        Assert.Equal(0.6f, PetBrain.TurnSpeedShare(east, new Vector2(0, 1)), 3);
         Assert.Equal(PetBrain.SharpestTurnSpeedShare, PetBrain.TurnSpeedShare(east, -east), 3);
         Assert.True(PetBrain.TurnSpeedShare(east, new Vector2(1, 1)) > PetBrain.TurnSpeedShare(east, new Vector2(-1, 1)));
     }
@@ -98,8 +122,8 @@ public class MapPetTests
         Assert.True(pet.Move.Speed <= player.Move.Speed + 0.01f, $"{pet.Move.Speed} > {player.Move.Speed}");
         Assert.True(Vector2.Distance(pet.PositionAt(30_000), player.PositionAt(30_000)) <= PetBrain.TrailMaxDistance + 1f);
 
-        Run(map, 30_050, 50_000); // the pilot has stopped; the pet comes to rest near it
-        Assert.True(Vector2.Distance(pet.PositionAt(50_000), player.PositionAt(50_000)) <= PetBrain.StayDistance);
+        Run(map, 30_050, 50_000); // the pilot has stopped; the pet comes up next to it and rests
+        Assert.True(Vector2.Distance(pet.PositionAt(50_000), player.PositionAt(50_000)) <= PetBrain.WanderMaxDistance + 2f);
         Assert.False(pet.Move.IsMovingAt(50_000));
     }
 

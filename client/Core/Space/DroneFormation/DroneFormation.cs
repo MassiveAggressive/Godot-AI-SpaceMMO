@@ -19,9 +19,9 @@ namespace SpaceMMO.Client.Space;
 /// <see cref="TurnSpeed"/>), never more than <see cref="MaxLag"/> behind (a quicker turn drags it along, so it never
 /// turns back the other way); while it lags after a fast turn, the whole formation draws in towards the ship, the more
 /// the faster the ship turned (<see cref="LagPull"/>, <see cref="FullPullTurnRate"/>), keeping its shape: no drone moves on its own, and
-/// every drone points where the formation points (not where the ship points). Distances are in metres (measured on
-/// an 8 m long, 6 m wide ship such as the showroom's goliath_solace) and the same for every ship: a bigger ship does
-/// not spread its formation. When the formation changes, the new one grows out of
+/// every drone points where the formation points (not where the ship points). The layouts are in metres for an 8 m
+/// long, 6 m wide ship (the showroom's goliath_solace) and drawn <see cref="LayoutScale"/> times as wide, the same on
+/// every ship: a bigger ship does not spread its formation. When the formation changes, the new one grows out of
 /// the ship: from <see cref="GrowFrom"/> of its size to the whole in <see cref="GrowSeconds"/>, slowing down at the
 /// end. Only a look; what they carry counts on the server.
 /// Light drones are cyan darts; heavy ones (Sentinel) the amber Iris model (<see cref="SentinelModelPath"/>).
@@ -56,6 +56,11 @@ public partial class DroneFormation : Node3D
     private const float PullFade = 1.5f;
     /// <summary>How quickly (1/s) the formation's size follows the pull, so it never jumps.</summary>
     private const float PullSharpness = 8f;
+    /// <summary>
+    /// How much wider than its layout every formation is drawn: the size the Kale's formation had when formations
+    /// still grew with the ship, now the same for every ship.
+    /// </summary>
+    public const float LayoutScale = 1.5f;
     /// <summary>A new formation starts at this share of its size...</summary>
     private const float GrowFrom = 0.15f;
     /// <summary>...and reaches its whole size in this long (s).</summary>
@@ -210,7 +215,7 @@ public partial class DroneFormation : Node3D
             grow = Mathf.Lerp(GrowFrom, 1f, 1f - Mathf.Pow(1f - t, 3f)); // eases out
             if (t >= 1f) _grownFrom = -1;
         }
-        var size = pull * grow;
+        var size = LayoutScale * pull * grow;
         for (var i = 0; i < count; i++)
         {
             var place = _layout[i] * size;

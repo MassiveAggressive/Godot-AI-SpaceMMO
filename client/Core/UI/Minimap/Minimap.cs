@@ -1,4 +1,3 @@
-using System.Linq;
 using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
@@ -20,8 +19,6 @@ namespace SpaceMMO.Client.UI;
 /// <item>the locked target with a ring, wherever it is. The server keeps the locked target in view at any
 /// distance, so it is always among the known ships.</item>
 /// </list>
-/// The filters in its corner (<see cref="MinimapFilters"/>) show, under all of it, where the NPC kinds and materials
-/// turned on are found: striped areas with a dashed edge in their colour (the whole map, or the ore regions).
 /// Pressing (or dragging) on it flies the ship there, like a press in the space view. It lives in the
 /// <see cref="MapWindow"/>, whose title shows <see cref="Caption"/> (the map and the ship's coordinates).
 /// </summary>
@@ -100,23 +97,7 @@ public partial class Minimap : Control
         }
     }
 
-    private MinimapFilters _filters = null!;
-
-    public override void _Ready()
-    {
-        MouseFilter = MouseFilterEnum.Stop;
-        _filters = new MinimapFilters();
-        AddChild(_filters);
-        _filters.Changed += QueueRedraw;
-    }
-
-    /// <summary>The filter button sits in the map's top right corner.</summary>
-    private void PlaceFilters()
-    {
-        if (_filters is null) return;
-        var rect = MapRect;
-        _filters.Position = new Vector2(rect.End.X - _filters.Size.X - 3, rect.Position.Y + 3);
-    }
+    public override void _Ready() => MouseFilter = MouseFilterEnum.Stop;
 
     public override void _Process(double delta)
     {
@@ -159,73 +140,6 @@ public partial class Minimap : Control
         return WorldConfig.ClampToMap(new GameVector(game.X, game.Y));
     }
 
-    /// <summary>Where the filters turned on are found: the whole map (NPCs, their drops) or the ore regions (crystals).</summary>
-    private void DrawAreas(MapDefinition map, Rect2 rect, float scale)
-    {
-        if (_filters is not { AnyOn: true }) return;
-        var layer = 0;
-        var kinds = MapContents.Creatures(map).Select(c => c.Type).ToHashSet();
-        if (_filters.Creatures.Any(kinds.Contains)) DrawWholeMap(rect, MinimapFilters.CreatureColor, layer++);
-        var drops = MapContents.CreatureMaterials(map);
-        foreach (var material in _filters.Materials)
-        {
-            var color = MaterialsWindow.ColorOf(material);
-            foreach (var region in MapContents.OreRegions(map).Where(r => r.Crystals.Any(c => c.Type == material)))
-                DrawRegion(ToMinimap(region.Center), region.Radius * scale, color, layer);
-            if (drops.Contains(material)) DrawWholeMap(rect, color, layer);
-            layer++;
-        }
-    }
-
-    private const float StripeGap = 9f;
-
-    /// <summary>The whole map in a colour: faint stripes and a dashed frame, each layer a little further in.</summary>
-    private void DrawWholeMap(Rect2 rect, Color color, int layer)
-    {
-        var inner = rect.Grow(-(2f + 3f * layer));
-        DrawStripes(inner.GetCenter(), point => inner.HasPoint(point), Mathf.Max(inner.Size.X, inner.Size.Y), color with { A = 0.12f }, layer);
-        var corners = new[] { inner.Position, new Vector2(inner.End.X, inner.Position.Y), inner.End, new Vector2(inner.Position.X, inner.End.Y) };
-        for (var i = 0; i < 4; i++) DrawDashedLine(corners[i], corners[(i + 1) % 4], color with { A = 0.85f }, 1.5f, 5f);
-    }
-
-    /// <summary>A round region in a colour: a faint fill, stripes and a dashed edge.</summary>
-    private void DrawRegion(Vector2 center, float radius, Color color, int layer)
-    {
-        DrawCircle(center, radius, color with { A = 0.1f });
-        DrawStripes(center, point => point.DistanceTo(center) <= radius, radius, color with { A = 0.4f }, layer);
-        const int dashes = 24;
-        for (var i = 0; i < dashes; i++)
-        {
-            var from = Mathf.Tau * i / dashes;
-            DrawArc(center, radius, from, from + Mathf.Tau / dashes * 0.55f, 4, color with { A = 0.9f }, 1.5f, true);
-        }
-    }
-
-    /// <summary>Diagonal stripes within <paramref name="reach"/> of a centre, kept to where <paramref name="inside"/> holds.</summary>
-    private void DrawStripes(Vector2 center, System.Func<Vector2, bool> inside, float reach, Color color, int layer)
-    {
-        var along = new Vector2(1f, 1f).Normalized();
-        var across = new Vector2(1f, -1f).Normalized();
-        var phase = layer * StripeGap / 3f; // each layer's stripes between the others'
-        for (var d = -reach + phase; d <= reach; d += StripeGap)
-        {
-            // Walk the line and draw the parts inside (fine enough for the map's few shapes).
-            Vector2? start = null;
-            const float step = 3f;
-            for (var s = -reach * 1.5f; s <= reach * 1.5f; s += step)
-            {
-                var point = center + across * d + along * s;
-                if (inside(point)) start ??= point;
-                else if (start is { } from)
-                {
-                    DrawLine(from, point - along * step, color, 1f);
-                    start = null;
-                }
-            }
-            if (start is { } open) DrawLine(open, center + across * d + along * reach * 1.5f, color, 1f);
-        }
-    }
-
     public override void _Draw()
     {
         var font = GetThemeDefaultFont();
@@ -241,8 +155,6 @@ public partial class Minimap : Control
         for (var y = GridStep; y < WorldConfig.MapHeight; y += GridStep)
             DrawLine(ToMinimap(new GameVector(0, y)), ToMinimap(new GameVector(WorldConfig.MapWidth, y)), GridColor);
         DrawRect(rect, BorderColor, filled: false);
-        PlaceFilters();
-        DrawAreas(map, rect, scale);
 
         if (map.HasStation)
         {

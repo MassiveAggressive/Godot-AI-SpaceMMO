@@ -4,6 +4,8 @@ namespace SpaceMMO.Shared.Gameplay;
 /// Values of every ship type. Client and server read the same table; the server's values are the ones that count.
 /// Player ships are listed bare (see <see cref="ShipStats"/>).
 /// Balance notes: the starter kit (2 LZ-1, 1 KJ-1) kills an Ikarus in about 10 s and a Spartakus in about 50 s.
+/// Fully fitted with HJ-2 speed generators no ship goes much past 60 m/s: the big ships with many generator slots
+/// have low bare speeds (Şahin 32 + 7·4, Titan 20 + 10·4, Amiral 12 + 12·4).
 /// <para>
 /// Every NPC kind also has a boss (<see cref="ShipRank.Boss"/>, a few on each map) and an uber
 /// (<see cref="ShipRank.Uber"/>, only on map 4-2): the same ship made stronger and paying more (<see cref="Ranked"/>).
@@ -30,19 +32,19 @@ public static class ShipCatalog
         MineLayerSlots: 1, ExtraSlots: 3, Cargo: 5000);
 
     private static readonly ShipStats Falcon = new(
-        Name: "Şahin", MaxHull: 24_000, MaxShield: 0, Speed: 34f,
+        Name: "Şahin", MaxHull: 24_000, MaxShield: 0, Speed: 32f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
         LaserSlots: 8, GeneratorSlots: 7, Price: 150_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
         MineLayerSlots: 1, ExtraSlots: 3, Cargo: 6000);
 
     private static readonly ShipStats Titan = new(
-        Name: "Titan", MaxHull: 40_000, MaxShield: 0, Speed: 29f,
+        Name: "Titan", MaxHull: 40_000, MaxShield: 0, Speed: 20f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
         LaserSlots: 10, GeneratorSlots: 10, Price: 400_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
         MineLayerSlots: 1, ExtraSlots: 4, Cargo: 8000);
 
     private static readonly ShipStats Admiral = new(
-        Name: "Amiral", MaxHull: 60_000, MaxShield: 0, Speed: 31f,
+        Name: "Amiral", MaxHull: 60_000, MaxShield: 0, Speed: 12f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
         LaserSlots: 12, GeneratorSlots: 12, Price: 1_000_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
         MineLayerSlots: 1, ExtraSlots: 5, Cargo: 12_000);
