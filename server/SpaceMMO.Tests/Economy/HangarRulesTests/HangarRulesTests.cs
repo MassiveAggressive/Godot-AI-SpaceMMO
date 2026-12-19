@@ -91,13 +91,13 @@ public class HangarRulesTests
         // The starter's laser fits the Lancer too and stays on the starter.
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
-        Assert.Equal([ShipType.Starter, ShipType.Lancer], laser.Ships1);
+        Assert.Equal([ShipType.Starter, ShipType.Lancer], laser.ShipsOn(1));
         Assert.Equal(2, state.ItemsIn(ShipType.Starter, 1).Count(i => i.Type == ItemType.Laser1));
         Assert.True(LoadoutMath.Compute(state).LaserDamageMax > 0);
 
         // Taking it off the Lancer leaves it on the starter; taking all off empties only the active ship.
         Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok);
-        Assert.Equal([ShipType.Starter], laser.Ships1);
+        Assert.Equal([ShipType.Starter], laser.ShipsOn(1));
         HangarRules.Equip(state, laser.Id, 1);
         HangarRules.Equip(state, state.Items[2].Id, 1);
         Assert.True(HangarRules.UnequipAll(state, 1).LoadoutChanged);
@@ -225,12 +225,12 @@ public class HangarRulesTests
         // Configuration 2 is its own layout: the laser goes on the ship there and stays on the drone in 1.
         Assert.True(HangarRules.Equip(state, state.Items[0].Id, 2).Ok);
         Assert.True(HangarRules.EquipDrone(state, laser.Id, sentinel.Id, 2).Ok);
-        Assert.True(laser.IsOnDrone(spark.Id, 1) && laser.IsOnDrone(sentinel.Id, 2));
+        Assert.True(laser.IsOnDrone(spark.Id, ShipType.Starter, 1) && laser.IsOnDrone(sentinel.Id, ShipType.Starter, 2));
         // An item is used once per configuration: on a drone it cannot also go on the ship (or the pet) there.
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 1).Error);
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipDrone(state, state.Items[0].Id, sentinel.Id, 2).Error);
         Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok);
-        Assert.Empty(state.ItemsOnDrone(spark.Id, 1));
+        Assert.Empty(state.ItemsOnDrone(spark.Id, ShipType.Starter, 1));
 
         for (var i = state.Drones.Count; i < HangarRules.MaxDrones; i++) state.Drones.Add(new OwnedDrone { Id = 1000 + i });
         Assert.Equal(HangarError.TooManyDrones, HangarRules.BuyDrone(state, DroneType.Spark).Error);
@@ -250,7 +250,7 @@ public class HangarRulesTests
         Assert.Equal(-37_500, sold.CreditsSpent);
         Assert.Equal(100_000 - 75_000 + 37_500, state.Credits);
         Assert.Empty(state.Drones);
-        Assert.Null(shield.Drone2);
+        Assert.Null(shield.DroneIn(ShipType.Starter, 2));
         Assert.True(shield.IsIn(ShipType.Starter, 1)); // configuration 1 untouched
         Assert.Equal(HangarError.NotOwned, HangarRules.SellDrone(state, drone.Id).Error);
     }
@@ -275,12 +275,59 @@ public class HangarRulesTests
         HangarRules.Equip(state, bought.Id, 1);
         Assert.True(HangarRules.RestoreLayout(state).LoadoutChanged);
         Assert.Equal(4, state.ActiveItems.Count());
-        Assert.Equal(state.Drones[0].Id, droneLaser.Drone1);
+        Assert.Equal(state.Drones[0].Id, droneLaser.DroneIn(ShipType.Starter, 1));
         Assert.True(bought.IsStored); // bought after the save
 
         // A drone sold since the save leaves its place empty.
         HangarRules.SellDrone(state, state.Drones[0].Id);
         HangarRules.RestoreLayout(state);
         Assert.True(droneLaser.IsStored);
+    }
+
+    [Fact]
+    public void Every_ship_has_its_own_layout_drones_and_pet_included_and_can_be_edited_without_flying_it()
+    {
+        var state = HangarState.CreateStarter(credits: 10_000_000);
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.BuyPet(state);
+        for (var i = 0; i < 3; i++) HangarRules.BuyItem(state, ItemType.Laser1);
+        var drone = state.Drones[0].Id;
+        var (a, b, c) = (state.Items[^3], state.Items[^2], state.Items[^1]);
+
+        // The starter (flown): one laser on its drone, one on its pet.
+        Assert.True(HangarRules.EquipDrone(state, a.Id, drone, 1).LoadoutChanged);
+        Assert.True(HangarRules.EquipPet(state, b.Id, 1).Ok);
+
+        // The Lancer, edited without flying it: its drone and pet start empty, the same items are free for it.
+        Assert.Empty(state.ItemsOnDrone(drone, ShipType.Lancer, 1));
+        Assert.Empty(state.ItemsOnPet(ShipType.Lancer, 1));
+        var lancerDrone = HangarRules.EquipDrone(state, b.Id, drone, 1, ShipType.Lancer);
+        Assert.True(lancerDrone.Ok);
+        Assert.False(lancerDrone.LoadoutChanged); // not the ship flown
+        Assert.True(HangarRules.EquipPet(state, a.Id, 1, ShipType.Lancer).Ok);
+        Assert.True(HangarRules.Equip(state, c.Id, 1, ShipType.Lancer).Ok);
+        Assert.Equal(ShipType.Starter, state.ActiveShip);
+
+        // The starter's layout is untouched.
+        Assert.True(a.IsOnDrone(drone, ShipType.Starter, 1) && b.IsOnPet(ShipType.Starter, 1));
+        Assert.True(b.IsOnDrone(drone, ShipType.Lancer, 1) && a.IsOnPet(ShipType.Lancer, 1) && c.IsIn(ShipType.Lancer, 1));
+        Assert.DoesNotContain(c, state.ActiveItems);
+
+        // Flying the Lancer brings its own drone and pet layout.
+        HangarRules.ActivateShip(state, ShipType.Lancer);
+        Assert.Contains(b, state.ActiveItems);
+        Assert.Contains(c, state.ActiveItems);
+        Assert.DoesNotContain(a, state.ActiveItems); // on the pet
+        Assert.Equal([a], state.ItemsOnPet(state.ActiveShip, 1));
+
+        // Taking everything off the starter leaves the Lancer alone.
+        Assert.True(HangarRules.UnequipAll(state, 1, ShipType.Starter).Ok);
+        Assert.False(a.IsTakenIn(ShipType.Starter, 1));
+        Assert.True(a.IsOnPet(ShipType.Lancer, 1));
+
+        // A sold drone leaves every ship.
+        HangarRules.SellDrone(state, drone);
+        Assert.False(b.IsTakenIn(ShipType.Lancer, 1));
     }
 }

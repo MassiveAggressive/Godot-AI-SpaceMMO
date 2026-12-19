@@ -1,4 +1,5 @@
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 
 namespace SpaceMMO.Tests;
 
@@ -51,9 +52,9 @@ public class PetRulesTests
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipPet(state, laser.Id, 1).Error);
         Assert.True(HangarRules.Unequip(state, laser.Id, 1).LoadoutChanged);
         Assert.True(HangarRules.EquipPet(state, laser.Id, 1).Ok);
-        Assert.Empty(laser.Ships1);
-        Assert.True(laser.IsOnPet(1));
-        Assert.False(laser.IsOnPet(2));
+        Assert.Empty(laser.ShipsOn(1));
+        Assert.True(laser.IsOnPet(ShipType.Starter, 1));
+        Assert.False(laser.IsOnPet(ShipType.Starter, 2));
         Assert.True(LoadoutMath.Compute(state).LaserDamageMax < shipDamage);
         Assert.True(PetCatalog.Stats(state, 30f).LaserDamageMax > 0);
         HangarRules.BuyItem(state, ItemType.Laser1);
@@ -63,7 +64,7 @@ public class PetRulesTests
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 1).Error);
         Assert.True(HangarRules.UnequipPet(state, laser.Id, 1).Ok);
         Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
-        Assert.False(laser.IsOnPet(1));
+        Assert.False(laser.IsOnPet(ShipType.Starter, 1));
         Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipPet(state, laser.Id, 1).Error);
     }
 
@@ -79,8 +80,8 @@ public class PetRulesTests
 
         Assert.True(HangarRules.UnequipAll(state, 1).Ok);
 
-        Assert.False(laser.IsOnPet(1));
-        Assert.True(laser.IsOnPet(2));
+        Assert.False(laser.IsOnPet(ShipType.Starter, 1));
+        Assert.True(laser.IsOnPet(ShipType.Starter, 2));
         Assert.Empty(state.Items.Where(i => i.IsTakenIn(state.ActiveShip, 1)));
     }
 }

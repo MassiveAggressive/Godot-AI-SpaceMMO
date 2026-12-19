@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Godot;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 
@@ -72,16 +73,18 @@ public partial class PlayerHangar : Node
         net.ProgressChanged -= OnProgress;
     }
 
-    public void Send(HangarActionType action, int arg, int count = 0, int target = 0) =>
-        NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target));
+    /// <summary>A hangar command; <paramref name="ship"/> is the ship whose layout it changes (null: the active one).</summary>
+    public void Send(HangarActionType action, int arg, int count = 0, int target = 0, ShipType? ship = null) =>
+        NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target, ship));
 
     /// <summary>One action on several items at once (fitting, taking off or selling them).</summary>
-    public void SendBulk(HangarActionType action, IReadOnlyList<int> itemIds, int config = 0, int target = 0)
+    public void SendBulk(HangarActionType action, IReadOnlyList<int> itemIds, int config = 0, int target = 0,
+        ShipType? ship = null)
     {
         if (itemIds.Count == 1 && action != HangarActionType.EquipDrone)
-            Send(action, itemIds[0], config);
+            Send(action, itemIds[0], config, 0, ship);
         else if (itemIds.Count > 0)
-            NetworkClient.Instance.Send(new HangarBulkPacket(action, config, target, itemIds));
+            NetworkClient.Instance.Send(new HangarBulkPacket(action, config, target, itemIds, ship));
     }
 
     /// <summary>

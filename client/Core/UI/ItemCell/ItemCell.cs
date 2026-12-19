@@ -34,8 +34,22 @@ public partial class ItemCell : Control
             QueueRedraw();
         }
     }
-    /// <summary>A short mark in the top left corner (the inventory shows "K1" on an item in the other configuration).</summary>
-    public string Note { get; set; } = "";
+    /// <summary>
+    /// The item is used in the other configuration of the ship shown (the hangar's inventory): drawn with a thin
+    /// frame inside the cell's own.
+    /// </summary>
+    public bool InOtherConfig
+    {
+        get => _inOtherConfig;
+        set
+        {
+            _inOtherConfig = value;
+            QueueRedraw();
+        }
+    }
+
+    /// <summary>The colour of the <see cref="InOtherConfig"/> frame.</summary>
+    public static readonly Color OtherConfigColor = new(0.72f, 0.55f, 1f, 0.9f);
     /// <summary>Whether the item may be dragged out (the hangar works only at the station).</summary>
     public bool DragEnabled { get; set; }
 
@@ -54,6 +68,7 @@ public partial class ItemCell : Control
 
     private bool _hovered;
     private bool _selected;
+    private bool _inOtherConfig;
 
     public static ItemCell Create(CellZone zone, OwnedItem? item)
     {
@@ -93,6 +108,7 @@ public partial class ItemCell : Control
         var border = Selected ? UiStyle.Amber : _hovered && Item is not null ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f };
         DrawStyleBox(UiStyle.Box(Item is null ? EmptyBack : Back, border, Selected ? 2 : 1, 3), rect);
         if (Item is null) return;
+        if (_inOtherConfig) DrawRect(rect.Grow(-3f), OtherConfigColor, filled: false, width: 1f);
 
         var stats = ItemCatalog.Get(Item.Type);
         var tint = UiStyle.TierColor(Item.Type);
@@ -105,8 +121,6 @@ public partial class ItemCell : Control
         var font = GetThemeDefaultFont();
         var code = stats.Name.Split(' ')[0];
         DrawString(font, new Vector2(4, Size.Y - 5), code, HorizontalAlignment.Center, Size.X - 8, 11, UiStyle.Text);
-        if (Note.Length > 0)
-            DrawString(font, new Vector2(4, 13), Note, HorizontalAlignment.Left, -1, 10, UiStyle.Accent);
         if (Item.Level > 0)
             DrawString(font, new Vector2(4, 13), $"+{Item.Level}", HorizontalAlignment.Right, Size.X - 8, 11, UiStyle.Amber);
     }

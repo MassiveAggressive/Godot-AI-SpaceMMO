@@ -56,7 +56,8 @@ public static class LoadoutMath
 
     /// <summary>How much the drone carrying <paramref name="item"/> in <paramref name="config"/> (default: the active one) strengthens it (1 if none).</summary>
     public static float DroneFactor(HangarState? state, OwnedItem item, int? config = null) =>
-        state is not null && item.DroneIn(config ?? state.ActiveConfig) is { } droneId && state.FindDrone(droneId) is { } drone
+        state is not null && item.DroneIn(state.ActiveShip, config ?? state.ActiveConfig) is { } droneId
+                          && state.FindDrone(droneId) is { } drone
             ? LevelFactor(drone.Level)
             : 1f;
 

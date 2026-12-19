@@ -845,14 +845,14 @@ public sealed class ZoneServer
             result = action.Action switch
             {
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
-                HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Count),
-                HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count),
-                HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count),
+                HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Count, action.Ship),
+                HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count, action.Ship),
+                HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count, action.Ship),
                 HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
-                HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count),
+                HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count, action.Ship),
                 HangarActionType.FitPetModule => HangarRules.FitPetModule(hangar, (PetModule)action.Arg, action.Count != 0),
-                HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Count),
-                HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, action.Arg, action.Count),
+                HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Count, action.Ship),
+                HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, action.Arg, action.Count, action.Ship),
                 _ => HangarError.UnknownItem,
             };
 
@@ -899,12 +899,12 @@ public sealed class ZoneServer
             {
                 var result = bulk.Action switch
                 {
-                    HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Config),
-                    HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Config),
+                    HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Config, bulk.Ship),
+                    HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Config, bulk.Ship),
                     HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id,
-                        HangarRules.DroneWithRoom(hangar, bulk.Config, bulk.Target), bulk.Config),
-                    HangarActionType.EquipPet => HangarRules.EquipPet(hangar, id, bulk.Config),
-                    HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, id, bulk.Config),
+                        HangarRules.DroneWithRoom(hangar, bulk.Config, bulk.Target, bulk.Ship), bulk.Config, bulk.Ship),
+                    HangarActionType.EquipPet => HangarRules.EquipPet(hangar, id, bulk.Config, bulk.Ship),
+                    HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, id, bulk.Config, bulk.Ship),
                     HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
                     _ => HangarError.UnknownItem,
                 };

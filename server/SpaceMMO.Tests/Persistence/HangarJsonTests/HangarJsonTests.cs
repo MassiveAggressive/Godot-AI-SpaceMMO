@@ -27,8 +27,10 @@ public class HangarJsonTests
         Assert.Equal(100, read.AmmoCount(AmmoType.Plasma));
         Assert.Equal(AmmoType.Plasma, read.SelectedAmmo);
         Assert.Equal(3, read.Items[0].Level);
-        Assert.Equal([ShipType.Starter], read.Items[0].Ships1);
+        Assert.Equal([ShipType.Starter], read.Items[0].ShipsOn(1));
         Assert.DoesNotContain("EquippedOn", json);
+        Assert.DoesNotContain("Ships1", json);
+        Assert.DoesNotContain("Drone1", json);
         Assert.DoesNotContain("\"Ship1\"", json);
         Assert.DoesNotContain("ActiveItems", json); // worked out, not stored
         Assert.DoesNotContain("IsStored", json);
@@ -50,8 +52,8 @@ public class HangarJsonTests
         var state = HangarJson.Read(json, credits: 0);
         Assert.Equal(1, state.ActiveConfig);
         Assert.Single(state.ActiveItems);
-        Assert.Equal([ShipType.Starter], state.Items[0].Ships1);
-        Assert.Empty(state.Items[0].Ships2);
+        Assert.Equal([ShipType.Starter], state.Items[0].ShipsOn(1));
+        Assert.Empty(state.Items[0].ShipsOn(2));
         Assert.Null(state.Items[0].EquippedOn);
     }
 
@@ -60,11 +62,28 @@ public class HangarJsonTests
     {
         var json = """{"ActiveShip":3,"Ships":[1,3],"Items":[{"Id":1,"Type":1,"Level":0,"Ship1":1,"Ship2":3,"Drone1":null,"Drone2":null},{"Id":2,"Type":1,"Level":0,"Ship1":null,"Ship2":null,"Drone1":5,"Drone2":null}],"Drones":[{"Id":5,"Type":1}],"NextItemId":6,"ActiveConfig":2}""";
         var state = HangarJson.Read(json, credits: 0);
-        Assert.Equal([ShipType.Starter], state.Items[0].Ships1);
-        Assert.Equal([ShipType.Bastion], state.Items[0].Ships2);
-        Assert.Empty(state.Items[1].Ships1);
-        Assert.Equal(5, state.Items[1].Drone1);
+        Assert.Equal([ShipType.Starter], state.Items[0].ShipsOn(1));
+        Assert.Equal([ShipType.Bastion], state.Items[0].ShipsOn(2));
+        Assert.Empty(state.Items[1].ShipsOn(1));
+        Assert.Equal(5, state.Items[1].DroneIn(ShipType.Starter, 1));
         Assert.Null(state.Items[0].Ship1);
         Assert.Single(state.ActiveItems);
+    }
+
+    [Fact]
+    public void Hangars_saved_with_drones_and_pet_shared_by_all_ships_give_each_ship_the_same_layout()
+    {
+        var json = """{"ActiveShip":3,"Ships":[1,3],"Items":[{"Id":1,"Type":1,"Level":0,"Ships1":[1,3],"Ships2":[]},{"Id":2,"Type":1,"Level":0,"Ships1":[],"Ships2":[],"Drone1":5},{"Id":3,"Type":1,"Level":0,"Ships1":[],"Ships2":[],"Pet2":true}],"Drones":[{"Id":5,"Type":1}],"Pet":{"Level":0},"NextItemId":6,"SavedLayout":[{"Id":2,"Ships1":[],"Ships2":[],"Drone2":5}]}""";
+        var state = HangarJson.Read(json, credits: 0);
+        Assert.Equal([ShipType.Starter, ShipType.Bastion], state.Items[0].ShipsOn(1));
+        foreach (var ship in new[] { ShipType.Starter, ShipType.Bastion })
+        {
+            Assert.Equal(5, state.Items[1].DroneIn(ship, 1));
+            Assert.True(state.Items[2].IsOnPet(ship, 2));
+            Assert.Equal(5, state.SavedLayout![0].Fits2.Single(fit => fit.Ship == ship).Drone);
+        }
+        var written = HangarJson.Write(state);
+        Assert.DoesNotContain("Ships1", written);
+        Assert.DoesNotContain("Pet2", written);
     }
 }
