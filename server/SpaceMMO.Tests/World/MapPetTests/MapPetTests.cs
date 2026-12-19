@@ -73,9 +73,35 @@ public class MapPetTests
     {
         var east = new Vector2(1, 0);
         Assert.Equal(1f, PetBrain.TurnSpeedShare(east, east), 3);
-        Assert.Equal(0.6f, PetBrain.TurnSpeedShare(east, new Vector2(0, 1)), 3);
+        Assert.Equal(0.72f, PetBrain.TurnSpeedShare(east, new Vector2(0, 1)), 3);
+        Assert.Equal(1f, PetBrain.TurnSpeedShare(east, new Vector2(1, 0.4f)), 3); // a small correction is free
         Assert.Equal(PetBrain.SharpestTurnSpeedShare, PetBrain.TurnSpeedShare(east, -east), 3);
         Assert.True(PetBrain.TurnSpeedShare(east, new Vector2(1, 1)) > PetBrain.TurnSpeedShare(east, new Vector2(-1, 1)));
+    }
+
+    [Fact]
+    public void A_pet_keeps_up_with_a_pilot_steered_with_the_button_held()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        // A new target every tenth of a second, the course bending a little each time (a wide curve).
+        var heading = 0f;
+        var slowest = float.MaxValue;
+        for (var t = 0L; t <= 20_000; t += TickMs)
+        {
+            if (t % 100 == 0)
+            {
+                heading += 0.03f;
+                var position = player.PositionAt(t);
+                map.MoveTo(player, position + new Vector2(MathF.Cos(heading), MathF.Sin(heading)) * 40f, t);
+            }
+            map.Update(t);
+            if (t >= 8_000) slowest = Math.Min(slowest, pet.Move.Speed);
+        }
+        Assert.True(slowest > player.Move.Speed * 0.9f, $"{slowest} of {player.Move.Speed}");
+        Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) < PetBrain.LostAt);
     }
 
     [Fact]

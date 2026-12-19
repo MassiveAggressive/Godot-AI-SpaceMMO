@@ -58,7 +58,7 @@ public sealed class PetBrain
     /// <summary>A pet setting off starts at this speed (m/s)...</summary>
     public const float StartSpeed = 3f;
     /// <summary>...and gathers this much speed (m/s) every second while it keeps moving.</summary>
-    public const float Acceleration = 20f;
+    public const float Acceleration = 30f;
     /// <summary>It slows down onto a spot as if braking this hard (m/s²): fast when far, slow when close.</summary>
     public const float Braking = 10f;
     /// <summary>The spot it rests at round the standing pilot is this far from it (m, at random in between).</summary>
@@ -75,14 +75,19 @@ public sealed class PetBrain
     /// <summary>...and starts approaching again once it falls this far (m) away from its pilot.</summary>
     public const float LostAt = 70f;
     /// <summary>
-    /// Following its pilot, the pet slows down in a turn, the more the sharper: turning right round it keeps only
-    /// this share of its speed (a quarter turn about 60 %)...
+    /// Following its pilot, the pet slows down in a real turn, the more the sharper: turning right round it keeps
+    /// only this share of its speed (a quarter turn about 70 %)...
     /// </summary>
-    public const float SharpestTurnSpeedShare = 0.2f;
-    /// <summary>...and then gathers speed again only this slowly (m/s²), so the slowing shows.</summary>
-    public const float TurnRecovery = 8f;
+    public const float SharpestTurnSpeedShare = 0.3f;
+    /// <summary>
+    /// ...but a turn smaller than this (radians, 30°) costs nothing: steering the pilot with the button held changes
+    /// its course a little every tenth of a second, and slowing for each of those kept the pet crawling.
+    /// </summary>
+    public const float FreeTurn = MathF.PI / 6f;
+    /// <summary>...and then gathers speed again this fast (m/s²), slower than it sets off, so the slowing shows.</summary>
+    public const float TurnRecovery = 14f;
     /// <summary>Once its pilot stops, the following pet comes up next to it braking this gently (m/s²).</summary>
-    public const float ArriveBraking = 6f;
+    public const float ArriveBraking = 12f;
     /// <summary>The following pet speeds up beyond the pilot's speed only once it is this far (m) behind its place...</summary>
     public const float CatchUpFrom = 6f;
     /// <summary>...and is back at the pilot's speed once within this (m).</summary>
@@ -193,7 +198,7 @@ public sealed class PetBrain
                 _catchingUp = true;
                 _approaching = true;
                 Follow(map, pet, WorldConfig.ClampToMap(owner.Move.To + Turn(_trail.Value, forward)), nowMs, pet.MoveSpeed,
-                    exact: true, slowInTurns: true);
+                    exact: true);
                 if (Vector2.Distance(position, center + Turn(_trail.Value, forward)) > ApproachUntil) return;
                 _approaching = false;
                 return;
@@ -482,13 +487,16 @@ public sealed class PetBrain
 
     /// <summary>
     /// The share of its speed a pet keeps turning from <paramref name="from"/> to <paramref name="to"/>: all of it
-    /// flying straight on, <see cref="SharpestTurnSpeedShare"/> turning right round.
+    /// flying straight on or turning less than <see cref="FreeTurn"/>, <see cref="SharpestTurnSpeedShare"/> turning
+    /// right round.
     /// </summary>
     public static float TurnSpeedShare(Vector2 from, Vector2 to)
     {
         if (from == Vector2.Zero || to.LengthSquared() < 1e-6f) return 1f;
         var cos = Math.Clamp(Vector2.Dot(Vector2.Normalize(from), Vector2.Normalize(to)), -1f, 1f);
-        var turn = MathF.Acos(cos) / MathF.PI; // 0 straight on, 1 right round
+        var angle = MathF.Acos(cos);
+        if (angle <= FreeTurn) return 1f;
+        var turn = (angle - FreeTurn) / (MathF.PI - FreeTurn); // 0 at the free turn, 1 right round
         return 1f - turn * (1f - SharpestTurnSpeedShare);
     }
 

@@ -13,7 +13,7 @@ public class HangarRulesTests
         Assert.Equal(2000, stats.MaxShield);
         Assert.Equal(90, stats.LaserDamageMin);
         Assert.Equal(130, stats.LaserDamageMax);
-        Assert.Equal(30f, stats.Speed);
+        Assert.Equal(36f, stats.Speed);
     }
 
     [Fact]
@@ -44,7 +44,7 @@ public class HangarRulesTests
         var engine = state.Items[^1];
         var equipped = HangarRules.Equip(state, engine.Id, 1); // 1 of 2 generator slots used
         Assert.True(equipped.LoadoutChanged);
-        Assert.Equal(32f, LoadoutMath.Compute(state).Speed);
+        Assert.Equal(38f, LoadoutMath.Compute(state).Speed);
 
         var oldLaser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         Assert.True(HangarRules.Unequip(state, oldLaser.Id, 1).Ok);

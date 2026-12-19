@@ -84,4 +84,22 @@ public class PetRulesTests
         Assert.True(laser.IsOnPet(ShipType.Starter, 2));
         Assert.Empty(state.Items.Where(i => i.IsTakenIn(state.ActiveShip, 1)));
     }
+
+    [Fact]
+    public void Taking_everything_off_also_takes_the_pet_modules_out()
+    {
+        var state = HangarState.CreateStarter(credits: 1_000_000);
+        HangarRules.BuyPet(state);
+        Assert.True(HangarRules.BuyPetModule(state, PetModule.Defense).Ok);
+        Assert.True(HangarRules.SetPetModule(state, PetModule.Defense).Ok);
+
+        // Only a module fitted: still something to take off.
+        foreach (var item in state.Items) item.TakeOff(1, state.ActiveShip);
+        Assert.True(HangarRules.UnequipAll(state, 1).Ok);
+
+        Assert.Empty(state.Pet!.Fitted);
+        Assert.Equal(PetModule.None, state.Pet.ActiveModule);
+        Assert.Contains(PetModule.Defense, state.Pet.Modules);
+        Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipAll(state, 1).Error);
+    }
 }

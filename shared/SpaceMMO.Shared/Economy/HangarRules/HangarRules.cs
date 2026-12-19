@@ -206,9 +206,16 @@ public static class HangarRules
         if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         var on = ShipFor(state, ship);
         var items = state.Items.Where(item => item.IsTakenIn(on, config)).ToList();
-        if (items.Count == 0) return HangarError.NotEquipped;
+        var modules = state.Pet is { Fitted.Count: > 0 } pet ? pet : null;
+        if (items.Count == 0 && modules is null) return HangarError.NotEquipped;
         foreach (var item in items) item.TakeOff(config, on);
-        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on, config));
+        // Every slot ends up empty, the pet's module slots included (modules are fitted on the pet itself).
+        if (modules is not null)
+        {
+            modules.Fitted.Clear();
+            modules.ActiveModule = PetModule.None;
+        }
+        return new HangarResult(HangarError.None, LoadoutChanged: items.Count > 0 && Flies(state, on, config));
     }
 
     /// <summary>What selling a drone of this kind brings back.</summary>

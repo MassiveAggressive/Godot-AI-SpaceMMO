@@ -39,6 +39,11 @@ public partial class SpaceInput : Node
     private const float HoldLeadSeconds = 0.4f;
     /// <summary>A held pointer closer than this to the middle of the view gives no direction.</summary>
     private const float MinHoldOffset = 0.5f;
+    /// <summary>
+    /// A press shorter than this is a click: the ship flies exactly to the clicked point and is never steered
+    /// toward a lead target (at high speed that sent it tens of metres past the point).
+    /// </summary>
+    private const double HoldStartMs = 180;
     private const float ZoomStep = 1.15f;
 
     [Export] public SpaceCamera Camera { get; set; } = null!;
@@ -46,6 +51,7 @@ public partial class SpaceInput : Node
     [Export] public PlayerCombat Combat { get; set; } = null!;
 
     private bool _held;
+    private double _pressLocalMs;
     private bool _handCursor;
     private Vector2 _pointer;
     private double _lastSendLocalMs;
@@ -105,6 +111,7 @@ public partial class SpaceInput : Node
                 else if (button.Pressed)
                 {
                     _held = true;
+                    _pressLocalMs = NetworkClient.LocalNowMs;
                     _steerTarget = null;
                     if (PointerTarget(holding: false) is { } target) Send(target);
                 }
@@ -146,6 +153,7 @@ public partial class SpaceInput : Node
             EndHold(); // released outside the window
             return;
         }
+        if (NetworkClient.LocalNowMs - _pressLocalMs < HoldStartMs) return; // still a click
         if (Entities.PlayerShip is { } ship) ship.Steering = true;
         if (PointerTarget(holding: true) is not { } target) return;
 
@@ -171,11 +179,18 @@ public partial class SpaceInput : Node
         Input.SetDefaultCursorShape(hand ? Input.CursorShape.PointingHand : Input.CursorShape.Arrow);
     }
 
-    /// <summary>The button is up: the server gets the course the ship was last steered on.</summary>
+    /// <summary>
+    /// The button is up. After a hold the ship flies to the point under the pointer (the steering target ran ahead
+    /// of it); when the pointer is on the ship itself, it keeps the course it was last steered on.
+    /// </summary>
     private void EndHold()
     {
         if (Entities.PlayerShip is { } ship) ship.Steering = false;
-        if (_held && _steerTarget is { } target && target != _lastSentTarget) Send(target, predict: false);
+        if (_held && _steerTarget is { } steered)
+        {
+            if (PointerTarget(holding: false) is { } pointed) Send(pointed);
+            else if (steered != _lastSentTarget) Send(steered, predict: false);
+        }
         _held = false;
         _steerTarget = null;
     }

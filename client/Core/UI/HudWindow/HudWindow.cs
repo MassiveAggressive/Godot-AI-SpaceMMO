@@ -9,8 +9,9 @@ namespace SpaceMMO.Client.UI;
 /// button on the right (the icon closes it too); dragging the title bar moves it, pressing anywhere on it brings it to
 /// the front. The <see cref="WindowBar"/> in the top left corner opens and closes every window with its icon.
 /// <list type="bullet">
-/// <item><see cref="Resizable"/> windows have a triangle in the bottom right corner to drag their size (never below
-/// what the content needs); with <see cref="KeepAspect"/> they keep their proportions (the map).</item>
+/// <item><see cref="Resizable"/> windows are resized by dragging any edge or corner (the bottom right one shows a
+/// triangle); the opposite edge or corner stays put, never below what the content needs; with
+/// <see cref="KeepAspect"/> they keep their proportions (the map).</item>
 /// <item><see cref="Maximizable"/> windows have a button (and a double press on the title bar) that fills the
 /// screen with them and puts them back.</item>
 /// <item><see cref="Compact"/> windows have a lower title bar (small always-on panels).</item>
@@ -26,6 +27,10 @@ namespace SpaceMMO.Client.UI;
 public partial class HudWindow : PanelContainer
 {
     private const float GripSize = 16f;
+    /// <summary>How far in from an edge (px) a press resizes the window from that edge...</summary>
+    private const float EdgeSize = 5f;
+    /// <summary>...and from a corner (both of its edges).</summary>
+    private const float CornerSize = 10f;
 
     [Export] public string Title { get; set; } = "";
     /// <summary>Icon name in <c>Assets/Icons</c> (see <see cref="UiStyle.Icon"/>).</summary>
@@ -72,11 +77,14 @@ public partial class HudWindow : PanelContainer
     private Button? _iconButton;
     private Button? _closeButton;
     private TextureRect? _grip;
+    private Control? _resizeHandles;
     private bool _dragging;
     private Vector2 _dragOffset;
     private bool _resizing;
     private Vector2 _resizeFrom;
-    private Vector2 _sizeFrom;
+    private Rect2 _rectFrom;
+    /// <summary>Which edges the drag moves: -1 the left/top one, 1 the right/bottom one, 0 neither.</summary>
+    private Vector2I _resizeSide;
     private float _aspect;
     private bool _maximized;
     private Rect2 _restoreRect;
@@ -125,8 +133,8 @@ public partial class HudWindow : PanelContainer
     private void FinishLayout()
     {
         // The scenes anchor windows to a side or the centre and let them grow that way (the chat upwards, the map
-        // to the left, the hangar both ways); a window resized with its grip must only change its bottom right
-        // corner, the one under the mouse.
+        // to the left, the hangar both ways); a resized window places itself (the edges dragged move, the others
+        // stay), so it grows from its top left corner.
         if (Resizable)
         {
             GrowHorizontal = GrowDirection.End;
@@ -192,7 +200,7 @@ public partial class HudWindow : PanelContainer
             _maximized = true;
             FillScreen();
         }
-        if (_grip is not null) _grip.Visible = !_maximized;
+        if (_resizeHandles is not null) _resizeHandles.Visible = !_maximized;
         if (_maximizeButton is not null)
         {
             _maximizeButton.Icon = UiStyle.Icon(_maximized ? "Restore" : "Maximize");
@@ -341,8 +349,26 @@ public partial class HudWindow : PanelContainer
         }
     }
 
+    /// <summary>
+    /// Handles along every edge and in every corner (invisible but for the bottom right triangle), each with its own
+    /// cursor, that resize the window from there.
+    /// </summary>
     private void AddGrip()
     {
+        // The panel stretches the overlay over the whole window (its frame has no margins); the overlay lets the
+        // mouse through everywhere but its handles, which sit on top of the content.
+        _resizeHandles = new Control { MouseFilter = MouseFilterEnum.Ignore };
+        AddChild(_resizeHandles);
+
+        AddHandle(new Vector2I(-1, 0), CursorShape.Hsize);
+        AddHandle(new Vector2I(1, 0), CursorShape.Hsize);
+        AddHandle(new Vector2I(0, -1), CursorShape.Vsize);
+        AddHandle(new Vector2I(0, 1), CursorShape.Vsize);
+        AddHandle(new Vector2I(-1, -1), CursorShape.Fdiagsize);
+        AddHandle(new Vector2I(1, -1), CursorShape.Bdiagsize);
+        AddHandle(new Vector2I(-1, 1), CursorShape.Bdiagsize);
+        AddHandle(new Vector2I(1, 1), CursorShape.Fdiagsize);
+
         _grip = new TextureRect
         {
             Texture = UiStyle.Icon("ResizeGrip"),
@@ -353,67 +379,122 @@ public partial class HudWindow : PanelContainer
             MouseDefaultCursorShape = CursorShape.Fdiagsize,
             TooltipText = KeepAspect ? "Boyutlandır (oran korunur)" : "Boyutlandır",
         };
-        _grip.GuiInput += OnGripInput;
-        // The panel stretches its children over itself, so the grip sits in a plain overlay that lets the mouse
-        // through everywhere else, anchored to its bottom right corner.
-        var overlay = new Control { MouseFilter = MouseFilterEnum.Ignore };
-        AddChild(overlay);
-        overlay.AddChild(_grip);
+        _grip.GuiInput += @event => OnHandleInput(_grip, new Vector2I(1, 1), @event);
+        _resizeHandles.AddChild(_grip);
         _grip.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight);
-        _grip.OffsetLeft = -GripSize - 2;
-        _grip.OffsetTop = -GripSize - 2;
-        _grip.OffsetRight = -2;
-        _grip.OffsetBottom = -2;
+        _grip.OffsetLeft = -GripSize - 3;
+        _grip.OffsetTop = -GripSize - 3;
+        _grip.OffsetRight = -3;
+        _grip.OffsetBottom = -3;
     }
 
-    private void OnGripInput(InputEvent @event)
+    /// <summary>An invisible handle on the <paramref name="side"/> edge, or corner when both are set.</summary>
+    private void AddHandle(Vector2I side, CursorShape cursor)
+    {
+        var handle = new Control { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = cursor };
+        handle.GuiInput += @event => OnHandleInput(handle, side, @event);
+        _resizeHandles!.AddChild(handle);
+        // The top corners are as thin as the edges: the title bar's buttons sit right in them.
+        var corner = side.X != 0 && side.Y != 0;
+        var thickness = !corner ? EdgeSize : side.Y < 0 ? EdgeSize : CornerSize;
+        // Anchors: an edge runs along its whole side (between the corners), a corner sits in its corner.
+        handle.AnchorLeft = side.X > 0 ? 1 : 0;
+        handle.AnchorRight = side.X < 0 ? 0 : 1;
+        handle.AnchorTop = side.Y > 0 ? 1 : 0;
+        handle.AnchorBottom = side.Y < 0 ? 0 : 1;
+        var span = side.Y < 0 ? EdgeSize : CornerSize; // where the top or bottom edge starts and ends
+        handle.OffsetLeft = side.X > 0 ? -thickness : side.X < 0 ? 0 : span;
+        handle.OffsetRight = side.X < 0 ? thickness : side.X > 0 ? 0 : -span;
+        handle.OffsetTop = side.Y > 0 ? -thickness : side.Y < 0 ? 0 : EdgeSize;
+        handle.OffsetBottom = side.Y < 0 ? thickness : side.Y > 0 ? 0 : -CornerSize;
+    }
+
+    private void OnHandleInput(Control handle, Vector2I side, InputEvent @event)
     {
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } button:
                 _resizing = button.Pressed && !_maximized;
                 _resizeFrom = GetGlobalMousePosition();
-                _sizeFrom = Size;
-                if (!button.Pressed && !_maximized) ClientSettings.SetPanelSize(Name, Size);
-                _grip!.AcceptEvent();
+                _rectFrom = new Rect2(Position, Size);
+                _resizeSide = side;
+                if (button.Pressed) MoveToFront();
+                if (!button.Pressed && !_maximized)
+                {
+                    ClientSettings.SetPanelSize(Name, Size);
+                    ClientSettings.SetWindowPosition(Name, Position);
+                }
+                handle.AcceptEvent();
                 break;
-            case InputEventMouseMotion when _resizing:
-                ApplySize(_sizeFrom + GetGlobalMousePosition() - _resizeFrom);
-                _grip!.AcceptEvent();
+            case InputEventMouseMotion when _resizing && _resizeSide == side:
+                ResizeFrom(side, GetGlobalMousePosition() - _resizeFrom);
+                handle.AcceptEvent();
                 break;
         }
     }
 
     /// <summary>
+    /// The edges on <paramref name="side"/> moved by <paramref name="delta"/> since the press: the window grows or
+    /// shrinks there while the opposite edges stay where they were.
+    /// </summary>
+    private void ResizeFrom(Vector2I side, Vector2 delta)
+    {
+        var area = GetParentControl()?.Size ?? GetViewportRect().Size;
+        if (area.X < 1 || area.Y < 1) return;
+        var from = _rectFrom;
+        var wanted = from.Size + new Vector2(side.X * delta.X, side.Y * delta.Y);
+        // Room up to the screen's edge on the side that moves.
+        var room = new Vector2(side.X < 0 ? from.End.X : area.X - from.Position.X,
+            side.Y < 0 ? from.End.Y : area.Y - from.Position.Y);
+        var size = FitSize(wanted, room, byHeight: side.X == 0);
+        Size = size;
+        Position = new Vector2(side.X < 0 ? from.End.X - size.X : from.Position.X,
+            side.Y < 0 ? from.End.Y - size.Y : from.Position.Y);
+    }
+
+    /// <summary>
     /// Gives the window <paramref name="wanted"/> size as far as the content's minimum and the screen allow,
-    /// keeping its proportions if it should.
+    /// keeping its proportions if it should; its top left corner stays put.
     /// </summary>
     private void ApplySize(Vector2 wanted)
     {
-        var min = GetCombinedMinimumSize();
         var area = GetParentControl()?.Size ?? GetViewportRect().Size;
         if (area.X < 1 || area.Y < 1) return;
-        var max = new Vector2(Mathf.Max(min.X, area.X - Position.X), Mathf.Max(min.Y, area.Y - Position.Y));
+        var position = Position;
+        Size = FitSize(wanted, area - Position, byHeight: false);
+        Position = position; // whatever way the window grows
+    }
+
+    /// <summary>
+    /// <paramref name="wanted"/> within the content's minimum and <paramref name="room"/>; with
+    /// <see cref="KeepAspect"/>, in proportion, led by the height when <paramref name="byHeight"/> (the top or
+    /// bottom edge was dragged), otherwise by the width.
+    /// </summary>
+    private Vector2 FitSize(Vector2 wanted, Vector2 room, bool byHeight)
+    {
+        var min = GetCombinedMinimumSize();
+        var max = new Vector2(Mathf.Max(min.X, room.X), Mathf.Max(min.Y, room.Y));
         var width = Mathf.Clamp(wanted.X, min.X, max.X);
         var height = Mathf.Clamp(wanted.Y, min.Y, max.Y);
         if (KeepAspect && AspectContent is { } content && ContentAspect > 0)
         {
             // Everything around the content (frame, title bar) has a fixed size; only the content grows.
             var chrome = min - content.GetCombinedMinimumSize();
+            if (byHeight) width = (height - chrome.Y) * ContentAspect + chrome.X;
+            if (width > max.X) width = max.X;
             height = (width - chrome.X) / ContentAspect + chrome.Y;
             if (height > max.Y) (height, width) = (max.Y, (max.Y - chrome.Y) * ContentAspect + chrome.X);
             if (height < min.Y) (height, width) = (min.Y, (min.Y - chrome.Y) * ContentAspect + chrome.X);
         }
         else if (KeepAspect && _aspect > 0)
         {
+            if (byHeight) width = Mathf.Min(height * _aspect, max.X);
             height = width / _aspect;
             if (height > max.Y) (height, width) = (max.Y, max.Y * _aspect);
             if (height < min.Y) (height, width) = (min.Y, min.Y * _aspect);
             width = Mathf.Max(width, min.X);
         }
-        var position = Position;
-        Size = new Vector2(width, height);
-        Position = position; // the top left corner stays put whatever way the window grows
+        return new Vector2(width, height);
     }
 
     private void FillScreen()
