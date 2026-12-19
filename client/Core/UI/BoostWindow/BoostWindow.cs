@@ -18,7 +18,6 @@ namespace SpaceMMO.Client.UI;
 public partial class BoostWindow : HudWindow
 {
     private const double RefreshSeconds = 0.5;
-    private static readonly int[] Amounts = [1, 5, 10, 50, 100, 1000];
     private static readonly MaterialUse[] Uses = [MaterialUse.LaserAmmo, MaterialUse.Rocket, MaterialUse.Shield, MaterialUse.Speed];
 
     private PlayerHangar _hangar = null!;
@@ -29,7 +28,7 @@ public partial class BoostWindow : HudWindow
 
     private ConfirmationDialog? _dialog;
     private OptionButton _material = null!;
-    private OptionButton _amount = null!;
+    private AmountPicker _amount = null!;
 
     public override void _Ready()
     {
@@ -105,7 +104,7 @@ public partial class BoostWindow : HudWindow
             var rows = UiKit.Column(6);
             _material = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(240, 0) };
             _material.ItemSelected += _ => FillAmounts();
-            _amount = new OptionButton { FocusMode = FocusModeEnum.None };
+            _amount = new AmountPicker { Presets = AmountPicker.BoostAmounts, UpToMax = true };
             rows.AddChild(_material);
             rows.AddChild(_amount);
             _dialog.AddChild(rows);
@@ -135,17 +134,14 @@ public partial class BoostWindow : HudWindow
     {
         if (_hangar?.State is not { } state || _material.Selected < 0) return;
         var owned = state.MaterialCount((MaterialType)_material.GetItemId(_material.Selected));
-        _amount.Clear();
-        foreach (var amount in Amounts)
-            if (amount < owned) _amount.AddItem(amount.ToString("N0"), amount);
-        _amount.AddItem($"Tümü ({owned:N0})", owned);
-        _amount.Select(0);
+        _amount.Max = owned;
+        _amount.Value = 1;
     }
 
     private void OnConfirmed()
     {
-        if (_material.Selected < 0 || _amount.Selected < 0) return;
-        _hangar.UseMaterial((MaterialType)_material.GetItemId(_material.Selected), _amount.GetItemId(_amount.Selected));
+        if (_material.Selected < 0) return;
+        _hangar.UseMaterial((MaterialType)_material.GetItemId(_material.Selected), _amount.Current());
     }
 
     private void Refresh()

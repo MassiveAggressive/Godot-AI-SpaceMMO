@@ -28,7 +28,7 @@ public partial class MaterialTradePanel : VBoxContainer
     private Label _empty = null!;
     /// <summary>What the rows were built for (the materials and whether at the outpost), to rebuild only on a change.</summary>
     private string _builtFor = "";
-    private readonly Dictionary<MaterialType, (Label Count, SpinBox Amount, Button Sell)> _controls = new();
+    private readonly Dictionary<MaterialType, (Label Count, AmountPicker Amount, Button Sell)> _controls = new();
 
     public override void _Ready()
     {
@@ -63,13 +63,13 @@ public partial class MaterialTradePanel : VBoxContainer
         if (key != _builtFor)
         {
             _builtFor = key;
-            Build(held, outpost);
+            Build(state, held, outpost);
         }
         foreach (var (type, (count, amount, _)) in _controls)
         {
             var have = state.MaterialCount(type);
             count.Text = have.ToString("N0");
-            amount.MaxValue = Math.Max(1, have);
+            amount.Max = Math.Max(1, have);
         }
         var (credits, energy) = HangarRules.MaterialsValue(state, outpost);
         var parts = new List<string>();
@@ -80,7 +80,7 @@ public partial class MaterialTradePanel : VBoxContainer
         _empty.Visible = held.Count == 0;
     }
 
-    private void Build(IReadOnlyList<MaterialType> held, bool outpost)
+    private void Build(HangarState state, IReadOnlyList<MaterialType> held, bool outpost)
     {
         UiKit.Clear(_rows);
         _controls.Clear();
@@ -94,9 +94,13 @@ public partial class MaterialTradePanel : VBoxContainer
             var count = UiKit.Label("", 13, UiStyle.Amber);
             var price = UiKit.Label(stats.Pirate ? $"{stats.Energy} Enerji" : UiKit.Money(stats.SellPrice, Currency.Credits), 12,
                 stats.Pirate ? MaterialsWindow.EnergyColor : UiStyle.TextDim);
-            var amount = new SpinBox { MinValue = 1, MaxValue = 1, Value = 1, CustomMinimumSize = new Vector2(90, 0), Editable = takes };
+            var amount = new AmountPicker
+            {
+                Presets = AmountPicker.SellAmounts, UpToMax = true, Max = Math.Max(1, state.MaterialCount(type)),
+                CustomMinimumSize = new Vector2(90, 0), Disabled = !takes,
+            };
             var material = type;
-            var sell = UiKit.Button("Sat", () => _hangar.SellMaterials(material, (int)amount.Value), 28);
+            var sell = UiKit.Button("Sat", () => _hangar.SellMaterials(material, amount.Current()), 28);
             sell.Disabled = !takes;
             sell.TooltipText = takes ? "" : "Korsan hammaddeleri yalnızca 5-2'deki karakolda Enerjiye çevrilir.";
             foreach (var part in new Control[] { name, count, price }) part.Modulate = takes ? Colors.White : new Color(1, 1, 1, 0.45f);
