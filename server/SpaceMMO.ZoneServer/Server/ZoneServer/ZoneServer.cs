@@ -735,9 +735,8 @@ public sealed class ZoneServer
     /// <summary>
     /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), selling items and drones
     /// (once selling is unlocked for the session), upgrading, choosing ammunition and materials, saving the layout
-    /// and changing the configuration work anywhere; fitting (also emptying a configuration and restoring the saved
-    /// layout), changing ships and selling materials need the ship at a station; the configuration changes at most
-    /// every <see cref="HangarRules.ConfigSwitchCooldownMs"/>.
+    /// work anywhere; fitting (also emptying a ship and restoring the saved layout), changing ships and selling
+    /// materials need the ship at a station.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
     private void HandleHangarAction(Session session, HangarActionPacket action)
@@ -763,8 +762,6 @@ public sealed class ZoneServer
             result = DevGrantEter(session, action.Arg);
         else if (ship.IsDead)
             result = HangarError.ShipDestroyed;
-        else if (action.Action == HangarActionType.SwitchConfig)
-            result = SwitchConfig(session, action.Arg, now);
         else if (action.Action == HangarActionType.BuyShip)
             result = HangarRules.BuyShip(hangar, (ShipType)action.Arg);
         else if (action.Action == HangarActionType.BuyItem)
@@ -845,14 +842,14 @@ public sealed class ZoneServer
             result = action.Action switch
             {
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
-                HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Count, action.Ship),
-                HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count, action.Ship),
-                HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count, action.Ship),
+                HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Ship),
+                HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Ship),
+                HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Ship),
                 HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
-                HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count, action.Ship),
+                HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Ship),
                 HangarActionType.FitPetModule => HangarRules.FitPetModule(hangar, (PetModule)action.Arg, action.Count != 0),
-                HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Count, action.Ship),
-                HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, action.Arg, action.Count, action.Ship),
+                HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Ship),
+                HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, action.Arg, action.Ship),
                 _ => HangarError.UnknownItem,
             };
 
@@ -865,7 +862,7 @@ public sealed class ZoneServer
                     -result.CreditsSpent, result.Reference));
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             else map.RefreshPet(ship);
-            if (action.Action is not (HangarActionType.SelectAmmo or HangarActionType.SwitchConfig
+            if (action.Action is not (HangarActionType.SelectAmmo
                 or HangarActionType.SelectFormation or HangarActionType.SetAutomation or HangarActionType.SetPetModule
                 or HangarActionType.SetPetCollect or HangarActionType.LaunchPet))
                 Save(session, now); // purchases and used materials are kept at once
@@ -899,12 +896,12 @@ public sealed class ZoneServer
             {
                 var result = bulk.Action switch
                 {
-                    HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Config, bulk.Ship),
-                    HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Config, bulk.Ship),
+                    HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Ship),
+                    HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Ship),
                     HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id,
-                        HangarRules.DroneWithRoom(hangar, bulk.Config, bulk.Target, bulk.Ship), bulk.Config, bulk.Ship),
-                    HangarActionType.EquipPet => HangarRules.EquipPet(hangar, id, bulk.Config, bulk.Ship),
-                    HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, id, bulk.Config, bulk.Ship),
+                        HangarRules.DroneWithRoom(hangar, bulk.Target, bulk.Ship), bulk.Ship),
+                    HangarActionType.EquipPet => HangarRules.EquipPet(hangar, id, bulk.Ship),
+                    HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, id, bulk.Ship),
                     HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
                     _ => HangarError.UnknownItem,
                 };
@@ -930,15 +927,6 @@ public sealed class ZoneServer
         if (_tokens.ValidateSellUnlock(unlock.Token) is { } accountId && accountId == session.AccountId)
             session.SellUnlocked = true;
         Send(session, new SellLockPacket(session.SellUnlocked));
-    }
-
-    private static HangarResult SwitchConfig(Session session, int config, long now)
-    {
-        if (config == session.Hangar.ActiveConfig) return HangarError.None;
-        if (now - session.LastConfigSwitchMs < HangarRules.ConfigSwitchCooldownMs) return HangarError.TooSoon;
-        var result = HangarRules.SwitchConfig(session.Hangar, config);
-        if (result.Ok) session.LastConfigSwitchMs = now;
-        return result;
     }
 
     private HangarResult DevGrant(Session session, int credits)

@@ -15,7 +15,6 @@ public class ShipCarryTests
 
     private sealed class FakeSession : ICarrySession
     {
-        public long LastConfigSwitchMs { get; set; }
         public bool SellUnlocked { get; set; }
     }
 
@@ -49,7 +48,6 @@ public class ShipCarryTests
         var (oldMap, ship, session) = Pilot(pet: true);
         ship.Hull = 1234;
         ship.Shield = 56;
-        ship.ConfigShield[1] = 789; // the other configuration's shield
         ship.NextRocketMs = OldNow + 2000;
         ship.NextLoadMs = OldNow + 1500;
         ship.NextMineMs = OldNow + 5000;
@@ -61,7 +59,6 @@ public class ShipCarryTests
         ship.TeleportMapId = MapCatalog.IdOf(1, 8);
         ship.TeleportAtMs = OldNow + 3000;
         oldMap.PetOf(ship)!.Hull = 999;
-        session.LastConfigSwitchMs = OldNow - 2000;
         session.SellUnlocked = true;
 
         var carry = Move(ShipCarry.Take(session, ship, oldMap, OldNow, keepHealth: true, UtcThen), otherProcess);
@@ -74,7 +71,6 @@ public class ShipCarryTests
 
         Assert.Equal(1234, arrived.Hull);
         Assert.Equal(56, arrived.Shield);
-        Assert.Equal(789, arrived.ConfigShield[1]);
         Assert.Equal(NewNow + 2000 - OnTheWay, arrived.NextRocketMs);
         Assert.Equal(NewNow + 1500 - OnTheWay, arrived.NextLoadMs);
         Assert.Equal(NewNow + 5000 - OnTheWay, arrived.NextMineMs);
@@ -86,7 +82,6 @@ public class ShipCarryTests
         Assert.Equal(MapCatalog.IdOf(1, 8), arrived.TeleportMapId);
         Assert.Equal(NewNow + 3000 - OnTheWay, arrived.TeleportAtMs);
         Assert.Equal(999, newMap.PetOf(arrived)!.Hull);
-        Assert.Equal(NewNow - 2000 - OnTheWay, newSession.LastConfigSwitchMs);
         Assert.True(newSession.SellUnlocked);
     }
 

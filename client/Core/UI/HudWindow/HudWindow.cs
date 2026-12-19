@@ -9,8 +9,8 @@ namespace SpaceMMO.Client.UI;
 /// button on the right (the icon closes it too); dragging the title bar moves it, pressing anywhere on it brings it to
 /// the front. The <see cref="WindowBar"/> in the top left corner opens and closes every window with its icon.
 /// <list type="bullet">
-/// <item><see cref="Resizable"/> windows are resized by dragging any edge or corner (the bottom right one shows a
-/// triangle); the opposite edge or corner stays put, never below what the content needs; with
+/// <item><see cref="Resizable"/> windows are resized by dragging any edge or corner (the cursor shows where); the
+/// opposite edge or corner stays put, never below what the content needs; with
 /// <see cref="KeepAspect"/> they keep their proportions (the map).</item>
 /// <item><see cref="Maximizable"/> windows have a button (and a double press on the title bar) that fills the
 /// screen with them and puts them back.</item>
@@ -26,7 +26,6 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class HudWindow : PanelContainer
 {
-    private const float GripSize = 16f;
     /// <summary>How far in from an edge (px) a press resizes the window from that edge...</summary>
     private const float EdgeSize = 5f;
     /// <summary>...and from a corner (both of its edges).</summary>
@@ -76,7 +75,6 @@ public partial class HudWindow : PanelContainer
     private Button? _maximizeButton;
     private Button? _iconButton;
     private Button? _closeButton;
-    private TextureRect? _grip;
     private Control? _resizeHandles;
     private bool _dragging;
     private Vector2 _dragOffset;
@@ -111,7 +109,7 @@ public partial class HudWindow : PanelContainer
         _titleBar = BuildTitleBar();
         Frame.AddChild(_titleBar);
         Frame.MoveChild(_titleBar, 0);
-        if (Resizable) AddGrip();
+        if (Resizable) AddResizeHandles();
 
         Visible = RememberOpen && ClientSettings.WindowOpen(Name, OpenByDefault);
         if (ClientSettings.WindowPosition(Name) is { } saved) Position = saved;
@@ -350,10 +348,10 @@ public partial class HudWindow : PanelContainer
     }
 
     /// <summary>
-    /// Handles along every edge and in every corner (invisible but for the bottom right triangle), each with its own
-    /// cursor, that resize the window from there.
+    /// Invisible handles along every edge and in every corner, each with its own cursor, that resize the window from
+    /// there.
     /// </summary>
-    private void AddGrip()
+    private void AddResizeHandles()
     {
         // The panel stretches the overlay over the whole window (its frame has no margins); the overlay lets the
         // mouse through everywhere but its handles, which sit on top of the content.
@@ -368,24 +366,6 @@ public partial class HudWindow : PanelContainer
         AddHandle(new Vector2I(1, -1), CursorShape.Bdiagsize);
         AddHandle(new Vector2I(-1, 1), CursorShape.Bdiagsize);
         AddHandle(new Vector2I(1, 1), CursorShape.Fdiagsize);
-
-        _grip = new TextureRect
-        {
-            Texture = UiStyle.Icon("ResizeGrip"),
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-            StretchMode = TextureRect.StretchModeEnum.Scale,
-            Modulate = UiStyle.Edge.Lightened(0.25f),
-            MouseFilter = MouseFilterEnum.Stop,
-            MouseDefaultCursorShape = CursorShape.Fdiagsize,
-            TooltipText = KeepAspect ? "Boyutlandır (oran korunur)" : "Boyutlandır",
-        };
-        _grip.GuiInput += @event => OnHandleInput(_grip, new Vector2I(1, 1), @event);
-        _resizeHandles.AddChild(_grip);
-        _grip.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight);
-        _grip.OffsetLeft = -GripSize - 3;
-        _grip.OffsetTop = -GripSize - 3;
-        _grip.OffsetRight = -3;
-        _grip.OffsetBottom = -3;
     }
 
     /// <summary>An invisible handle on the <paramref name="side"/> edge, or corner when both are set.</summary>

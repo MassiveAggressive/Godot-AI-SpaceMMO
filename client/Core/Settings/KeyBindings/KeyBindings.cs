@@ -33,7 +33,6 @@ public static class KeyBindings
         [KeyAction.Skills] = Key.V,
         [KeyAction.PetWindow] = Key.L,
         [KeyAction.PetLaunch] = Key.P,
-        [KeyAction.SwitchConfig] = Key.C,
         [KeyAction.Jump] = Key.J,
         [KeyAction.Settings] = Key.F12, // F1-F10 are the second quick bar's
         [KeyAction.Fullscreen] = Key.F11,
@@ -130,7 +129,6 @@ public static class KeyBindings
         KeyAction.Skills => "Yetenekler",
         KeyAction.PetWindow => "Pet penceresi",
         KeyAction.PetLaunch => "Peti çıkar / geri çağır",
-        KeyAction.SwitchConfig => "Konfigürasyon değiştir",
         KeyAction.Jump => "Kapıdan atla",
         KeyAction.Settings => "Ayarlar",
         KeyAction.Fullscreen => "Tam ekran",

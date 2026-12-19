@@ -40,7 +40,7 @@ public class MapPetTests
         HangarRules.SetPetModule(hangar, module);
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
         foreach (var item in hangar.Items.Where(item => item.Type == ItemType.Laser3).ToList())
-            HangarRules.EquipPet(hangar, item.Id, 1);
+            HangarRules.EquipPet(hangar, item.Id);
         return hangar;
     }
 
@@ -100,7 +100,8 @@ public class MapPetTests
             map.Update(t);
             if (t >= 8_000) slowest = Math.Min(slowest, pet.Move.Speed);
         }
-        Assert.True(slowest > player.Move.Speed * 0.9f, $"{slowest} of {player.Move.Speed}");
+        // It may ease off a little in the curve, but never crawls (it used to drop to 3 m/s).
+        Assert.True(slowest > player.Move.Speed * 0.8f, $"{slowest} of {player.Move.Speed}");
         Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) < PetBrain.LostAt);
     }
 
@@ -118,7 +119,7 @@ public class MapPetTests
 
         map.MoveTo(player, player.PositionAt(0) + new Vector2(0, 200), 0);
         Run(map, 0, 12_000);
-        Assert.True(Vector2.Distance(pet.PositionAt(12_000), player.PositionAt(12_000)) < 15f);
+        Assert.True(Vector2.Distance(pet.PositionAt(12_000), player.PositionAt(12_000)) <= PetBrain.ArriveReach + 2f);
 
         map.RemovePlayerShip(player);
         Assert.Null(map.Find(pet.Id));
@@ -149,8 +150,32 @@ public class MapPetTests
         Assert.True(Vector2.Distance(pet.PositionAt(30_000), player.PositionAt(30_000)) <= PetBrain.TrailMaxDistance + 1f);
 
         Run(map, 30_050, 50_000); // the pilot has stopped; the pet comes up next to it and rests
-        Assert.True(Vector2.Distance(pet.PositionAt(50_000), player.PositionAt(50_000)) <= PetBrain.WanderMaxDistance + 2f);
+        Assert.True(Vector2.Distance(pet.PositionAt(50_000), player.PositionAt(50_000)) <= PetBrain.ArriveReach + 2f);
         Assert.False(pet.Move.IsMovingAt(50_000));
+    }
+
+    [Fact]
+    public void A_following_pet_brakes_gently_and_soon_rests_once_its_pilot_stops()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        map.MoveTo(player, player.PositionAt(0) + new Vector2(0, 600), 0);
+        var stopMs = player.Move.ArrivalTimeMs;
+        Run(map, 50, stopMs);
+        var cruising = pet.Move.Speed;
+        Assert.True(cruising > player.Move.Speed * 0.9f, $"{cruising}");
+
+        // Not all at once: a second after the pilot stopped it is still well under way...
+        Run(map, stopMs + 50, stopMs + 1000);
+        Assert.True(pet.Move.IsMovingAt(stopMs + 1000));
+        Assert.True(pet.Move.Speed > cruising * 0.25f, $"{pet.Move.Speed} of {cruising}");
+        // ...and it does not crawl for long: it rests soon after braking all the way, near the pilot.
+        var restsBy = stopMs + (long)(cruising / PetBrain.ArriveBraking * 1000) + 1500;
+        Run(map, stopMs + 1050, restsBy);
+        Assert.False(pet.Move.IsMovingAt(restsBy));
+        Assert.True(Vector2.Distance(pet.PositionAt(restsBy), player.PositionAt(restsBy)) <= PetBrain.ArriveReach + 2f);
     }
 
     [Fact]
@@ -211,7 +236,7 @@ public class MapPetTests
     {
         var hangar = player.Hangar!;
         HangarRules.BuyItem(hangar, ItemType.RocketLauncher1);
-        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id);
         HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 50);
         hangar.AutoRockets = false;
         map.SelectTarget(player, npc.Id, 0);

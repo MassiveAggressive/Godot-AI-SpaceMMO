@@ -15,10 +15,11 @@ namespace SpaceMMO.Client.Space;
 /// launches rockets, Escape drops the target (the quick bar's ammunition and rocket slots do the same on screen). The wheel zooms only over open space, never over a window
 /// (a list scrolled to its end must not zoom the camera behind it).
 /// <para>
-/// While the button is held, the player's ship is steered toward the pointer every frame (a smooth curve), but the
-/// server gets the target only every <see cref="HoldResendIntervalMs"/>; on release the last target is sent so both
-/// end up at the same place. The direction is measured from the middle of the view, not from the ship. A press or
-/// a held pointer on the player's own ship gives no course (see <see cref="PointerTarget"/>).
+/// The ship always flies to the very point under the pointer, clicked or held. A press becomes a hold once the button
+/// stays down for <see cref="HoldStartMs"/> or the pointer moves <see cref="HoldStartPixels"/>: then the ship is
+/// steered toward the point under the pointer every frame (a smooth curve), the server gets it every
+/// <see cref="HoldResendIntervalMs"/>, and on release the point under the pointer is sent so both end up there. A
+/// press or a held pointer on the player's own ship gives no course (see <see cref="PointerTarget"/>).
 /// </para>
 /// Touch arrives as mouse events (Godot's "emulate mouse from touch"), so one finger works the same way;
 /// pinch zoom comes with the mobile phase. Uses unhandled input, so clicks on the HUD never move the ship.
@@ -32,18 +33,11 @@ public partial class SpaceInput : Node
     private const float HoldResendMinDistance = 2f;
     /// <summary>While held, the ship's predicted course is redone when the target moved at least this far.</summary>
     private const float HoldSteerMinDistance = 0.05f;
-    /// <summary>
-    /// While held, the target is kept at least this many seconds of flight ahead of the ship, so the ship never
-    /// reaches it and stops when the pointer is close to it.
-    /// </summary>
-    private const float HoldLeadSeconds = 0.4f;
-    /// <summary>A held pointer closer than this to the middle of the view gives no direction.</summary>
-    private const float MinHoldOffset = 0.5f;
-    /// <summary>
-    /// A press shorter than this is a click: the ship flies exactly to the clicked point and is never steered
-    /// toward a lead target (at high speed that sent it tens of metres past the point).
-    /// </summary>
-    private const double HoldStartMs = 180;
+
+    /// <summary>A press is a click until the button stays down this long (ms)...</summary>
+    private const double HoldStartMs = 250;
+    /// <summary>...or the pointer moves this far (px) with it down; then it is a hold.</summary>
+    private const float HoldStartPixels = 12f;
     private const float ZoomStep = 1.15f;
 
     [Export] public SpaceCamera Camera { get; set; } = null!;
@@ -52,6 +46,9 @@ public partial class SpaceInput : Node
 
     private bool _held;
     private double _pressLocalMs;
+    private Vector2 _pressPointer;
+    /// <summary>Whether the press became a hold (steering every frame).</summary>
+    private bool _holding;
     private bool _handCursor;
     private Vector2 _pointer;
     private double _lastSendLocalMs;
@@ -111,9 +108,11 @@ public partial class SpaceInput : Node
                 else if (button.Pressed)
                 {
                     _held = true;
+                    _holding = false;
                     _pressLocalMs = NetworkClient.LocalNowMs;
+                    _pressPointer = button.Position;
                     _steerTarget = null;
-                    if (PointerTarget(holding: false) is { } target) Send(target);
+                    if (PointerTarget() is { } target) Send(target);
                 }
                 else EndHold();
                 GetViewport().SetInputAsHandled();
@@ -153,9 +152,14 @@ public partial class SpaceInput : Node
             EndHold(); // released outside the window
             return;
         }
-        if (NetworkClient.LocalNowMs - _pressLocalMs < HoldStartMs) return; // still a click
+        if (!_holding)
+        {
+            if (NetworkClient.LocalNowMs - _pressLocalMs < HoldStartMs && _pointer.DistanceTo(_pressPointer) < HoldStartPixels)
+                return; // still a click: the ship flies to the clicked point
+            _holding = true;
+        }
         if (Entities.PlayerShip is { } ship) ship.Steering = true;
-        if (PointerTarget(holding: true) is not { } target) return;
+        if (PointerTarget() is not { } target) return;
 
         // Steer locally every frame so the turn is one smooth curve...
         if (_steerTarget is not { } steered || GameVector.Distance(target, steered) >= HoldSteerMinDistance)
@@ -186,36 +190,25 @@ public partial class SpaceInput : Node
     private void EndHold()
     {
         if (Entities.PlayerShip is { } ship) ship.Steering = false;
-        if (_held && _steerTarget is { } steered)
+        if (_held && _holding && _steerTarget is { } steered)
         {
-            if (PointerTarget(holding: false) is { } pointed) Send(pointed);
+            if (PointerTarget() is { } pointed) Send(pointed);
             else if (steered != _lastSentTarget) Send(steered, predict: false);
         }
         _held = false;
+        _holding = false;
         _steerTarget = null;
     }
 
     /// <summary>
-    /// Where the pointer sends the ship, or null when it cannot (not in game, pointer off the plane, or on the
-    /// player's own ship: there it never moves the ship, so a held course runs out and the ship stops).
+    /// The point under the pointer, where the ship goes, or null when there is none (not in game, pointer off the
+    /// plane, or on the player's own ship: there it never moves the ship).
     /// </summary>
-    private GameVector? PointerTarget(bool holding)
+    private GameVector? PointerTarget()
     {
-        if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is not { } ship)
-            return null;
+        if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is null) return null;
         if (Camera.ScreenToGround(_pointer) is not { } ground || Entities.IsOnPlayerShip(_pointer)) return null;
-
-        var target = WorldCoords.ToGame(ground);
-        if (holding)
-        {
-            // Measured from the camera's focus (right under the ship), so the direction stays put while the pointer does.
-            var offset = target - WorldCoords.ToGame(Camera.Focus);
-            var distance = offset.Length();
-            if (distance < MinHoldOffset) return null;
-            var lead = ship.MoveSpeed * HoldLeadSeconds;
-            target = ship.GamePosition + offset / distance * Mathf.Max(distance, lead);
-        }
-        return WorldConfig.ClampToMap(target);
+        return WorldConfig.ClampToMap(WorldCoords.ToGame(ground));
     }
 
     private void Send(GameVector target, bool predict = true)

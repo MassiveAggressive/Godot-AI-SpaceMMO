@@ -3,7 +3,7 @@ namespace SpaceMMO.Shared.Economy;
 /// <summary>
 /// The pilot's pet (<see cref="PetCatalog"/>): its level, the modules bought and fitted, the module in use, what it
 /// collects and whether it is out in space (kept across jumps and logins). Items on it are marked on the items
-/// themselves (<see cref="ItemFit.Pet"/>, per ship and configuration).
+/// themselves (<see cref="ItemFit.Pet"/>, per ship).
 /// </summary>
 public sealed class OwnedPet
 {

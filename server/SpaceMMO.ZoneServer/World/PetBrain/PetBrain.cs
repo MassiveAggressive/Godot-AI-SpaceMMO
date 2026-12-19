@@ -86,8 +86,16 @@ public sealed class PetBrain
     public const float FreeTurn = MathF.PI / 6f;
     /// <summary>...and then gathers speed again this fast (m/s²), slower than it sets off, so the slowing shows.</summary>
     public const float TurnRecovery = 14f;
-    /// <summary>Once its pilot stops, the following pet comes up next to it braking this gently (m/s²).</summary>
-    public const float ArriveBraking = 12f;
+    /// <summary>
+    /// Once its pilot stops, the following pet brakes this gently (m/s², the same all the way, so it neither drops
+    /// its speed at once nor crawls at the end)...
+    /// </summary>
+    public const float ArriveBraking = 22f;
+    /// <summary>
+    /// ...to where that braking stops it, kept within this distance (m) of the pilot (it may glide past it); closer
+    /// than that it brakes harder.
+    /// </summary>
+    public const float ArriveReach = 24f;
     /// <summary>The following pet speeds up beyond the pilot's speed only once it is this far (m) behind its place...</summary>
     public const float CatchUpFrom = 6f;
     /// <summary>...and is back at the pilot's speed once within this (m).</summary>
@@ -126,6 +134,8 @@ public sealed class PetBrain
     private float _speedLimit = StartSpeed;
     /// <summary>Whether it is gathering speed again after slowing down in a turn (<see cref="TurnRecovery"/>).</summary>
     private bool _recoveringFromTurn;
+    /// <summary>How hard it brakes onto its spot once its pilot stopped (at least <see cref="ArriveBraking"/>).</summary>
+    private float _arriveBraking = ArriveBraking;
     private long _lastThinkMs;
 
     public PetBrain(int seed) => _random = new Random(seed);
@@ -191,14 +201,17 @@ public sealed class PetBrain
             _spot = null;
             var forward = owner.Move.Direction;
             var away = Vector2.Distance(position, center);
+            // Aimed past the pilot's destination by its braking distance: it must not get to the end of its own line
+            // as the pilot does (it would stop dead), but still be under way and brake once the pilot stops.
+            var glide = forward * (owner.Move.Speed * owner.Move.Speed / (2f * ArriveBraking));
             if (_trail is null ? away > ApproachUntil : away > LostAt)
             {
                 // Close in first, as fast as it can: onto the line behind the pilot, where it will keep its place.
                 _trail ??= RandomTrail();
                 _catchingUp = true;
                 _approaching = true;
-                Follow(map, pet, WorldConfig.ClampToMap(owner.Move.To + Turn(_trail.Value, forward)), nowMs, pet.MoveSpeed,
-                    exact: true);
+                Follow(map, pet, WorldConfig.ClampToMap(owner.Move.To + Turn(_trail.Value, forward) + glide), nowMs,
+                    pet.MoveSpeed, exact: true);
                 if (Vector2.Distance(position, center + Turn(_trail.Value, forward)) > ApproachUntil) return;
                 _approaching = false;
                 return;
@@ -211,7 +224,7 @@ public sealed class PetBrain
             if (lag > CatchUpFrom) _catchingUp = true;
             else if (lag <= CaughtUpWithin) _catchingUp = false;
             // Where the pilot is going, kept to its place: one straight line while the pilot holds its course.
-            var aim = WorldConfig.ClampToMap(owner.Move.To + Turn(_trail.Value, forward));
+            var aim = WorldConfig.ClampToMap(owner.Move.To + Turn(_trail.Value, forward) + glide);
             // Never ahead of the pilot: there it falls back hard; ahead of its place only, gently.
             var ahead = Vector2.Dot(position - center, forward) > 0f;
             var pace = ahead ? owner.Move.Speed * AheadShare
@@ -226,7 +239,7 @@ public sealed class PetBrain
         _trail = null;
         _catchingUp = false;
         _approaching = false;
-        if (wasFollowing && _spot is null) _spot = WorldConfig.ClampToMap(center + RandomOffset());
+        if (wasFollowing && _spot is null) _spot = ArriveSpot(pet, position, center, nowMs);
         if (_spot is null)
         {
             if (Vector2.Distance(position, center) <= StayDistance)
@@ -244,7 +257,29 @@ public sealed class PetBrain
         }
         // Braking all the way: the pace is set again every think, a little slower each time.
         Follow(map, pet, _spot.Value, nowMs, Math.Min(pet.Move.IsMovingAt(nowMs) ? pet.Move.Speed : pet.MoveSpeed,
-            ArrivePace(pet, _spot.Value, nowMs, ArriveBraking)), exact: true);
+            ArrivePace(pet, _spot.Value, nowMs, _arriveBraking)), exact: true);
+    }
+
+    /// <summary>
+    /// Where the pet that followed its pilot comes to rest once the pilot stopped: straight on, where braking by
+    /// <see cref="ArriveBraking"/> stops it, but between <see cref="WanderMinDistance"/> and <see cref="ArriveReach"/>
+    /// from the pilot. Sets how hard it brakes to stop there (harder only when that spot is closer).
+    /// </summary>
+    private Vector2 ArriveSpot(ShipEntity pet, Vector2 position, Vector2 center, long nowMs)
+    {
+        var moving = pet.Move.IsMovingAt(nowMs);
+        var speed = moving ? pet.Move.Speed : 0f;
+        var heading = moving ? pet.Move.Direction : Vector2.Zero;
+        var natural = position + heading * (speed * speed / (2f * ArriveBraking));
+        var fromPilot = natural - center;
+        var length = fromPilot.Length();
+        var spot = length < 0.5f
+            ? center + RandomOffset()
+            : center + fromPilot / length * Math.Clamp(length, WanderMinDistance, ArriveReach);
+        spot = WorldConfig.ClampToMap(spot);
+        var distance = Math.Max(1f, Vector2.Distance(position, spot));
+        _arriveBraking = Math.Max(ArriveBraking, speed * speed / (2f * distance));
+        return spot;
     }
 
     /// <summary>

@@ -25,7 +25,7 @@ namespace SpaceMMO.Client.UI;
 /// (F12), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
 /// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
-/// 1-0 do; C changes the ship's configuration (a press on it in the ship window too). Space, Esc and J have no
+/// 1-0 do. Space, Esc and J have no
 /// buttons for now (touch screens will need them).
 /// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
@@ -244,9 +244,6 @@ public partial class Hud : Control
                 break;
             case KeyAction.PetLaunch:
                 LaunchPet();
-                break;
-            case KeyAction.SwitchConfig:
-                Hangar.ToggleConfig();
                 break;
             case KeyAction.ShipStats:
                 ShipStatsWindow.Toggle();
