@@ -20,15 +20,15 @@ public static class MaterialCatalog
     public const int LaserRoundsPerUnit = 10;
     public const int GeneratorBoostMs = 10 * 60 * 1000;
     /// <summary>How long (ms) a ship or pet must stay on a creature's loot box to take it.</summary>
-    public const int LootGatherMs = 800;
+    public const int LootGatherMs = 300;
 
-    /// <summary>How long (ms) a ship or pet must stay on a crystal of this kind to take it: much longer than a box.</summary>
+    /// <summary>How long (ms) a ship or pet must stay on a crystal of this kind to take it: longer than a box, at most a second.</summary>
     public static int GatherMs(MaterialType crystal) => crystal switch
     {
-        MaterialType.Quartz => 2500,
-        MaterialType.Amethyst => 3500,
-        MaterialType.Iridium => 5000,
-        _ => 3000,
+        MaterialType.Quartz => 600,
+        MaterialType.Amethyst => 800,
+        MaterialType.Iridium => 1000,
+        _ => 1000,
     };
 
     private static readonly Dictionary<MaterialType, MaterialStats> Materials = new()

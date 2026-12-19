@@ -81,13 +81,12 @@ public class MapPetTests
         Run(map, 2050, 6000);
         Assert.Equal(settled, pet.PositionAt(6000));
 
-        // A long flight: the pet follows behind, never faster than the pilot once it has caught up.
+        // A long flight: the pet closes in, then keeps a place round the pilot, never faster than it once there.
         map.MoveTo(player, player.PositionAt(6000) + new Vector2(0, 900), 6000);
         Run(map, 6050, 30_000);
         Assert.True(pet.Move.IsMovingAt(30_000));
         Assert.True(pet.Move.Speed <= player.Move.Speed + 0.01f, $"{pet.Move.Speed} > {player.Move.Speed}");
-        var behind = Vector2.Dot(pet.PositionAt(30_000) - player.PositionAt(30_000), player.Move.Direction);
-        Assert.True(behind < 0); // it trails the pilot
+        Assert.True(Vector2.Distance(pet.PositionAt(30_000), player.PositionAt(30_000)) <= PetBrain.WanderMaxDistance + 1f);
 
         Run(map, 30_050, 50_000); // the pilot has stopped; the pet comes to rest near it
         Assert.True(Vector2.Distance(pet.PositionAt(50_000), player.PositionAt(50_000)) <= PetBrain.StayDistance);

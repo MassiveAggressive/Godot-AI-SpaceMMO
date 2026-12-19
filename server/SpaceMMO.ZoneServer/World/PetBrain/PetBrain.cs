@@ -52,14 +52,19 @@ public sealed class PetBrain
     /// <summary>A pet setting off starts at this speed (m/s)...</summary>
     public const float StartSpeed = 3f;
     /// <summary>...and gathers this much speed (m/s) every second while it keeps moving.</summary>
-    public const float Acceleration = 14f;
+    public const float Acceleration = 20f;
     /// <summary>It slows down onto a spot as if braking this hard (m/s²): fast when far, slow when close.</summary>
     public const float Braking = 10f;
-    /// <summary>Its place behind the flying pilot is this far from it (m, at random in between)...</summary>
+    /// <summary>Its place round the flying pilot is this far from it (m, at random in between).</summary>
     public const float WanderMinDistance = 6f;
     public const float WanderMaxDistance = 14f;
-    /// <summary>...at most this far (radians) off straight behind it.</summary>
-    private const float BehindSpread = 1.2f;
+    /// <summary>
+    /// The pet farther than this (m) from its flying pilot heads straight at it, at full speed, before it takes a
+    /// place round it...
+    /// </summary>
+    public const float ApproachUntil = 16f;
+    /// <summary>...and starts approaching again once it falls this far (m) away from its pilot.</summary>
+    public const float LostAt = 40f;
     /// <summary>The following pet speeds up beyond the pilot's speed only once it is this far (m) behind its place...</summary>
     public const float CatchUpFrom = 6f;
     /// <summary>...and is back at the pilot's speed once within this (m).</summary>
@@ -77,6 +82,8 @@ public sealed class PetBrain
     private Vector2? _spot;
     /// <summary>Its place behind the flying pilot (behind, to the side: in the pilot's frame); null while it stands.</summary>
     private Vector2? _trail;
+    /// <summary>Whether it is closing in on its flying pilot, before it takes a place round it.</summary>
+    private bool _approaching;
     /// <summary>Whether it is lagging behind its place and catching up.</summary>
     private bool _catchingUp;
     /// <summary>The target it fights, its place round it (from the target) and when it moves to another.</summary>
@@ -138,20 +145,35 @@ public sealed class PetBrain
     }
 
     /// <summary>
-    /// The idle pet. While the pilot flies it keeps to its place behind it and heads where the pilot is going, at the
-    /// pilot's speed, faster only while it lags (<see cref="CatchUpFrom"/>). While the pilot stands it rests within
-    /// <see cref="StayDistance"/>, or slows down into a spot near it.
+    /// The idle pet. While the pilot flies, the pet first heads straight at it at full speed (like an NPC closing in);
+    /// once within <see cref="ApproachUntil"/> it takes a random place round the pilot (in the pilot's frame) and heads
+    /// where the pilot is going, at the pilot's speed, faster only while it lags (<see cref="CatchUpFrom"/>). While the
+    /// pilot stands it rests within <see cref="StayDistance"/>, or slows down into a spot near it.
     /// </summary>
     private void Wander(Map map, ShipEntity pet, ShipEntity owner, long nowMs)
     {
         var center = owner.PositionAt(nowMs);
         var position = pet.PositionAt(nowMs);
+        // Following once it set off, or once the pilot heads (or got) out of reach; a short hop it sits out.
         if (owner.Move.IsMovingAt(nowMs) && owner.Move.Direction != Vector2.Zero
-            && (_trail is not null || Vector2.Distance(position, center) > StayDistance))
+            && (_trail is not null || _approaching || Vector2.Distance(position, center) > StayDistance
+                || Vector2.Distance(position, owner.Move.To) > StayDistance))
         {
             _spot = null;
-            _trail ??= RandomTrail();
             var forward = owner.Move.Direction;
+            var away = Vector2.Distance(position, center);
+            if (_trail is null ? away > ApproachUntil : away > LostAt)
+            {
+                // Close in first: straight at the pilot (where it will be in a moment), as fast as it can.
+                _trail = null;
+                _catchingUp = true;
+                _approaching = true;
+                var lead = WorldConfig.ClampToMap(center + forward * Math.Min(owner.Move.Speed, Vector2.Distance(center, owner.Move.To)));
+                Follow(map, pet, lead, nowMs, pet.MoveSpeed, exact: true);
+                return;
+            }
+            _approaching = false;
+            _trail ??= RandomTrail();
             var place = center + Turn(_trail.Value, forward);
             // How far it is behind its place along the way (negative: ahead of it).
             var lag = Vector2.Dot(place - position, forward);
@@ -167,6 +189,7 @@ public sealed class PetBrain
         }
         _trail = null;
         _catchingUp = false;
+        _approaching = false;
         if (_spot is null)
         {
             if (Vector2.Distance(position, center) <= StayDistance)
@@ -208,13 +231,8 @@ public sealed class PetBrain
         return Math.Clamp(MathF.Sqrt(2f * Braking * distance), StartSpeed, pet.MoveSpeed);
     }
 
-    /// <summary>A place behind the pilot, in its frame (X forward, Y to the left).</summary>
-    private Vector2 RandomTrail()
-    {
-        var distance = WanderMinDistance + (float)_random.NextDouble() * (WanderMaxDistance - WanderMinDistance);
-        var angle = MathF.PI + ((float)_random.NextDouble() * 2f - 1f) * BehindSpread;
-        return new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
-    }
+    /// <summary>A random place round the pilot, in its frame (X forward, Y to the left).</summary>
+    private Vector2 RandomTrail() => RandomOffset();
 
     /// <summary><paramref name="local"/> (X forward, Y left) turned to face <paramref name="forward"/>.</summary>
     private static Vector2 Turn(Vector2 local, Vector2 forward) =>

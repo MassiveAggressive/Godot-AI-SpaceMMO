@@ -8,7 +8,7 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// An amount box used wherever an amount is set (buying, selling, boosting). A press opens a list of the usual
 /// amounts under it, one above the other (<see cref="Presets"/>); pressing the box again lets the amount be typed
-/// (Enter or leaving the box takes it). Nothing above <see cref="Max"/> is offered or taken. With
+/// (Enter or leaving the box takes it); the next press opens the list again, and so on: every press switches. Nothing above <see cref="Max"/> is offered or taken. With
 /// <see cref="UpToMax"/> (selling or using what is held) the max itself is the list's last entry: 15 held with
 /// 1, 5, 10, 20 offers 1, 5, 10, 15.
 /// </summary>
@@ -91,7 +91,7 @@ public partial class AmountPicker : LineEdit
         Alignment = HorizontalAlignment.Center;
         CustomMinimumSize = new Vector2(Math.Max(CustomMinimumSize.X, 80), Math.Max(CustomMinimumSize.Y, 28));
         MouseDefaultCursorShape = CursorShape.PointingHand;
-        TooltipText = "Bas: hazır miktarlar; yeniden bas: miktarı yaz";
+        TooltipText = "Bas: hazır miktarlar / miktarı yaz (her basış değiştirir)";
         TextSubmitted += _ => StopEditing();
         FocusExited += StopEditing;
         ShowValue();
@@ -99,10 +99,16 @@ public partial class AmountPicker : LineEdit
 
     public override void _GuiInput(InputEvent @event)
     {
-        if (_disabled || Editable) return;
+        if (_disabled) return;
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
         AcceptEvent();
-        if (_list is { Visible: true })
+        if (Editable)
+        {
+            // Typing: this press takes what was typed and opens the list again.
+            StopEditing();
+            OpenList();
+        }
+        else if (_list is { Visible: true })
         {
             _list.Hide();
             StartEditing();
