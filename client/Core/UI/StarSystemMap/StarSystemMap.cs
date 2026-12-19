@@ -77,6 +77,11 @@ public partial class StarSystemMap : Control
     }
     private bool _picking;
 
+    /// <summary>The pirate maps may be picked too (the test teleport of debug builds goes anywhere).</summary>
+    public bool AnyMap { get; set; }
+
+    private bool Pickable(int mapId) => AnyMap || !MapCatalog.Get(mapId).Pirate;
+
     public void Select(int mapId)
     {
         if (mapId == Selected) return;
@@ -153,7 +158,7 @@ public partial class StarSystemMap : Control
                 if (button.Pressed) _dragged = 0f;
                 else if (_picking && button.ButtonIndex == MouseButton.Left && _dragged < 6f
                          && MapAt(button.Position) is var picked and not 0 && picked != _shownMap
-                         && !MapCatalog.Get(picked).Pirate)
+                         && Pickable(picked))
                     Select(picked);
                 _dragging = button.Pressed;
                 UpdateCursor();
@@ -193,7 +198,7 @@ public partial class StarSystemMap : Control
     /// <summary>Dragging shows the hand that grabs; picking, the pointing hand over a map that can be picked.</summary>
     private void UpdateCursor() =>
         MouseDefaultCursorShape = _dragging ? CursorShape.Drag
-            : _picking && _hovered != 0 && _hovered != _shownMap && !MapCatalog.Get(_hovered).Pirate ? CursorShape.PointingHand
+            : _picking && _hovered != 0 && _hovered != _shownMap && Pickable(_hovered) ? CursorShape.PointingHand
             : CursorShape.Arrow;
 
     /// <summary>Zooms by <paramref name="factor"/>, keeping the layout point under <paramref name="at"/> in place.</summary>

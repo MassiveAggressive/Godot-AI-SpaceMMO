@@ -103,6 +103,7 @@ public partial class Autopilot : Node
                 _collecting = loot.LootId;
                 NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                 Entities.PredictPlayerMove(loot.GamePosition);
+                Space.LootBox.Claim(loot);
                 GD.Print($"[Autopilot] Collecting loot {loot.LootId}");
             }
             return;
@@ -158,6 +159,7 @@ public partial class Autopilot : Node
         _collectingOre = nearest.OreId;
         NetworkClient.Instance.Send(new CollectOrePacket(nearest.OreId));
         Entities.PredictPlayerMove(nearest.GamePosition);
+        Space.LootBox.Claim(nearest);
         GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
     }
 

@@ -12,7 +12,7 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class BoostCell : Control
 {
-    public const float CellSize = 76f;
+    public const float CellSize = MaterialCell.CellSize;
 
     /// <summary>What this strengthens.</summary>
     public MaterialUse Use { get; private set; }

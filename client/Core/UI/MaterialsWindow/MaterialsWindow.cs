@@ -103,18 +103,17 @@ public partial class MaterialsWindow : HudWindow
     };
 
     /// <summary>What a material is for, in a tooltip.</summary>
-    public static string Describe(MaterialType type)
+    public static string Describe(MaterialType type) => $"{MaterialCatalog.Get(type).Name}: {Use(type)}";
+
+    /// <summary>What a material is for, in a sentence.</summary>
+    public static string Use(MaterialType type) => MaterialCatalog.Get(type).Use switch
     {
-        var stats = MaterialCatalog.Get(type);
-        return stats.Use switch
-        {
-            MaterialUse.LaserAmmo => $"{stats.Name}: {MaterialCatalog.LaserRoundsPerUnit} lazer atışını %10 güçlendirir",
-            MaterialUse.Rocket => $"{stats.Name}: bir roketi %10 güçlendirir",
-            MaterialUse.Shield => $"{stats.Name}: kalkanı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir",
-            MaterialUse.Speed => $"{stats.Name}: hızı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir",
-            _ => $"{stats.Name}: korsan hammaddesi, 5-2'deki karakolda tanesi {stats.Energy} Enerji",
-        };
-    }
+        MaterialUse.LaserAmmo => $"Tanesi {MaterialCatalog.LaserRoundsPerUnit} lazer atışını %10 güçlendirir.",
+        MaterialUse.Rocket => "Tanesi bir roketi %10 güçlendirir.",
+        MaterialUse.Shield => $"Tanesi kalkanı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
+        MaterialUse.Speed => $"Tanesi hızı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
+        _ => "Korsan hammaddesi: hiçbir şeyi güçlendirmez, 5-2'deki karakolda Enerjiye çevrilir.",
+    };
 
     private void FitColumns()
     {

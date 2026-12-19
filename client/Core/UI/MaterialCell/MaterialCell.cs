@@ -5,7 +5,8 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// One raw material (hold, boost window): its icon in its color, how many the pilot has and its name. A boosting one
-/// dragged onto what it strengthens (<see cref="BoostCell"/>) is put to use.
+/// dragged onto what it strengthens (<see cref="BoostCell"/>) is put to use. Hovering it shows an info box
+/// (<see cref="InfoBox"/>: what it is for, how many are held, what it fetches); a press opens the same box beside it.
 /// </summary>
 [GlobalClass]
 public partial class MaterialCell : Control
@@ -16,6 +17,7 @@ public partial class MaterialCell : Control
     public int Count { get; set; }
 
     private bool _hovered;
+    private PopupPanel? _info;
 
     public static MaterialCell Create(MaterialType material)
     {
@@ -23,8 +25,50 @@ public partial class MaterialCell : Control
         cell.CustomMinimumSize = new Vector2(CellSize, CellSize);
         cell.MouseFilter = MouseFilterEnum.Stop;
         if (MaterialCatalog.Get(material).Use != MaterialUse.None) cell.MouseDefaultCursorShape = CursorShape.Drag;
-        cell.TooltipText = MaterialCatalog.Get(material).Name;
+        cell.TooltipText = MaterialCatalog.Get(material).Name; // any text: the box comes from _MakeCustomTooltip
         return cell;
+    }
+
+    /// <summary>The info box of a material: its name in its colour, what it is for, how many are held and its price.</summary>
+    public static Control InfoBox(MaterialType material, int count)
+    {
+        var stats = MaterialCatalog.Get(material);
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeStyleboxOverride("panel", UiStyle.Box(new Color(0.05f, 0.07f, 0.1f, 0.97f), MaterialsWindow.ColorOf(material), 1, 4));
+        var margin = new MarginContainer();
+        foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 8);
+        var column = UiKit.Column(3);
+        column.AddChild(UiKit.Label(stats.Name, 15, MaterialsWindow.ColorOf(material)));
+        var what = UiKit.Label(MaterialsWindow.Use(material), 13, UiStyle.Text, wrap: true);
+        what.CustomMinimumSize = new Vector2(230, 0);
+        column.AddChild(what);
+        column.AddChild(UiKit.Label($"Depoda: {count:N0}", 13, UiStyle.Amber));
+        column.AddChild(UiKit.Label(stats.Pirate
+            ? $"Değeri: tanesi {stats.Energy} Enerji (yalnızca 5-2'deki karakolda)"
+            : $"Değeri: tanesi {UiKit.Money(stats.SellPrice, Currency.Credits)} (istasyonların ticaret noktasında)", 12, UiStyle.TextDim, wrap: true));
+        if (!stats.Pirate)
+            column.AddChild(UiKit.Label("Güçlendirme penceresinde (T) güçlendireceği şeyin üstüne sürükle.", 12, UiStyle.TextDim, wrap: true));
+        margin.AddChild(column);
+        box.AddChild(margin);
+        return box;
+    }
+
+    public override GodotObject _MakeCustomTooltip(string forText) => InfoBox(Material, Count);
+
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) return;
+        // A press (not a drag) opens the info box beside the cell.
+        _info?.QueueFree();
+        _info = new PopupPanel();
+        _info.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
+        _info.AddChild(InfoBox(Material, Count));
+        AddChild(_info);
+        var at = GetScreenPosition() + new Vector2(Size.X + 4, 0);
+        _info.Position = new Vector2I((int)at.X, (int)at.Y);
+        _info.PopupHide += _info.QueueFree;
+        _info.Popup();
+        AcceptEvent();
     }
 
     public override void _Ready()

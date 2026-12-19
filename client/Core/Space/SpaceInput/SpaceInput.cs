@@ -98,6 +98,7 @@ public partial class SpaceInput : Node
                     if (loot.OreId != 0) NetworkClient.Instance.Send(new CollectOrePacket(loot.OreId));
                     else NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                     Entities.PredictPlayerMove(loot.GamePosition);
+                    LootBox.Claim(loot);
                     _lastSendLocalMs = NetworkClient.LocalNowMs;
                     _lastSentTarget = loot.GamePosition;
                 }

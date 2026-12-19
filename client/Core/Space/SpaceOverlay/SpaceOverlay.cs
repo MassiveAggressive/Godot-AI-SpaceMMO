@@ -104,6 +104,7 @@ public partial class SpaceOverlay : Node2D
 
         var canvas = GetCanvasItem();
         DrawBars(canvas);
+        DrawGathering(toClip, size);
         // All names have one size, so their glyphs share one texture: one batch for the outlines, one for the texts.
         foreach (var s in _shown)
         {
@@ -156,6 +157,17 @@ public partial class SpaceOverlay : Node2D
     /// All bars in one call: per ship two dark backs, then (over every back) the two fills, as quads of one
     /// triangle array. The arrays keep their size while the number of ships on screen does.
     /// </summary>
+    /// <summary>A ring filling round the box the player's ship is gathering, for as long as the server makes it wait.</summary>
+    private void DrawGathering(Projection toClip, Vector2 size)
+    {
+        if (LootBox.Claimed is not { GatherProgress: >= 0f } box) return;
+        if (!ToScreen(toClip, box.GlobalPosition, size, out var at)) return;
+        const float radius = 18f;
+        var color = box.OreId != 0 ? UI.MaterialsWindow.ColorOf(box.Ore) : new Color(0.35f, 1f, 0.7f);
+        DrawArc(at, radius, 0f, Mathf.Tau, 48, BackColor, 5f, true);
+        DrawArc(at, radius, -Mathf.Pi / 2f, -Mathf.Pi / 2f + Mathf.Tau * box.GatherProgress, 48, color, 3f, true);
+    }
+
     private void DrawBars(Rid canvas)
     {
         var count = _shown.Count;

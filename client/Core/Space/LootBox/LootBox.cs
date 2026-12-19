@@ -45,6 +45,58 @@ public partial class LootBox : Node3D
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
 
+    /// <summary>The box or crystal the player's ship was sent to collect (null: none).</summary>
+    public static LootBox? Claimed { get; private set; }
+
+    /// <summary>
+    /// How far the gathering of the claimed box has come (0..1) while the ship sits on it, or −1. Only a picture of
+    /// the server's wait (<see cref="MaterialCatalog.LootGatherMs"/>, <see cref="MaterialCatalog.GatherMs"/>): the
+    /// server takes it when its own timer runs out.
+    /// </summary>
+    public float GatherProgress { get; private set; } = -1f;
+
+    /// <summary>How long the server makes the ship wait on it.</summary>
+    public int GatherMs => OreId != 0 ? MaterialCatalog.GatherMs(Ore) : MaterialCatalog.LootGatherMs;
+
+    /// <summary>Within this of it the ship gathers (the server's <c>Map.LootPickupRange</c>).</summary>
+    private const float PickupRange = 1.5f;
+    private double _gathered;
+
+    /// <summary>The player sent the ship to collect this box.</summary>
+    public static void Claim(LootBox box)
+    {
+        if (Claimed is { } old && old != box) old.GatherProgress = -1f;
+        if (Claimed != box) box._gathered = 0;
+        Claimed = box;
+    }
+
+    public override void _ExitTree()
+    {
+        if (Claimed == this) Claimed = null;
+    }
+
+    /// <summary>Follows the player's ship onto the claimed box; another destination gives the claim up.</summary>
+    private void TrackGathering(double delta)
+    {
+        ShipView? me = null;
+        foreach (var ship in ShipView.Live)
+            if (ship.IsPlayer) { me = ship; break; }
+        if (me is null || GameVector.Distance(me.Destination, GamePosition) > 0.5f)
+        {
+            Claimed = null;
+            GatherProgress = -1f;
+            return;
+        }
+        if (GameVector.Distance(me.GamePosition, GamePosition) > PickupRange)
+        {
+            _gathered = 0;
+            GatherProgress = -1f;
+            return;
+        }
+        _gathered += delta;
+        GatherProgress = Mathf.Min(1f, (float)(_gathered * 1000.0 / GatherMs));
+    }
+
     public override void _Ready()
     {
         _box ??= new BoxMesh { Size = Vector3.One * Size };
@@ -99,6 +151,7 @@ public partial class LootBox : Node3D
     public override void _Process(double delta)
     {
         _phase += (float)delta;
+        if (Claimed == this) TrackGathering(delta);
         var at = GlobalTransform;
         if (OreId != 0)
         {

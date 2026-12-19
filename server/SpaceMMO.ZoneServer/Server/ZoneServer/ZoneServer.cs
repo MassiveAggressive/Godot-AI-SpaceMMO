@@ -747,6 +747,11 @@ public sealed class ZoneServer
         var ship = session.Ship!;
         var map = session.Host!.Map;
         var hangar = session.Hangar;
+        if (action.Action == HangarActionType.DevTeleport)
+        {
+            DevTeleport(session, action.Arg);
+            return;
+        }
         HangarResult result;
         if (action.Action == HangarActionType.SelectAmmo)
             result = HangarRules.SelectAmmo(hangar, (AmmoType)action.Arg);
@@ -914,6 +919,23 @@ public sealed class ZoneServer
         session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.DevGrant, credits, "dev"));
         Log.Info($"Development grant: '{session.PlayerName}' +{credits} credits.");
         return HangarError.None;
+    }
+
+    /// <summary>
+    /// Development servers only: sends the pilot's ship to any map at once (near its middle), for testing. Says why
+    /// not otherwise.
+    /// </summary>
+    private void DevTeleport(Session session, int mapId)
+    {
+        var refusal = !_options.DevMode ? "Test ışınlanması yalnızca geliştirme sunucusunda."
+            : session.Ship!.IsDead ? "Gemin yok edildi."
+            : MapCatalog.Find(mapId) is null ? "Böyle bir harita yok."
+            : session.Host!.Definition.Id == mapId ? "Zaten bu haritadasın."
+            : null;
+        if (refusal is null && !MoveToMap(session, mapId, WorldConfig.RandomSpawnPoint(_random), keepHealth: true))
+            refusal = $"{MapCatalog.Get(mapId).Name} şu an kapalı.";
+        if (refusal is not null) Send(session, new NoticePacket(refusal));
+        else Log.Info($"Development teleport: '{session.PlayerName}' to {MapCatalog.Get(mapId).Name}.");
     }
 
     private HangarResult DevGrantEter(Session session, int eter)

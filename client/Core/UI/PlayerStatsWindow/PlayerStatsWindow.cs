@@ -8,7 +8,7 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// The "Pilot" panel (P), small and open by default: the pilot's name in the title, then experience, level
-/// (<see cref="PilotLevels"/>), credits, Eter and energy, each after a small icon whose tooltip says what it is.
+/// (<see cref="PilotLevels"/>), credits and Eter, each after a small icon whose tooltip says what it is.
 /// </summary>
 [GlobalClass]
 public partial class PlayerStatsWindow : HudWindow
@@ -23,7 +23,6 @@ public partial class PlayerStatsWindow : HudWindow
     private Label _level = null!;
     private Label _credits = null!;
     private Label _eter = null!;
-    private Label _energy = null!;
 
     public override void _Ready()
     {
@@ -34,7 +33,6 @@ public partial class PlayerStatsWindow : HudWindow
         _level = UiKit.AddIconStat(grid, "Rank", UiStyle.Amber, "Seviye");
         _credits = UiKit.AddIconStat(grid, "Credits", UiStyle.Amber, "Kredi");
         _eter = UiKit.AddIconStat(grid, "Eter", new Color(0.75f, 0.6f, 1f), "Eter: 4-1 ve ötesindeki yaratıklardan düşer, özel ekipman alır");
-        _energy = UiKit.AddIconStat(grid, "Power", MaterialsWindow.EnergyColor, "Enerji: korsan hammaddeleri 5-2'deki karakolun ticaret noktasında satılınca verilir");
     }
 
     public void Setup(PlayerCombat combat, PlayerHangar hangar)
@@ -67,6 +65,5 @@ public partial class PlayerStatsWindow : HudWindow
         _level.Text = $"Seviye {PilotLevels.LevelOf(xp)}";
         _credits.Text = $"{_hangar.Credits:N0} kredi";
         _eter.Text = $"{_hangar.State?.Eter ?? 0:N0} Eter";
-        _energy.Text = $"{_hangar.State?.Energy ?? 0:N0} Enerji";
     }
 }
