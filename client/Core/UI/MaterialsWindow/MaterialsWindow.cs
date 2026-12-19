@@ -1,92 +1,73 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
-using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The raw materials (K): on top the materials side by side with how many the pilot carries, below them what they
-/// strengthen (laser ammunition, rockets, shield, speed; <see cref="MaterialCatalog"/>). Dragging a material onto
-/// its use asks how many units to put in (1, 5, 10, 50, 100, 1000 or all). At a station "Tümünü Sat" sells them all.
-/// <para>
-/// Below, while the pilot carries ore or is on a pirate map, the ore crystals picked up on 5-3 (<see cref="OreCatalog"/>)
-/// and, at the outpost on 5-2, "Enerjiye Çevir", which trades them all for energy.
-/// </para>
+/// The ship's hold (K), resizable: on top how full it is (<see cref="HangarState.MaterialsHeld"/> of
+/// <see cref="HangarState.CargoCapacity"/>), below it a box for each material in the hold (only those; the grid's
+/// columns follow the width). Nothing is strengthened here (that is the <see cref="BoostWindow"/>'s), but a boosting
+/// material may be dragged from here onto it. At a station's trade post the <see cref="MaterialTradePanel"/> shows
+/// below, to sell them.
 /// </summary>
 [GlobalClass]
 public partial class MaterialsWindow : HudWindow
 {
     private const double RefreshSeconds = 0.5;
-
-    private PlayerHangar _hangar = null!;
-    private Func<bool> _isDocked = () => false;
-    private Func<bool> _isAtOutpost = () => false;
+    private const int Gap = 6;
 
     /// <summary>The colour energy is shown in.</summary>
     public static readonly Color EnergyColor = new(1f, 0.85f, 0.3f);
 
-    private Control _oreSection = null!;
-    private readonly Dictionary<OreType, Label> _ores = new();
-    private Button _trade = null!;
+    private PlayerHangar _hangar = null!;
+    private Func<bool> _atTradePost = () => false;
+    private Func<bool> _atOutpost = () => false;
     private double _untilRefresh;
 
-    private readonly Dictionary<MaterialType, MaterialCell> _materials = new();
-    private readonly Dictionary<MaterialType, BoostCell> _boosts = new();
-    private Button _sell = null!;
-    private static readonly int[] Amounts = [1, 5, 10, 50, 100, 1000];
-    private ConfirmationDialog? _amountDialog;
-    private OptionButton _amount = null!;
-    private MaterialType _dropped;
+    private ProgressBar _cargo = null!;
+    private Label _cargoText = null!;
+    private GridContainer _grid = null!;
+    private Label _empty = null!;
+    private MaterialTradePanel _trade = null!;
+    private readonly Dictionary<MaterialType, MaterialCell> _cells = new();
 
     public override void _Ready()
     {
         base._Ready();
         var column = UiKit.Column(8);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
         Frame.GetNode<Control>("Body").AddChild(column);
 
-        var materials = UiKit.Row(6);
-        var boosts = UiKit.Row(6);
-        foreach (var type in MaterialCatalog.All)
-        {
-            var material = MaterialCell.Create(type);
-            materials.AddChild(material);
-            _materials[type] = material;
-            var boost = BoostCell.Create(type);
-            boost.MaterialDropped += OnMaterialDropped;
-            boosts.AddChild(boost);
-            _boosts[type] = boost;
-        }
-        column.AddChild(materials);
-        column.AddChild(boosts);
+        (_cargo, _cargoText) = UiKit.TextBar(new Color(0.35f, 0.75f, 0.9f));
+        _cargo.TooltipText = "Depo: geminin taşıyabileceği hammadde";
+        column.AddChild(_cargo);
 
-        _sell = UiKit.Button("Tümünü Sat", OnSellPressed);
-        column.AddChild(_sell);
-
-        var ores = UiKit.Column(6);
-        ores.AddChild(new HSeparator());
-        var counts = UiKit.Row(14);
-        foreach (var type in OreCatalog.All)
-        {
-            var label = new Label { TooltipText = $"{OreCatalog.Get(type).Name}: 5-3'teki kristal alanlarında; tanesi {OreCatalog.Get(type).Energy} Enerji", MouseFilter = MouseFilterEnum.Pass };
-            label.AddThemeColorOverride("font_color", SpaceMMO.Client.Space.LootBox.OreColor(type));
-            counts.AddChild(label);
-            _ores[type] = label;
-        }
-        ores.AddChild(counts);
-        _trade = UiKit.Button("Enerjiye Çevir", () => _hangar.Send(HangarActionType.SellOres, 0));
-        ores.AddChild(_trade);
-        column.AddChild(ores);
-        _oreSection = ores;
+        var content = UiKit.Column(10);
+        content.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _grid = new GridContainer { Columns = 4 };
+        _grid.AddThemeConstantOverride("h_separation", Gap);
+        _grid.AddThemeConstantOverride("v_separation", Gap);
+        content.AddChild(_grid);
+        _empty = UiKit.Label("Depo boş. Yaratıkların bıraktığı kutuları ve kristalleri topla.", 13, UiStyle.TextDim, wrap: true);
+        content.AddChild(_empty);
+        _trade = new MaterialTradePanel { Visible = false };
+        content.AddChild(_trade);
+        var scroll = UiKit.Scroll(content);
+        scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
+        column.AddChild(scroll);
+        Resized += FitColumns;
     }
 
-    public void Setup(PlayerHangar hangar, Func<bool> isDocked, Func<bool> isAtOutpost)
+    public void Setup(PlayerHangar hangar, Func<bool> atTradePost, Func<bool> atOutpost)
     {
         _hangar = hangar;
-        _isDocked = isDocked;
-        _isAtOutpost = isAtOutpost;
+        _atTradePost = atTradePost;
+        _atOutpost = atOutpost;
+        _trade.Setup(hangar, atOutpost);
         _hangar.Changed += Refresh;
     }
 
@@ -107,80 +88,70 @@ public partial class MaterialsWindow : HudWindow
         Refresh();
     }
 
-    /// <summary>The color a material is drawn in (also in the gains feed).</summary>
+    /// <summary>The colour a material is drawn in (boxes, crystals, the gains feed).</summary>
     public static Color ColorOf(MaterialType type) => type switch
     {
-        MaterialType.Lumen => new Color(0.45f, 0.9f, 1f),
-        MaterialType.Pyrox => new Color(1f, 0.6f, 0.3f),
-        MaterialType.Aegit => new Color(0.5f, 0.65f, 1f),
-        _ => new Color(0.55f, 1f, 0.6f),
+        MaterialType.Lumen => new Color(1f, 0.45f, 0.35f),
+        MaterialType.Pyrox => new Color(1f, 0.72f, 0.3f),
+        MaterialType.Aegit => new Color(0.72f, 0.78f, 0.9f),
+        MaterialType.Velox => new Color(0.45f, 0.7f, 1f),
+        MaterialType.Quartz => new Color(0.85f, 0.92f, 1f),
+        MaterialType.Amethyst => new Color(0.75f, 0.45f, 1f),
+        MaterialType.Iridium => new Color(1f, 0.35f, 0.55f),
+        MaterialType.Helium3 => new Color(0.6f, 1f, 0.85f),
+        _ => new Color(0.55f, 1f, 0.45f),
     };
 
-    /// <summary>A material dropped on its use: how many units to put in.</summary>
-    private void OnMaterialDropped(BoostCell cell)
+    /// <summary>What a material is for, in a tooltip.</summary>
+    public static string Describe(MaterialType type)
     {
-        if (_hangar?.State is not { } state) return;
-        var owned = state.MaterialCount(cell.Material);
-        if (owned <= 0) return;
-        if (_amountDialog is null)
+        var stats = MaterialCatalog.Get(type);
+        return stats.Use switch
         {
-            _amountDialog = new ConfirmationDialog { OkButtonText = "Güçlendir", CancelButtonText = "Vazgeç" };
-            _amount = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(220, 0) };
-            _amountDialog.AddChild(_amount);
-            _amountDialog.Confirmed += OnAmountConfirmed;
-            AddChild(_amountDialog);
-        }
-        _dropped = cell.Material;
-        _amountDialog.Title = $"{MaterialCatalog.Get(cell.Material).Name}: kaç adet?";
-        _amount.Clear();
-        foreach (var amount in Amounts)
-            if (amount < owned) _amount.AddItem(amount.ToString("N0"), amount);
-        _amount.AddItem($"Tümü ({owned:N0})", owned);
-        _amount.Select(0);
-        _amountDialog.PopupCentered();
+            MaterialUse.LaserAmmo => $"{stats.Name}: {MaterialCatalog.LaserRoundsPerUnit} lazer atışını %10 güçlendirir",
+            MaterialUse.Rocket => $"{stats.Name}: bir roketi %10 güçlendirir",
+            MaterialUse.Shield => $"{stats.Name}: kalkanı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir",
+            MaterialUse.Speed => $"{stats.Name}: hızı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir",
+            _ => $"{stats.Name}: korsan hammaddesi, 5-2'deki karakolda tanesi {stats.Energy} Enerji",
+        };
     }
 
-    private void OnAmountConfirmed()
+    private void FitColumns()
     {
-        if (_amount.Selected >= 0) _hangar.UseMaterial(_dropped, _amount.GetItemId(_amount.Selected));
+        if (_grid is null) return;
+        var width = Size.X - 40;
+        _grid.Columns = Math.Max(1, (int)((width + Gap) / (MaterialCell.CellSize + Gap)));
     }
 
     private void Refresh()
     {
         if (!Visible || _hangar?.State is not { } state) return;
-        foreach (var (type, cell) in _materials)
+        var held = state.MaterialsHeld;
+        var capacity = state.CargoCapacity;
+        UiKit.SetBar(_cargo, held, Math.Max(1, capacity));
+        _cargoText.Text = $"Depo: {held:N0} / {capacity:N0}";
+
+        var shown = MaterialCatalog.All.Where(type => state.MaterialCount(type) > 0).ToList();
+        if (!shown.SequenceEqual(_cells.Keys))
+        {
+            UiKit.Clear(_grid);
+            _cells.Clear();
+            foreach (var type in shown)
+            {
+                var cell = MaterialCell.Create(type);
+                cell.TooltipText = Describe(type);
+                _grid.AddChild(cell);
+                _cells[type] = cell;
+            }
+            FitColumns();
+        }
+        foreach (var (type, cell) in _cells)
         {
             cell.Count = state.MaterialCount(type);
             cell.QueueRedraw();
         }
-        foreach (var (type, cell) in _boosts)
-        {
-            var left = _hangar.BoostLeftMs(type);
-            cell.InUse = MaterialCatalog.IsTimed(type) ? left > 0 : state.IsActive(type);
-            cell.Left = MaterialCatalog.Get(type).Use switch
-            {
-                MaterialUse.LaserAmmo => $"{state.LaserBoostRounds:N0} atış",
-                MaterialUse.Rocket => $"{state.RocketBoostRounds:N0} roket",
-                _ => $"{left / 60_000}:{left / 1000 % 60:00}",
-            };
-            cell.TooltipText = $"{MaterialCatalog.Get(type).Name} sürükle.";
-            cell.QueueRedraw();
-        }
-        var value = HangarRules.MaterialsValue(state);
-        var docked = _isDocked();
-        _sell.Text = value > 0 ? $"Tümünü Sat ({UiKit.Money(value, Currency.Credits)})" : "Tümünü Sat";
-        _sell.Disabled = !docked || value == 0;
-        _sell.TooltipText = docked ? "" : "Yalnızca istasyonda.";
-
-        var onPirateMap = SpaceMMO.Client.Net.NetworkClient.Instance.CurrentMap?.Pirate == true;
-        _oreSection.Visible = onPirateMap || state.Ores.Count > 0;
-        foreach (var (type, label) in _ores) label.Text = $"{OreCatalog.Get(type).Name}: {state.OreCount(type):N0}";
-        var energy = HangarRules.OresValue(state);
-        var atOutpost = _isAtOutpost();
-        _trade.Text = energy > 0 ? $"Enerjiye Çevir (+{energy:N0} Enerji)" : "Enerjiye Çevir";
-        _trade.Disabled = !atOutpost || energy == 0;
-        _trade.TooltipText = atOutpost ? "" : "Yalnızca 5-2'deki karakolda.";
+        _empty.Visible = shown.Count == 0;
+        _trade.Visible = _atTradePost() && shown.Count > 0;
+        if (_trade.Visible) _trade.Refresh();
     }
-
-    private void OnSellPressed() => _hangar.Send(HangarActionType.SellMaterials, 0);
 }

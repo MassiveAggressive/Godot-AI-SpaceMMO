@@ -42,8 +42,6 @@ public sealed record ShipCarry
     public long SinceDamageMs { get; init; } = long.MaxValue / 4;
     /// <summary>How long ago the pilot switched configuration (switching again waits for it); capped.</summary>
     public long SinceConfigSwitchMs { get; init; } = long.MaxValue / 4;
-    /// <summary>Time not yet counted off the generator boosts.</summary>
-    public long BoostPendingMs { get; init; }
 
     public bool SellUnlocked { get; init; }
 
@@ -84,7 +82,6 @@ public sealed record ShipCarry
             SlowLeftMs = ship.SlowUntilMs == 0 ? 0 : Left(ship.SlowUntilMs, nowMs),
             SinceDamageMs = keepHealth ? Ago(ship.LastDamagedMs, nowMs) : LongAgoMs,
             SinceConfigSwitchMs = Ago(session.LastConfigSwitchMs, nowMs),
-            BoostPendingMs = Math.Clamp(nowMs - session.LastBoostTickMs, 0, LongAgoMs),
             SellUnlocked = session.SellUnlocked,
             PetHull = keepHealth ? pet?.Hull : null,
             PetShield = keepHealth ? pet?.Shield : null,
@@ -124,7 +121,6 @@ public sealed record ShipCarry
         }
         ship.LastDamagedMs = nowMs - Math.Min(LongAgoMs, SinceDamageMs + gone);
         session.LastConfigSwitchMs = nowMs - Math.Min(LongAgoMs, SinceConfigSwitchMs + gone);
-        session.LastBoostTickMs = nowMs - Math.Min(LongAgoMs, BoostPendingMs + gone);
         session.SellUnlocked = SellUnlocked;
         if (map.PetOf(ship) is { } pet && PetHull is { } petHull)
         {

@@ -349,37 +349,39 @@ public class ProtocolTests
         var state = HangarState.CreateStarter();
         state.Materials[MaterialType.Lumen] = 12;
         state.RocketBoostRounds = 9;
-        state.BoostLeftMs[MaterialType.Aegit] = 5000;
+        state.BoostEndsMs[MaterialType.Aegit] = HangarState.UtcNowMs() + 50_000;
+        state.BoostEndsMs[MaterialType.Velox] = HangarState.UtcNowMs() - 1; // over: not sent
         state.LaserBoostRounds = 4;
         var read = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
         Assert.Equal(12, read.MaterialCount(MaterialType.Lumen));
         Assert.Equal(9, read.RocketBoostRounds);
-        Assert.Equal(5000, read.BoostLeftMs[MaterialType.Aegit]);
+        Assert.InRange(read.BoostLeft(MaterialType.Aegit), 45_000, 50_000);
+        Assert.False(read.BoostEndsMs.ContainsKey(MaterialType.Velox));
         Assert.Equal(4, read.LaserBoostRounds);
     }
 
     [Fact]
-    public void Ore_packets_and_the_hangars_ore_and_energy_round_trip()
+    public void Ore_packets_and_the_hangars_pirate_materials_and_energy_round_trip()
     {
-        var ore = new OrePacket(77, OreType.Plasmite, 1000.5f, 330.25f);
+        var ore = new OrePacket(77, MaterialType.Iridium, 1000.5f, 330.25f);
         Assert.Equal(ore, OrePacket.Read(RoundTrip(ore, PacketType.Ore)));
         var gone = new OreGonePacket(77, 12);
         Assert.Equal(gone, OreGonePacket.Read(RoundTrip(gone, PacketType.OreGone)));
         var collect = new CollectOrePacket(77);
         Assert.Equal(collect, CollectOrePacket.Read(RoundTrip(collect, PacketType.CollectOre)));
-        var sell = new HangarActionPacket(HangarActionType.SellOres, 0, 0);
+        var sell = new HangarActionPacket(HangarActionType.SellMaterials, (int)MaterialType.Quartz, 12);
         Assert.Equal(sell, HangarActionPacket.Read(RoundTrip(sell, PacketType.HangarAction)));
 
         var state = HangarState.CreateStarter();
         state.Energy = 4321;
-        state.Ores[OreType.Quartz] = 15;
-        state.Ores[OreType.Amethyst] = 2;
+        state.Materials[MaterialType.Quartz] = 15;
+        state.Materials[MaterialType.Tritium] = 2;
         var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
         Assert.Equal(4321, read.Energy);
-        Assert.Equal(15, read.OreCount(OreType.Quartz));
-        Assert.Equal(2, read.OreCount(OreType.Amethyst));
+        Assert.Equal(15, read.MaterialCount(MaterialType.Quartz));
+        Assert.Equal(2, read.MaterialCount(MaterialType.Tritium));
         var materials = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
-        Assert.Equal(15, materials.OreCount(OreType.Quartz));
+        Assert.Equal(15, materials.MaterialCount(MaterialType.Quartz));
     }
 
     [Fact]

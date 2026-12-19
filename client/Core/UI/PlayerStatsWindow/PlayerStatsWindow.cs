@@ -34,7 +34,7 @@ public partial class PlayerStatsWindow : HudWindow
         _level = UiKit.AddIconStat(grid, "Rank", UiStyle.Amber, "Seviye");
         _credits = UiKit.AddIconStat(grid, "Credits", UiStyle.Amber, "Kredi");
         _eter = UiKit.AddIconStat(grid, "Eter", new Color(0.75f, 0.6f, 1f), "Eter: 4-1 ve ötesindeki yaratıklardan düşer, özel ekipman alır");
-        _energy = UiKit.AddIconStat(grid, "Power", MaterialsWindow.EnergyColor, "Enerji: 5-3'te toplanan kristaller 5-2'deki karakolda satılınca verilir");
+        _energy = UiKit.AddIconStat(grid, "Power", MaterialsWindow.EnergyColor, "Enerji: korsan hammaddeleri 5-2'deki karakolun ticaret noktasında satılınca verilir");
     }
 
     public void Setup(PlayerCombat combat, PlayerHangar hangar)

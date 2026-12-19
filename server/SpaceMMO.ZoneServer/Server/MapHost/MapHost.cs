@@ -109,7 +109,9 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.LootGone(ShipEntity? owner, Loot loot, bool collected) => _server.OnLootGone(owner, loot, collected);
 
-    void IMapEvents.MaterialsUsed(ShipEntity ship) => _server.OnMaterialsChanged(ship);
+    void IMapEvents.MaterialsChanged(ShipEntity ship) => _server.OnMaterialsChanged(ship);
+
+    void IMapEvents.CargoFull(ShipEntity ship) => _server.OnCargoFull(ship);
 
     void IMapEvents.ShipChanged(ShipEntity ship) =>
         _server.SendToObservers(ship, new ShipChangedPacket(ship.Id, ship.Type, ship.Stats.MaxHull,
@@ -150,12 +152,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     /// <summary>Everyone on the map sees ore (those who come later get it on arrival, <see cref="OrePackets"/>).</summary>
     void IMapEvents.OreSpawned(Ore ore) => ToEveryone(OrePacketOf(ore));
 
-    /// <summary>The crystal goes from everyone's view; the collector's pilot gets the unit.</summary>
-    void IMapEvents.OreCollected(ShipEntity collector, Ore ore)
-    {
-        ToEveryone(new OreGonePacket(ore.Id, collector.Id));
-        _server.OnOreCollected(collector, ore);
-    }
+    /// <summary>The crystal goes from everyone's view (its unit is already in the collector's hold).</summary>
+    void IMapEvents.OreCollected(ShipEntity collector, Ore ore) => ToEveryone(new OreGonePacket(ore.Id, collector.Id));
 
     /// <summary>The ore lying on the map, for a pilot who just arrived.</summary>
     public IEnumerable<OrePacket> OrePackets => Map.Ores.Select(OrePacketOf);

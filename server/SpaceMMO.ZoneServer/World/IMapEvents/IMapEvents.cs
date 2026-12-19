@@ -47,7 +47,10 @@ public interface IMapEvents
     void LootGone(ShipEntity? owner, Loot loot, bool collected);
 
     /// <summary>Shots used up a unit of a material (Lumen, Pyrox) that strengthened them.</summary>
-    void MaterialsUsed(ShipEntity ship);
+    void MaterialsChanged(ShipEntity ship);
+
+    /// <summary>The ship's hold is full: what it went to collect stays where it is.</summary>
+    void CargoFull(ShipEntity ship);
 
     /// <summary>A player's ship type or maximums changed (other ship, other equipment).</summary>
     void ShipChanged(ShipEntity ship);

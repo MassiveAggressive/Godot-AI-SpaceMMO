@@ -306,42 +306,64 @@ public static class HangarRules
             LoadoutChanged: wasInUse);
     }
 
-    /// <summary>What the station pays for all the materials carried.</summary>
-    public static long MaterialsValue(HangarState state) =>
-        state.Materials.Sum(pair => MaterialCatalog.Get(pair.Key).SellPrice * pair.Value);
+    /// <summary>Whether a trade post takes this material: pirate materials only the outpost's (5-2).</summary>
+    public static bool SellsHere(MaterialType type, bool atOutpost) =>
+        MaterialCatalog.IsKnown(type) && (!MaterialCatalog.Get(type).Pirate || atOutpost);
 
-    /// <summary>Sells every material carried (the station's check is the server's).</summary>
-    public static HangarResult SellMaterials(HangarState state)
+    /// <summary>What a trade post pays for all the materials carried that it takes: credits and energy.</summary>
+    public static (long Credits, long Energy) MaterialsValue(HangarState state, bool atOutpost)
     {
-        var value = MaterialsValue(state);
-        if (value == 0) return HangarError.NotOwned;
-        state.Materials.Clear();
-        state.Credits += value;
-        return new HangarResult(HangarError.None, -value, "sell-materials");
-    }
-
-    /// <summary>The energy the outpost pays for all the ore carried.</summary>
-    public static long OresValue(HangarState state) =>
-        state.Ores.Sum(pair => (long)OreCatalog.Get(pair.Key).Energy * pair.Value);
-
-    /// <summary>Trades every ore carried for energy (that it happens at the outpost is the server's check).</summary>
-    public static HangarResult SellOres(HangarState state)
-    {
-        var value = OresValue(state);
-        if (value == 0) return HangarError.NotOwned;
-        state.Ores.Clear();
-        state.Energy += value;
-        return HangarError.None;
+        long credits = 0, energy = 0;
+        foreach (var (type, count) in state.Materials)
+        {
+            if (!SellsHere(type, atOutpost)) continue;
+            var stats = MaterialCatalog.Get(type);
+            credits += (long)stats.SellPrice * count;
+            energy += (long)stats.Energy * count;
+        }
+        return (credits, energy);
     }
 
     /// <summary>
-    /// Puts <paramref name="count"/> units of a material into what it strengthens (all the pilot has at most): Lumen
-    /// adds <see cref="MaterialCatalog.LaserRoundsPerUnit"/> strengthened laser rounds a unit, Pyrox one rocket a unit,
-    /// Aegit and Velox <see cref="MaterialCatalog.GeneratorBoostMs"/> of their generator boost a unit.
+    /// Sells <paramref name="count"/> units (0: all) of a material (<paramref name="type"/> 0: every one the trade post
+    /// takes) at a station's trade post: the usual materials for credits, the pirate ones for energy and only at the
+    /// outpost (<paramref name="atOutpost"/>). That the ship is at a trade post is the server's check.
+    /// </summary>
+    public static HangarResult SellMaterials(HangarState state, MaterialType type, int count, bool atOutpost)
+    {
+        if (type != 0 && !MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (type != 0 && !SellsHere(type, atOutpost)) return HangarError.NotAtOutpost;
+        var types = type == 0
+            ? state.Materials.Keys.Where(t => SellsHere(t, atOutpost)).ToList()
+            : [type];
+        long credits = 0, energy = 0;
+        foreach (var sold in types)
+        {
+            var held = state.MaterialCount(sold);
+            var units = type == 0 || count <= 0 ? held : Math.Min(count, held);
+            if (units <= 0) continue;
+            var stats = MaterialCatalog.Get(sold);
+            credits += (long)stats.SellPrice * units;
+            energy += (long)stats.Energy * units;
+            if (units == held) state.Materials.Remove(sold);
+            else state.Materials[sold] = held - units;
+        }
+        if (credits == 0 && energy == 0) return HangarError.NotOwned;
+        state.Credits += credits;
+        state.Energy += energy;
+        return new HangarResult(HangarError.None, -credits, credits > 0 ? "sell-materials" : "");
+    }
+
+    /// <summary>
+    /// Puts <paramref name="count"/> units of a material into what it strengthens (all the pilot has at most): neon
+    /// adds <see cref="MaterialCatalog.LaserRoundsPerUnit"/> strengthened laser rounds a unit, hydrazine one rocket a
+    /// unit, titanium and xenon <see cref="MaterialCatalog.GeneratorBoostMs"/> of real time to their generator boost a
+    /// unit (from now if it is not running).
     /// </summary>
     public static HangarResult UseMaterial(HangarState state, MaterialType type, int count)
     {
         if (!MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (MaterialCatalog.Get(type).Use == MaterialUse.None) return HangarError.CannotBoost;
         count = Math.Min(count, state.MaterialCount(type));
         if (count <= 0) return HangarError.NotOwned;
         var wasOn = state.IsActive(type);
@@ -358,8 +380,8 @@ public static class HangarRules
                 state.RocketBoostRounds = (int)Math.Min(int.MaxValue, (long)state.RocketBoostRounds + count);
                 break;
             default:
-                state.BoostLeftMs[type] = (int)Math.Min(int.MaxValue,
-                    state.BoostLeftMs.GetValueOrDefault(type) + (long)count * MaterialCatalog.GeneratorBoostMs);
+                state.BoostEndsMs[type] = Math.Max(HangarState.UtcNowMs(), state.BoostEndsMs.GetValueOrDefault(type))
+                    + (long)count * MaterialCatalog.GeneratorBoostMs;
                 break;
         }
         return new HangarResult(HangarError.None, LoadoutChanged: MaterialCatalog.IsTimed(type) && !wasOn);
@@ -386,22 +408,17 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Counts <paramref name="elapsedMs"/> of play off the generator boosts. Returns whether one ended (the ship's
-    /// values change).
+    /// Drops the generator boosts whose real time is up. Returns whether one ended (the ship's values change).
     /// </summary>
-    public static bool TickBoosts(HangarState state, int elapsedMs)
+    public static bool ExpireBoosts(HangarState state)
     {
         var ended = false;
-        foreach (var type in state.BoostLeftMs.Keys.ToList())
-        {
-            var left = state.BoostLeftMs[type] - elapsedMs;
-            if (left > 0) state.BoostLeftMs[type] = left;
-            else
+        foreach (var type in state.BoostEndsMs.Keys.ToList())
+            if (!state.IsBoosted(type))
             {
-                state.BoostLeftMs.Remove(type);
+                state.BoostEndsMs.Remove(type);
                 ended = true;
             }
-        }
         return ended;
     }
 
@@ -561,7 +578,7 @@ public static class HangarRules
     public static HangarResult SetPetCollect(HangarState state, PetCollectGroup groups)
     {
         if (state.Pet is not { } pet) return HangarError.NoPet;
-        pet.CollectGroups = groups & PetCollectGroup.CreatureMaterials;
+        pet.CollectGroups = groups & PetCollectGroup.All;
         return HangarError.None;
     }
 
@@ -627,7 +644,9 @@ public static class HangarRules
         HangarError.SameMap => "Zaten bu haritadasın.",
         HangarError.NoHangar => "Bu istasyonda hangar yok: donanım değiştirilemez.",
         HangarError.NoTeleport => "Korsan haritalarına ve oradan dışarı ışınlanılamaz.",
-        HangarError.NotAtOutpost => "Kristaller yalnızca 5-2'deki karakolda satılır.",
+        HangarError.NotAtOutpost => "Korsan hammaddeleri yalnızca 5-2'deki karakolda Enerjiye çevrilir.",
+        HangarError.NotAtTradePost => "Hammaddeler istasyondaki ticaret noktasında satılır.",
+        HangarError.CannotBoost => "Bu hammadde hiçbir şeyi güçlendirmez.",
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetNotReady => "Pet onarılıyor; biraz sonra yeniden çıkarabilirsin.",

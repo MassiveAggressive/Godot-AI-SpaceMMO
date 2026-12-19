@@ -39,7 +39,10 @@ public enum HangarActionType : byte
     SellItem = 17,
     /// <summary>Arg: drone id. Works anywhere.</summary>
     UpgradeDrone = 18,
-    /// <summary>Sells every material carried; only at a station.</summary>
+    /// <summary>
+    /// Arg: material type (0: every one the trade post takes), Count: how many units (0: all). Only at a station's
+    /// trade post; pirate materials (for energy) only at the outpost's (5-2).
+    /// </summary>
     SellMaterials = 19,
     /// <summary>Arg: material type, Count: how many units to put in (at most all). Works anywhere.</summary>
     UseMaterial = 20,
@@ -72,6 +75,4 @@ public enum HangarActionType : byte
     SetPetCollect = 32,
     /// <summary>Launches the pet (Count 1) or calls it back (Count 0); allowed anywhere.</summary>
     LaunchPet = 33,
-    /// <summary>Trades every ore carried for energy; only at the outpost's station (5-2).</summary>
-    SellOres = 34,
 }

@@ -3,6 +3,7 @@ using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
@@ -132,15 +133,24 @@ public partial class Autopilot : Node
         if (!Combat.Attacking) Combat.SetAttack(true);
     }
 
-    /// <summary>Picks up the nearest crystal; at the outpost's station, trades the ore carried for energy.</summary>
+    /// <summary>
+    /// Picks up the nearest crystal; on the outpost's map, once it carries crystals, flies to the trade post and
+    /// trades them for energy there.
+    /// </summary>
     private void GatherOre(ShipView me)
     {
-        if (NetworkClient.Instance.CurrentMap is { } map && map.IsAtOutpost(me.GamePosition)
-            && Hangar.State is { Ores.Count: > 0 } && NetworkClient.LocalNowMs >= _nextTradeLocalMs)
+        var carried = Hangar.State?.Materials.Where(pair => MaterialCatalog.Get(pair.Key).Pirate).Sum(pair => pair.Value) ?? 0;
+        if (NetworkClient.Instance.CurrentMap is { Outpost: true } map && carried > 0)
         {
+            if (!map.IsAtTradePost(me.GamePosition))
+            {
+                if (GameVector.Distance(me.Destination, WorldConfig.TradePostPosition) > 1f) FlyTo(WorldConfig.TradePostPosition);
+                return;
+            }
+            if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;
             _nextTradeLocalMs = NetworkClient.LocalNowMs + 3000;
-            GD.Print($"[Autopilot] Trading {Hangar.State.Ores.Values.Sum()} ore for energy");
-            Hangar.Send(SpaceMMO.Shared.Protocol.HangarActionType.SellOres, 0);
+            GD.Print($"[Autopilot] Trading {carried} pirate materials for energy");
+            Hangar.Send(SpaceMMO.Shared.Protocol.HangarActionType.SellMaterials, 0);
             return;
         }
         var nearest = Entities.Ores.OrderBy(ore => (ore.GamePosition - me.GamePosition).LengthSquared()).FirstOrDefault();

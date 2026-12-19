@@ -16,7 +16,6 @@ public class ShipCarryTests
     private sealed class FakeSession : ICarrySession
     {
         public long LastConfigSwitchMs { get; set; }
-        public long LastBoostTickMs { get; set; }
         public bool SellUnlocked { get; set; }
     }
 
@@ -63,7 +62,6 @@ public class ShipCarryTests
         ship.TeleportAtMs = OldNow + 3000;
         oldMap.PetOf(ship)!.Hull = 999;
         session.LastConfigSwitchMs = OldNow - 2000;
-        session.LastBoostTickMs = OldNow - 400;
         session.SellUnlocked = true;
 
         var carry = Move(ShipCarry.Take(session, ship, oldMap, OldNow, keepHealth: true, UtcThen), otherProcess);
@@ -89,7 +87,6 @@ public class ShipCarryTests
         Assert.Equal(NewNow + 3000 - OnTheWay, arrived.TeleportAtMs);
         Assert.Equal(999, newMap.PetOf(arrived)!.Hull);
         Assert.Equal(NewNow - 2000 - OnTheWay, newSession.LastConfigSwitchMs);
-        Assert.Equal(NewNow - 400 - OnTheWay, newSession.LastBoostTickMs);
         Assert.True(newSession.SellUnlocked);
     }
 

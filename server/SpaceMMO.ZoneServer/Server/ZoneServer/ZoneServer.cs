@@ -165,7 +165,7 @@ public sealed class ZoneServer
                 var t3 = _clock.Elapsed;
                 _stats.AddTick((t1 - t0).TotalMilliseconds, (t2 - t1).TotalMilliseconds, (t3 - t2).TotalMilliseconds);
                 SaveDue(now);
-                TickBoosts(now);
+                ExpireBoosts(now);
                 RetryLoads(now);
                 ReportStats(now);
                 Tick++;
@@ -494,7 +494,6 @@ public sealed class ZoneServer
             carry?.Health, session.Social.State.ClanTag);
         session.Host = host;
         session.Ship = ship;
-        session.LastBoostTickMs = now;
         carry?.ApplyTo(session, ship, host.Map, now, UtcNowMs);
         session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;
@@ -799,11 +798,13 @@ public sealed class ZoneServer
             result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.SaveLayout)
             result = HangarRules.SaveLayout(hangar);
-        else if (action.Action == HangarActionType.SellOres)
-            result = map.Definition.IsAtOutpost(ship.PositionAt(now)) ? HangarRules.SellOres(hangar) : HangarError.NotAtOutpost;
+        else if (action.Action == HangarActionType.SellMaterials)
+            result = map.Definition.IsAtTradePost(ship.PositionAt(now))
+                ? HangarRules.SellMaterials(hangar, (MaterialType)action.Arg, action.Count, map.Definition.Outpost)
+                : HangarError.NotAtTradePost;
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
-        else if (action.Action != HangarActionType.SellMaterials && map.Definition.Outpost)
+        else if (map.Definition.Outpost)
             result = HangarError.NoHangar;
         else
             result = action.Action switch
@@ -811,7 +812,6 @@ public sealed class ZoneServer
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Count),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Count),
-                HangarActionType.SellMaterials => HangarRules.SellMaterials(hangar),
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Count),
                 HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Count),
@@ -995,27 +995,19 @@ public sealed class ZoneServer
             Enqueue(session, new LootPacket(loot.Id, loot.Position.X, loot.Position.Y));
     }
 
-    /// <summary>A ship picked up an ore crystal: one unit for its pilot.</summary>
-    internal void OnOreCollected(ShipEntity collector, Ore ore)
-    {
-        if (SessionOf(collector) is not { } session) return;
-        session.Hangar.Ores[ore.Type] = session.Hangar.OreCount(ore.Type) + 1;
-        session.HangarDirty = true;
-        Enqueue(session, new MaterialsPacket(session.Hangar));
-    }
-
-    /// <summary>A loot box is gone; if its owner collected it, the materials go into its hangar.</summary>
+    /// <summary>A loot box is gone (what was collected is already in the owner's hold).</summary>
     internal void OnLootGone(ShipEntity? owner, Loot loot, bool collected)
     {
         if (owner is null || SessionOf(owner) is not { } session) return;
-        if (collected)
-        {
-            foreach (var (type, count) in loot.Materials)
-                session.Hangar.Materials[type] = session.Hangar.MaterialCount(type) + count;
-            session.HangarDirty = true;
-            Enqueue(session, new MaterialsPacket(session.Hangar));
-        }
         Enqueue(session, new LootGonePacket(loot.Id, collected));
+    }
+
+    /// <summary>The pilot's hold is full: says so (at most every few seconds).</summary>
+    internal void OnCargoFull(ShipEntity ship)
+    {
+        if (SessionOf(ship) is not { } session || NowMs < session.CargoFullNoticeMs) return;
+        session.CargoFullNoticeMs = NowMs + 3000;
+        Send(session, new NoticePacket("Depo dolu: hammadde alınamıyor."));
     }
 
     internal void OnMaterialsChanged(ShipEntity ship)
@@ -1025,26 +1017,23 @@ public sealed class ZoneServer
         Enqueue(session, new MaterialsPacket(session.Hangar));
     }
 
+    private long _nextBoostCheckMs;
+
     /// <summary>
-    /// Counts the generator boosts down by the play time since the last count (about once a second); a boost that
-    /// starts or ends changes the ship's values.
+    /// About once a second, ends the generator boosts whose real time is up (they run out whether the pilot plays or
+    /// not); one that ends changes the ship's values.
     /// </summary>
-    private void TickBoosts(long now)
+    private void ExpireBoosts(long now)
     {
+        if (now < _nextBoostCheckMs) return;
+        _nextBoostCheckMs = now + 1000;
         foreach (var session in _sessionsByShip.Values)
         {
-            var elapsed = now - session.LastBoostTickMs;
-            if (elapsed < 1000) continue;
-            session.LastBoostTickMs = now;
             var hangar = session.Hangar;
-            if (hangar.BoostLeftMs.Count == 0) continue;
-            var ended = HangarRules.TickBoosts(hangar, (int)Math.Min(elapsed, 60_000));
-            if (ended && session.Ship is { } ship && session.Host is { } host) host.Map.ApplyLoadout(ship, now);
-            if (ended)
-            {
-                session.HangarDirty = true;
-                Enqueue(session, new MaterialsPacket(hangar));
-            }
+            if (hangar.BoostEndsMs.Count == 0 || !HangarRules.ExpireBoosts(hangar)) continue;
+            if (session.Ship is { } ship && session.Host is { } host) host.Map.ApplyLoadout(ship, now);
+            session.HangarDirty = true;
+            Enqueue(session, new MaterialsPacket(hangar));
         }
     }
 

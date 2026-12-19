@@ -53,6 +53,10 @@ public enum HangarError : byte
     NoHangar = 32,
     /// <summary>The teleporter does not go to the pirate maps, nor out of them.</summary>
     NoTeleport = 33,
-    /// <summary>Ore is traded only at the outpost (5-2).</summary>
+    /// <summary>Pirate materials are traded (for energy) only at the outpost (5-2).</summary>
     NotAtOutpost = 34,
+    /// <summary>Materials are sold only at a station's trade post.</summary>
+    NotAtTradePost = 35,
+    /// <summary>The material strengthens nothing.</summary>
+    CannotBoost = 36,
 }

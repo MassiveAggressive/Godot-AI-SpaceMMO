@@ -7,6 +7,7 @@ public enum KeyAction
     Shop,
     Upgrade,
     Materials,
+    Boosts,
     Social,
     Map,
     StarSystem,

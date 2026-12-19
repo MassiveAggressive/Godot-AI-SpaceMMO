@@ -13,8 +13,8 @@ namespace SpaceMMO.ZoneServer;
 /// <see cref="DefendWindowMs"/>. It takes a random place within its laser range round the target and moves to another
 /// every few seconds (<see cref="ReplaceEveryMs"/>), but never strays more than <see cref="LeashDistance"/> from the
 /// pilot.</item>
-/// <item>Collect: flies onto the pilot's loot boxes within <see cref="CollectRadius"/> of the pilot (if their group is
-/// chosen) and collects them for the pilot.</item>
+/// <item>Collect: flies onto the pilot's loot boxes and the crystals within <see cref="CollectRadius"/> of the pilot
+/// (if their group is chosen) and collects them into the pilot's hold, while it has room.</item>
 /// <item>Kamikaze: once the pilot attacks a target, flies into it and blows up (<see cref="Map.Explode"/>); it keeps
 /// going even if the pilot stops attacking, until the target is gone or may no longer be attacked.</item>
 /// </list>
@@ -107,9 +107,9 @@ public sealed class PetBrain
             case PetModule.Defense when DefenseTarget(map, owner, nowMs) is { } target:
                 Fight(map, pet, owner, target, nowMs);
                 return;
-            case PetModule.Collect when (owned.CollectGroups & PetCollectGroup.CreatureMaterials) != 0
-                                        && NearestLoot(map, pet, owner, nowMs) is { } loot:
-                Collect(map, pet, owner, loot, nowMs);
+            case PetModule.Collect when owner.Hangar is not { CargoRoom: <= 0 }
+                                        && NearestPickup(map, pet, owner, owned.CollectGroups, nowMs) is var (at, lootId, oreId):
+                Collect(map, pet, owner, at, lootId, oreId, nowMs);
                 return;
         }
         if (pet.TargetId != 0) map.SelectTarget(pet, 0, nowMs);
@@ -265,33 +265,43 @@ public sealed class PetBrain
         Follow(map, pet, WorldConfig.ClampToMap(aim + _place), nowMs, far ? null : pet.MoveSpeed * PlacePace);
     }
 
-    private static Loot? NearestLoot(Map map, ShipEntity pet, ShipEntity owner, long nowMs)
+    /// <summary>
+    /// The nearest thing within <see cref="CollectRadius"/> of the pilot of the chosen groups: one of the pilot's loot
+    /// boxes (its id) or a crystal (its id).
+    /// </summary>
+    private static (Vector2 At, int LootId, int OreId)? NearestPickup(Map map, ShipEntity pet, ShipEntity owner,
+        PetCollectGroup groups, long nowMs)
     {
         var center = owner.PositionAt(nowMs);
         var from = pet.PositionAt(nowMs);
-        Loot? best = null;
+        (Vector2, int, int)? best = null;
         var bestDistance = float.MaxValue;
-        foreach (var loot in map.LootOf(owner))
+        void Consider(Vector2 at, int lootId, int oreId)
         {
-            if (Vector2.Distance(center, loot.Position) > CollectRadius) continue;
-            var distance = Vector2.Distance(from, loot.Position);
-            if (distance >= bestDistance) continue;
-            best = loot;
+            if (Vector2.Distance(center, at) > CollectRadius) return;
+            var distance = Vector2.Distance(from, at);
+            if (distance >= bestDistance) return;
+            best = (at, lootId, oreId);
             bestDistance = distance;
         }
+        if ((groups & PetCollectGroup.CreatureMaterials) != 0)
+            foreach (var loot in map.LootOf(owner)) Consider(loot.Position, loot.Id, 0);
+        if ((groups & PetCollectGroup.Crystals) != 0)
+            foreach (var ore in map.Ores) Consider(ore.Position, 0, ore.Id);
         return best;
     }
 
-    private void Collect(Map map, ShipEntity pet, ShipEntity owner, Loot loot, long nowMs)
+    private void Collect(Map map, ShipEntity pet, ShipEntity owner, Vector2 at, int lootId, int oreId, long nowMs)
     {
         if (pet.TargetId != 0) map.SelectTarget(pet, 0, nowMs);
-        if (Vector2.Distance(pet.PositionAt(nowMs), loot.Position) <= Map.LootPickupRange)
+        if (Vector2.Distance(pet.PositionAt(nowMs), at) <= Map.LootPickupRange)
         {
-            map.CollectForOwner(owner, loot.Id);
+            if (lootId != 0) map.CollectForOwner(owner, lootId);
+            else map.CollectOreForOwner(owner, pet, oreId);
             return;
         }
         var pace = Math.Min(pet.MoveSpeed, _speedLimit);
-        if (pet.Move.To != loot.Position || !OnPace(pet, pace)) map.MoveTo(pet, loot.Position, nowMs, pace); // right onto it
+        if (pet.Move.To != at || !OnPace(pet, pace)) map.MoveTo(pet, at, nowMs, pace); // right onto it
     }
 
     /// <summary>

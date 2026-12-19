@@ -4,8 +4,8 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// One raw material in the materials window: its icon in its color, how many the pilot has and its name. Dragged
-/// onto what it strengthens (<see cref="BoostCell"/>), it is put to use.
+/// One raw material (hold, boost window): its icon in its color, how many the pilot has and its name. A boosting one
+/// dragged onto what it strengthens (<see cref="BoostCell"/>) is put to use.
 /// </summary>
 [GlobalClass]
 public partial class MaterialCell : Control
@@ -22,7 +22,7 @@ public partial class MaterialCell : Control
         var cell = new MaterialCell { Material = material };
         cell.CustomMinimumSize = new Vector2(CellSize, CellSize);
         cell.MouseFilter = MouseFilterEnum.Stop;
-        cell.MouseDefaultCursorShape = CursorShape.Drag;
+        if (MaterialCatalog.Get(material).Use != MaterialUse.None) cell.MouseDefaultCursorShape = CursorShape.Drag;
         cell.TooltipText = MaterialCatalog.Get(material).Name;
         return cell;
     }
@@ -64,7 +64,7 @@ public partial class MaterialCell : Control
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (Count <= 0) return default;
+        if (Count <= 0 || MaterialCatalog.Get(Material).Use == MaterialUse.None) return default;
         var preview = new TextureRect
         {
             Texture = UiStyle.Icon("Material"),

@@ -13,7 +13,7 @@ public sealed class OwnedPet
     /// <summary>Modules in its module slots (<see cref="PetCatalog.ModuleSlots"/>); only these can be used.</summary>
     public List<PetModule> Fitted { get; set; } = [];
     public PetModule ActiveModule { get; set; }
-    public PetCollectGroup CollectGroups { get; set; } = PetCollectGroup.CreatureMaterials;
+    public PetCollectGroup CollectGroups { get; set; } = PetCollectGroup.All;
     /// <summary>Launched: flies with the ship (again after a jump or a login).</summary>
     public bool Out { get; set; }
 }

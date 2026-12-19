@@ -7,7 +7,7 @@ namespace SpaceMMO.Shared.Economy;
 /// the lasers, shield the sum of the shield generators (and the share of each hit the shield takes, their
 /// <see cref="ItemStats.Absorb"/> weighted by their points), and engines add speed. Upgrade levels raise each item's
 /// values, and a drone's level raises what it carries. While Aegit or Velox strengthens the generators
-/// (<see cref="HangarState.BoostLeftMs"/>), the shield or speed they give grows by <see cref="MaterialCatalog.BoostFactor"/>.
+/// (<see cref="HangarState.BoostEndsMs"/>), the shield or speed they give grows by <see cref="MaterialCatalog.BoostFactor"/>.
 /// </summary>
 public static class LoadoutMath
 {

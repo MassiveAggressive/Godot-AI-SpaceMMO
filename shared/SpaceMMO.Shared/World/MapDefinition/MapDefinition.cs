@@ -32,7 +32,7 @@ public sealed record MapDefinition(
     public int Tier { get; init; } = 1;
 
     /// <summary>
-    /// The station is an outpost (5-2): a safe zone with the shop where collected ore is traded for energy, but no
+    /// The station is an outpost (5-2): a safe zone with the shop and a trade post that takes pirate materials for energy, but no
     /// hangar: nothing is fitted or taken off there, and nobody comes back there after death.
     /// </summary>
     public bool Outpost { get; init; }
@@ -46,8 +46,12 @@ public sealed record MapDefinition(
     /// <summary>At a station whose hangar takes changes (fitting, taking off, changing ships): not an outpost.</summary>
     public bool IsAtHangar(Vector2 point) => !Outpost && IsAtStation(point);
 
-    /// <summary>At an outpost's station, where ore is traded for energy.</summary>
+    /// <summary>At an outpost's station.</summary>
     public bool IsAtOutpost(Vector2 point) => Outpost && IsAtStation(point);
+
+    /// <summary>At the station's trade post, where materials are sold (pirate ones only at the outpost's).</summary>
+    public bool IsAtTradePost(Vector2 point) =>
+        HasStation && Vector2.Distance(point, WorldConfig.TradePostPosition) <= WorldConfig.TradePostRange;
 
     public GateDefinition? FindGate(int gateId)
     {

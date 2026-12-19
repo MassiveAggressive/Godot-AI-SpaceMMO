@@ -1,14 +1,29 @@
 namespace SpaceMMO.Shared.Economy;
 
-/// <summary>Raw materials NPCs leave behind. Values are part of the protocol and of saved hangars: never renumber.</summary>
+/// <summary>
+/// Raw materials. Values are part of the protocol, and names are the keys of saved hangars: never renumber or rename
+/// one (the names players see are in <see cref="MaterialCatalog"/>).
+/// </summary>
 public enum MaterialType : byte
 {
-    /// <summary>Strengthens laser shots.</summary>
+    /// <summary>Neon: strengthens laser shots.</summary>
     Lumen = 1,
-    /// <summary>Strengthens rockets.</summary>
+    /// <summary>Hydrazine: strengthens rockets.</summary>
     Pyrox = 2,
-    /// <summary>Strengthens the shield generators for a while.</summary>
+    /// <summary>Titanium: strengthens the shield generators for a while.</summary>
     Aegit = 3,
-    /// <summary>Strengthens the speed generators for a while.</summary>
+    /// <summary>Xenon: strengthens the speed generators for a while.</summary>
     Velox = 4,
+
+    // Pirate materials: only on the pirate maps, traded for energy at the outpost on 5-2.
+    /// <summary>Quartz crystals of 5-3's ore fields.</summary>
+    Quartz = 5,
+    /// <summary>Amethyst crystals of 5-3's ore fields.</summary>
+    Amethyst = 6,
+    /// <summary>Iridium crystals of 5-3's ore fields (rare).</summary>
+    Iridium = 7,
+    /// <summary>Helium-3, left by pirates.</summary>
+    Helium3 = 8,
+    /// <summary>Tritium, left by pirates (rarer).</summary>
+    Tritium = 9,
 }

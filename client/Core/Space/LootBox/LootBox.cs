@@ -9,8 +9,8 @@ namespace SpaceMMO.Client.Space;
 /// out; clicking it sends the ship right onto it, where the server lets the player collect it. Built in code: a glowing cube in a faint halo,
 /// drawn in two batches shared by all boxes (<see cref="SpaceRenderer"/>).
 /// <para>
-/// An ore crystal (<see cref="Ore"/> set, on 5-3) is picked up the same way, by anyone: a tall crystal in its ore's
-/// colour (<see cref="OreColor"/>) instead of the cube.
+/// An ore crystal (<see cref="Ore"/> set, on 5-3) is picked up the same way, by anyone: a tall crystal in its
+/// material's colour (<c>MaterialsWindow.ColorOf</c>) instead of the cube.
 /// </para>
 /// </summary>
 [GlobalClass]
@@ -40,15 +40,8 @@ public partial class LootBox : Node3D
     /// <summary>The ore crystal's id (0: a loot box).</summary>
     public int OreId { get; set; }
     /// <summary>What the crystal is (only with <see cref="OreId"/>).</summary>
-    public OreType Ore { get; set; }
+    public MaterialType Ore { get; set; }
 
-    /// <summary>The colour an ore is drawn in (crystal, gains feed, materials window).</summary>
-    public static Color OreColor(OreType type) => type switch
-    {
-        OreType.Quartz => new Color(0.85f, 0.92f, 1f),
-        OreType.Amethyst => new Color(0.75f, 0.45f, 1f),
-        _ => new Color(1f, 0.35f, 0.55f),
-    };
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
 
@@ -110,7 +103,7 @@ public partial class LootBox : Node3D
         if (OreId != 0)
         {
             // Upright, turning slowly; its colour comes from the ore.
-            var color = OreColor(Ore);
+            var color = UI.MaterialsWindow.ColorOf(Ore);
             var crystal = new Transform3D(Basis.FromEuler(new Vector3(0f, _phase * 0.6f, 0f)),
                 new Vector3(0f, Mathf.Sin(_phase * 1.5f) * 0.15f, 0f));
             _cube?.Add(at * crystal, color);

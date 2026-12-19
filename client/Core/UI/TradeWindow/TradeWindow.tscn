@@ -1,0 +1,23 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://d1jp3y4r8v1bs" path="res://Core/UI/TradeWindow/TradeWindow.cs" id="1_window"]
+
+[node name="TradeWindow" type="PanelContainer"]
+offset_right = 420.0
+offset_bottom = 200.0
+script = ExtResource("1_window")
+Title = "Ticaret Noktası"
+IconName = "Material"
+BackgroundAlpha = 0.9
+metadata/_custom_type_script = "uid://d1jp3y4r8v1bs"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10

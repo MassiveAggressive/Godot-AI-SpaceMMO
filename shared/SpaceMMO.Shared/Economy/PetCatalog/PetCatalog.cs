@@ -22,7 +22,16 @@ public static class PetCatalog
     public static readonly IReadOnlyList<PetModule> Modules = [PetModule.Defense, PetModule.Collect, PetModule.Kamikaze];
 
     /// <summary>Collect groups the pilot can choose from, in list order.</summary>
-    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials];
+    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials, PetCollectGroup.Crystals];
+
+    /// <summary>The tabs the collect groups are sorted into, in order.</summary>
+    public static readonly IReadOnlyList<string> CollectTabs = ["Hammaddeler"];
+
+    /// <summary>The tab of <see cref="CollectTabs"/> a collect group is listed in.</summary>
+    public static string TabOf(PetCollectGroup group) => group switch
+    {
+        _ => "Hammaddeler",
+    };
 
     public static bool IsKnown(PetModule module) => module is PetModule.Defense or PetModule.Collect or PetModule.Kamikaze;
 
@@ -64,6 +73,7 @@ public static class PetCatalog
     public static string GroupName(PetCollectGroup group) => group switch
     {
         PetCollectGroup.CreatureMaterials => "Yaratık hammaddeleri",
+        PetCollectGroup.Crystals => "Kristaller",
         _ => group.ToString(),
     };
 

@@ -68,10 +68,15 @@ public partial class Hud : Control
     [Export] public PlayerStatsWindow PlayerStatsWindow { get; set; } = null!;
     [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
     [Export] public MaterialsWindow MaterialsWindow { get; set; } = null!;
+    [Export] public BoostWindow BoostWindow { get; set; } = null!;
+    /// <summary>Material sale, from the "Hammadde Sat" button at a trade post.</summary>
+    [Export] public TradeWindow TradeWindow { get; set; } = null!;
     [Export] public LogBookWindow LogBookWindow { get; set; } = null!;
     [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
 
     private float _noticeTimeLeft;
+    /// <summary>Shows while the ship is at a station's trade post; opens the <see cref="TradeWindow"/>.</summary>
+    private Button _tradeButton = null!;
     /// <summary>Frames per second in the bottom right corner, when the settings ask for it.</summary>
     private Label _fps = null!;
     private double _untilFps;
@@ -91,6 +96,8 @@ public partial class Hud : Control
     private int _openQuickBarTab;
     /// <summary>Debug builds with <c>--open-materials</c> / <c>--open-upgrade</c> open those windows once in game.</summary>
     private bool _openMaterials;
+    /// <summary>Debug builds with <c>--open-trade</c> open the trade window once at a trade post.</summary>
+    private bool _openTrade;
     /// <summary>Debug builds with <c>--open-stars</c> open the star system window once in game.</summary>
     private bool _openStars;
     /// <summary>Debug builds with <c>--open-pet</c> open the pet window once in game.</summary>
@@ -111,6 +118,7 @@ public partial class Hud : Control
         SocialWindow.Setup(Social, Chat);
         _pet = new PetControl(Hangar, Entities);
         PetWindow.Setup(Hangar, _pet);
+        _pet.Launched += PetWindow.Open;
         PetWindow.EquipmentRequested += () => HangarWindow.OpenTab(3);
         PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
@@ -121,14 +129,15 @@ public partial class Hud : Control
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
-        MaterialsWindow.Setup(Hangar, IsAtStation, IsAtOutpost);
+        MaterialsWindow.Setup(Hangar, IsAtTradePost, IsAtOutpost);
+        BoostWindow.Setup(Hangar);
+        TradeWindow.Setup(Hangar, IsAtOutpost);
         UpgradeWindow.Setup(Hangar);
         Hangar.MaterialsGained += OnMaterialsGained;
-        Hangar.OreGained += OnOreGained;
         Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             LogBookWindow, SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
@@ -144,6 +153,19 @@ public partial class Hud : Control
         _fps.AddThemeFontSizeOverride("font_size", 12);
         _fps.AddThemeColorOverride("font_color", UiStyle.TextDim);
         AddChild(_fps);
+        _tradeButton = UiKit.Button("Hammadde Sat", TradeWindow.Toggle, 36);
+        _tradeButton.AnchorLeft = _tradeButton.AnchorRight = 0.5f;
+        _tradeButton.AnchorTop = _tradeButton.AnchorBottom = 1f;
+        _tradeButton.OffsetLeft = -80;
+        _tradeButton.OffsetRight = 80;
+        _tradeButton.OffsetTop = -150;
+        _tradeButton.OffsetBottom = -114;
+        _tradeButton.GrowHorizontal = GrowDirection.Both;
+        _tradeButton.Icon = UiStyle.Icon("Material");
+        _tradeButton.AddThemeConstantOverride("icon_max_width", 20);
+        _tradeButton.TooltipText = "Ticaret noktasındasın: hammaddelerini sat.";
+        _tradeButton.Visible = false;
+        AddChild(_tradeButton);
         ShowShortcuts();
         KeyBindings.Changed += ShowShortcuts;
 
@@ -159,6 +181,7 @@ public partial class Hud : Control
         _openQuickBarTab = int.TryParse(CommandLine.Value("open-quickbar"), out var quickTab) ? quickTab : 0;
         _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
         _openStars = OS.IsDebugBuild() && CommandLine.Has("open-stars");
+        _openTrade = OS.IsDebugBuild() && CommandLine.Has("open-trade");
         _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
         if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
             _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
@@ -171,7 +194,6 @@ public partial class Hud : Control
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
         Hangar.MaterialsGained -= OnMaterialsGained;
-        Hangar.OreGained -= OnOreGained;
         Hangar.EnergyGained -= OnEnergyGained;
         NetworkClient.Instance.Noticed -= ShowNotice;
     }
@@ -214,6 +236,9 @@ public partial class Hud : Control
                 break;
             case KeyAction.Materials:
                 MaterialsWindow.Toggle();
+                break;
+            case KeyAction.Boosts:
+                BoostWindow.Toggle();
                 break;
             case KeyAction.Upgrade:
                 UpgradeWindow.Toggle();
@@ -265,6 +290,7 @@ public partial class Hud : Control
         ShopWindow.ShortcutText = KeyBindings.Label(KeyAction.Shop);
         UpgradeWindow.ShortcutText = KeyBindings.Label(KeyAction.Upgrade);
         MaterialsWindow.ShortcutText = KeyBindings.Label(KeyAction.Materials);
+        BoostWindow.ShortcutText = KeyBindings.Label(KeyAction.Boosts);
         SocialWindow.ShortcutText = KeyBindings.Label(KeyAction.Social);
         MapWindow.ShortcutText = KeyBindings.Label(KeyAction.Map);
         StarSystemWindow.ShortcutText = KeyBindings.Label(KeyAction.StarSystem);
@@ -280,6 +306,14 @@ public partial class Hud : Control
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
         UpdateDeath(inGame);
         UpdateWindows(inGame);
+        var atTradePost = IsAtTradePost();
+        _tradeButton.Visible = atTradePost;
+        if (_openTrade && atTradePost)
+        {
+            TradeWindow.Open();
+            _openTrade = false;
+        }
+        if (!atTradePost && TradeWindow.Visible) TradeWindow.Close(); // left the trade post
 
         _fps.Visible = ClientSettings.ShowFps;
         if (_fps.Visible && (_untilFps -= delta) <= 0)
@@ -352,6 +386,7 @@ public partial class Hud : Control
         if (_openMaterials)
         {
             MaterialsWindow.Open();
+            BoostWindow.Open();
             _openMaterials = false;
         }
         if (_openStars)
@@ -378,11 +413,11 @@ public partial class Hud : Control
     private bool IsDocked() =>
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtHangar(me.GamePosition) == true;
 
-    /// <summary>At any station (materials are sold at every one, the outpost too).</summary>
-    private bool IsAtStation() =>
-        IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
+    /// <summary>At a station's trade post (every station has one, the outpost too), where materials are sold.</summary>
+    private bool IsAtTradePost() =>
+        IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtTradePost(me.GamePosition) == true;
 
-    /// <summary>At the outpost's station (5-2), where ore is traded for energy.</summary>
+    /// <summary>At the outpost's station (5-2), whose trade post takes pirate materials for energy.</summary>
     private bool IsAtOutpost() =>
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtOutpost(me.GamePosition) == true;
 
@@ -432,9 +467,6 @@ public partial class Hud : Control
 
     private void OnMaterialsGained(MaterialType type, int count) =>
         Gain($"+{count} {MaterialCatalog.Get(type).Name}", MaterialsWindow.ColorOf(type));
-
-    private void OnOreGained(OreType type, int count) =>
-        Gain($"+{count} {OreCatalog.Get(type).Name}", SpaceMMO.Client.Space.LootBox.OreColor(type));
 
     private void OnEnergyGained(long energy) => Gain($"+{energy:N0} Enerji", MaterialsWindow.EnergyColor);
 

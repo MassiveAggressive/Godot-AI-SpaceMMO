@@ -1,4 +1,5 @@
 using System.Numerics;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
@@ -44,6 +45,7 @@ public class MapOreTests
 
         Assert.Equal([(player.Id, ore)], _events.OresCollected);
         Assert.Equal(0, player.CollectOreId);
+        Assert.Equal(1, player.Hangar!.MaterialCount(ore.Type)); // into the hold
         Assert.DoesNotContain(ore, map.Ores);
         Run(map, 3050, 6000); // grows back within its time
         Assert.Equal(3, map.Ores.Count);
@@ -94,5 +96,47 @@ public class MapOreTests
         map.CollectOre(player, 999, 0);
         Assert.Equal(0, player.CollectOreId);
         Assert.False(player.Move.IsMovingAt(0));
+    }
+
+    [Fact]
+    public void A_full_hold_leaves_the_crystal_where_it_is()
+    {
+        var map = FieldMap(count: 1);
+        map.Update(0);
+        var ore = map.Ores[0];
+        var hangar = HangarState.CreateStarter();
+        hangar.Materials[MaterialType.Lumen] = hangar.CargoCapacity;
+        var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(10, 0), hangar: hangar);
+
+        map.CollectOre(player, ore.Id, 0);
+        Assert.Equal(1, _events.CargoFullCount);
+        Assert.Equal(0, player.CollectOreId);
+
+        hangar.Materials[MaterialType.Lumen] -= 1; // room again, but full by the time it gets there
+        map.CollectOre(player, ore.Id, 0);
+        hangar.Materials[MaterialType.Lumen] += 1;
+        Run(map, 0, 2000);
+        Assert.Empty(_events.OresCollected);
+        Assert.Single(map.Ores);
+        Assert.Equal(2, _events.CargoFullCount);
+    }
+
+    [Fact]
+    public void A_collecting_pet_picks_crystals_up_for_its_pilot()
+    {
+        var map = FieldMap(count: 1, growMs: 600_000);
+        map.Update(0);
+        var ore = map.Ores[0];
+        var hangar = HangarState.CreateStarter(credits: 10_000_000);
+        Assert.True(HangarRules.BuyPet(hangar).Ok);
+        Assert.True(HangarRules.BuyPetModule(hangar, PetModule.Collect).Ok);
+        Assert.True(HangarRules.SetPetModule(hangar, PetModule.Collect).Ok);
+        var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(40, 0), hangar: hangar);
+        Assert.Equal(HangarError.None, map.LaunchPet(player, true, 0));
+
+        Run(map, 0, 15_000);
+        Assert.Single(_events.OresCollected);
+        Assert.Equal(1, hangar.MaterialCount(ore.Type));
+        Assert.NotEqual(player.Id, _events.OresCollected[0].collector); // the pet got it
     }
 }

@@ -420,7 +420,7 @@ public partial class QuickBar : VBoxContainer
                     : $"{PetCatalog.ModuleName(module)} sende yok. Mağazanın Pet bölümünden alabilirsin.");
                 return;
             }
-            _pet.SetModule(pet.ActiveModule == module ? PetModule.None : module);
+            _pet.LaunchWith(module);
         }
         _untilRefresh = 0;
     }

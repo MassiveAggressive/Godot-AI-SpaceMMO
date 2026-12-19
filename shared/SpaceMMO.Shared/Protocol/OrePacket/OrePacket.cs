@@ -8,7 +8,7 @@ namespace SpaceMMO.Shared.Protocol;
 /// (<see cref="X"/>, <see cref="Y"/>) for anyone to pick up (<see cref="CollectOrePacket"/>). It stays until someone
 /// does (<see cref="OreGonePacket"/>).
 /// </summary>
-public readonly record struct OrePacket(int OreId, OreType Ore, float X, float Y) : IPacket
+public readonly record struct OrePacket(int OreId, MaterialType Ore, float X, float Y) : IPacket
 {
     public PacketType Type => PacketType.Ore;
 
@@ -21,5 +21,5 @@ public readonly record struct OrePacket(int OreId, OreType Ore, float X, float Y
     }
 
     public static OrePacket Read(NetDataReader reader) =>
-        new(reader.GetInt(), (OreType)reader.GetByte(), reader.GetFloat(), reader.GetFloat());
+        new(reader.GetInt(), (MaterialType)reader.GetByte(), reader.GetFloat(), reader.GetFloat());
 }

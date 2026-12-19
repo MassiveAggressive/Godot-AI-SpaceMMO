@@ -5,40 +5,46 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Something a raw material strengthens (laser ammunition, rockets, shield, speed) in the materials window. Dropping
-/// its material on it asks how many units to put in. Shows how much of the boost is left (rounds, rockets or time).
+/// Something raw materials strengthen (laser ammunition, rockets, shield, speed) in the <see cref="BoostWindow"/>.
+/// Dropping a material that strengthens it, or pressing it, asks which material and how many units to put in. Shows
+/// how much of the boost is left (rounds, rockets or real time).
 /// </summary>
 [GlobalClass]
 public partial class BoostCell : Control
 {
-    public const float CellSize = 72f;
+    public const float CellSize = 76f;
 
-    /// <summary>The material that strengthens this.</summary>
-    public MaterialType Material { get; private set; }
+    /// <summary>What this strengthens.</summary>
+    public MaterialUse Use { get; private set; }
     /// <summary>Some of the boost is left.</summary>
     public bool InUse { get; set; }
     /// <summary>What is left of the boost ("10 atış", "9:41"), or empty.</summary>
     public string Left { get; set; } = "";
 
-    /// <summary>Its material was dropped on it.</summary>
-    public event Action<BoostCell>? MaterialDropped;
+    /// <summary>A material that strengthens this was dropped on it.</summary>
+    public event Action<BoostCell, MaterialType>? MaterialDropped;
+    /// <summary>It was pressed.</summary>
+    public event Action<BoostCell>? Pressed;
 
     private string _icon = "";
-    private string _name = "";
     private bool _hovered;
 
-    public static BoostCell Create(MaterialType material)
+    /// <summary>What it is called ("Lazer", "Roket", "Kalkan", "Hız").</summary>
+    public string Title { get; private set; } = "";
+
+    public static BoostCell Create(MaterialUse use)
     {
-        var (icon, name) = MaterialCatalog.Get(material).Use switch
+        var (icon, name) = use switch
         {
             MaterialUse.LaserAmmo => ("Ammo", "Lazer"),
             MaterialUse.Rocket => ("Rocket", "Roket"),
             MaterialUse.Shield => ("Shield", "Kalkan"),
             _ => ("Engine", "Hız"),
         };
-        var cell = new BoostCell { Material = material, _icon = icon, _name = name };
+        var cell = new BoostCell { Use = use, _icon = icon, Title = name };
         cell.CustomMinimumSize = new Vector2(CellSize, CellSize);
         cell.MouseFilter = MouseFilterEnum.Stop;
+        cell.MouseDefaultCursorShape = CursorShape.PointingHand;
         return cell;
     }
 
@@ -60,9 +66,21 @@ public partial class BoostCell : Control
         QueueRedraw();
     }
 
+    public override void _GuiInput(InputEvent @event)
+    {
+        if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true }) return;
+        Pressed?.Invoke(this);
+        AcceptEvent();
+    }
+
     public override void _Draw()
     {
-        var color = MaterialsWindow.ColorOf(Material);
+        var color = UiStyle.Heading;
+        foreach (var material in MaterialCatalog.For(Use))
+        {
+            color = MaterialsWindow.ColorOf(material);
+            break;
+        }
         var border = InUse ? color : _hovered ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f };
         DrawStyleBox(UiStyle.Box(new Color(0.04f, 0.05f, 0.07f, 0.9f), border, InUse ? 2 : 1, 3), new Rect2(Vector2.Zero, Size));
         if (UiStyle.Icon(_icon) is { } icon)
@@ -72,15 +90,17 @@ public partial class BoostCell : Control
                 InUse ? UiStyle.Text : UiStyle.TextDim);
         }
         var font = GetThemeDefaultFont();
-        DrawString(font, new Vector2(4, Size.Y - 20), _name, HorizontalAlignment.Center, Size.X - 8, 12, UiStyle.Text);
+        DrawString(font, new Vector2(4, Size.Y - 20), Title, HorizontalAlignment.Center, Size.X - 8, 12, UiStyle.Text);
         DrawString(font, new Vector2(4, Size.Y - 6), InUse ? (Left.Length > 0 ? Left : "Açık") : "+%10",
             HorizontalAlignment.Center, Size.X - 8, 11, InUse ? color : UiStyle.TextDim);
     }
 
-    public override bool _CanDropData(Vector2 atPosition, Variant data) => MaterialCell.DraggedMaterial(data) == Material;
+    public override bool _CanDropData(Vector2 atPosition, Variant data) =>
+        MaterialCell.DraggedMaterial(data) is { } material && MaterialCatalog.Get(material).Use == Use;
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
-        if (MaterialCell.DraggedMaterial(data) == Material) MaterialDropped?.Invoke(this);
+        if (MaterialCell.DraggedMaterial(data) is { } material && MaterialCatalog.Get(material).Use == Use)
+            MaterialDropped?.Invoke(this, material);
     }
 }

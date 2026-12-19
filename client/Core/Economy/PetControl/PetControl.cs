@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Economy;
@@ -23,6 +24,9 @@ public sealed class PetControl
 
     public OwnedPet? Pet => _hangar.State?.Pet;
 
+    /// <summary>The pet was launched (by key or quick bar): the pet window opens.</summary>
+    public event Action? Launched;
+
     /// <summary>The pet's ship in space (only while it is in view, which it always is near its pilot).</summary>
     public ShipView? Ship
     {
@@ -40,6 +44,16 @@ public sealed class PetControl
         pet.Out = launch;
         _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0);
         _hangar.NotifyChanged();
+        if (launch) Launched?.Invoke();
+    }
+
+    /// <summary>The pet does <paramref name="module"/> from now on and goes out if it is not (the pet window opens).</summary>
+    public void LaunchWith(PetModule module)
+    {
+        if (Pet is not { } pet) return;
+        if (pet.ActiveModule != module) SetModule(module);
+        if (!pet.Out) Launch(true);
+        else Launched?.Invoke();
     }
 
     public void SetModule(PetModule module)

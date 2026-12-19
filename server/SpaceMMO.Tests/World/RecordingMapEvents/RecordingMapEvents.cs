@@ -63,7 +63,11 @@ public sealed class RecordingMapEvents : IMapEvents
         Log.Add($"loot gone {loot.Id} {collected}");
     }
 
-    public void MaterialsUsed(ShipEntity ship) => Log.Add($"materials {ship.Id}");
+    public void MaterialsChanged(ShipEntity ship) => Log.Add($"materials {ship.Id}");
+
+    public int CargoFullCount { get; private set; }
+
+    public void CargoFull(ShipEntity ship) => CargoFullCount++;
 
     public void ShipChanged(ShipEntity ship) => Log.Add($"changed {ship.Id}");
     public void AmmoChanged(ShipEntity ship, AmmoType type) => Log.Add($"ammo {ship.Id} {type}");

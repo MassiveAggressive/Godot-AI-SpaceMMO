@@ -161,6 +161,8 @@ public partial class Minimap : Control
             var station = ToMinimap(WorldConfig.StationPosition);
             DrawArc(station, WorldConfig.StationRadius * scale, 0, Mathf.Tau, 32, StationColor with { A = 0.5f });
             DrawRect(new Rect2(station - new Vector2(3, 3), new Vector2(6, 6)), StationColor);
+            var trade = ToMinimap(WorldConfig.TradePostPosition); // where materials are sold
+            DrawCircle(trade, 2.5f, SpaceMMO.Client.Space.TradePost.Amber);
         }
 
         foreach (var gate in map.Gates)
