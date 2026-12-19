@@ -25,6 +25,14 @@ public class MapPetTests
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);
         var npc = map.AliveShips.Single();
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: PetHangar(module));
+        player.Move = MoveState.Stationary(npc.PositionAt(0) + new Vector2(40, 0), 0);
+        return (map, player, npc);
+    }
+
+    /// <summary>A hangar with a level 6 pet, <paramref name="module"/> chosen and three LZ-3 on it.</summary>
+    private static HangarState PetHangar(PetModule module)
+    {
         var hangar = HangarState.CreateStarter(credits: 100_000_000);
         HangarRules.BuyPet(hangar);
         for (var i = 0; i < 6; i++) HangarRules.UpgradePet(hangar);
@@ -33,9 +41,7 @@ public class MapPetTests
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
         foreach (var item in hangar.Items.Where(item => item.Type == ItemType.Laser3).ToList())
             HangarRules.EquipPet(hangar, item.Id, 1);
-        var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
-        player.Move = MoveState.Stationary(npc.PositionAt(0) + new Vector2(40, 0), 0);
-        return (map, player, npc);
+        return hangar;
     }
 
     [Fact]
@@ -230,6 +236,36 @@ public class MapPetTests
         Run(map, 0, 5000);
 
         Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
+    }
+
+    [Fact]
+    public void The_pets_fire_does_not_draw_an_npc_to_a_gate()
+    {
+        // A spartakus close to a gate goes for the pilot; the pet answers it; the pilot flies into the gate's shelter.
+        var gate = MapCatalog.Default.Gates[0].Position;
+        var toward = Vector2.Normalize(WorldConfig.StationPosition - gate);
+        var spawner = new SpawnerConfig(ShipType.Spartakus, gate + toward * 170, Radius: 1, Count: 1, RespawnDelayMs: 600_000);
+        var map = new Map(_events, new Random(3), [spawner]);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        npc.Move = MoveState.Stationary(gate + toward * 170, 0);
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: PetHangar(PetModule.Defense));
+        player.Move = MoveState.Stationary(gate + toward * (NpcBrain.GateShelter + 50), 0);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        map.SelectTarget(npc, player.Id, 0);
+        map.SetAttacking(npc, true, 0);
+        Run(map, 0, 5000);
+        Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
+
+        map.MoveTo(player, gate, 5000);
+        for (var t = 5050L; t <= 20_000; t += TickMs)
+        {
+            map.Update(t);
+            if (t >= 10_000) Assert.NotEqual(player.Id, npc.TargetId);
+            if (Vector2.Distance(player.PositionAt(t), gate) < WorldConfig.GateRange)
+                Assert.True(Vector2.Distance(npc.PositionAt(t), gate) >= NpcBrain.GateKeepOut - 5);
+        }
     }
 
     [Fact]

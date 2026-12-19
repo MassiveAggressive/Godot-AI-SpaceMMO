@@ -9,15 +9,16 @@ namespace SpaceMMO.ZoneServer;
 /// <item>No target: an aggressive NPC picks the nearest player within its aggro radius (not in the station's
 /// safe zone, not within <see cref="GateShelter"/> of a jump gate); otherwise it roams its spawn area, pausing
 /// between trips.</item>
-/// <item>Attacked: it fights back against the attacker (if it has no target yet), and remembers who provoked it
-/// (a pet's attack provokes it against its pilot too).</item>
+/// <item>Attacked: it fights back against the attacker (if it has no target yet), and remembers who provoked it.
+/// Only a pilot's own fire provokes it: a pet's attack makes it fight back, but does not let it follow the pet or its
+/// pilot to a gate.</item>
 /// <item>Target: it takes a place of its own on a ring around the target (a random side, at about 70% of its laser
 /// range, drifting slowly round), so a pack spreads around its prey instead of piling up, and keeps that place as the
 /// target moves. It does not fire the moment it is in range: it opens fire only after a moment's reaction
 /// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked). It gives up when the target is far away, it
 /// strays too far from home, or the target is within <see cref="GateShelter"/> of a jump gate and never fired at it,
 /// and flies back. A target it left because of the distance is not picked again for <see cref="ForgetMs"/> unless it
-/// attacks. Only a target that fired at it may draw it to a jump gate: chasing anyone else it stays
+/// attacks. Only a pilot that fired at it (or the pet of one) may draw it to a jump gate: chasing anyone else it stays
 /// <see cref="GateKeepOut"/> away from the gates (and leaves that ring if it is in it), so it cannot reach a pilot
 /// close to a gate with its lasers either.</item>
 /// </list>
@@ -58,7 +59,7 @@ public sealed class NpcBrain(NpcSpawner home)
 
     private long _nextThinkMs;
     private long _roamPauseUntilMs;
-    /// <summary>The ships that fired at this NPC (and the pilots of pets that did) since it last gave up a target.</summary>
+    /// <summary>The ships that fired at this NPC since it last gave up a target; pets do not count.</summary>
     private readonly HashSet<int> _provokedBy = [];
     private int _ignoredId;
     private long _ignoredUntilMs;
@@ -72,8 +73,7 @@ public sealed class NpcBrain(NpcSpawner home)
 
     public void OnDamaged(Map map, ShipEntity npc, ShipEntity attacker, long nowMs)
     {
-        _provokedBy.Add(attacker.Id);
-        if (attacker.IsPet) _provokedBy.Add(attacker.OwnerId);
+        if (!attacker.IsPet) _provokedBy.Add(attacker.Id);
         if (attacker.Id == _ignoredId || attacker.OwnerId == _ignoredId) _ignoredUntilMs = 0;
         if (npc.TargetId != 0 || attacker.IsDead) return;
         Engage(map, npc, attacker, nowMs, DefendReactionMs);
@@ -151,9 +151,8 @@ public sealed class NpcBrain(NpcSpawner home)
         return WorldConfig.ClampToMap(gate + direction * (GateKeepOut + 1f));
     }
 
-    /// <summary>Whether <paramref name="target"/> (or, for a pet, its pilot) fired at this NPC.</summary>
-    private bool Provoked(ShipEntity target) =>
-        _provokedBy.Contains(target.Id) || (target.IsPet && _provokedBy.Contains(target.OwnerId));
+    /// <summary>Whether <paramref name="target"/> (or, for a pet, its pilot) fired at this NPC; a pet's own fire does not count.</summary>
+    private bool Provoked(ShipEntity target) => _provokedBy.Contains(target.IsPet ? target.OwnerId : target.Id);
 
     /// <summary>
     /// Locks onto <paramref name="target"/> and takes a random side of the ring around it; it opens fire after
