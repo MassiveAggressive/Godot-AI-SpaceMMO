@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SpaceMMO.Shared.Economy;
 
@@ -7,6 +10,8 @@ namespace SpaceMMO.Client.UI;
 /// One raw material (hold, boost window): its icon in its color, how many the pilot has and its name. A boosting one
 /// dragged onto what it strengthens (<see cref="BoostCell"/>) is put to use. Hovering it shows an info box
 /// (<see cref="InfoBox"/>: what it is for, how many are held, what it fetches); a press opens the same box beside it.
+/// In the hold window the cells are <see cref="Selectable"/> instead: a press picks it (the window keeps the picks),
+/// and a drag carries every picked material of its hold to the other hold.
 /// </summary>
 [GlobalClass]
 public partial class MaterialCell : Control
@@ -15,8 +20,41 @@ public partial class MaterialCell : Control
 
     public MaterialType Material { get; private set; }
     public int Count { get; set; }
-    /// <summary>Whether a boosting material can be dragged from it (not from the pet's hold).</summary>
+    /// <summary>Whether a boosting material can be dragged from it onto what it strengthens.</summary>
     public bool Draggable { get; set; } = true;
+    /// <summary>
+    /// In a hold (ship or pet) of the hold window: a press raises <see cref="Pressed"/> instead of opening the info
+    /// box (which still shows on hover), and any material can be dragged to the other hold.
+    /// </summary>
+    public bool Selectable { get; set; }
+    /// <summary>Whether it is in the pet's hold (a drag from there never boosts anything).</summary>
+    public bool InPetHold { get; set; }
+    /// <summary>Picked in its hold: drawn with an amber frame.</summary>
+    public bool Selected
+    {
+        get => _selected;
+        set
+        {
+            if (_selected == value) return;
+            _selected = value;
+            QueueRedraw();
+        }
+    }
+    /// <summary>Shift and Ctrl as they were at the last press (picking a range or one more material).</summary>
+    public bool ShiftHeld { get; private set; }
+    public bool CtrlHeld { get; private set; }
+
+    /// <summary>A <see cref="Selectable"/> cell was pressed, released or double pressed.</summary>
+    public event Action<MaterialCell>? Pressed;
+    public event Action<MaterialCell>? Released;
+    public event Action<MaterialCell>? DoublePressed;
+    /// <summary>The materials a drag from this cell carries (the picked ones of its hold); just its own if none.</summary>
+    public Func<MaterialCell, IReadOnlyList<MaterialType>>? DragMaterials;
+    /// <summary>Whether materials dragged from a hold may be dropped on this cell, and what to do with them.</summary>
+    public Func<Variant, bool>? CanAccept;
+    public Action<Variant>? Accept;
+
+    private bool _selected;
 
     private bool _hovered;
     private PopupPanel? _info;
@@ -71,6 +109,20 @@ public partial class MaterialCell : Control
 
     public override void _GuiInput(InputEvent @event)
     {
+        if (Selectable)
+        {
+            if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left } button) return;
+            if (!button.Pressed) Released?.Invoke(this);
+            else
+            {
+                ShiftHeld = button.ShiftPressed;
+                CtrlHeld = button.CtrlPressed || button.MetaPressed;
+                if (button.DoubleClick) DoublePressed?.Invoke(this);
+                else Pressed?.Invoke(this);
+            }
+            AcceptEvent();
+            return;
+        }
         if (@event is not InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }) return;
         // A press (not a drag) opens the info box beside the cell.
         _info?.QueueFree();
@@ -106,7 +158,8 @@ public partial class MaterialCell : Control
     public override void _Draw()
     {
         var color = MaterialsWindow.ColorOf(Material);
-        DrawStyleBox(UiStyle.Box(new Color(0.07f, 0.09f, 0.13f, 0.95f), _hovered ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f }, 1, 3),
+        var border = _selected ? UiStyle.Amber : _hovered ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f };
+        DrawStyleBox(UiStyle.Box(new Color(0.07f, 0.09f, 0.13f, 0.95f), border, _selected ? 2 : 1, 3),
             new Rect2(Vector2.Zero, Size));
         if (UiStyle.Icon("Material") is { } icon)
         {
@@ -122,7 +175,10 @@ public partial class MaterialCell : Control
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (!Draggable || Count <= 0 || MaterialCatalog.Get(Material).Use == MaterialUse.None) return default;
+        if (Count <= 0) return default;
+        var boosts = Draggable && !InPetHold && MaterialCatalog.Get(Material).Use != MaterialUse.None;
+        if (!boosts && !Selectable) return default;
+        var materials = DragMaterials?.Invoke(this) is { Count: > 0 } picked ? picked : [Material];
         var preview = new TextureRect
         {
             Texture = UiStyle.Icon("Material"),
@@ -134,9 +190,34 @@ public partial class MaterialCell : Control
         };
         var holder = new Control();
         holder.AddChild(preview);
+        if (materials.Count > 1)
+        {
+            var count = new Label { Text = materials.Count.ToString(), Position = new Vector2(8, 2) };
+            count.AddThemeColorOverride("font_color", UiStyle.Amber);
+            count.AddThemeFontSizeOverride("font_size", 15);
+            count.AddThemeConstantOverride("outline_size", 4);
+            count.AddThemeColorOverride("font_outline_color", Colors.Black);
+            holder.AddChild(count);
+        }
         SetDragPreview(holder);
-        return new Godot.Collections.Dictionary { ["material"] = (int)Material };
+        var data = new Godot.Collections.Dictionary
+        {
+            ["materials"] = new Godot.Collections.Array<int>(materials.Select(m => (int)m)),
+            ["fromPet"] = InPetHold,
+        };
+        if (boosts) data["material"] = (int)Material; // what a boost cell takes
+        return data;
     }
+
+    public override bool _CanDropData(Vector2 atPosition, Variant data) => CanAccept?.Invoke(data) == true;
+
+    public override void _DropData(Vector2 atPosition, Variant data) => Accept?.Invoke(data);
+
+    /// <summary>The materials dragged from a hold and whether from the pet's, if <paramref name="data"/> is such a drag.</summary>
+    public static (IReadOnlyList<MaterialType> Materials, bool FromPet)? DraggedFromHold(Variant data) =>
+        data.VariantType == Variant.Type.Dictionary && data.AsGodotDictionary() is { } dict && dict.ContainsKey("materials")
+            ? (dict["materials"].AsGodotArray().Select(m => (MaterialType)m.AsInt32()).ToList(), dict["fromPet"].AsBool())
+            : null;
 
     /// <summary>The material in drag data made by <see cref="_GetDragData"/>, if it is such data.</summary>
     public static MaterialType? DraggedMaterial(Variant data) =>

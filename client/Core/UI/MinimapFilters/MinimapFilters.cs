@@ -51,9 +51,11 @@ public partial class MinimapFilters : Button
 
     private void Open()
     {
-        _popup?.QueueFree();
+        if (_popup is not null && IsInstanceValid(_popup)) _popup.QueueFree();
+        _popup = null;
         var map = NetworkClient.Instance.CurrentMap ?? MapCatalog.Default;
-        _popup = new PopupPanel();
+        var popup = new PopupPanel();
+        _popup = popup;
         var column = UiKit.Column(2);
         column.CustomMinimumSize = new Vector2(190, 0);
 
@@ -79,7 +81,7 @@ public partial class MinimapFilters : Button
             _materials.Clear();
             ShowCount();
             Changed?.Invoke();
-            _popup?.Hide();
+            popup.Hide();
         }, 24));
 
         var scroll = new ScrollContainer
@@ -88,12 +90,17 @@ public partial class MinimapFilters : Button
             CustomMinimumSize = new Vector2(200, Math.Min(360, 24 * (column.GetChildCount() + 1))),
         };
         scroll.AddChild(column);
-        _popup.AddChild(scroll);
-        AddChild(_popup);
+        popup.AddChild(scroll);
+        AddChild(popup);
         var at = GetScreenPosition() + new Vector2(Size.X, Size.Y + 2) - new Vector2(214, 0);
-        _popup.Position = new Vector2I((int)at.X, (int)at.Y);
-        _popup.PopupHide += () => _popup?.QueueFree();
-        _popup.Popup();
+        popup.Position = new Vector2I((int)at.X, (int)at.Y);
+        // Closed, the list is freed: the field must not keep the freed popup, or the next press would fail on it.
+        popup.PopupHide += () =>
+        {
+            if (_popup == popup) _popup = null;
+            popup.QueueFree();
+        };
+        popup.Popup();
     }
 
     private static CheckBox Check(string text, Color color, bool on, Action<bool> toggled)

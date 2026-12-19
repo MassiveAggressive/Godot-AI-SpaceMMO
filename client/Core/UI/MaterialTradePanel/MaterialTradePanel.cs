@@ -20,6 +20,10 @@ public partial class MaterialTradePanel : VBoxContainer
     /// <summary>Whether it starts with a line and its own heading (in the hold window; the trade window has its title).</summary>
     public bool ShowHeading { get; set; } = true;
 
+    private const float NameWidth = 96f;
+    private const float CountWidth = 60f;
+    private const float PriceWidth = 92f;
+
     private PlayerHangar _hangar = null!;
     private Func<bool> _atOutpost = () => false;
 
@@ -45,6 +49,7 @@ public partial class MaterialTradePanel : VBoxContainer
         _empty = UiKit.Label("Satılacak hammadde yok.", 13, UiStyle.TextDim);
         AddChild(_empty);
         _sellAll = UiKit.Button("Tümünü Sat", () => _hangar.SellMaterials(null));
+        _sellAll.ClipText = true; // the window keeps its width whatever the sum
         AddChild(_sellAll);
     }
 
@@ -69,7 +74,10 @@ public partial class MaterialTradePanel : VBoxContainer
         {
             var have = state.AllMaterialCount(type);
             count.Text = have.ToString("N0");
+            // The amount starts at all that is held and keeps following it until the player picks another.
+            var all = amount.Value == amount.Max;
             amount.Max = Math.Max(1, have);
+            if (all) amount.Value = amount.Max;
         }
         var (credits, energy) = HangarRules.MaterialsValue(state, outpost);
         var parts = new List<string>();
@@ -88,17 +96,26 @@ public partial class MaterialTradePanel : VBoxContainer
         {
             var stats = MaterialCatalog.Get(type);
             var takes = HangarRules.SellsHere(type, outpost);
+            // Fixed column widths: the trade window has the same width whatever is in the hold.
             var name = UiKit.Label(stats.Name, 13, MaterialsWindow.ColorOf(type));
             name.TooltipText = MaterialsWindow.Describe(type);
             name.MouseFilter = MouseFilterEnum.Pass;
+            name.CustomMinimumSize = new Vector2(NameWidth, 0);
+            name.ClipText = true;
             var count = UiKit.Label("", 13, UiStyle.Amber);
+            count.CustomMinimumSize = new Vector2(CountWidth, 0);
+            count.HorizontalAlignment = HorizontalAlignment.Right;
+            count.ClipText = true;
             var price = UiKit.Label(stats.Pirate ? $"{stats.Energy} Enerji" : UiKit.Money(stats.SellPrice, Currency.Credits), 12,
                 stats.Pirate ? MaterialsWindow.EnergyColor : UiStyle.TextDim);
+            price.CustomMinimumSize = new Vector2(PriceWidth, 0);
+            price.ClipText = true;
             var amount = new AmountPicker
             {
                 Presets = AmountPicker.SellAmounts, UpToMax = true, Max = Math.Max(1, state.AllMaterialCount(type)),
                 CustomMinimumSize = new Vector2(90, 0), Disabled = !takes,
             };
+            amount.Value = amount.Max; // all of it unless the player picks less
             var material = type;
             var sell = UiKit.Button("Sat", () => _hangar.SellMaterials(material, amount.Current()), 28);
             sell.Disabled = !takes;

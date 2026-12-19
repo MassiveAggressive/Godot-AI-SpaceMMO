@@ -813,7 +813,10 @@ public sealed class ZoneServer
             result = SkillRules.Learn(hangar.Skills, (SkillType)action.Arg);
         else if (action.Action == HangarActionType.AcceptQuest)
         {
-            result = QuestRules.Accept(hangar.Quests, action.Arg);
+            // Quests are handed out at stations (the outpost's too); the rest of them anywhere.
+            result = map.Definition.IsAtStation(ship.PositionAt(now))
+                ? QuestRules.Accept(hangar.Quests, action.Arg)
+                : HangarError.NotDocked;
             if (result.Ok) CheckVisit(session);
         }
         else if (action.Action == HangarActionType.AbandonQuest)
@@ -829,8 +832,9 @@ public sealed class ZoneServer
                 ? HangarRules.SellMaterials(hangar, (MaterialType)action.Arg, action.Count, map.Definition.Outpost)
                 : HangarError.NotAtTradePost;
         else if (action.Action == HangarActionType.PetTransfer)
-            result = map.PetOf(ship) is { IsDead: false } pet
-                     && System.Numerics.Vector2.Distance(pet.PositionAt(now), ship.PositionAt(now)) <= PetCatalog.TransferRange
+            // A pet out in space has to be next to the ship; one put away (or being repaired) is aboard anyway.
+            result = map.PetOf(ship) is not { IsDead: false } pet
+                     || System.Numerics.Vector2.Distance(pet.PositionAt(now), ship.PositionAt(now)) <= PetCatalog.TransferRange
                 ? HangarRules.TransferMaterial(hangar, (MaterialType)action.Arg, action.Count, toPet: action.Target == 1)
                 : HangarError.PetTooFar;
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))

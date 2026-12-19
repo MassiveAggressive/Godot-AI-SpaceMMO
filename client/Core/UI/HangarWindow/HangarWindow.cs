@@ -724,7 +724,9 @@ public partial class HangarWindow : HudWindow
         {
             var item = i < items.Count ? items[i] : null;
             var cell = MakeCell(CellZone.Inventory, item);
-            if (item is not null && item.IsUsedIn(3 - _editConfig))
+            // Only what the other configuration uses on this ship (or on the drones and pet, which fly with every
+            // ship): an item fitted to other ships there is free on this one.
+            if (item is not null && _hangar.State is { } state && item.IsTakenIn(state.ActiveShip, 3 - _editConfig))
             {
                 cell.Note = $"K{3 - _editConfig}";
                 cell.TooltipText += $" (konfigürasyon {3 - _editConfig}'de takılı)";

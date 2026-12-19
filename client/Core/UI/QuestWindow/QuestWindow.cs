@@ -15,7 +15,12 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class QuestWindow : HudWindow
 {
+    private const double RefreshSeconds = 0.5;
+
     private PlayerHangar _hangar = null!;
+    private System.Func<bool> _atStation = () => false;
+    private bool _shownAtStation;
+    private double _untilRefresh;
     private Label _summary = null!;
     private Label _message = null!;
     private readonly Dictionary<int, Card> _cards = new();
@@ -86,9 +91,10 @@ public partial class QuestWindow : HudWindow
         return string.Join(" · ", parts);
     }
 
-    public void Setup(PlayerHangar hangar)
+    public void Setup(PlayerHangar hangar, System.Func<bool> atStation)
     {
         _hangar = hangar;
+        _atStation = atStation;
         _hangar.Changed += Refresh;
         _hangar.Refused += ShowMessage;
     }
@@ -105,6 +111,16 @@ public partial class QuestWindow : HudWindow
     {
         _message.Text = "";
         Refresh();
+    }
+
+    public override void _Process(double delta)
+    {
+        // Quests are taken only at a station: the accept buttons follow the ship coming and going.
+        if (!Visible) return;
+        _untilRefresh -= delta;
+        if (_untilRefresh > 0) return;
+        _untilRefresh = RefreshSeconds;
+        if (_atStation() != _shownAtStation) Refresh();
     }
 
     private void ShowMessage(string message)
@@ -130,7 +146,9 @@ public partial class QuestWindow : HudWindow
         if (!Visible || _hangar?.State is not { } state) return;
         var quests = state.Quests;
         var full = quests.Active.Count >= QuestCatalog.MaxActive;
-        _summary.Text = $"Alınan görevler: {quests.Active.Count} / {QuestCatalog.MaxActive}   ·   Tamamlanan: {quests.Done.Count} / {QuestCatalog.All.Count}";
+        _shownAtStation = _atStation();
+        _summary.Text = $"Alınan görevler: {quests.Active.Count} / {QuestCatalog.MaxActive}   ·   Tamamlanan: {quests.Done.Count} / {QuestCatalog.All.Count}"
+                        + (_shownAtStation ? "" : "\nGörev almak için bir istasyona git.");
         foreach (var quest in QuestCatalog.All)
         {
             var card = _cards[quest.Id];
@@ -146,8 +164,10 @@ public partial class QuestWindow : HudWindow
             card.Abandon.Visible = active && !complete;
             card.Main.Visible = !done;
             card.Main.Text = complete ? "Ödülü Al" : active ? "Sürüyor" : "Kabul Et";
-            card.Main.Disabled = active && !complete || !active && full;
-            card.Main.TooltipText = !active && full ? $"En fazla {QuestCatalog.MaxActive} görev birden alınır." : "";
+            card.Main.Disabled = active && !complete || !active && (full || !_shownAtStation);
+            card.Main.TooltipText = active ? ""
+                : !_shownAtStation ? "Görevler yalnızca istasyonlarda alınır."
+                : full ? $"En fazla {QuestCatalog.MaxActive} görev birden alınır." : "";
         }
     }
 }

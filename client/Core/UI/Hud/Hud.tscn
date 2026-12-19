@@ -243,8 +243,8 @@ layout_mode = 1
 layout_mode = 1
 offset_left = 300.0
 offset_top = 120.0
-offset_right = 680.0
-offset_bottom = 420.0
+offset_right = 940.0
+offset_bottom = 500.0
 
 [node name="BoostWindow" parent="Windows" instance=ExtResource("19_boost")]
 layout_mode = 1

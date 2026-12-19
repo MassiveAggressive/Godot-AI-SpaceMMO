@@ -8,13 +8,15 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The ship's hold (K), resizable: on top how full it is (<see cref="HangarState.MaterialsHeld"/> of
-/// <see cref="HangarState.CargoCapacity"/>), below it a box for each material in the hold (only those; the grid's
-/// columns follow the width). Nothing is strengthened here (that is the <see cref="BoostWindow"/>'s), but a boosting
-/// material may be dragged from here onto it. With a pet, its own hold (what it collects) shows below as a second
-/// hold, with a row to pass materials between the two while the pet is out next to the ship
-/// (<see cref="PetCatalog.TransferRange"/>). At a station's trade post the <see cref="MaterialTradePanel"/> shows
-/// below, to sell them (from both holds).
+/// The holds (K), resizable, in two halves: the ship's on the left, the pet's on the right (only with a pet), each
+/// with how full it is and a box for each material in it (the grids' columns follow the width). Between them
+/// "▸" moves everything from the ship to the pet and "◂" back, the picked materials first (while there is room).
+/// Materials are picked like files (a press picks one, Ctrl adds or drops one, Shift picks a range) and dragged, all
+/// the picked ones together, onto the other hold; a double press moves one. Passing them needs the pet next to the
+/// ship (<see cref="PetCatalog.TransferRange"/>) while it is out; a pet put away is aboard, so it always can.
+/// Nothing is strengthened here (that is the <see cref="BoostWindow"/>'s), but a boosting material may be dragged from
+/// the ship's hold onto it. At a station's trade post the <see cref="MaterialTradePanel"/> shows below, to sell them
+/// (from both holds).
 /// </summary>
 [GlobalClass]
 public partial class MaterialsWindow : HudWindow
@@ -31,81 +33,97 @@ public partial class MaterialsWindow : HudWindow
     private Func<bool> _petNear = () => false;
     private double _untilRefresh;
 
-    private VBoxContainer _petSection = null!;
-    private ProgressBar _petCargo = null!;
-    private Label _petCargoText = null!;
-    private GridContainer _petGrid = null!;
-    private Label _petEmpty = null!;
-    private OptionButton _transferType = null!;
-    private AmountPicker _transferAmount = null!;
+    private Hold _ship = null!;
+    private Hold _pet = null!;
+    private Control _middle = null!;
     private Button _toPet = null!;
     private Button _toShip = null!;
-    private string _transferTypes = "";
-    private readonly Dictionary<MaterialType, MaterialCell> _petCells = new();
-
-    private ProgressBar _cargo = null!;
-    private Label _cargoText = null!;
-    private GridContainer _grid = null!;
-    private Label _empty = null!;
     private MaterialTradePanel _trade = null!;
-    private readonly Dictionary<MaterialType, MaterialCell> _cells = new();
+
+    /// <summary>One of the two holds: its half of the window, its boxes and what is picked in it.</summary>
+    private sealed class Hold
+    {
+        public required bool IsPet;
+        public required Control Panel;
+        public required ProgressBar Bar;
+        public required Label BarText;
+        public required GridContainer Grid;
+        public required Label Empty;
+        public readonly Dictionary<MaterialType, MaterialCell> Cells = new();
+        public readonly List<MaterialType> Picked = new();
+        public MaterialType? Anchor;
+        /// <summary>A press on one of several picked: on release it picks only that one, unless it was dragged.</summary>
+        public MaterialType? CollapseTo;
+    }
 
     public override void _Ready()
     {
         base._Ready();
+        CustomMinimumSize = new Vector2(Math.Max(CustomMinimumSize.X, 520), Math.Max(CustomMinimumSize.Y, 280));
         var column = UiKit.Column(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
         Frame.GetNode<Control>("Body").AddChild(column);
 
-        (_cargo, _cargoText) = UiKit.TextBar(new Color(0.35f, 0.75f, 0.9f));
-        _cargo.TooltipText = "Depo: geminin taşıyabileceği hammadde";
-        column.AddChild(_cargo);
+        var holds = UiKit.Row(6);
+        holds.SizeFlagsVertical = SizeFlags.ExpandFill;
+        _ship = BuildHold(false, "Gemi", new Color(0.35f, 0.75f, 0.9f), "Depo: geminin taşıyabileceği hammadde",
+            "Depo boş. Yaratıkların bıraktığı kutuları ve kristalleri topla.");
+        _pet = BuildHold(true, "Pet", new Color(0.55f, 0.85f, 0.5f),
+            "Petin kendi deposu: topladıkları buraya girer; dolunca toplamayı bırakır", "Pet deposu boş.");
+        holds.AddChild(_ship.Panel);
+        holds.AddChild(_middle = BuildMiddle());
+        holds.AddChild(_pet.Panel);
+        column.AddChild(holds);
 
-        var content = UiKit.Column(10);
-        content.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        _grid = new GridContainer { Columns = 4 };
-        _grid.AddThemeConstantOverride("h_separation", Gap);
-        _grid.AddThemeConstantOverride("v_separation", Gap);
-        content.AddChild(_grid);
-        _empty = UiKit.Label("Depo boş. Yaratıkların bıraktığı kutuları ve kristalleri topla.", 13, UiStyle.TextDim, wrap: true);
-        content.AddChild(_empty);
-        content.AddChild(BuildPetSection());
         _trade = new MaterialTradePanel { Visible = false };
-        content.AddChild(_trade);
-        var scroll = UiKit.Scroll(content);
-        scroll.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(scroll);
+        column.AddChild(_trade);
         Resized += FitColumns;
     }
 
-    /// <summary>The pet's hold, its boxes and the transfer row.</summary>
-    private Control BuildPetSection()
+    private Hold BuildHold(bool isPet, string title, Color fill, string barTip, string empty)
     {
-        _petSection = UiKit.Column(8);
-        _petSection.AddChild(new HSeparator());
-        _petSection.AddChild(UiKit.Label("Pet Deposu", 14, UiStyle.Heading));
-        (_petCargo, _petCargoText) = UiKit.TextBar(new Color(0.55f, 0.85f, 0.5f));
-        _petCargo.TooltipText = "Petin kendi deposu: topladıkları buraya girer; dolunca toplamayı bırakır";
-        _petSection.AddChild(_petCargo);
-        _petGrid = new GridContainer { Columns = 4 };
-        _petGrid.AddThemeConstantOverride("h_separation", Gap);
-        _petGrid.AddThemeConstantOverride("v_separation", Gap);
-        _petSection.AddChild(_petGrid);
-        _petEmpty = UiKit.Label("Pet deposu boş.", 13, UiStyle.TextDim);
-        _petSection.AddChild(_petEmpty);
+        var column = UiKit.Column(6);
+        column.AddChild(UiKit.Label(title, 14, UiStyle.Heading));
+        var (bar, text) = UiKit.TextBar(fill);
+        bar.TooltipText = barTip;
+        column.AddChild(bar);
+        var grid = new GridContainer { Columns = 2, MouseFilter = MouseFilterEnum.Pass };
+        grid.AddThemeConstantOverride("h_separation", Gap);
+        grid.AddThemeConstantOverride("v_separation", Gap);
+        var boxes = UiKit.Column(6);
+        boxes.MouseFilter = MouseFilterEnum.Pass;
+        boxes.AddChild(grid);
+        var emptyLabel = UiKit.Label(empty, 13, UiStyle.TextDim, wrap: true);
+        boxes.AddChild(emptyLabel);
+        var scroll = UiKit.Scroll(boxes);
+        column.AddChild(scroll);
+        var panel = UiKit.Inset(column, 8);
+        panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        panel.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var hold = new Hold { IsPet = isPet, Panel = panel, Bar = bar, BarText = text, Grid = grid, Empty = emptyLabel };
+        // Dropping anywhere on a hold's half is enough, not only on a box.
+        foreach (var target in new Control[] { panel, scroll, bar })
+            target.SetDragForwarding(
+                Callable.From<Vector2, Variant>(_ => default),
+                Callable.From<Vector2, Variant, bool>((_, data) => CanDrop(data, hold)),
+                Callable.From<Vector2, Variant>((_, data) => Drop(data, hold)));
+        return hold;
+    }
 
-        var row = UiKit.Row(6);
-        _transferType = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(130, 0) };
-        _transferType.ItemSelected += _ => FitTransferAmount();
-        row.AddChild(_transferType);
-        _transferAmount = new AmountPicker { Presets = AmountPicker.SellAmounts, UpToMax = true, CustomMinimumSize = new Vector2(80, 0) };
-        row.AddChild(_transferAmount);
-        _toPet = UiKit.Button("Pete ▸", () => Transfer(toPet: true), 28);
-        _toShip = UiKit.Button("◂ Gemiye", () => Transfer(toPet: false), 28);
-        row.AddChild(_toPet);
-        row.AddChild(_toShip);
-        _petSection.AddChild(row);
-        return _petSection;
+    /// <summary>The two buttons between the holds.</summary>
+    private Control BuildMiddle()
+    {
+        var middle = UiKit.Column(8);
+        middle.Alignment = BoxContainer.AlignmentMode.Center;
+        _toPet = UiKit.Button("▸", () => MoveAll(toPet: true), 40);
+        _toShip = UiKit.Button("◂", () => MoveAll(toPet: false), 40);
+        foreach (var button in new[] { _toPet, _toShip })
+        {
+            button.CustomMinimumSize = new Vector2(40, 40);
+            button.AddThemeFontSizeOverride("font_size", 18);
+            middle.AddChild(button);
+        }
+        return middle;
     }
 
     public void Setup(PlayerHangar hangar, Func<bool> atTradePost, Func<bool> atOutpost, Func<bool> petNear)
@@ -164,109 +182,187 @@ public partial class MaterialsWindow : HudWindow
 
     private void FitColumns()
     {
-        if (_grid is null) return;
-        var width = Size.X - 40;
-        _grid.Columns = Math.Max(1, (int)((width + Gap) / (MaterialCell.CellSize + Gap)));
-        if (_petGrid is not null) _petGrid.Columns = _grid.Columns;
-    }
-
-    private MaterialType? TransferType =>
-        _transferType.Selected >= 0 ? (MaterialType)_transferType.GetItemId(_transferType.Selected) : null;
-
-    /// <summary>The amount can go up to what the fuller of the two holds has of it (the server moves what there is).</summary>
-    private void FitTransferAmount()
-    {
-        if (_hangar?.State is not { } state || TransferType is not { } type) return;
-        _transferAmount.Max = Math.Max(1, Math.Max(state.MaterialCount(type), state.PetMaterialCount(type)));
-    }
-
-    private void Transfer(bool toPet)
-    {
-        if (TransferType is not { } type) return;
-        _hangar.Send(Shared.Protocol.HangarActionType.PetTransfer, (int)type, _transferAmount.Current(), toPet ? 1 : 0);
-    }
-
-    /// <summary>The pet's hold: shown with a pet; the boxes follow what it holds.</summary>
-    private void RefreshPet(HangarState state)
-    {
-        _petSection.Visible = state.Pet is not null;
-        if (state.Pet is null) return;
-        UiKit.SetBar(_petCargo, state.PetMaterialsHeld, Math.Max(1, state.PetCargoCapacity));
-        _petCargoText.Text = $"Pet deposu: {state.PetMaterialsHeld:N0} / {state.PetCargoCapacity:N0}";
-        var shown = MaterialCatalog.All.Where(type => state.PetMaterialCount(type) > 0).ToList();
-        if (!shown.SequenceEqual(_petCells.Keys))
+        foreach (var hold in new[] { _ship, _pet })
         {
-            UiKit.Clear(_petGrid);
-            _petCells.Clear();
+            if (hold is null) continue;
+            var width = hold.Grid.GetParentControl()?.Size.X ?? 0f;
+            if (width < 1) width = (Size.X - 100) / (_pet.Panel.Visible ? 2 : 1);
+            hold.Grid.Columns = Math.Max(1, (int)((width + Gap) / (MaterialCell.CellSize + Gap)));
+        }
+    }
+
+    private static int CountIn(HangarState state, Hold hold, MaterialType type) =>
+        hold.IsPet ? state.PetMaterialCount(type) : state.MaterialCount(type);
+
+    /// <summary>Whether materials can pass now: with a pet, put away or out next to the ship.</summary>
+    private bool CanPass(HangarState state) => state.Pet is not null && _petNear();
+
+    private Hold Other(Hold hold) => hold.IsPet ? _ship : _pet;
+
+    /// <summary>
+    /// Moves <paramref name="materials"/> (in that order) out of <paramref name="from"/> into the other hold, each
+    /// whole, as far as there is room: one command each, so the server takes them in order.
+    /// </summary>
+    private void Move(Hold from, IEnumerable<MaterialType> materials)
+    {
+        if (_hangar?.State is not { } state || !CanPass(state)) return;
+        var toPet = !from.IsPet;
+        long room = toPet ? state.PetCargoRoom : state.CargoRoom;
+        foreach (var type in materials.Distinct())
+        {
+            if (room <= 0) break;
+            var units = (int)Math.Min(CountIn(state, from, type), room);
+            if (units <= 0) continue;
+            _hangar.Send(Shared.Protocol.HangarActionType.PetTransfer, (int)type, units, toPet ? 1 : 0);
+            room -= units;
+        }
+        from.Picked.Clear();
+        from.Anchor = null;
+        ShowPicked(from);
+    }
+
+    /// <summary>"▸"/"◂": everything in the hold, the picked materials first.</summary>
+    private void MoveAll(bool toPet)
+    {
+        if (_hangar?.State is not { } state) return;
+        var from = toPet ? _ship : _pet;
+        var all = MaterialCatalog.All.Where(type => CountIn(state, from, type) > 0);
+        Move(from, from.Picked.Concat(all).ToList());
+    }
+
+    private bool CanDrop(Variant data, Hold into) =>
+        MaterialCell.DraggedFromHold(data) is { } dragged && dragged.FromPet != into.IsPet
+        && _hangar?.State is { } state && CanPass(state);
+
+    private void Drop(Variant data, Hold into)
+    {
+        if (MaterialCell.DraggedFromHold(data) is not { } dragged || dragged.FromPet == into.IsPet) return;
+        Move(Other(into), dragged.Materials);
+    }
+
+    /// <summary>
+    /// Picks materials like a file list, within one hold: a plain press picks one, Ctrl adds or drops one, Shift
+    /// picks the range from the last one picked. Picking in one hold drops the picks of the other.
+    /// </summary>
+    private void OnCellPressed(Hold hold, MaterialCell cell)
+    {
+        var other = Other(hold);
+        if (other.Picked.Count > 0)
+        {
+            other.Picked.Clear();
+            other.Anchor = null;
+            ShowPicked(other);
+        }
+        hold.CollapseTo = null;
+        var type = cell.Material;
+        var order = hold.Cells.Keys.ToList();
+        if (cell.ShiftHeld && hold.Anchor is { } anchor && order.IndexOf(anchor) is var from and >= 0)
+        {
+            var to = order.IndexOf(type);
+            if (!cell.CtrlHeld) hold.Picked.Clear();
+            foreach (var picked in order.GetRange(Math.Min(from, to), Math.Abs(to - from) + 1))
+                if (!hold.Picked.Contains(picked)) hold.Picked.Add(picked);
+        }
+        else if (cell.CtrlHeld)
+        {
+            if (!hold.Picked.Remove(type)) hold.Picked.Add(type);
+            hold.Anchor = type;
+        }
+        else if (hold.Picked.Count > 1 && hold.Picked.Contains(type))
+            hold.CollapseTo = type; // perhaps the start of dragging them all
+        else
+        {
+            hold.Picked.Clear();
+            hold.Picked.Add(type);
+            hold.Anchor = type;
+        }
+        ShowPicked(hold);
+    }
+
+    private void OnCellReleased(Hold hold, MaterialCell cell)
+    {
+        if (hold.CollapseTo != cell.Material) return;
+        hold.CollapseTo = null;
+        hold.Picked.Clear();
+        hold.Picked.Add(cell.Material);
+        hold.Anchor = cell.Material;
+        ShowPicked(hold);
+    }
+
+    private static void ShowPicked(Hold hold)
+    {
+        foreach (var (type, cell) in hold.Cells) cell.Selected = hold.Picked.Contains(type);
+    }
+
+    /// <summary>A drag carries the picked materials of its hold if it starts on one of them, else just its own.</summary>
+    private static IReadOnlyList<MaterialType> DragMaterials(Hold hold, MaterialCell cell) =>
+        hold.Picked.Contains(cell.Material) ? hold.Picked.ToList() : [cell.Material];
+
+    /// <summary>A hold's bar and boxes: the boxes follow what it holds.</summary>
+    private void RefreshHold(HangarState state, Hold hold)
+    {
+        var held = hold.IsPet ? state.PetMaterialsHeld : state.MaterialsHeld;
+        var capacity = hold.IsPet ? state.PetCargoCapacity : state.CargoCapacity;
+        UiKit.SetBar(hold.Bar, held, Math.Max(1, capacity));
+        hold.BarText.Text = $"{held:N0} / {capacity:N0}";
+        hold.Bar.Modulate = held >= capacity ? UiStyle.Bad : Colors.White;
+
+        var shown = MaterialCatalog.All.Where(type => CountIn(state, hold, type) > 0).ToList();
+        if (!shown.SequenceEqual(hold.Cells.Keys))
+        {
+            UiKit.Clear(hold.Grid);
+            hold.Cells.Clear();
+            hold.Picked.RemoveAll(type => !shown.Contains(type));
+            if (hold.Anchor is { } anchor && !shown.Contains(anchor)) hold.Anchor = null;
             foreach (var type in shown)
             {
                 var cell = MaterialCell.Create(type);
-                cell.Draggable = false;
-                _petGrid.AddChild(cell);
-                _petCells[type] = cell;
+                cell.Selectable = true;
+                cell.InPetHold = hold.IsPet;
+                cell.MouseDefaultCursorShape = CursorShape.PointingHand;
+                cell.Pressed += c => OnCellPressed(hold, c);
+                cell.Released += c => OnCellReleased(hold, c);
+                cell.DoublePressed += c => Move(hold, [c.Material]);
+                cell.DragMaterials = c => DragMaterials(hold, c);
+                cell.CanAccept = data => CanDrop(data, hold);
+                cell.Accept = data => Drop(data, hold);
+                hold.Grid.AddChild(cell);
+                hold.Cells[type] = cell;
             }
+            ShowPicked(hold);
             FitColumns();
         }
-        foreach (var (type, cell) in _petCells)
+        foreach (var (type, cell) in hold.Cells)
         {
-            cell.Count = state.PetMaterialCount(type);
+            cell.Count = CountIn(state, hold, type);
             cell.QueueRedraw();
         }
-        _petEmpty.Visible = shown.Count == 0;
-
-        // The transfer row: the materials in either hold.
-        var types = MaterialCatalog.All.Where(type => state.AllMaterialCount(type) > 0).ToList();
-        var key = string.Join(",", types);
-        if (key != _transferTypes)
-        {
-            _transferTypes = key;
-            var keep = TransferType;
-            _transferType.Clear();
-            foreach (var type in types) _transferType.AddItem(MaterialCatalog.Get(type).Name, (int)type);
-            if (keep is { } kept && types.Contains(kept)) _transferType.Select(types.IndexOf(kept));
-            else if (types.Count > 0) _transferType.Select(0);
-        }
-        FitTransferAmount();
-        var near = _petNear();
-        var any = types.Count > 0;
-        _toPet.Disabled = !near || !any || TransferType is not { } toPet || state.MaterialCount(toPet) == 0 || state.PetCargoRoom == 0;
-        _toShip.Disabled = !near || !any || TransferType is not { } toShip || state.PetMaterialCount(toShip) == 0 || state.CargoRoom == 0;
-        var why = near ? "" : $"Aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.";
-        _toPet.TooltipText = why == "" ? "Seçilen hammaddeyi gemiden pete aktarır" : why;
-        _toShip.TooltipText = why == "" ? "Seçilen hammaddeyi petten gemiye aktarır" : why;
-        _transferType.Disabled = !any;
-        _transferAmount.Disabled = !any;
+        hold.Empty.Visible = shown.Count == 0;
     }
 
     private void Refresh()
     {
         if (!Visible || _hangar?.State is not { } state) return;
-        var held = state.MaterialsHeld;
-        var capacity = state.CargoCapacity;
-        UiKit.SetBar(_cargo, held, Math.Max(1, capacity));
-        _cargoText.Text = $"Depo: {held:N0} / {capacity:N0}";
-
-        var shown = MaterialCatalog.All.Where(type => state.MaterialCount(type) > 0).ToList();
-        if (!shown.SequenceEqual(_cells.Keys))
+        RefreshHold(state, _ship);
+        var hasPet = state.Pet is not null;
+        if (_pet.Panel.Visible != hasPet)
         {
-            UiKit.Clear(_grid);
-            _cells.Clear();
-            foreach (var type in shown)
-            {
-                var cell = MaterialCell.Create(type);
-                cell.TooltipText = Describe(type);
-                _grid.AddChild(cell);
-                _cells[type] = cell;
-            }
-            FitColumns();
+            _pet.Panel.Visible = hasPet;
+            _middle.Visible = hasPet;
+            CallDeferred(MethodName.FitColumns);
         }
-        foreach (var (type, cell) in _cells)
+        if (hasPet)
         {
-            cell.Count = state.MaterialCount(type);
-            cell.QueueRedraw();
+            RefreshHold(state, _pet);
+            var pass = CanPass(state);
+            var why = pass ? "" : $"Aktarmak için dışarıdaki petin en fazla {PetCatalog.TransferRange:0} m yakınında olmalısın.";
+            _toPet.Disabled = !pass || state.MaterialsHeld == 0 || state.PetCargoRoom == 0;
+            _toShip.Disabled = !pass || state.PetMaterialsHeld == 0 || state.CargoRoom == 0;
+            _toPet.TooltipText = why != "" ? why : state.PetCargoRoom == 0 ? "Pet deposu dolu."
+                : "Gemideki bütün hammaddeleri pete aktarır (önce seçilenler).";
+            _toShip.TooltipText = why != "" ? why : state.CargoRoom == 0 ? "Geminin deposu dolu."
+                : "Petteki bütün hammaddeleri gemiye aktarır (önce seçilenler).";
         }
-        _empty.Visible = shown.Count == 0;
-        RefreshPet(state);
         _trade.Visible = _atTradePost() && HangarRules.HeldMaterials(state).Any();
         if (_trade.Visible) _trade.Refresh();
     }

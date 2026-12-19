@@ -13,6 +13,8 @@ namespace SpaceMMO.Client.UI;
 public partial class TradeWindow : HudWindow
 {
     private const double RefreshSeconds = 0.5;
+    /// <summary>The window's width never changes with what is sold (its columns have fixed widths).</summary>
+    private const float Width = 470f;
 
     private PlayerHangar _hangar = null!;
     private MaterialTradePanel _panel = null!;
@@ -22,6 +24,7 @@ public partial class TradeWindow : HudWindow
     public override void _Ready()
     {
         base._Ready();
+        CustomMinimumSize = new Vector2(Width, 0);
         var column = UiKit.Column(6);
         Frame.GetNode<Control>("Body").AddChild(column);
         _cargo = UiKit.Label("", 13, UiStyle.TextDim);

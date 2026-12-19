@@ -124,6 +124,14 @@ public partial class HudWindow : PanelContainer
     /// <summary>Once laid out: the proportions to keep, the remembered size, and back inside the screen.</summary>
     private void FinishLayout()
     {
+        // The scenes anchor windows to a side or the centre and let them grow that way (the chat upwards, the map
+        // to the left, the hangar both ways); a window resized with its grip must only change its bottom right
+        // corner, the one under the mouse.
+        if (Resizable)
+        {
+            GrowHorizontal = GrowDirection.End;
+            GrowVertical = GrowDirection.End;
+        }
         if (Size.Y > 0) _aspect = Size.X / Size.Y;
         if (Resizable && ClientSettings.PanelSize(Name) is { } size) ApplySize(size);
         else if (KeepAspect) ApplySize(Size);
@@ -403,7 +411,9 @@ public partial class HudWindow : PanelContainer
             if (height < min.Y) (height, width) = (min.Y, min.Y * _aspect);
             width = Mathf.Max(width, min.X);
         }
+        var position = Position;
         Size = new Vector2(width, height);
+        Position = position; // the top left corner stays put whatever way the window grows
     }
 
     private void FillScreen()

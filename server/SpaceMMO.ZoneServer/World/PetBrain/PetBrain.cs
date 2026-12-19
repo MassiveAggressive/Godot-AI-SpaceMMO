@@ -61,16 +61,24 @@ public sealed class PetBrain
     public const float Acceleration = 20f;
     /// <summary>It slows down onto a spot as if braking this hard (m/s²): fast when far, slow when close.</summary>
     public const float Braking = 10f;
-    /// <summary>Its place round the flying pilot is this far from it (m, at random in between).</summary>
+    /// <summary>The spot it rests at round the standing pilot is this far from it (m, at random in between).</summary>
     public const float WanderMinDistance = 6f;
     public const float WanderMaxDistance = 14f;
+    /// <summary>Its place behind the flying pilot is this far from it (m, at random in between).</summary>
+    public const float TrailMinDistance = 12f;
+    public const float TrailMaxDistance = 20f;
     /// <summary>
     /// The pet farther than this (m) from its flying pilot heads straight at it, at full speed, before it takes a
     /// place round it...
     /// </summary>
-    public const float ApproachUntil = 16f;
+    public const float ApproachUntil = 24f;
     /// <summary>...and starts approaching again once it falls this far (m) away from its pilot.</summary>
-    public const float LostAt = 40f;
+    public const float LostAt = 50f;
+    /// <summary>
+    /// Following its pilot, the pet slows down in a turn, the more the sharper: turning right round it keeps only
+    /// this share of its speed (a quarter turn about 70 %), then gathers speed again (<see cref="Acceleration"/>).
+    /// </summary>
+    public const float SharpestTurnSpeedShare = 0.4f;
     /// <summary>The following pet speeds up beyond the pilot's speed only once it is this far (m) behind its place...</summary>
     public const float CatchUpFrom = 6f;
     /// <summary>...and is back at the pilot's speed once within this (m).</summary>
@@ -178,7 +186,8 @@ public sealed class PetBrain
                 _trail ??= RandomTrail();
                 _catchingUp = true;
                 _approaching = true;
-                Follow(map, pet, WorldConfig.ClampToMap(owner.Move.To + Turn(_trail.Value, forward)), nowMs, pet.MoveSpeed, exact: true);
+                Follow(map, pet, WorldConfig.ClampToMap(owner.Move.To + Turn(_trail.Value, forward)), nowMs, pet.MoveSpeed,
+                    exact: true, slowInTurns: true);
                 if (Vector2.Distance(position, center + Turn(_trail.Value, forward)) > ApproachUntil) return;
                 _approaching = false;
                 return;
@@ -198,7 +207,7 @@ public sealed class PetBrain
                 : _catchingUp ? pet.MoveSpeed
                 : lag < -CatchUpFrom ? owner.Move.Speed * DropBackShare
                 : Math.Min(owner.Move.Speed, pet.MoveSpeed);
-            Follow(map, pet, aim, nowMs, pace, exact: true);
+            Follow(map, pet, aim, nowMs, pace, exact: true, slowInTurns: true);
             return;
         }
         _trail = null;
@@ -248,13 +257,13 @@ public sealed class PetBrain
     /// <summary>A random place behind the pilot (at most <see cref="BehindSpread"/> off straight behind), in its frame (X forward, Y to the left).</summary>
     private Vector2 RandomTrail()
     {
-        var distance = WanderMinDistance + (float)_random.NextDouble() * (WanderMaxDistance - WanderMinDistance);
+        var distance = TrailMinDistance + (float)_random.NextDouble() * (TrailMaxDistance - TrailMinDistance);
         var angle = MathF.PI + ((float)_random.NextDouble() * 2f - 1f) * BehindSpread;
         return new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
     }
 
     /// <summary>The following pet's place is at most this far (radians) off straight behind its pilot.</summary>
-    private const float BehindSpread = 1.2f;
+    private const float BehindSpread = 0.8f;
 
     /// <summary><paramref name="local"/> (X forward, Y left) turned to face <paramref name="forward"/>.</summary>
     private static Vector2 Turn(Vector2 local, Vector2 forward) =>
@@ -435,7 +444,8 @@ public sealed class PetBrain
     /// Heads for <paramref name="spot"/> (at <paramref name="pace"/>, or full speed, but no faster than it has gathered
     /// so far) unless already going (close enough) there at about that pace.
     /// </summary>
-    private void Follow(Map map, ShipEntity pet, Vector2 spot, long nowMs, float? pace = null, bool exact = false)
+    private void Follow(Map map, ShipEntity pet, Vector2 spot, long nowMs, float? pace = null, bool exact = false,
+        bool slowInTurns = false)
     {
         var position = pet.PositionAt(nowMs);
         if (Vector2.Distance(position, spot) <= Map.LootPickupRange / 2) return;
@@ -443,7 +453,25 @@ public sealed class PetBrain
         var speed = Math.Min(pace ?? pet.MoveSpeed, _speedLimit);
         if (moving && Vector2.Distance(pet.Move.To, spot) <= RepathDistance && OnPace(pet, speed, exact)) return;
         if (!moving && Vector2.Distance(position, spot) <= RepathDistance) return;
+        if (slowInTurns && moving && TurnSpeedShare(pet.Move.Direction, spot - position) is var share and < 1f)
+        {
+            // A sharp turn costs speed, which it then gathers again like a pet setting off.
+            _speedLimit = Math.Max(StartSpeed, Math.Min(_speedLimit, pet.Move.Speed * share));
+            speed = Math.Min(speed, _speedLimit);
+        }
         map.MoveTo(pet, spot, nowMs, speed);
+    }
+
+    /// <summary>
+    /// The share of its speed a pet keeps turning from <paramref name="from"/> to <paramref name="to"/>: all of it
+    /// flying straight on, <see cref="SharpestTurnSpeedShare"/> turning right round.
+    /// </summary>
+    public static float TurnSpeedShare(Vector2 from, Vector2 to)
+    {
+        if (from == Vector2.Zero || to.LengthSquared() < 1e-6f) return 1f;
+        var cos = Math.Clamp(Vector2.Dot(Vector2.Normalize(from), Vector2.Normalize(to)), -1f, 1f);
+        var turn = MathF.Acos(cos) / MathF.PI; // 0 straight on, 1 right round
+        return 1f - turn * (1f - SharpestTurnSpeedShare);
     }
 
     /// <summary>

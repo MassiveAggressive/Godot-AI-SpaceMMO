@@ -139,7 +139,7 @@ public partial class Hud : Control
         BoostWindow.Setup(Hangar);
         TradeWindow.Setup(Hangar, IsAtOutpost);
         UpgradeWindow.Setup(Hangar);
-        QuestWindow.Setup(Hangar);
+        QuestWindow.Setup(Hangar, IsAtStation);
         SkillWindow.Setup(Hangar);
         Hangar.QuestCompleted += quest =>
         {
@@ -444,12 +444,19 @@ public partial class Hud : Control
     private bool IsDocked() =>
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtHangar(me.GamePosition) == true;
 
-    /// <summary>At a station's trade post (every station has one, the outpost too), where materials are sold.</summary>
-    /// <summary>Whether the pet is out and close enough to pass materials (the server checks it too).</summary>
-    private bool IsPetNear() =>
-        IsInGame() && Entities.PlayerShip is { } me && _pet.Ship is { } pet
-        && System.Numerics.Vector2.Distance(pet.GamePosition, me.GamePosition) <= PetCatalog.TransferRange;
+    /// <summary>At any station (the outpost's too), where quests are taken.</summary>
+    private bool IsAtStation() =>
+        IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
 
+    /// <summary>
+    /// Whether materials can pass between the ship and the pet: a pet put away is aboard; one out in space has to be
+    /// close enough (the server checks it too).
+    /// </summary>
+    private bool IsPetNear() =>
+        IsInGame() && Entities.PlayerShip is { } me && (_pet.Ship is not { } pet
+            || System.Numerics.Vector2.Distance(pet.GamePosition, me.GamePosition) <= PetCatalog.TransferRange);
+
+    /// <summary>At a station's trade post (every station has one, the outpost too), where materials are sold.</summary>
     private bool IsAtTradePost() =>
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtTradePost(me.GamePosition) == true;
 
