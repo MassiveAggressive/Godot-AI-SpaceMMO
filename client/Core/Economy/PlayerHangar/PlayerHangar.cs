@@ -32,6 +32,12 @@ public partial class PlayerHangar : Node
     /// <summary>Materials gained from a loot box just collected (for a short note on screen).</summary>
     public event Action<MaterialType, int>? MaterialsGained;
 
+    /// <summary>An ore crystal just picked up (for a short note on screen).</summary>
+    public event Action<OreType, int>? OreGained;
+
+    /// <summary>Energy just paid for ore at the outpost.</summary>
+    public event Action<long>? EnergyGained;
+
     /// <summary>The hangar changed (any field).</summary>
     public event Action? Changed;
 
@@ -158,7 +164,9 @@ public partial class PlayerHangar : Node
 
     private void OnHangar(HangarPacket packet)
     {
+        var energy = State is { } before ? packet.State.Energy - before.Energy : 0;
         State = packet.State;
+        if (energy > 0) EnergyGained?.Invoke(energy);
         _boostsAtMs = NetworkClient.LocalNowMs;
         if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error));
         Changed?.Invoke();
@@ -195,12 +203,18 @@ public partial class PlayerHangar : Node
             .Select(type => (type, count: packet.State.MaterialCount(type) - State.MaterialCount(type)))
             .Where(change => change.count > 0)
             .ToList();
+        var ore = OreCatalog.All
+            .Select(type => (type, count: packet.State.OreCount(type) - State.OreCount(type)))
+            .Where(change => change.count > 0)
+            .ToList();
         State.Materials = packet.State.Materials;
+        State.Ores = packet.State.Ores;
         State.BoostLeftMs = packet.State.BoostLeftMs;
         _boostsAtMs = NetworkClient.LocalNowMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;
         State.RocketBoostRounds = packet.State.RocketBoostRounds;
         foreach (var (type, count) in gained) MaterialsGained?.Invoke(type, count); // only a collected box adds any
+        foreach (var (type, count) in ore) OreGained?.Invoke(type, count);
         Changed?.Invoke();
     }
 

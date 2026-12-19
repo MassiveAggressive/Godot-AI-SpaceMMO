@@ -10,7 +10,11 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The raw materials (K): on top the materials side by side with how many the pilot carries, below them what they
 /// strengthen (laser ammunition, rockets, shield, speed; <see cref="MaterialCatalog"/>). Dragging a material onto
-/// its use asks how many units to put in (1, 5, 10, 50, 100, 1000 or all). At the station "Tümünü Sat" sells them all.
+/// its use asks how many units to put in (1, 5, 10, 50, 100, 1000 or all). At a station "Tümünü Sat" sells them all.
+/// <para>
+/// Below, while the pilot carries ore or is on a pirate map, the ore crystals picked up on 5-3 (<see cref="OreCatalog"/>)
+/// and, at the outpost on 5-2, "Enerjiye Çevir", which trades them all for energy.
+/// </para>
 /// </summary>
 [GlobalClass]
 public partial class MaterialsWindow : HudWindow
@@ -19,6 +23,14 @@ public partial class MaterialsWindow : HudWindow
 
     private PlayerHangar _hangar = null!;
     private Func<bool> _isDocked = () => false;
+    private Func<bool> _isAtOutpost = () => false;
+
+    /// <summary>The colour energy is shown in.</summary>
+    public static readonly Color EnergyColor = new(1f, 0.85f, 0.3f);
+
+    private Control _oreSection = null!;
+    private readonly Dictionary<OreType, Label> _ores = new();
+    private Button _trade = null!;
     private double _untilRefresh;
 
     private readonly Dictionary<MaterialType, MaterialCell> _materials = new();
@@ -52,12 +64,29 @@ public partial class MaterialsWindow : HudWindow
 
         _sell = UiKit.Button("Tümünü Sat", OnSellPressed);
         column.AddChild(_sell);
+
+        var ores = UiKit.Column(6);
+        ores.AddChild(new HSeparator());
+        var counts = UiKit.Row(14);
+        foreach (var type in OreCatalog.All)
+        {
+            var label = new Label { TooltipText = $"{OreCatalog.Get(type).Name}: 5-3'teki kristal alanlarında; tanesi {OreCatalog.Get(type).Energy} Enerji", MouseFilter = MouseFilterEnum.Pass };
+            label.AddThemeColorOverride("font_color", SpaceMMO.Client.Space.LootBox.OreColor(type));
+            counts.AddChild(label);
+            _ores[type] = label;
+        }
+        ores.AddChild(counts);
+        _trade = UiKit.Button("Enerjiye Çevir", () => _hangar.Send(HangarActionType.SellOres, 0));
+        ores.AddChild(_trade);
+        column.AddChild(ores);
+        _oreSection = ores;
     }
 
-    public void Setup(PlayerHangar hangar, Func<bool> isDocked)
+    public void Setup(PlayerHangar hangar, Func<bool> isDocked, Func<bool> isAtOutpost)
     {
         _hangar = hangar;
         _isDocked = isDocked;
+        _isAtOutpost = isAtOutpost;
         _hangar.Changed += Refresh;
     }
 
@@ -141,7 +170,16 @@ public partial class MaterialsWindow : HudWindow
         var docked = _isDocked();
         _sell.Text = value > 0 ? $"Tümünü Sat ({UiKit.Money(value, Currency.Credits)})" : "Tümünü Sat";
         _sell.Disabled = !docked || value == 0;
-        _sell.TooltipText = docked ? "" : "Yalnızca üs istasyonunda.";
+        _sell.TooltipText = docked ? "" : "Yalnızca istasyonda.";
+
+        var onPirateMap = SpaceMMO.Client.Net.NetworkClient.Instance.CurrentMap?.Pirate == true;
+        _oreSection.Visible = onPirateMap || state.Ores.Count > 0;
+        foreach (var (type, label) in _ores) label.Text = $"{OreCatalog.Get(type).Name}: {state.OreCount(type):N0}";
+        var energy = HangarRules.OresValue(state);
+        var atOutpost = _isAtOutpost();
+        _trade.Text = energy > 0 ? $"Enerjiye Çevir (+{energy:N0} Enerji)" : "Enerjiye Çevir";
+        _trade.Disabled = !atOutpost || energy == 0;
+        _trade.TooltipText = atOutpost ? "" : "Yalnızca 5-2'deki karakolda.";
     }
 
     private void OnSellPressed() => _hangar.Send(HangarActionType.SellMaterials, 0);

@@ -1,4 +1,5 @@
 using Godot;
+using SpaceMMO.Shared.Economy;
 using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.Space;
@@ -7,6 +8,10 @@ namespace SpaceMMO.Client.Space;
 /// A box of materials an NPC left behind for the player (only the killer sees it). It turns and bobs so it stands
 /// out; clicking it sends the ship right onto it, where the server lets the player collect it. Built in code: a glowing cube in a faint halo,
 /// drawn in two batches shared by all boxes (<see cref="SpaceRenderer"/>).
+/// <para>
+/// An ore crystal (<see cref="Ore"/> set, on 5-3) is picked up the same way, by anyone: a tall crystal in its ore's
+/// colour (<see cref="OreColor"/>) instead of the cube.
+/// </para>
 /// </summary>
 [GlobalClass]
 public partial class LootBox : Node3D
@@ -15,6 +20,9 @@ public partial class LootBox : Node3D
     private static readonly Color BoxColor = new(0.35f, 1f, 0.7f);
     private static Mesh? _box;
     private static Mesh? _halo;
+    private static Mesh? _crystal;
+    private static StandardMaterial3D? _crystalMaterial;
+    private static StandardMaterial3D? _crystalHaloMaterial;
     private static StandardMaterial3D? _boxMaterial;
     private static StandardMaterial3D? _haloMaterial;
 
@@ -29,6 +37,18 @@ public partial class LootBox : Node3D
     public const float Depth = 9f;
 
     public int LootId { get; set; }
+    /// <summary>The ore crystal's id (0: a loot box).</summary>
+    public int OreId { get; set; }
+    /// <summary>What the crystal is (only with <see cref="OreId"/>).</summary>
+    public OreType Ore { get; set; }
+
+    /// <summary>The colour an ore is drawn in (crystal, gains feed, materials window).</summary>
+    public static Color OreColor(OreType type) => type switch
+    {
+        OreType.Quartz => new Color(0.85f, 0.92f, 1f),
+        OreType.Amethyst => new Color(0.75f, 0.45f, 1f),
+        _ => new Color(1f, 0.35f, 0.55f),
+    };
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
 
@@ -52,8 +72,34 @@ public partial class LootBox : Node3D
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Front,
         };
-        _cube = SpaceRenderer.Current?.Batch(_box, _boxMaterial);
-        _glow = SpaceRenderer.Current?.Batch(_halo, _haloMaterial);
+        if (OreId != 0)
+        {
+            _crystal ??= new PrismMesh { Size = new Vector3(1.1f, 2.6f, 1.1f) };
+            _crystalMaterial ??= new StandardMaterial3D
+            {
+                VertexColorUseAsAlbedo = true,
+                Metallic = 0.2f,
+                Roughness = 0.15f,
+                EmissionEnabled = true,
+                Emission = new Color(0.5f, 0.5f, 0.6f),
+                EmissionEnergyMultiplier = 1.2f,
+            };
+            _crystalHaloMaterial ??= new StandardMaterial3D
+            {
+                VertexColorUseAsAlbedo = true,
+                AlbedoColor = Colors.White with { A = 0.12f },
+                Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                CullMode = BaseMaterial3D.CullModeEnum.Front,
+            };
+            _cube = SpaceRenderer.Current?.Batch(_crystal, _crystalMaterial);
+            _glow = SpaceRenderer.Current?.Batch(_halo, _crystalHaloMaterial);
+        }
+        else
+        {
+            _cube = SpaceRenderer.Current?.Batch(_box, _boxMaterial);
+            _glow = SpaceRenderer.Current?.Batch(_halo, _haloMaterial);
+        }
         _phase = GD.Randf() * Mathf.Tau;
     }
 
@@ -61,6 +107,16 @@ public partial class LootBox : Node3D
     {
         _phase += (float)delta;
         var at = GlobalTransform;
+        if (OreId != 0)
+        {
+            // Upright, turning slowly; its colour comes from the ore.
+            var color = OreColor(Ore);
+            var crystal = new Transform3D(Basis.FromEuler(new Vector3(0f, _phase * 0.6f, 0f)),
+                new Vector3(0f, Mathf.Sin(_phase * 1.5f) * 0.15f, 0f));
+            _cube?.Add(at * crystal, color);
+            _glow?.Add(at, color); // the halo material keeps it faint
+            return;
+        }
         var cube = new Transform3D(Basis.FromEuler(new Vector3(0.6f, _phase * 1.4f, 0.3f)),
             new Vector3(0f, Mathf.Sin(_phase * 2f) * 0.25f, 0f));
         _cube?.Add(at * cube);

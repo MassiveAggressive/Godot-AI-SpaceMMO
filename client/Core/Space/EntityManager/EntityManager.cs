@@ -51,6 +51,7 @@ public partial class EntityManager : Node3D
     private readonly Dictionary<int, ShipView> _ships = new();
     private readonly Dictionary<int, LootBox> _loot = new();
     private readonly Dictionary<int, MineView> _mines = new();
+    private readonly Dictionary<int, LootBox> _ores = new();
     private int _selectedId;
     private bool _selectedAttacking;
 
@@ -73,6 +74,8 @@ public partial class EntityManager : Node3D
         net.LootGone += OnLootGone;
         net.MineLaid += OnMineLaid;
         net.MineGone += OnMineGone;
+        net.OreSpawned += OnOreSpawned;
+        net.OreGone += OnOreGone;
         net.SpeedChanged += OnSpeedChanged;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
@@ -97,6 +100,8 @@ public partial class EntityManager : Node3D
         net.LootGone -= OnLootGone;
         net.MineLaid -= OnMineLaid;
         net.MineGone -= OnMineGone;
+        net.OreSpawned -= OnOreSpawned;
+        net.OreGone -= OnOreGone;
         net.SpeedChanged -= OnSpeedChanged;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
@@ -128,13 +133,13 @@ public partial class EntityManager : Node3D
         return best;
     }
 
-    /// <summary>The loot box under the screen point, if any (nearest to it).</summary>
+    /// <summary>The loot box or ore crystal under the screen point, if any (nearest to it).</summary>
     public LootBox? LootAt(Vector2 screenPoint)
     {
         var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
         LootBox? best = null;
         var bestDistance = float.MaxValue;
-        foreach (var box in _loot.Values)
+        foreach (var box in _ores.Count == 0 ? _loot.Values : System.Linq.Enumerable.Concat(_loot.Values, _ores.Values))
         {
             var middle = box.GlobalPosition;
             if (Camera.IsPositionBehind(middle)) continue;
@@ -405,8 +410,29 @@ public partial class EntityManager : Node3D
         mine.QueueFree();
     }
 
+    /// <summary>Ore crystals on the map, by id.</summary>
+    public IEnumerable<LootBox> Ores => _ores.Values;
+
+    private void OnOreSpawned(OrePacket ore)
+    {
+        if (_ores.ContainsKey(ore.OreId)) return;
+        var at = new GameVector(ore.X, ore.Y);
+        var crystal = new LootBox { OreId = ore.OreId, Ore = ore.Ore, GamePosition = at, Name = $"Ore{ore.OreId}" };
+        AddChild(crystal);
+        crystal.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
+        _ores[ore.OreId] = crystal;
+    }
+
+    private void OnOreGone(OreGonePacket gone)
+    {
+        if (!_ores.Remove(gone.OreId, out var crystal)) return;
+        crystal.QueueFree();
+    }
+
     private void Clear()
     {
+        foreach (var crystal in _ores.Values) crystal.QueueFree();
+        _ores.Clear();
         foreach (var ship in _ships.Values) ship.QueueFree();
         _ships.Clear();
         foreach (var box in _loot.Values) box.QueueFree();

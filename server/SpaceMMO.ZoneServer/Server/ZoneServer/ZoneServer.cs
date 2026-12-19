@@ -580,6 +580,11 @@ public sealed class ZoneServer
             Send(session, new NoticePacket("Bu haritada böyle bir kapı yok."));
             return;
         }
+        if (gate.ExitOnly)
+        {
+            Send(session, new NoticePacket("Bu kapı yalnızca çıkış: buradan geri dönülmez."));
+            return;
+        }
         if (!map.IsInGateRange(gate, ship.PositionAt(now)))
         {
             Send(session, new NoticePacket("Atlamak için kapıya biraz daha yaklaş."));

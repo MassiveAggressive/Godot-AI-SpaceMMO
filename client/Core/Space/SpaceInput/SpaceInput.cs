@@ -93,9 +93,10 @@ public partial class SpaceInput : Node
                 else if (button.Pressed && Entities.LootAt(button.Position) is { } loot
                          && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)
                 {
-                    // The ship flies right onto the box; the server collects it there.
+                    // The ship flies right onto the box (or crystal); the server collects it there.
                     EndHold();
-                    NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
+                    if (loot.OreId != 0) NetworkClient.Instance.Send(new CollectOrePacket(loot.OreId));
+                    else NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                     Entities.PredictPlayerMove(loot.GamePosition);
                     _lastSendLocalMs = NetworkClient.LocalNowMs;
                     _lastSentTarget = loot.GamePosition;

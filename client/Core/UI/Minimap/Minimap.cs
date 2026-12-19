@@ -166,13 +166,14 @@ public partial class Minimap : Control
         foreach (var gate in map.Gates)
         {
             var at = ToMinimap(gate.Position);
-            DrawArc(at, Mathf.Max(4f, WorldConfig.GateRange * scale), 0, Mathf.Tau, 24, GateColor, 1.5f);
-            DrawCircle(at, 2.5f, GateColor);
-            var name = MapCatalog.Get(gate.TargetMapId).Name;
+            var color = gate.ExitOnly ? GateColor with { A = 0.45f } : GateColor; // an exit only: no way back
+            DrawArc(at, Mathf.Max(4f, WorldConfig.GateRange * scale), 0, Mathf.Tau, 24, color, 1.5f);
+            DrawCircle(at, 2.5f, color);
+            var name = gate.ExitOnly ? "Çıkış" : MapCatalog.Get(gate.TargetMapId).Name;
             var width = font.GetStringSize(name, HorizontalAlignment.Left, -1, 10).X;
             var labelX = Mathf.Clamp(at.X - width / 2f, rect.Position.X, rect.End.X - width);
             var labelY = at.Y + 15 > rect.End.Y ? at.Y - 8 : at.Y + 15;
-            DrawString(font, new Vector2(labelX, labelY), name, HorizontalAlignment.Left, -1, 10, GateColor);
+            DrawString(font, new Vector2(labelX, labelY), name, HorizontalAlignment.Left, -1, 10, color);
         }
 
         if (_entities is null) return;

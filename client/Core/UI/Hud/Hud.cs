@@ -1,3 +1,4 @@
+using System.Linq;
 using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Dev;
@@ -120,9 +121,11 @@ public partial class Hud : Control
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
-        MaterialsWindow.Setup(Hangar, IsDocked);
+        MaterialsWindow.Setup(Hangar, IsAtStation, IsAtOutpost);
         UpgradeWindow.Setup(Hangar);
         Hangar.MaterialsGained += OnMaterialsGained;
+        Hangar.OreGained += OnOreGained;
+        Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
         Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
@@ -168,6 +171,8 @@ public partial class Hud : Control
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
         Hangar.MaterialsGained -= OnMaterialsGained;
+        Hangar.OreGained -= OnOreGained;
+        Hangar.EnergyGained -= OnEnergyGained;
         NetworkClient.Instance.Noticed -= ShowNotice;
     }
 
@@ -366,10 +371,23 @@ public partial class Hud : Control
         }
     }
 
-    /// <summary>At the station, where the hangar and the shop take changes (the server checks it too).</summary>
+    /// <summary>
+    /// At a station whose hangar takes changes (the server checks it too): not at the outpost on 5-2, which has no
+    /// hangar.
+    /// </summary>
     private bool IsDocked() =>
-        NetworkClient.Instance.CurrentState == NetworkClient.State.InGame && !Combat.IsDead && Hangar.State is not null
-        && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
+        IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtHangar(me.GamePosition) == true;
+
+    /// <summary>At any station (materials are sold at every one, the outpost too).</summary>
+    private bool IsAtStation() =>
+        IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtStation(me.GamePosition) == true;
+
+    /// <summary>At the outpost's station (5-2), where ore is traded for energy.</summary>
+    private bool IsAtOutpost() =>
+        IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtOutpost(me.GamePosition) == true;
+
+    private bool IsInGame() =>
+        NetworkClient.Instance.CurrentState == NetworkClient.State.InGame && !Combat.IsDead && Hangar.State is not null;
 
     /// <summary>The gate the player's ship is next to, if any.</summary>
     private GateDefinition? GateInRange(bool inGame) =>
@@ -377,11 +395,16 @@ public partial class Hud : Control
             ? NetworkClient.Instance.CurrentMap?.GateInRange(me.GamePosition)
             : null;
 
+    /// <summary>Whether the player's ship is at the exit of a one-way link (a gate that cannot be jumped through).</summary>
+    private bool AtExitGate() =>
+        Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap is { } map
+        && map.Gates.Any(gate => gate.ExitOnly && map.IsInGateRange(gate, me.GamePosition));
+
     private void Jump()
     {
         if (GateInRange(NetworkClient.Instance.CurrentState == NetworkClient.State.InGame) is not { } gate)
         {
-            ShowNotice("Atlamak için bir kapıya yaklaş.");
+            ShowNotice(AtExitGate() ? "Bu kapı yalnızca çıkış: buradan geri dönülmez." : "Atlamak için bir kapıya yaklaş.");
             return;
         }
         if (NetworkClient.LocalNowMs < _jumpAllowedAtMs) return;
@@ -409,6 +432,11 @@ public partial class Hud : Control
 
     private void OnMaterialsGained(MaterialType type, int count) =>
         Gain($"+{count} {MaterialCatalog.Get(type).Name}", MaterialsWindow.ColorOf(type));
+
+    private void OnOreGained(OreType type, int count) =>
+        Gain($"+{count} {OreCatalog.Get(type).Name}", SpaceMMO.Client.Space.LootBox.OreColor(type));
+
+    private void OnEnergyGained(long energy) => Gain($"+{energy:N0} Enerji", MaterialsWindow.EnergyColor);
 
     private void OnRewarded(RewardPacket reward)
     {

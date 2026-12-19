@@ -111,10 +111,11 @@ Entities = NodePath("../Entities")
 Combat = NodePath("../PlayerCombat")
 metadata/_custom_type_script = "uid://crtjxsmj4blwh"
 
-[node name="Autopilot" type="Node" parent="." node_paths=PackedStringArray("Entities", "Combat")]
+[node name="Autopilot" type="Node" parent="." node_paths=PackedStringArray("Entities", "Combat", "Hangar")]
 script = ExtResource("7_autopilot")
 Entities = NodePath("../Entities")
 Combat = NodePath("../PlayerCombat")
+Hangar = NodePath("../PlayerHangar")
 metadata/_custom_type_script = "uid://b4b7jdso6ugdj"
 
 [node name="ModelShowroom" type="CanvasLayer" parent="." node_paths=PackedStringArray("Entities")]

@@ -22,6 +22,10 @@ namespace SpaceMMO.Client.Dev;
 /// <para>
 /// With <c>--autopilot=teleport</c> it hunts as above and uses the teleporter (if fitted) whenever it is ready.
 /// </para>
+/// <para>
+/// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first, on 5-3) and, at the outpost's
+/// station on 5-2, trades the ore it carries for energy.
+/// </para>
 /// Does nothing otherwise.
 /// </summary>
 [GlobalClass]
@@ -37,6 +41,8 @@ public partial class Autopilot : Node
 
     [Export] public EntityManager Entities { get; set; } = null!;
     [Export] public PlayerCombat Combat { get; set; } = null!;
+    /// <summary>For trading ore at the outpost (<c>--autopilot=ore</c>).</summary>
+    [Export] public SpaceMMO.Client.Economy.PlayerHangar Hangar { get; set; } = null!;
 
     /// <summary>After arriving on a map the traveller waits this long before heading for the next gate.</summary>
     private const double ArrivalPauseMs = 2000;
@@ -45,6 +51,9 @@ public partial class Autopilot : Node
     private double _nextRoamLocalMs;
     private bool _travel;
     private bool _teleport;
+    private bool _ore;
+    private int _collectingOre;
+    private double _nextTradeLocalMs;
     private int _jumps;
     private double _travelFromLocalMs;
 
@@ -52,7 +61,8 @@ public partial class Autopilot : Node
     {
         _travel = CommandLine.Value("autopilot") == "jump";
         _teleport = CommandLine.Value("autopilot") == "teleport";
-        var enabled = CommandLine.Has("autopilot") || _travel || _teleport;
+        _ore = CommandLine.Value("autopilot") == "ore";
+        var enabled = CommandLine.Has("autopilot") || _travel || _teleport || _ore;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -76,6 +86,11 @@ public partial class Autopilot : Node
         if (_travel)
         {
             Travel(me);
+            return;
+        }
+        if (_ore)
+        {
+            GatherOre(me);
             return;
         }
 
@@ -115,6 +130,25 @@ public partial class Autopilot : Node
             FlyTo(stop);
         }
         if (!Combat.Attacking) Combat.SetAttack(true);
+    }
+
+    /// <summary>Picks up the nearest crystal; at the outpost's station, trades the ore carried for energy.</summary>
+    private void GatherOre(ShipView me)
+    {
+        if (NetworkClient.Instance.CurrentMap is { } map && map.IsAtOutpost(me.GamePosition)
+            && Hangar.State is { Ores.Count: > 0 } && NetworkClient.LocalNowMs >= _nextTradeLocalMs)
+        {
+            _nextTradeLocalMs = NetworkClient.LocalNowMs + 3000;
+            GD.Print($"[Autopilot] Trading {Hangar.State.Ores.Values.Sum()} ore for energy");
+            Hangar.Send(SpaceMMO.Shared.Protocol.HangarActionType.SellOres, 0);
+            return;
+        }
+        var nearest = Entities.Ores.OrderBy(ore => (ore.GamePosition - me.GamePosition).LengthSquared()).FirstOrDefault();
+        if (nearest is null || (_collectingOre == nearest.OreId && GameVector.Distance(me.Destination, nearest.GamePosition) < 0.5f)) return;
+        _collectingOre = nearest.OreId;
+        NetworkClient.Instance.Send(new CollectOrePacket(nearest.OreId));
+        Entities.PredictPlayerMove(nearest.GamePosition);
+        GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
     }
 
     private double _nextTeleportMs;
@@ -170,10 +204,11 @@ public partial class Autopilot : Node
     /// <summary>Flies to the next gate of the current map and jumps once there.</summary>
     private void Travel(ShipView me)
     {
-        if (NetworkClient.LocalNowMs < _travelFromLocalMs || NetworkClient.Instance.CurrentMap is not { } map
-            || map.Gates.Count == 0)
+        if (NetworkClient.LocalNowMs < _travelFromLocalMs || NetworkClient.Instance.CurrentMap is not { } map)
             return;
-        var gate = map.Gates[_jumps % map.Gates.Count];
+        var gates = map.Gates.Where(g => !g.ExitOnly).ToList(); // exits of one-way links lead nowhere
+        if (gates.Count == 0) return;
+        var gate = gates[_jumps % gates.Count];
         if (map.IsInGateRange(gate, me.GamePosition))
         {
             _jumps++;
