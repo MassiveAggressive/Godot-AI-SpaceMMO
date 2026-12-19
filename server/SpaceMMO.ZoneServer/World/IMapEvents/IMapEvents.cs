@@ -47,7 +47,10 @@ public interface IMapEvents
     void LootGone(ShipEntity? owner, Loot loot, bool collected);
 
     /// <summary>Shots used up a unit of a material (Lumen, Pyrox) that strengthened them.</summary>
-    void MaterialsUsed(ShipEntity ship);
+    void MaterialsChanged(ShipEntity ship);
+
+    /// <summary>The ship's hold is full: what it went to collect stays where it is.</summary>
+    void CargoFull(ShipEntity ship);
 
     /// <summary>A player's ship type or maximums changed (other ship, other equipment).</summary>
     void ShipChanged(ShipEntity ship);
@@ -76,6 +79,12 @@ public interface IMapEvents
 
     /// <summary>A mine went off (<paramref name="exploded"/>; its effects come as damage and moves) or went away.</summary>
     void MineGone(Mine mine, bool exploded);
+
+    /// <summary>An ore crystal grew in a field (everyone on the map sees it).</summary>
+    void OreSpawned(Ore ore);
+
+    /// <summary><paramref name="collector"/> picked up an ore crystal: one unit of it is the pilot's.</summary>
+    void OreCollected(ShipEntity collector, Ore ore);
 
     /// <summary>A teleport is due: the player's ship goes to its faction's nearer base (the server moves it).</summary>
     void TeleportDue(ShipEntity ship, int mapId);

@@ -3,13 +3,14 @@
 [ext_resource type="Script" uid="uid://ddcssfdubqsnq" path="res://Core/UI/MaterialsWindow/MaterialsWindow.cs" id="1_window"]
 
 [node name="MaterialsWindow" type="PanelContainer"]
-offset_right = 340.0
-offset_bottom = 220.0
+offset_right = 380.0
+offset_bottom = 300.0
 script = ExtResource("1_window")
 Title = "Hammaddeler"
 IconName = "Material"
 ShortcutText = "K"
 BackgroundAlpha = 0.9
+Resizable = true
 metadata/_custom_type_script = "uid://ddcssfdubqsnq"
 
 [node name="Frame" type="VBoxContainer" parent="."]

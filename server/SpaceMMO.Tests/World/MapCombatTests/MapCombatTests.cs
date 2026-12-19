@@ -182,6 +182,48 @@ public class MapCombatTests
     }
 
     [Fact]
+    public void An_npc_closes_in_straight_then_takes_a_place_on_the_ring()
+    {
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerNextTo(ShipType.Spartakus, distance: aggro - 5);
+        var range = ShipCatalog.Get(ShipType.Spartakus).LaserRange;
+        var from = Vector2.Normalize(spartakus.PositionAt(0) - player.PositionAt(0));
+        var t = 0L;
+        for (; t <= 20_000; t += TickMs)
+        {
+            map.Update(t);
+            var offset = spartakus.PositionAt(t) - player.PositionAt(t);
+            if (offset.Length() <= range * 0.8f) break;
+            // Straight in, from the side it came from: never round the player.
+            Assert.True(Vector2.Dot(Vector2.Normalize(offset), from) > 0.97f, $"off the line at {t} ms");
+        }
+        Assert.True(t < 10_000, "it took too long to close in");
+        Run(map, t + TickMs, t + 8000);
+        Assert.InRange(Vector2.Distance(spartakus.PositionAt(t + 8000), player.PositionAt(t + 8000)), 1f, range);
+    }
+
+    [Fact]
+    public void An_npc_looks_where_its_fleeing_target_went_only_once_a_second()
+    {
+        var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
+        var (map, player, spartakus) = PlayerNextTo(ShipType.Spartakus, distance: aggro - 5);
+        Run(map, 0, 12_000); // closed in and settled on the ring
+        map.MoveTo(player, player.PositionAt(12_000) + new Vector2(-400, 0), 12_000); // flees
+        var turns = new List<long>();
+        var heading = spartakus.Move.To;
+        for (var t = 12_050L; t <= 18_000; t += TickMs)
+        {
+            map.Update(t);
+            if (spartakus.Move.To == heading) continue;
+            heading = spartakus.Move.To;
+            turns.Add(t);
+        }
+        Assert.NotEmpty(turns);
+        for (var i = 1; i < turns.Count; i++)
+            Assert.True(turns[i] - turns[i - 1] >= NpcBrain.ChaseCheckMs, $"turned at {turns[i - 1]} and {turns[i]}");
+    }
+
+    [Fact]
     public void A_pack_spreads_around_its_target_within_its_short_range()
     {
         var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1000, 600), Radius: 40, Count: 6, RespawnDelayMs: 8000);
@@ -199,7 +241,8 @@ public class MapCombatTests
         // Spread out: no two of them on the same spot.
         for (var i = 0; i < npcs.Count; i++)
         for (var j = i + 1; j < npcs.Count; j++)
-            Assert.True(Vector2.Distance(npcs[i].PositionAt(20_000), npcs[j].PositionAt(20_000)) > 1f);
+            Assert.True(Vector2.Distance(npcs[i].PositionAt(20_000), npcs[j].PositionAt(20_000)) > 1f,
+                string.Join(" ", npcs.Select(n => n.PositionAt(20_000) - player.PositionAt(20_000))));
     }
 
     /// <summary>

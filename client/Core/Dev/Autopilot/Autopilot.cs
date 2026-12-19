@@ -3,6 +3,7 @@ using Godot;
 using SpaceMMO.Client.Combat;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
@@ -22,6 +23,10 @@ namespace SpaceMMO.Client.Dev;
 /// <para>
 /// With <c>--autopilot=teleport</c> it hunts as above and uses the teleporter (if fitted) whenever it is ready.
 /// </para>
+/// <para>
+/// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first, on 5-3) and, at the outpost's
+/// station on 5-2, trades the ore it carries for energy.
+/// </para>
 /// Does nothing otherwise.
 /// </summary>
 [GlobalClass]
@@ -37,6 +42,8 @@ public partial class Autopilot : Node
 
     [Export] public EntityManager Entities { get; set; } = null!;
     [Export] public PlayerCombat Combat { get; set; } = null!;
+    /// <summary>For trading ore at the outpost (<c>--autopilot=ore</c>).</summary>
+    [Export] public SpaceMMO.Client.Economy.PlayerHangar Hangar { get; set; } = null!;
 
     /// <summary>After arriving on a map the traveller waits this long before heading for the next gate.</summary>
     private const double ArrivalPauseMs = 2000;
@@ -45,6 +52,9 @@ public partial class Autopilot : Node
     private double _nextRoamLocalMs;
     private bool _travel;
     private bool _teleport;
+    private bool _ore;
+    private int _collectingOre;
+    private double _nextTradeLocalMs;
     private int _jumps;
     private double _travelFromLocalMs;
 
@@ -52,7 +62,8 @@ public partial class Autopilot : Node
     {
         _travel = CommandLine.Value("autopilot") == "jump";
         _teleport = CommandLine.Value("autopilot") == "teleport";
-        var enabled = CommandLine.Has("autopilot") || _travel || _teleport;
+        _ore = CommandLine.Value("autopilot") == "ore";
+        var enabled = CommandLine.Has("autopilot") || _travel || _teleport || _ore;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -78,6 +89,11 @@ public partial class Autopilot : Node
             Travel(me);
             return;
         }
+        if (_ore)
+        {
+            GatherOre(me);
+            return;
+        }
 
         // Between fights, pick up what the last kill left (the ship flies onto the box).
         if (Combat.Target is null && Entities.LootBoxes.FirstOrDefault() is { } loot)
@@ -87,6 +103,7 @@ public partial class Autopilot : Node
                 _collecting = loot.LootId;
                 NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                 Entities.PredictPlayerMove(loot.GamePosition);
+                Space.LootBox.Claim(loot);
                 GD.Print($"[Autopilot] Collecting loot {loot.LootId}");
             }
             return;
@@ -115,6 +132,35 @@ public partial class Autopilot : Node
             FlyTo(stop);
         }
         if (!Combat.Attacking) Combat.SetAttack(true);
+    }
+
+    /// <summary>
+    /// Picks up the nearest crystal; on the outpost's map, once it carries crystals, flies to the trade post and
+    /// trades them for energy there.
+    /// </summary>
+    private void GatherOre(ShipView me)
+    {
+        var carried = Hangar.State?.Materials.Where(pair => MaterialCatalog.Get(pair.Key).Pirate).Sum(pair => pair.Value) ?? 0;
+        if (NetworkClient.Instance.CurrentMap is { Outpost: true } map && carried > 0)
+        {
+            if (!map.IsAtTradePost(me.GamePosition))
+            {
+                if (GameVector.Distance(me.Destination, WorldConfig.TradePostPosition) > 1f) FlyTo(WorldConfig.TradePostPosition);
+                return;
+            }
+            if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;
+            _nextTradeLocalMs = NetworkClient.LocalNowMs + 3000;
+            GD.Print($"[Autopilot] Trading {carried} pirate materials for energy");
+            Hangar.Send(SpaceMMO.Shared.Protocol.HangarActionType.SellMaterials, 0);
+            return;
+        }
+        var nearest = Entities.Ores.OrderBy(ore => (ore.GamePosition - me.GamePosition).LengthSquared()).FirstOrDefault();
+        if (nearest is null || (_collectingOre == nearest.OreId && GameVector.Distance(me.Destination, nearest.GamePosition) < 0.5f)) return;
+        _collectingOre = nearest.OreId;
+        NetworkClient.Instance.Send(new CollectOrePacket(nearest.OreId));
+        Entities.PredictPlayerMove(nearest.GamePosition);
+        Space.LootBox.Claim(nearest);
+        GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
     }
 
     private double _nextTeleportMs;
@@ -170,10 +216,11 @@ public partial class Autopilot : Node
     /// <summary>Flies to the next gate of the current map and jumps once there.</summary>
     private void Travel(ShipView me)
     {
-        if (NetworkClient.LocalNowMs < _travelFromLocalMs || NetworkClient.Instance.CurrentMap is not { } map
-            || map.Gates.Count == 0)
+        if (NetworkClient.LocalNowMs < _travelFromLocalMs || NetworkClient.Instance.CurrentMap is not { } map)
             return;
-        var gate = map.Gates[_jumps % map.Gates.Count];
+        var gates = map.Gates.Where(g => !g.ExitOnly).ToList(); // exits of one-way links lead nowhere
+        if (gates.Count == 0) return;
+        var gate = gates[_jumps % gates.Count];
         if (map.IsInGateRange(gate, me.GamePosition))
         {
             _jumps++;

@@ -27,7 +27,6 @@ public sealed class Session : Observer, ICarrySession
     public bool IsAccepted => Ship is not null;
 
     long ICarrySession.LastConfigSwitchMs { get => LastConfigSwitchMs; set => LastConfigSwitchMs = value; }
-    long ICarrySession.LastBoostTickMs { get => LastBoostTickMs; set => LastBoostTickMs = value; }
     bool ICarrySession.SellUnlocked { get => SellUnlocked; set => SellUnlocked = value; }
 
     /// <summary>Hello was accepted and the pilot is being loaded.</summary>
@@ -73,8 +72,8 @@ public sealed class Session : Observer, ICarrySession
     /// <summary>Selling items and drones is unlocked for this session (password given once).</summary>
     internal bool SellUnlocked { get; set; }
 
-    /// <summary>Server time the generator boosts were last counted down.</summary>
-    internal long LastBoostTickMs { get; set; }
+    /// <summary>Server time before which a full hold is not said again.</summary>
+    internal long CargoFullNoticeMs { get; set; }
 
     /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
     internal long LastJumpMs { get; set; } = long.MinValue / 2;

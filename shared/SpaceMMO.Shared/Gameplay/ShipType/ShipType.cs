@@ -24,6 +24,10 @@ public enum ShipType : byte
     Kybele = 110,
     Korybant = 111,
     Maya = 112,
+    // Pirates: only on the pirate maps (5-1 .. 5-3), without bosses or ubers.
+    Korsar = 113,
+    Turgut = 114,
+    Barbaros = 115,
 
     // Bosses: the kind's value + 20 (ShipCatalog.BossOffset); everywhere, a few per map.
     BossIkarus = 120,

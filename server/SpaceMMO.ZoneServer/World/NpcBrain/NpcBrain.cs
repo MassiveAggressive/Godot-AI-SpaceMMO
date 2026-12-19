@@ -1,4 +1,5 @@
 using System.Numerics;
+using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.ZoneServer;
@@ -10,11 +11,12 @@ namespace SpaceMMO.ZoneServer;
 /// safe zone, not within <see cref="GateShelter"/> of a jump gate); otherwise it roams its spawn area, pausing
 /// between trips.</item>
 /// <item>Attacked: it fights back against the attacker (if it has no target yet), and remembers who provoked it.
-/// Only a pilot's own fire provokes it: a pet's attack makes it fight back, but does not let it follow the pet or its
-/// pilot to a gate.</item>
-/// <item>Target: it takes a place of its own on a ring around the target (a random side, at about 70% of its laser
-/// range, drifting slowly round), so a pack spreads around its prey instead of piling up, and keeps that place as the
-/// target moves. It does not fire the moment it is in range: it opens fire only after a moment's reaction
+/// NPCs never fight pets: a pet's attack turns it on the pet's pilot. Only a pilot's own fire provokes it: a pet's
+/// attack does not let it follow the pilot to a gate.</item>
+/// <item>Target: first it flies straight at the target until it is well within laser range; then it moves to a
+/// random place of its own on a ring around the target (at about 70% of its laser range, not across the target,
+/// drifting slowly round), so a pack spreads around its prey instead of piling up, and keeps that place as the
+/// target moves. If the target gets away it closes in straight again. It does not fire the moment it is in range: it opens fire only after a moment's reaction
 /// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked). It gives up when the target is far away, it
 /// strays too far from home, or the target is within <see cref="GateShelter"/> of a jump gate and never fired at it,
 /// and flies back. A target it left because of the distance is not picked again for <see cref="ForgetMs"/> unless it
@@ -26,6 +28,11 @@ namespace SpaceMMO.ZoneServer;
 public sealed class NpcBrain(NpcSpawner home)
 {
     private const int ThinkIntervalMs = 500;
+    /// <summary>
+    /// While attacking it looks where its target went only this often (ms): a target that flies off is followed a
+    /// moment later, not at once.
+    /// </summary>
+    public const int ChaseCheckMs = 1000;
     private const float PreferredRangeShare = 0.7f;
     /// <summary>The NPC only re-positions when farther than this share of its range.</summary>
     private const float ApproachRangeShare = 0.9f;
@@ -35,6 +42,11 @@ public sealed class NpcBrain(NpcSpawner home)
     private const float LeashDistance = 250f;
     /// <summary>It re-positions once this share of its range away from its place on the ring.</summary>
     private const float PlaceToleranceShare = 0.25f;
+    /// <summary>Once in range it takes a place on the ring up to this far round (radians) from where it came in.</summary>
+    private const float SettleAngle = 1.75f;
+    /// <summary>It counts as in range within this share of its range, and closes in straight again beyond the next.</summary>
+    private const float InRangeShare = 0.8f;
+    private const float LostRangeShare = 1.3f;
     /// <summary>Its place on the ring drifts by up to this much (radians) every few seconds.</summary>
     private const float DriftAngle = 0.7f;
     private const int MinDriftMs = 4000;
@@ -68,6 +80,10 @@ public sealed class NpcBrain(NpcSpawner home)
     private long _nextDriftMs;
     /// <summary>When it may open fire at its target.</summary>
     private long _fireAtMs;
+    /// <summary>Whether it has closed in on its target and holds a place on the ring (otherwise it flies straight at it).</summary>
+    private bool _settled;
+    /// <summary>When it next looks where its target went (<see cref="ChaseCheckMs"/>).</summary>
+    private long _nextChaseMs;
 
     public NpcSpawner Home { get; } = home;
 
@@ -75,8 +91,10 @@ public sealed class NpcBrain(NpcSpawner home)
     {
         if (!attacker.IsPet) _provokedBy.Add(attacker.Id);
         if (attacker.Id == _ignoredId || attacker.OwnerId == _ignoredId) _ignoredUntilMs = 0;
-        if (npc.TargetId != 0 || attacker.IsDead) return;
-        Engage(map, npc, attacker, nowMs, DefendReactionMs);
+        // NPCs never fight pets: a pet's attack turns it on the pet's pilot.
+        var foe = attacker.IsPet ? map.Find(attacker.OwnerId) : attacker;
+        if (npc.TargetId != 0 || foe is null || foe.IsDead) return;
+        Engage(map, npc, foe, nowMs, DefendReactionMs);
     }
 
     public void Update(Map map, ShipEntity npc, long nowMs)
@@ -120,18 +138,65 @@ public sealed class NpcBrain(NpcSpawner home)
         var range = npc.Stats.LaserRange;
         var provoked = Provoked(target);
         var trespassing = !provoked && NearGate(map, position, GateKeepOut) is not null;
-        if (nowMs >= _nextDriftMs)
+        var side = position - targetPosition;
+        var sideAngle = side.LengthSquared() > 0.01f ? MathF.Atan2(side.Y, side.X) : _ringAngle;
+        if (_settled && distance > range * LostRangeShare) _settled = false; // it got away: close in again
+        if (!_settled)
         {
-            _ringAngle += ((float)map.Random.NextDouble() * 2f - 1f) * DriftAngle;
+            if (distance <= range * InRangeShare)
+            {
+                // Close enough to fire: now a random place on the ring, not across the target.
+                _settled = true;
+                _ringAngle = FreeAngle(map, npc, target, targetPosition, sideAngle, SettleAngle, nowMs);
+                _nextChaseMs = nowMs; // take the place at once
+                _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
+            }
+            else _ringAngle = sideAngle; // straight at it, from the side it is on
+        }
+        else if (nowMs >= _nextDriftMs)
+        {
+            _ringAngle = FreeAngle(map, npc, target, targetPosition, _ringAngle, DriftAngle, nowMs);
             _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
         }
         var place = targetPosition + new Vector2(MathF.Cos(_ringAngle), MathF.Sin(_ringAngle)) * range * PreferredRangeShare;
         var to = provoked ? WorldConfig.ClampToMap(place) : OutsideGates(map, WorldConfig.ClampToMap(place));
         var offPlace = Vector2.Distance(position, to) > Math.Max(3f, range * PlaceToleranceShare);
         var headingThere = npc.Move.IsMovingAt(nowMs) && Vector2.Distance(npc.Move.To, to) <= Math.Max(3f, range * PlaceToleranceShare);
-        if ((offPlace || distance > range * ApproachRangeShare || trespassing) && !headingThere)
+        if ((offPlace || distance > range * ApproachRangeShare || trespassing) && !headingThere && nowMs >= _nextChaseMs)
+        {
             map.MoveTo(npc, to, nowMs);
+            _nextChaseMs = nowMs + ChaseCheckMs;
+        }
         if (!npc.Attacking && nowMs >= _fireAtMs) map.SetAttacking(npc, true, nowMs);
+    }
+
+    /// <summary>
+    /// A random angle within <paramref name="spread"/> of <paramref name="around"/> on the ring round the target: the
+    /// best of a few tries, as far as can be from the others attacking the same target, so a pack does not bunch up.
+    /// </summary>
+    private static float FreeAngle(Map map, ShipEntity npc, ShipEntity target, Vector2 targetPosition, float around,
+        float spread, long nowMs)
+    {
+        var others = new List<float>();
+        foreach (var other in map.Ships)
+        {
+            if (other == npc || other.TargetId != target.Id || other.Kind != EntityKind.Npc || other.IsDead) continue;
+            var offset = other.PositionAt(nowMs) - targetPosition;
+            if (offset.LengthSquared() > 0.01f) others.Add(MathF.Atan2(offset.Y, offset.X));
+        }
+        var best = around;
+        var bestGap = -1f;
+        for (var i = 0; i < (others.Count == 0 ? 1 : 6); i++)
+        {
+            var angle = around + ((float)map.Random.NextDouble() * 2f - 1f) * spread;
+            var gap = MathF.PI;
+            foreach (var taken in others)
+                gap = MathF.Min(gap, MathF.Abs(MathF.IEEERemainder(angle - taken, MathF.Tau)));
+            if (gap <= bestGap) continue;
+            best = angle;
+            bestGap = gap;
+        }
+        return best;
     }
 
     /// <summary>The gate within <paramref name="distance"/> of <paramref name="point"/>, if any.</summary>
@@ -155,16 +220,19 @@ public sealed class NpcBrain(NpcSpawner home)
     private bool Provoked(ShipEntity target) => _provokedBy.Contains(target.IsPet ? target.OwnerId : target.Id);
 
     /// <summary>
-    /// Locks onto <paramref name="target"/> and takes a random side of the ring around it; it opens fire after
+    /// Locks onto <paramref name="target"/> and closes in on it from the side it is on; it opens fire after
     /// <paramref name="reactionMs"/> (at random within it).
     /// </summary>
     private void Engage(Map map, ShipEntity npc, ShipEntity target, long nowMs, (int Min, int Max) reactionMs)
     {
         map.SelectTarget(npc, target.Id, nowMs);
-        _ringAngle = (float)(map.Random.NextDouble() * Math.Tau);
+        _settled = false;
+        var side = npc.PositionAt(nowMs) - target.PositionAt(nowMs);
+        _ringAngle = side.LengthSquared() > 0.01f ? MathF.Atan2(side.Y, side.X) : (float)(map.Random.NextDouble() * Math.Tau);
         _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
         _fireAtMs = nowMs + map.Random.Next(reactionMs.Min, reactionMs.Max + 1);
         _nextThinkMs = nowMs; // move into place right away
+        _nextChaseMs = nowMs;
     }
 
     private void Roam(Map map, ShipEntity npc, long nowMs)

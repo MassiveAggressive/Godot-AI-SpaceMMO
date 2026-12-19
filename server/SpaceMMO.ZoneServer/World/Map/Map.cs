@@ -34,6 +34,9 @@ public sealed class Map
     private readonly List<Mine> _mines = new();
     private readonly List<Loot> _loot = new();
     private int _nextLootId = 1;
+    private readonly List<Ore> _ores = new();
+    private readonly List<OreField> _oreFields;
+    private int _nextOreId = 1;
 
     /// <summary>How close the owner must fly to a loot box to collect it.</summary>
     public const float LootPickupRange = 1.5f;
@@ -44,9 +47,11 @@ public sealed class Map
 
     /// <param name="definition">The map (default: <see cref="MapCatalog.Default"/>).</param>
     /// <param name="ids">Entity ids, shared by all maps of a server (default: this map's own).</param>
+    /// <param name="oreFields">Where ore crystals grow (none by default).</param>
     public Map(IMapEvents events, Random? random = null, IEnumerable<SpawnerConfig>? spawners = null,
-        MapDefinition? definition = null, EntityIdSource? ids = null)
+        MapDefinition? definition = null, EntityIdSource? ids = null, IEnumerable<OreFieldConfig>? oreFields = null)
     {
+        _oreFields = (oreFields ?? []).Select(config => new OreField(config)).ToList();
         _events = events;
         Random = random ?? new Random();
         Definition = definition ?? MapCatalog.Default;
@@ -74,11 +79,12 @@ public sealed class Map
     /// <summary>
     /// Whether <paramref name="ship"/> may fire at <paramref name="target"/> at all on this map (safe zones aside):
     /// NPCs and players fight each other everywhere; players fight players only on PvP maps and of other factions. A
-    /// pilot may also fire at its own pet.
+    /// pilot may also fire at its own pet. NPCs never fire at pets.
     /// </summary>
     public bool MayAttack(ShipEntity ship, ShipEntity target) =>
-        !ship.IsPlayerSide || !target.IsPlayerSide || (Definition.PvpAllowed && ship.Faction != target.Faction)
-        || (target.IsPet && target.OwnerId == ship.Id);
+        !ship.IsPlayerSide ? !target.IsPet
+        : !target.IsPlayerSide || (Definition.PvpAllowed && ship.Faction != target.Faction)
+          || (target.IsPet && target.OwnerId == ship.Id);
 
     /// <summary>All ships, including destroyed player ships waiting to respawn.</summary>
     public IReadOnlyCollection<ShipEntity> Ships => _ships.Values;
@@ -210,15 +216,87 @@ public sealed class Map
         if (!target.IsDead) Damage(target, damage, pet, nowMs);
     }
 
-    /// <summary>The collecting pet reached one of its pilot's loot boxes: the pilot gets it.</summary>
+    /// <summary>The collecting pet took one of its pilot's loot boxes: what fits goes into the pet's own hold.</summary>
     internal void CollectForOwner(ShipEntity owner, int lootId)
     {
         var index = _loot.FindIndex(loot => loot.Id == lootId && loot.OwnerId == owner.Id);
-        if (index < 0) return;
+        if (index >= 0) TakeLoot(owner, index, intoPet: true);
+    }
+
+    /// <summary>The collecting pet took a crystal: what fits goes into the pet's own hold.</summary>
+    internal void CollectOreForOwner(ShipEntity owner, ShipEntity pet, int oreId)
+    {
+        var index = _ores.FindIndex(ore => ore.Id == oreId);
+        if (index >= 0) TakeOre(pet, owner, index, intoPet: true);
+    }
+
+    /// <summary>
+    /// Moves what fits of a loot box into its owner's hold (or, <paramref name="intoPet"/>, its pet's); the box goes
+    /// once empty. Returns whether it went (a full ship's hold says so and leaves the box).
+    /// </summary>
+    private bool TakeLoot(ShipEntity owner, int index, bool intoPet = false)
+    {
         var loot = _loot[index];
+        if (owner.Hangar is { } hangar)
+        {
+            var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
+            var took = false;
+            foreach (var type in loot.Materials.Keys.ToList())
+            {
+                if (hold is null) break;
+                var units = Math.Min(loot.Materials[type], intoPet ? hangar.PetCargoRoom : hangar.CargoRoom);
+                if (units <= 0) continue;
+                hold[type] = hold.GetValueOrDefault(type) + units;
+                if (units == loot.Materials[type]) loot.Materials.Remove(type);
+                else loot.Materials[type] -= units;
+                took = true;
+            }
+            if (took) _events.MaterialsChanged(owner);
+            if (loot.Materials.Count > 0)
+            {
+                if (intoPet) return false; // the pet just stops collecting
+                if (owner.CollectLootId == loot.Id) owner.CollectLootId = 0;
+                _events.CargoFull(owner);
+                return false;
+            }
+        }
         _loot.RemoveAt(index);
         if (owner.CollectLootId == loot.Id) owner.CollectLootId = 0;
         _events.LootGone(owner, loot, collected: true);
+        return true;
+    }
+
+    /// <summary>
+    /// <paramref name="collector"/> (the pilot's ship or its pet) took a crystal: what fits of its units goes into the
+    /// pilot's hold (or, <paramref name="intoPet"/>, the pet's); the rest stays where it was. A full hold takes nothing.
+    /// </summary>
+    private void TakeOre(ShipEntity collector, ShipEntity owner, int index, bool intoPet = false)
+    {
+        var ore = _ores[index];
+        if (owner.CollectOreId == ore.Id) owner.CollectOreId = 0;
+        if (owner.Hangar is { } hangar)
+        {
+            var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
+            var room = intoPet ? hangar.PetCargoRoom : hangar.CargoRoom;
+            if (hold is null || room <= 0)
+            {
+                if (!intoPet) _events.CargoFull(owner);
+                return;
+            }
+            var units = Math.Min(ore.Amount, room);
+            hold[ore.Type] = hold.GetValueOrDefault(ore.Type) + units;
+            _events.MaterialsChanged(owner);
+            if (units < ore.Amount)
+            {
+                ore.Amount -= units; // the rest stays for later (or for someone else)
+                _events.OreSpawned(ore);
+                if (!intoPet) _events.CargoFull(owner);
+                return;
+            }
+        }
+        _ores.RemoveAt(index);
+        ore.Field.Lying--;
+        _events.OreCollected(collector, ore);
     }
 
     /// <summary>The pilot's loot boxes on the map.</summary>
@@ -293,6 +371,8 @@ public sealed class Map
     {
         if (ship.IsDead) return;
         ship.CollectLootId = 0;
+        ship.CollectOreId = 0;
+        ship.GatherSinceMs = 0;
         var pace = speed is { } slower ? Math.Min(slower, ship.MoveSpeed) : ship.MoveSpeed;
         ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), pace, nowMs);
         _events.ShipMoved(ship);
@@ -304,6 +384,24 @@ public sealed class Map
         if (ship.IsDead || _loot.Find(l => l.Id == lootId) is not { } loot || loot.OwnerId != ship.Id) return;
         MoveTo(ship, loot.Position, nowMs);
         ship.CollectLootId = lootId;
+        ship.GatherSinceMs = 0;
+    }
+
+    /// <summary>
+    /// Sends a player's ship right onto an ore crystal, to pick it up there if nobody gets there first (pets and NPCs
+    /// do not collect ore).
+    /// </summary>
+    public void CollectOre(ShipEntity ship, int oreId, long nowMs)
+    {
+        if (ship.IsDead || !ship.IsPlayer || _ores.Find(o => o.Id == oreId) is not { } ore) return;
+        if (ship.Hangar is { CargoRoom: <= 0 })
+        {
+            _events.CargoFull(ship);
+            return;
+        }
+        MoveTo(ship, ore.Position, nowMs);
+        ship.CollectOreId = oreId;
+        ship.GatherSinceMs = 0;
     }
 
     /// <summary>
@@ -378,6 +476,7 @@ public sealed class Map
         FlyRockets(nowMs);
         UpdateMines(nowMs);
         UpdateLoot(nowMs);
+        UpdateOres(nowMs);
 
         foreach (var ship in _updateBuffer)
         {
@@ -427,7 +526,7 @@ public sealed class Map
                 return;
             }
             multiplier *= HangarRules.ConsumeLaserBoost(hangar, lasers, out var used);
-            if (used) _events.MaterialsUsed(ship);
+            if (used) _events.MaterialsChanged(ship);
         }
         var hit = CombatMath.RollHit(Random, stats.HitChance);
         var damage = hit
@@ -457,8 +556,9 @@ public sealed class Map
     }
 
     /// <summary>
-    /// A box is collected when its owner, sent to it (<see cref="CollectLoot"/>), is on it (within
-    /// <see cref="LootPickupRange"/>); flying over it does not. Boxes past their time go.
+    /// A box is collected when its owner, sent to it (<see cref="CollectLoot"/>), has stayed on it (within
+    /// <see cref="LootPickupRange"/>) for <see cref="MaterialCatalog.LootGatherMs"/>; flying over it does not. Boxes
+    /// past their time go.
     /// </summary>
     private void UpdateLoot(long nowMs)
     {
@@ -468,9 +568,10 @@ public sealed class Map
             var owner = Find(loot.OwnerId);
             if (owner is { IsDead: false } && owner.CollectLootId == loot.Id && Vector2.Distance(owner.PositionAt(nowMs), loot.Position) <= LootPickupRange)
             {
-                _loot.RemoveAt(i);
-                owner.CollectLootId = 0;
-                _events.LootGone(owner, loot, collected: true);
+                if (owner.GatherSinceMs == 0) owner.GatherSinceMs = nowMs;
+                if (nowMs - owner.GatherSinceMs < MaterialCatalog.LootGatherMs) continue;
+                owner.GatherSinceMs = 0;
+                TakeLoot(owner, i);
             }
             else if (nowMs >= loot.ExpiresMs || owner is null)
             {
@@ -478,6 +579,62 @@ public sealed class Map
                 _events.LootGone(owner, loot, collected: false);
             }
         }
+    }
+
+    /// <summary>Ore crystals lying on the map (everyone on it sees them).</summary>
+    public IReadOnlyList<Ore> Ores => _ores;
+
+    /// <summary>
+    /// Fields grow their crystals (all at once the first time, then one every <see cref="OreFieldConfig.GrowMs"/>);
+    /// a player's ship sent to a crystal (<see cref="CollectOre"/>) picks it up once it has stayed on it for the
+    /// crystal's <see cref="MaterialCatalog.GatherMs"/>; flying over it does not, and the first to finish gets it.
+    /// </summary>
+    private void UpdateOres(long nowMs)
+    {
+        foreach (var field in _oreFields)
+        {
+            if (field.NextGrowMs < 0)
+            {
+                while (field.Lying < field.Config.Count) GrowOre(field);
+                field.NextGrowMs = nowMs + field.Config.GrowMs;
+            }
+            else if (field.Lying >= field.Config.Count) field.NextGrowMs = nowMs + field.Config.GrowMs;
+            else if (nowMs >= field.NextGrowMs)
+            {
+                GrowOre(field);
+                field.NextGrowMs = nowMs + field.Config.GrowMs;
+            }
+        }
+        if (_ores.Count == 0) return;
+        foreach (var ship in _ships.Values)
+        {
+            if (ship.CollectOreId == 0 || ship.IsDead) continue;
+            var index = _ores.FindIndex(ore => ore.Id == ship.CollectOreId);
+            if (index < 0)
+            {
+                ship.CollectOreId = 0; // someone else got it
+                ship.GatherSinceMs = 0;
+                continue;
+            }
+            if (Vector2.Distance(ship.PositionAt(nowMs), _ores[index].Position) > LootPickupRange) continue;
+            if (ship.GatherSinceMs == 0) ship.GatherSinceMs = nowMs;
+            if (nowMs - ship.GatherSinceMs < MaterialCatalog.GatherMs(_ores[index].Amount)) continue;
+            ship.GatherSinceMs = 0;
+            TakeOre(ship, ship, index);
+        }
+    }
+
+    private void GrowOre(OreField field)
+    {
+        var type = field.Config.Crystals is { Count: > 0 } crystals ? MaterialCatalog.RollCrystal(Random, crystals) : MaterialCatalog.RollCrystal(Random);
+        var ore = new Ore
+        {
+            Id = _nextOreId++, Type = type, Amount = MaterialCatalog.RollOreAmount(type, Random),
+            Position = field.RandomPoint(Random), Field = field,
+        };
+        _ores.Add(ore);
+        field.Lying++;
+        _events.OreSpawned(ore);
     }
 
     private bool IsSheltered(ShipEntity ship, ShipEntity target, long nowMs) =>
@@ -633,7 +790,7 @@ public sealed class Map
                 Heading = RocketFlight.LaunchHeading(from, aim, RocketFlight.LaunchAngle(seed, i, count)),
             });
         }
-        if (pyroxUsed) _events.MaterialsUsed(ship);
+        if (pyroxUsed) _events.MaterialsChanged(ship);
         ship.LastRocketTargetId = target.Id;
         ship.LastRocketMs = nowMs;
         _events.RocketsFired(ship, target, count, seed);
@@ -694,8 +851,9 @@ public sealed class Map
         if (ship.IsDead) return HangarError.ShipDestroyed;
         if (LoadoutMath.Extra(hangar, type) is not { } extra) return HangarError.NoExtra;
         if (type != ItemType.Teleporter) return HangarError.UnknownItem;
-        if (!MapCatalog.Exists(mapId)) return HangarError.NoSuchMap;
+        if (MapCatalog.Find(mapId) is not { } destination) return HangarError.NoSuchMap;
         if (mapId == Definition.Id) return HangarError.SameMap;
+        if (destination.Pirate || Definition.Pirate) return HangarError.NoTeleport; // only the gates lead in and out
         if (ship.TeleportMapId != 0 || nowMs < ship.NextTeleportMs) return HangarError.NotReady;
         ship.TeleportMapId = mapId;
         ship.TeleportAtMs = nowMs + HangarRules.TeleportDelayMs;
@@ -833,6 +991,8 @@ public sealed class Map
         ship.TeleportAtMs = 0; // a teleport under way is lost
         ship.TeleportMapId = 0;
         ship.TargetId = 0;
+        ship.CollectOreId = 0;
+        ship.GatherSinceMs = 0;
         ship.HealthDirty = false;
         ship.Move = MoveState.Stationary(ship.PositionAt(nowMs), nowMs);
         _events.ShipDied(ship, killer);

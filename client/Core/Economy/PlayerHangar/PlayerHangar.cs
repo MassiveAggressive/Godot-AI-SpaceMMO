@@ -26,11 +26,11 @@ public partial class PlayerHangar : Node
     /// <summary>Selling items and drones is unlocked for this session.</summary>
     public bool SellUnlocked { get; private set; }
 
-    /// <summary>When the boost times in <see cref="State"/> were last told by the server (local clock).</summary>
-    private double _boostsAtMs;
-
-    /// <summary>Materials gained from a loot box just collected (for a short note on screen).</summary>
+    /// <summary>Materials just collected (a loot box or a crystal; for a short note on screen).</summary>
     public event Action<MaterialType, int>? MaterialsGained;
+
+    /// <summary>Energy just paid for pirate materials at the outpost.</summary>
+    public event Action<long>? EnergyGained;
 
     /// <summary>The hangar changed (any field).</summary>
     public event Action? Changed;
@@ -87,13 +87,15 @@ public partial class PlayerHangar : Node
         return null;
     }
 
-    /// <summary>How long a generator boost has left now: the server's last word counted down since.</summary>
-    public int BoostLeftMs(MaterialType type)
-    {
-        if (State is null) return 0;
-        var left = State.BoostLeftMs.GetValueOrDefault(type) - (NetworkClient.LocalNowMs - _boostsAtMs);
-        return left > 0 ? (int)left : 0;
-    }
+    /// <summary>How long a generator boost has left now (it runs in real time; the packet gave its end on this clock).</summary>
+    public long BoostLeftMs(MaterialType type) => State?.BoostLeft(type) ?? 0;
+
+    /// <summary>
+    /// Sells <paramref name="count"/> units (0: all) of a material (null: every one the trade post takes) at the
+    /// trade post the ship is at.
+    /// </summary>
+    public void SellMaterials(MaterialType? type, int count = 0) =>
+        Send(HangarActionType.SellMaterials, type is { } one ? (int)one : 0, count);
 
     /// <summary>Puts <paramref name="count"/> units of a material into what it strengthens (the server answers with the hangar).</summary>
     public void UseMaterial(MaterialType type, int count)
@@ -158,8 +160,9 @@ public partial class PlayerHangar : Node
 
     private void OnHangar(HangarPacket packet)
     {
+        var energy = State is { } before ? packet.State.Energy - before.Energy : 0;
         State = packet.State;
-        _boostsAtMs = NetworkClient.LocalNowMs;
+        if (energy > 0) EnergyGained?.Invoke(energy);
         if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error));
         Changed?.Invoke();
     }
@@ -192,15 +195,15 @@ public partial class PlayerHangar : Node
     {
         if (State is null) return;
         var gained = MaterialCatalog.All
-            .Select(type => (type, count: packet.State.MaterialCount(type) - State.MaterialCount(type)))
+            .Select(type => (type, count: packet.State.AllMaterialCount(type) - State.AllMaterialCount(type)))
             .Where(change => change.count > 0)
             .ToList();
         State.Materials = packet.State.Materials;
-        State.BoostLeftMs = packet.State.BoostLeftMs;
-        _boostsAtMs = NetworkClient.LocalNowMs;
+        if (State.Pet is { } pet) pet.Materials = packet.State.Pet!.Materials;
+        State.BoostEndsMs = packet.State.BoostEndsMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;
         State.RocketBoostRounds = packet.State.RocketBoostRounds;
-        foreach (var (type, count) in gained) MaterialsGained?.Invoke(type, count); // only a collected box adds any
+        foreach (var (type, count) in gained) MaterialsGained?.Invoke(type, count); // only collecting adds any
         Changed?.Invoke();
     }
 

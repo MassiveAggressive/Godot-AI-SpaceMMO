@@ -19,8 +19,10 @@
 [ext_resource type="PackedScene" path="res://Core/UI/StarSystemWindow/StarSystemWindow.tscn" id="16_stars"]
 [ext_resource type="PackedScene" path="res://Core/UI/PetWindow/PetWindow.tscn" id="17_pet"]
 [ext_resource type="PackedScene" path="res://Core/UI/LogBookWindow/LogBookWindow.tscn" id="18_log"]
+[ext_resource type="PackedScene" path="res://Core/UI/BoostWindow/BoostWindow.tscn" id="19_boost"]
+[ext_resource type="PackedScene" path="res://Core/UI/TradeWindow/TradeWindow.tscn" id="20_trade"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow", "StarSystemWindow", "PetWindow", "LogBookWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow", "StarSystemWindow", "PetWindow", "LogBookWindow", "BoostWindow", "TradeWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -45,6 +47,8 @@ ShipStatsWindow = NodePath("Windows/ShipStatsWindow")
 PlayerStatsWindow = NodePath("Windows/PlayerStatsWindow")
 SettingsWindow = NodePath("Windows/SettingsWindow")
 MaterialsWindow = NodePath("Windows/MaterialsWindow")
+BoostWindow = NodePath("Windows/BoostWindow")
+TradeWindow = NodePath("Windows/TradeWindow")
 UpgradeWindow = NodePath("Windows/UpgradeWindow")
 StarSystemWindow = NodePath("Windows/StarSystemWindow")
 PetWindow = NodePath("Windows/PetWindow")
@@ -235,7 +239,21 @@ layout_mode = 1
 layout_mode = 1
 offset_left = 300.0
 offset_top = 120.0
-offset_right = 760.0
+offset_right = 680.0
+offset_bottom = 420.0
+
+[node name="BoostWindow" parent="Windows" instance=ExtResource("19_boost")]
+layout_mode = 1
+offset_left = 700.0
+offset_top = 120.0
+offset_right = 1060.0
+offset_bottom = 370.0
+
+[node name="TradeWindow" parent="Windows" instance=ExtResource("20_trade")]
+layout_mode = 1
+offset_left = 420.0
+offset_top = 140.0
+offset_right = 840.0
 offset_bottom = 340.0
 
 [node name="UpgradeWindow" parent="Windows" instance=ExtResource("14_upgrade")]

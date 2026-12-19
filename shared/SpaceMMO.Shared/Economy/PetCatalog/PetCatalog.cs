@@ -14,7 +14,7 @@ public static class PetCatalog
     public const long Price = 50_000;
     public const int MaxLevel = 10;
     /// <summary>The pet flies this much faster than its pilot, so it keeps up.</summary>
-    public const float SpeedFactor = 1.1f;
+    public const float SpeedFactor = 1.25f;
     /// <summary>A kamikaze run does this many times the pet's hull in damage.</summary>
     public const int KamikazeHullFactor = 3;
 
@@ -22,11 +22,24 @@ public static class PetCatalog
     public static readonly IReadOnlyList<PetModule> Modules = [PetModule.Defense, PetModule.Collect, PetModule.Kamikaze];
 
     /// <summary>Collect groups the pilot can choose from, in list order.</summary>
-    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials];
+    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials, PetCollectGroup.Crystals];
+
+    /// <summary>The tabs the collect groups are sorted into, in order.</summary>
+    public static readonly IReadOnlyList<string> CollectTabs = ["Hammaddeler"];
+
+    /// <summary>The tab of <see cref="CollectTabs"/> a collect group is listed in.</summary>
+    public static string TabOf(PetCollectGroup group) => group switch
+    {
+        _ => "Hammaddeler",
+    };
 
     public static bool IsKnown(PetModule module) => module is PetModule.Defense or PetModule.Collect or PetModule.Kamikaze;
 
     public static int MaxHull(int level) => 3000 + 1500 * level;
+    /// <summary>The pet's own hold (units of material) at a level: what it collects goes there.</summary>
+    public static int Cargo(int level) => 300 + 70 * level;
+    /// <summary>Materials pass between the ship and its pet only while the pet is this close (m).</summary>
+    public const float TransferRange = 30f;
 
     public static int LaserSlots(int level) => 1 + level / 3;
 
@@ -64,6 +77,7 @@ public static class PetCatalog
     public static string GroupName(PetCollectGroup group) => group switch
     {
         PetCollectGroup.CreatureMaterials => "Yaratık hammaddeleri",
+        PetCollectGroup.Crystals => "Kristaller",
         _ => group.ToString(),
     };
 

@@ -39,7 +39,10 @@ public enum HangarActionType : byte
     SellItem = 17,
     /// <summary>Arg: drone id. Works anywhere.</summary>
     UpgradeDrone = 18,
-    /// <summary>Sells every material carried; only at a station.</summary>
+    /// <summary>
+    /// Arg: material type (0: every one the trade post takes), Count: how many units (0: all). Only at a station's
+    /// trade post; pirate materials (for energy) only at the outpost's (5-2).
+    /// </summary>
     SellMaterials = 19,
     /// <summary>Arg: material type, Count: how many units to put in (at most all). Works anywhere.</summary>
     UseMaterial = 20,
@@ -70,6 +73,19 @@ public enum HangarActionType : byte
     SetPetModule = 31,
     /// <summary>Arg: the <see cref="Economy.PetCollectGroup"/> bits the collecting pet picks up; allowed anywhere.</summary>
     SetPetCollect = 32,
-    /// <summary>Launches the pet (Count 1) or calls it back (Count 0); allowed anywhere.</summary>
+    /// <summary>
+    /// Launches the pet (Count 1) or calls it back (Count 0); allowed anywhere. Target (module + 1, 0: keep it) switches
+    /// the module as it goes out.
+    /// </summary>
     LaunchPet = 33,
+    /// <summary>
+    /// Development servers only (testing): the ship goes to map Arg at once, any map, the pirate ones too, keeping its
+    /// damage. The answer is the new map (or a notice), not a hangar.
+    /// </summary>
+    DevTeleport = 35,
+    /// <summary>
+    /// Moves Count units (0: all) of material Arg between the ship's hold and the pet's: Target 1 into the pet's,
+    /// 0 into the ship's. Only while the pet is out and within <see cref="Economy.PetCatalog.TransferRange"/>.
+    /// </summary>
+    PetTransfer = 36,
 }

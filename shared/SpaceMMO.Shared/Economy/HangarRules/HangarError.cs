@@ -49,4 +49,18 @@ public enum HangarError : byte
     NoExtra = 29,
     NoSuchMap = 30,
     SameMap = 31,
+    /// <summary>The station is an outpost (5-2): nothing is fitted, taken off or changed there.</summary>
+    NoHangar = 32,
+    /// <summary>The teleporter does not go to the pirate maps, nor out of them.</summary>
+    NoTeleport = 33,
+    /// <summary>Pirate materials are traded (for energy) only at the outpost (5-2).</summary>
+    NotAtOutpost = 34,
+    /// <summary>Materials are sold only at a station's trade post.</summary>
+    NotAtTradePost = 35,
+    /// <summary>The material strengthens nothing.</summary>
+    CannotBoost = 36,
+    /// <summary>The pet is not out or not close enough to pass materials.</summary>
+    PetTooFar = 37,
+    /// <summary>The hold it should go into is full.</summary>
+    HoldFull = 38,
 }

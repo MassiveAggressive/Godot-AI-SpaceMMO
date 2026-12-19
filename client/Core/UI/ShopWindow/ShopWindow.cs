@@ -66,7 +66,7 @@ public partial class ShopWindow : HudWindow
     private const int LongValue = 22;
     private Control _buyColumn = null!;
     private Label _quantityLabel = null!;
-    private SpinBox _quantity = null!;
+    private AmountPicker _quantity = null!;
     private Button _quickBuyButton = null!;
     private Button _quickRemoveButton = null!;
 
@@ -232,9 +232,10 @@ public partial class ShopWindow : HudWindow
         buy.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill });
         _quantityLabel = UiKit.Label("Miktar", 13, UiStyle.TextDim);
         buy.AddChild(_quantityLabel);
-        _quantity = new SpinBox { MinValue = 1, MaxValue = 1, Step = 1, Value = 1, CustomMinimumSize = new Vector2(0, 34) };
-        _quantity.GetLineEdit().AddThemeFontSizeOverride("font_size", 16);
-        _quantity.ValueChanged += _ => OnQuantityChanged();
+        _quantity = new AmountPicker { CustomMinimumSize = new Vector2(0, 34) };
+        _quantity.AddThemeFontSizeOverride("font_size", 16);
+        _quantity.AmountChanged += _ => OnQuantityChanged();
+        _quantity.TextChanged += _ => OnQuantityChanged(); // the total follows what is being typed
         buy.AddChild(_quantity);
         _total = UiKit.Label("", 14, UiStyle.Amber);
         _total.HorizontalAlignment = HorizontalAlignment.Right;
@@ -533,7 +534,10 @@ public partial class ShopWindow : HudWindow
         // A new entry starts at its usual quantity; the same one keeps what was typed (within the new limit).
         var keep = _quantityFor == entry ? _quantity.Value : defaultCount;
         _quantityFor = entry;
-        _quantity.MaxValue = Math.Max(maxCount, 1);
+        _quantity.Presets = entry.Section is ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines
+            ? AmountPicker.AmmoAmounts
+            : AmountPicker.ItemAmounts;
+        _quantity.Max = Math.Max(maxCount, 1);
         _quantity.Value = Math.Clamp(keep, 1, Math.Max(maxCount, 1));
         _settingQuantity = false;
         UpdateTotal(state, unit, maxCount);
@@ -700,7 +704,7 @@ public partial class ShopWindow : HudWindow
     private void OnQuantityChanged()
     {
         if (_settingQuantity || _hangar.State is not { } state || _selected is not { } entry) return;
-        UpdateTotal(state, UnitPrice(entry), (int)_quantity.MaxValue);
+        UpdateTotal(state, UnitPrice(entry), _quantity.Max);
     }
 
     /// <summary>For ammunition: add this purchase to the quick bar, or take it off when it is there.</summary>
@@ -743,12 +747,12 @@ public partial class ShopWindow : HudWindow
             : $"Satın Al ({count:N0})";
     }
 
-    private int Quantity() => _quantity.Visible ? (int)_quantity.Value : 1;
+    private int Quantity() => _quantity.Visible ? _quantity.Current() : 1;
 
     private void OnQuickBuyPressed()
     {
         if (_selected is not { Section: ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.SalvoRockets or ShopSection.Mines } entry) return;
-        var count = (int)_quantity.Value;
+        var count = Quantity();
         QuickBuyAdded?.Invoke((AmmoType)entry.Type, count);
         UpdateQuickButtons();
     }

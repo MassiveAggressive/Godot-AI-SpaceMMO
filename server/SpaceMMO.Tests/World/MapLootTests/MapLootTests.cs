@@ -59,6 +59,34 @@ public class MapLootTests
     }
 
     [Fact]
+    public void A_full_hold_takes_what_fits_and_leaves_the_rest_in_the_box()
+    {
+        var (map, player, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);
+        var loot = _events.Loot[0];
+        var hangar = player.Hangar!;
+        var dropped = loot.Materials.Values.Sum();
+        Assert.True(dropped >= 2);
+        hangar.Materials.Clear();
+        hangar.Materials[MaterialType.Quartz] = hangar.CargoCapacity - 1; // room for one unit
+
+        player.Move = MoveState.Stationary(loot.Position, diedAt);
+        map.CollectLoot(player, loot.Id, diedAt);
+        for (var t = diedAt + TickMs; t <= diedAt + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
+        Assert.Equal(0, hangar.CargoRoom);
+        Assert.Equal(dropped - 1, loot.Materials.Values.Sum());
+        Assert.Empty(_events.LootGone);
+        Assert.Single(map.LootBoxes);
+        Assert.Equal(1, _events.CargoFullCount);
+
+        hangar.Materials[MaterialType.Quartz] = 0; // sold: room again
+        var again = diedAt + 3 * MaterialCatalog.LootGatherMs;
+        map.CollectLoot(player, loot.Id, again);
+        for (var t = again + TickMs; t <= again + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
+        Assert.Equal((loot.Id, true), Assert.Single(_events.LootGone));
+        Assert.Equal(dropped, hangar.MaterialsHeld);
+    }
+
+    [Fact]
     public void Another_move_gives_up_the_box()
     {
         var (map, player, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);

@@ -178,6 +178,7 @@ public class ProtocolTests
         HangarRules.BuyPetModule(state, PetModule.Kamikaze);
         HangarRules.SetPetModule(state, PetModule.Collect);
         state.Pet!.Out = true;
+        state.Pet.Materials[MaterialType.Quartz] = 12;
         HangarRules.EquipPet(state, state.Items[2].Id, 2);
         state.Items[0].Ships2.Add(ShipType.Starter);
         state.Items[0].Ships2.Add(ShipType.Lancer);
@@ -198,6 +199,7 @@ public class ProtocolTests
         Assert.Equal([PetModule.Collect], read.State.Pet.Fitted);
         Assert.Equal(PetModule.Collect, read.State.Pet.ActiveModule);
         Assert.True(read.State.Pet.Out);
+        Assert.Equal(12, read.State.PetMaterialCount(MaterialType.Quartz));
         Assert.True(read.State.Items[2].IsOnPet(2));
         Assert.Null(HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, HangarState.CreateStarter()), PacketType.Hangar)).State.Pet);
         Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.Items[0].Ships2);
@@ -349,13 +351,49 @@ public class ProtocolTests
         var state = HangarState.CreateStarter();
         state.Materials[MaterialType.Lumen] = 12;
         state.RocketBoostRounds = 9;
-        state.BoostLeftMs[MaterialType.Aegit] = 5000;
+        state.BoostEndsMs[MaterialType.Aegit] = HangarState.UtcNowMs() + 50_000;
+        state.BoostEndsMs[MaterialType.Velox] = HangarState.UtcNowMs() - 1; // over: not sent
         state.LaserBoostRounds = 4;
         var read = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
         Assert.Equal(12, read.MaterialCount(MaterialType.Lumen));
         Assert.Equal(9, read.RocketBoostRounds);
-        Assert.Equal(5000, read.BoostLeftMs[MaterialType.Aegit]);
+        Assert.InRange(read.BoostLeft(MaterialType.Aegit), 45_000, 50_000);
+        Assert.False(read.BoostEndsMs.ContainsKey(MaterialType.Velox));
         Assert.Equal(4, read.LaserBoostRounds);
+    }
+
+    [Fact]
+    public void Ore_packets_and_the_hangars_pirate_materials_and_energy_round_trip()
+    {
+        var ore = new OrePacket(77, MaterialType.Iridium, 1000.5f, 330.25f, 7);
+        Assert.Equal(ore, OrePacket.Read(RoundTrip(ore, PacketType.Ore)));
+        var gone = new OreGonePacket(77, 12);
+        Assert.Equal(gone, OreGonePacket.Read(RoundTrip(gone, PacketType.OreGone)));
+        var collect = new CollectOrePacket(77);
+        Assert.Equal(collect, CollectOrePacket.Read(RoundTrip(collect, PacketType.CollectOre)));
+        var sell = new HangarActionPacket(HangarActionType.SellMaterials, (int)MaterialType.Quartz, 12);
+        Assert.Equal(sell, HangarActionPacket.Read(RoundTrip(sell, PacketType.HangarAction)));
+
+        var state = HangarState.CreateStarter();
+        state.Energy = 4321;
+        state.Materials[MaterialType.Quartz] = 15;
+        state.Materials[MaterialType.Tritium] = 2;
+        var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
+        Assert.Equal(4321, read.Energy);
+        Assert.Equal(15, read.MaterialCount(MaterialType.Quartz));
+        Assert.Equal(2, read.MaterialCount(MaterialType.Tritium));
+        var materials = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
+        Assert.Equal(15, materials.MaterialCount(MaterialType.Quartz));
+
+        // The pet's hold goes with the materials, and a transfer asks for it.
+        state.Credits = 10_000_000;
+        HangarRules.BuyPet(state);
+        state.Pet!.Materials[MaterialType.Amethyst] = 6;
+        materials = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
+        Assert.Equal(6, materials.PetMaterialCount(MaterialType.Amethyst));
+        Assert.Equal(15, materials.MaterialCount(MaterialType.Quartz));
+        var transfer = new HangarActionPacket(HangarActionType.PetTransfer, (int)MaterialType.Quartz, 5, 1);
+        Assert.Equal(transfer, HangarActionPacket.Read(RoundTrip(transfer, PacketType.HangarAction)));
     }
 
     [Fact]

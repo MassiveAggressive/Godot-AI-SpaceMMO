@@ -13,5 +13,6 @@ public sealed class Loot
     public required int OwnerId { get; init; }
     public required Vector2 Position { get; init; }
     public required long ExpiresMs { get; init; }
-    public required IReadOnlyDictionary<MaterialType, int> Materials { get; init; }
+    /// <summary>What is left in the box (a full hold leaves the rest in it).</summary>
+    public required Dictionary<MaterialType, int> Materials { get; init; }
 }

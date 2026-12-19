@@ -42,7 +42,10 @@ public partial class PetWindow : HudWindow
     private Label _shieldText = null!;
     private Button _power = null!;
     private OptionButton _module = null!;
-    private MenuButton _collect = null!;
+    private Button _collect = null!;
+    /// <summary>What the collecting pet picks up, sorted into tabs (<see cref="PetCatalog.CollectTabs"/>).</summary>
+    private PopupPanel _collectPopup = null!;
+    private readonly System.Collections.Generic.Dictionary<PetCollectGroup, CheckBox> _collectChecks = new();
 
     public override void _Ready()
     {
@@ -123,22 +126,44 @@ public partial class PetWindow : HudWindow
         _module.AddThemeFontSizeOverride("font_size", 12);
         _module.AddItem(PetCatalog.ModuleName(PetModule.None), (int)PetModule.None);
         foreach (var module in PetCatalog.Modules) _module.AddItem(PetCatalog.ModuleName(module), (int)module);
-        _module.ItemSelected += index => _pet.SetModule((PetModule)_module.GetItemId((int)index));
+        // Choosing a module while the pet is in launches it with that module.
+        _module.ItemSelected += index =>
+        {
+            var module = (PetModule)_module.GetItemId((int)index);
+            if (_pet.IsOut || module == PetModule.None) _pet.SetModule(module);
+            else _pet.LaunchWith(module);
+        };
         bottom.AddChild(_module);
-        _collect = new MenuButton
+        _collect = new Button
         {
             Icon = UiStyle.Icon("Material"),
             ExpandIcon = true,
-            Flat = false,
             CustomMinimumSize = new Vector2(ButtonSize, ButtonSize),
             TooltipText = "Toplanacaklar",
             FocusMode = FocusModeEnum.None,
         };
         _collect.AddThemeColorOverride("icon_normal_color", UiStyle.Good);
-        var popup = _collect.GetPopup();
-        foreach (var group in PetCatalog.CollectGroups) popup.AddCheckItem(PetCatalog.GroupName(group), (int)group);
-        popup.IdPressed += OnCollectPressed;
+        _collect.Pressed += OnCollectButton;
         bottom.AddChild(_collect);
+        _collectPopup = new PopupPanel();
+        var tabs = new TabContainer { CustomMinimumSize = new Vector2(220, 0) };
+        foreach (var tab in PetCatalog.CollectTabs)
+        {
+            var list = UiKit.Column(4);
+            list.Name = tab;
+            foreach (var group in PetCatalog.CollectGroups)
+            {
+                if (PetCatalog.TabOf(group) != tab) continue;
+                var check = new CheckBox { Text = PetCatalog.GroupName(group), FocusMode = FocusModeEnum.None };
+                var bit = group;
+                check.Toggled += on => OnCollectToggled(bit, on);
+                list.AddChild(check);
+                _collectChecks[group] = check;
+            }
+            tabs.AddChild(list);
+        }
+        _collectPopup.AddChild(tabs);
+        AddChild(_collectPopup);
         column.AddChild(bottom);
         return column;
     }
@@ -242,14 +267,21 @@ public partial class PetWindow : HudWindow
         _module.TooltipText = PetCatalog.ModuleText(pet.ActiveModule);
 
         _collect.Visible = pet.ActiveModule == PetModule.Collect;
-        var popup = _collect.GetPopup();
-        for (var i = 0; i < popup.ItemCount; i++)
-            popup.SetItemChecked(i, (pet.CollectGroups & (PetCollectGroup)popup.GetItemId(i)) != 0);
+        foreach (var (group, check) in _collectChecks)
+            check.SetPressedNoSignal((pet.CollectGroups & group) != 0);
     }
 
-    private void OnCollectPressed(long id)
+    /// <summary>The list of what is collected opens under its button.</summary>
+    private void OnCollectButton()
+    {
+        var at = _collect.GetScreenTransform() * new Vector2(0, _collect.Size.Y + 2);
+        _collectPopup.Position = new Vector2I((int)at.X, (int)at.Y);
+        _collectPopup.Popup();
+    }
+
+    private void OnCollectToggled(PetCollectGroup group, bool on)
     {
         if (_pet.Pet is not { } pet) return;
-        _pet.SetCollect(pet.CollectGroups ^ (PetCollectGroup)id);
+        _pet.SetCollect(on ? pet.CollectGroups | group : pet.CollectGroups & ~group);
     }
 }

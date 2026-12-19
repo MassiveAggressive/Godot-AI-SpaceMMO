@@ -59,6 +59,20 @@ public class MapExtraTests
         var (map, player) = Setup();
         Assert.Equal(HangarError.NoSuchMap, map.UseExtra(player, ItemType.Teleporter, 99, 0));
         Assert.Equal(HangarError.SameMap, map.UseExtra(player, ItemType.Teleporter, map.Definition.Id, 0));
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.PirateOutpost, 0));
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.PirateGate, 0));
+    }
+
+    [Fact]
+    public void Nobody_teleports_out_of_a_pirate_map()
+    {
+        var map = new Map(_events, new Random(1), definition: MapCatalog.Get(MapCatalog.PirateFields));
+        var hangar = HangarState.CreateStarter(credits: 1_000_000);
+        Assert.True(HangarRules.BuyItem(hangar, ItemType.Teleporter).Ok);
+        Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id, 1).Ok);
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.DeepMap, 0));
+        Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.HomeOf(Shared.Gameplay.Faction.Helion), 0));
     }
 
     [Fact]

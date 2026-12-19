@@ -5,12 +5,16 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
-/// NPC areas of each map (<see cref="MapCatalog"/>), by the map's tier: NPCs get stronger from f-1 to f-7, the
+/// NPC areas of each map (<see cref="MapCatalog"/>; what lives where is <see cref="MapContents"/>), by the map's tier: NPCs get stronger from f-1 to f-7, the
 /// strongest map (Fenrir and Ymir); f-6 has Kybele and the lone Korybant; f-8, a base map, holds only Maya, milder
 /// again; the shared 4-1 sits between f-4 and f-5.
 /// Every map has a few bosses of its kinds (<see cref="ShipRank.Boss"/>); 4-2 holds all the ubers and nothing else,
 /// 4-3 beyond it the strongest bosses. Packs are spread over areas around the middle of the map, clear of the
 /// station and of the gates on the edges. f-1 keeps passive Ikarus close to the station for new players.
+/// <para>
+/// The pirate maps hold only the pirates (Korsar, Turgut, Barbaros; no bosses), stronger from 5-1 to 5-3; 5-3
+/// also has the ore fields (<see cref="OreFieldsFor"/>), with pirates around them.
+/// </para>
 /// </summary>
 public static class MapLayout
 {
@@ -23,37 +27,9 @@ public static class MapLayout
         new(550, 330), new(1450, 870), new(1450, 330), new(550, 870), new(1000, 280), new(1000, 920),
     ];
 
-    /// <summary>What each tier holds: kinds and how many of each.</summary>
-    private static readonly Dictionary<int, (ShipType Type, int Count)[]> ByTier = new()
-    {
-        [2] = [(ShipType.Ikarus, 8), (ShipType.Hermes, 12), (ShipType.BossIkarus, 1), (ShipType.BossHermes, 1)],
-        [3] = [(ShipType.Hermes, 6), (ShipType.Spartakus, 10), (ShipType.Atalanta, 4), (ShipType.Atlas, 1), (ShipType.BossSpartakus, 1), (ShipType.BossAtalanta, 1)],
-        [4] = [(ShipType.Spartakus, 8), (ShipType.Atalanta, 10), (ShipType.Athena, 1), (ShipType.BossSpartakus, 1), (ShipType.BossAtalanta, 1)],
-        [5] = [(ShipType.Ikarus, 4), (ShipType.Hermes, 4), (ShipType.Attila, 12), (ShipType.Leonidas, 2), (ShipType.BossAttila, 1), (ShipType.BossLeonidas, 1)],
-        [6] = [(ShipType.Fenrir, 10), (ShipType.Kybele, 8), (ShipType.Ymir, 2), (ShipType.Korybant, 1), (ShipType.BossFenrir, 1), (ShipType.BossKybele, 1)],
-        [7] = [(ShipType.Fenrir, 14), (ShipType.Ymir, 4), (ShipType.BossFenrir, 2), (ShipType.BossYmir, 1)],
-        [8] = [(ShipType.Maya, 20), (ShipType.BossMaya, 2)],
-    };
-
-    /// <summary>The shared 4-1: between f-4 and f-5.</summary>
-    private static readonly (ShipType Type, int Count)[] Crossing =
-        [(ShipType.Spartakus, 8), (ShipType.Atalanta, 8), (ShipType.Attila, 6), (ShipType.BossAtalanta, 1), (ShipType.BossAttila, 1)];
-
-    /// <summary>4-2: every uber, and only there.</summary>
-    private static readonly (ShipType Type, int Count)[] Ubers =
-    [
-        (ShipType.UberIkarus, 4), (ShipType.UberHermes, 4), (ShipType.UberSpartakus, 3), (ShipType.UberAtalanta, 3),
-        (ShipType.UberMaya, 3), (ShipType.UberAttila, 2), (ShipType.UberFenrir, 2), (ShipType.UberKybele, 2),
-        (ShipType.UberAtlas, 1), (ShipType.UberAthena, 1), (ShipType.UberLeonidas, 1), (ShipType.UberYmir, 1),
-        (ShipType.UberKorybant, 1),
-    ];
-
-    /// <summary>4-3: the strongest bosses.</summary>
-    private static readonly (ShipType Type, int Count)[] Deep =
-    [
-        (ShipType.BossFenrir, 4), (ShipType.BossKybele, 4), (ShipType.BossAthena, 3), (ShipType.BossLeonidas, 3),
-        (ShipType.BossYmir, 3),
-    ];
+    /// <summary>Where ore grows on a map (<see cref="MapContents.OreRegions"/>: only on 5-3).</summary>
+    public static IReadOnlyList<OreFieldConfig> OreFieldsFor(MapDefinition map) =>
+        MapContents.OreRegions(map).Select(r => new OreFieldConfig(r.Center, r.Radius, r.Count, r.GrowMs, r.Crystals)).ToList();
 
     /// <summary>f-1: passive Ikarus around the station for new players, a few Hermes further out, one boss.</summary>
     public static readonly IReadOnlyList<SpawnerConfig> HomeSpawners =
@@ -69,22 +45,15 @@ public static class MapLayout
 
     public static IReadOnlyList<SpawnerConfig> For(MapDefinition map)
     {
-        if (map.Id != MapCatalog.Crossing && map.Id != MapCatalog.UberMap && map.Id != MapCatalog.DeepMap && map.Tier <= 1)
-            return HomeSpawners;
-        var key = map.Id is MapCatalog.Crossing or MapCatalog.UberMap or MapCatalog.DeepMap ? map.Id : map.Tier;
+        var special = map.Id is MapCatalog.Crossing or MapCatalog.UberMap or MapCatalog.DeepMap || map.Pirate;
+        if (!special && map.Tier <= 1) return HomeSpawners;
+        var key = special ? map.Id : map.Tier;
         if (Cache.TryGetValue(key, out var cached)) return cached;
-        var kinds = map.Id switch
-        {
-            MapCatalog.Crossing => Crossing,
-            MapCatalog.UberMap => Ubers,
-            MapCatalog.DeepMap => Deep,
-            _ => ByTier[Math.Min(map.Tier, 8)],
-        };
-        return Cache[key] = Spread(kinds);
+        return Cache[key] = Spread(MapContents.Creatures(map));
     }
 
     /// <summary>Splits each kind into packs of up to <see cref="PackSize"/>, filling the areas in turn.</summary>
-    private static IReadOnlyList<SpawnerConfig> Spread((ShipType Type, int Count)[] kinds)
+    private static IReadOnlyList<SpawnerConfig> Spread(IReadOnlyList<(ShipType Type, int Count)> kinds)
     {
         var spawners = new List<SpawnerConfig>();
         var area = 0;
@@ -110,6 +79,8 @@ public static class MapLayout
             ShipType.Spartakus or ShipType.Atalanta or ShipType.Maya => 12_000,
             ShipType.Atlas or ShipType.Athena or ShipType.Leonidas or ShipType.Ymir => 60_000,
             ShipType.Korybant => 180_000,
+            ShipType.Turgut => 40_000,
+            ShipType.Barbaros => 90_000,
             _ => 20_000,
         };
         return ShipCatalog.RankOf(type) switch

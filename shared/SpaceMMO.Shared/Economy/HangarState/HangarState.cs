@@ -5,7 +5,7 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// What a pilot owns: credits, Eter, ships (one of them active), drones, items, ammunition and raw materials. There are
+/// What a pilot owns: credits, Eter, energy, ships (one of them active), drones, items, ammunition and raw materials. There are
 /// <see cref="ConfigCount"/> configurations, each its own layout of fitted items on the ships and drones (see
 /// <see cref="OwnedItem"/>: items are a shared pool, one item can be fitted to several ships); <see cref="ActiveConfig"/> is the one in use, on whichever ship is active. Drones follow
 /// the active ship. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
@@ -22,6 +22,8 @@ public sealed class HangarState
     public long Credits { get; set; }
     /// <summary>The second currency, from NPCs on maps of tier 5 and beyond; buys the special equipment.</summary>
     public long Eter { get; set; }
+    /// <summary>The pirates' currency: paid at the outpost (5-2) for ore picked up on 5-3. Nothing costs it yet.</summary>
+    public long Energy { get; set; }
     public ShipType ActiveShip { get; set; } = ShipType.Starter;
     public List<ShipType> Ships { get; set; } = [];
     public List<OwnedItem> Items { get; set; } = [];
@@ -39,10 +41,19 @@ public sealed class HangarState
     public int ActiveConfig { get; set; } = 1;
     /// <summary>Where every item was fitted when the pilot last saved the layout (null: never saved).</summary>
     public List<ItemPlacement>? SavedLayout { get; set; }
-    /// <summary>Raw materials carried.</summary>
+    /// <summary>Raw materials in the ship's hold (at most <see cref="CargoCapacity"/> units in all).</summary>
     public Dictionary<MaterialType, int> Materials { get; set; } = new();
-    /// <summary>Play time left (ms) of each generator boost paid for with Aegit or Velox.</summary>
-    public Dictionary<MaterialType, int> BoostLeftMs { get; set; } = new();
+    /// <summary>
+    /// When (real time, Unix ms UTC) each generator boost paid for with titanium or xenon runs out: it runs in real
+    /// time, played or not.
+    /// </summary>
+    public Dictionary<MaterialType, long> BoostEndsMs { get; set; } = new();
+    /// <summary>Older saves: play time left of each boost; <see cref="Normalize"/> turns it into <see cref="BoostEndsMs"/>.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<MaterialType, int>? BoostLeftMs { get; set; }
+
+    /// <summary>The real clock (Unix ms UTC) the boosts run by; tests set their own.</summary>
+    public static Func<long> UtcNowMs { get; set; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     /// <summary>Laser rounds still strengthened by the Lumen put in (one unit covers <see cref="MaterialCatalog.LaserRoundsPerUnit"/>).</summary>
     public int LaserBoostRounds { get; set; }
     /// <summary>Rockets still strengthened by the Pyrox put in (one each).</summary>
@@ -124,6 +135,30 @@ public sealed class HangarState
 
     public int MaterialCount(MaterialType type) => Materials.GetValueOrDefault(type);
 
+    /// <summary>Units of raw materials in the hold.</summary>
+    [JsonIgnore]
+    public int MaterialsHeld => Materials.Values.Sum();
+
+    /// <summary>How many units the active ship's hold takes.</summary>
+    [JsonIgnore]
+    public int CargoCapacity => ShipCatalog.IsPlayerShip(ActiveShip) ? ShipCatalog.Get(ActiveShip).Cargo : 0;
+
+    /// <summary>Units of room left in the hold (none when a smaller ship holds more than it takes).</summary>
+    [JsonIgnore]
+    public int CargoRoom => Math.Max(0, CargoCapacity - MaterialsHeld);
+
+    /// <summary>The pet's hold: its size, what is in it and the room left (0 without a pet).</summary>
+    public int PetCargoCapacity => Pet is null ? 0 : PetCatalog.Cargo(Pet.Level);
+    public int PetMaterialsHeld => Pet?.Materials.Values.Sum() ?? 0;
+    public int PetCargoRoom => Math.Max(0, PetCargoCapacity - PetMaterialsHeld);
+    public int PetMaterialCount(MaterialType type) => Pet?.Materials.GetValueOrDefault(type) ?? 0;
+
+    /// <summary>Units of a material in the ship's and the pet's holds together (what can be sold).</summary>
+    public int AllMaterialCount(MaterialType type) => MaterialCount(type) + PetMaterialCount(type);
+
+    /// <summary>Real time (ms) left of a generator boost (0 when it is not running).</summary>
+    public long BoostLeft(MaterialType type) => Math.Max(0, BoostEndsMs.GetValueOrDefault(type) - UtcNowMs());
+
     /// <summary>Whether what a material strengthens is strengthened now (some of the boost is left).</summary>
     public bool IsActive(MaterialType type) => MaterialCatalog.Get(type).Use switch
     {
@@ -133,7 +168,7 @@ public sealed class HangarState
     };
 
     /// <summary>Whether a generator boost (Aegit, Velox) is running.</summary>
-    public bool IsBoosted(MaterialType type) => BoostLeftMs.GetValueOrDefault(type) > 0;
+    public bool IsBoosted(MaterialType type) => BoostLeft(type) > 0;
 
     /// <summary>The amount of a currency the pilot has.</summary>
     public long Balance(Currency currency) => currency == Currency.Eter ? Eter : Credits;
@@ -153,6 +188,17 @@ public sealed class HangarState
         if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
         foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
             Materials.Remove(type);
+        if (Pet is { } petHold)
+            foreach (var type in petHold.Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || petHold.Materials[type] <= 0).ToList())
+                petHold.Materials.Remove(type);
+        if (BoostLeftMs is { } playLeft)
+        {
+            foreach (var (type, left) in playLeft)
+                if (left > 0) BoostEndsMs[type] = Math.Max(BoostEndsMs.GetValueOrDefault(type), UtcNowMs() + left);
+            BoostLeftMs = null;
+        }
+        foreach (var type in BoostEndsMs.Keys.Where(type => !MaterialCatalog.IsKnown(type) || !MaterialCatalog.IsTimed(type)).ToList())
+            BoostEndsMs.Remove(type);
         foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
         PickRocketInStock();
         PickSalvoInStock();
@@ -224,6 +270,7 @@ public sealed class HangarState
     {
         writer.Put(Credits);
         writer.Put(Eter);
+        writer.Put(Energy);
         writer.Put((byte)ActiveShip);
         writer.Put((byte)SelectedAmmo);
         writer.Put((byte)ActiveConfig);
@@ -295,14 +342,23 @@ public sealed class HangarState
             writer.Put((byte)type);
             writer.Put(count);
         }
-        writer.Put((byte)BoostLeftMs.Count);
-        foreach (var (type, left) in BoostLeftMs)
+        // Boosts go as the time left, so the reader's clock may differ from this one.
+        var running = BoostEndsMs.Keys.Where(IsBoosted).ToList();
+        writer.Put((byte)running.Count);
+        foreach (var type in running)
         {
             writer.Put((byte)type);
-            writer.Put(left);
+            writer.Put((int)Math.Min(int.MaxValue, BoostLeft(type)));
         }
         writer.Put(LaserBoostRounds);
         writer.Put(RocketBoostRounds);
+        var pet = Pet?.Materials ?? [];
+        writer.Put((byte)pet.Count);
+        foreach (var (type, count) in pet)
+        {
+            writer.Put((byte)type);
+            writer.Put(count);
+        }
     }
 
     /// <summary>Replaces the materials part with what <see cref="SerializeMaterials"/> wrote.</summary>
@@ -311,11 +367,15 @@ public sealed class HangarState
         Materials.Clear();
         int count = reader.GetByte();
         for (var i = 0; i < count; i++) Materials[(MaterialType)reader.GetByte()] = reader.GetInt();
-        BoostLeftMs.Clear();
+        BoostEndsMs.Clear();
         count = reader.GetByte();
-        for (var i = 0; i < count; i++) BoostLeftMs[(MaterialType)reader.GetByte()] = reader.GetInt();
+        for (var i = 0; i < count; i++) BoostEndsMs[(MaterialType)reader.GetByte()] = UtcNowMs() + reader.GetInt();
         LaserBoostRounds = reader.GetInt();
         RocketBoostRounds = reader.GetInt();
+        var pet = Pet?.Materials ?? new Dictionary<MaterialType, int>();
+        pet.Clear();
+        count = reader.GetByte();
+        for (var i = 0; i < count; i++) pet[(MaterialType)reader.GetByte()] = reader.GetInt();
     }
 
     public static HangarState Read(NetDataReader reader)
@@ -324,6 +384,7 @@ public sealed class HangarState
         {
             Credits = reader.GetLong(),
             Eter = reader.GetLong(),
+            Energy = reader.GetLong(),
             ActiveShip = (ShipType)reader.GetByte(),
             SelectedAmmo = (AmmoType)reader.GetByte(),
             ActiveConfig = reader.GetByte(),

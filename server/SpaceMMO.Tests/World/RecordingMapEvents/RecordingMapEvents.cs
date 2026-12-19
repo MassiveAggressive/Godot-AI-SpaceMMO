@@ -63,7 +63,11 @@ public sealed class RecordingMapEvents : IMapEvents
         Log.Add($"loot gone {loot.Id} {collected}");
     }
 
-    public void MaterialsUsed(ShipEntity ship) => Log.Add($"materials {ship.Id}");
+    public void MaterialsChanged(ShipEntity ship) => Log.Add($"materials {ship.Id}");
+
+    public int CargoFullCount { get; private set; }
+
+    public void CargoFull(ShipEntity ship) => CargoFullCount++;
 
     public void ShipChanged(ShipEntity ship) => Log.Add($"changed {ship.Id}");
     public void AmmoChanged(ShipEntity ship, AmmoType type) => Log.Add($"ammo {ship.Id} {type}");
@@ -92,6 +96,13 @@ public sealed class RecordingMapEvents : IMapEvents
         MinesGone.Add((mine.Id, exploded));
         Log.Add($"mine gone {mine.Id} {exploded}");
     }
+
+    public List<Ore> OresSpawned { get; } = [];
+    public List<(int collector, Ore ore)> OresCollected { get; } = [];
+
+    public void OreSpawned(Ore ore) => OresSpawned.Add(ore);
+
+    public void OreCollected(ShipEntity collector, Ore ore) => OresCollected.Add((collector.Id, ore));
 
     public List<int> Teleports { get; } = [];
 

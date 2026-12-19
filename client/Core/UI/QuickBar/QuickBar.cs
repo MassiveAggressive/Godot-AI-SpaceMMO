@@ -420,7 +420,7 @@ public partial class QuickBar : VBoxContainer
                     : $"{PetCatalog.ModuleName(module)} sende yok. Mağazanın Pet bölümünden alabilirsin.");
                 return;
             }
-            _pet.SetModule(pet.ActiveModule == module ? PetModule.None : module);
+            _pet.LaunchWith(module);
         }
         _untilRefresh = 0;
     }
@@ -472,21 +472,33 @@ public partial class QuickBar : VBoxContainer
 
     /// <summary>
     /// Adds buying <paramref name="count"/> rounds of <paramref name="type"/> to the quick purchases (the palette's
-    /// tab), and to the first empty slot of the bar if there is one.
+    /// tab), and to the first empty slot of the bar if there is one. It replaces any other amount of the same
+    /// ammunition: off the palette, and in the slots that held it.
     /// </summary>
     public void AddPurchase(AmmoType type, int count)
     {
         if (_pilot is null) return;
         var action = QuickAction.Purchase(type, count);
-        var list = ClientSettings.QuickBuys(_pilot).ToList();
+        var replaced = ClientSettings.QuickBuys(_pilot)
+            .Where(id => id != action.Id && QuickAction.Find(id) is { Category: QuickCategory.QuickBuy } other && other.Ammo == type)
+            .ToHashSet();
+        var list = ClientSettings.QuickBuys(_pilot).Where(id => !replaced.Contains(id)).ToList();
         if (!list.Contains(action.Id)) list.Add(action.Id);
         ClientSettings.SetQuickBuys(_pilot, list.ToArray());
+        var changed = false;
+        foreach (var slot in _slots.Where(slot => slot.Action is { } held && replaced.Contains(held.Id)))
+        {
+            // The new amount takes the old one's place (once; further slots of it are emptied).
+            slot.SetAction(_slots.Any(other => other.Action?.Id == action.Id) ? null : action);
+            changed = true;
+        }
         // Quietly: the shop's button changes to "remove" and the slot fills (or the palette's tab has it).
         if (!_slots.Any(slot => slot.Action?.Id == action.Id) && _slots.FirstOrDefault(slot => slot.Action is null) is { } empty)
         {
             empty.SetAction(action);
-            Save();
+            changed = true;
         }
+        if (changed) Save();
         if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
         _untilRefresh = 0;
     }

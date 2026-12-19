@@ -7,8 +7,8 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// The "Gemi" panel (G), small and open by default: the active ship's name in the title, then its hull, shield and
-/// speed as numbers and the number of the configuration in use, each after a small icon whose tooltip says what it
-/// is. A press on the configuration (or C) switches to the other one. Refreshed several times a second.
+/// speed as numbers, the number of the configuration in use and how full the hold is (materials carried of what the
+/// ship takes), each after a small icon whose tooltip says what it is. A press on the configuration (or C) switches to the other one. Refreshed several times a second.
 /// </summary>
 [GlobalClass]
 public partial class ShipStatsWindow : HudWindow
@@ -23,6 +23,7 @@ public partial class ShipStatsWindow : HudWindow
     private Label _shield = null!;
     private Label _speed = null!;
     private Label _config = null!;
+    private Label _cargo = null!;
 
     public override void _Ready()
     {
@@ -45,6 +46,9 @@ public partial class ShipStatsWindow : HudWindow
             part.MouseDefaultCursorShape = CursorShape.PointingHand;
             part.GuiInput += OnConfigInput;
         }
+        var hold = UiKit.IconGrid(1);
+        rows.AddChild(hold);
+        _cargo = UiKit.AddIconStat(hold, "Material", new Color(0.35f, 0.75f, 0.9f), "Depo: taşınan hammadde / geminin alabileceği");
     }
 
     public void Setup(EntityManager entities, PlayerHangar hangar)
@@ -85,6 +89,11 @@ public partial class ShipStatsWindow : HudWindow
         _speed.TooltipText = slowed ? "Yavaşlatıcı mayın: geçici olarak yavaşsın" : "";
         _speed.Modulate = slowed ? new Color(0.55f, 0.8f, 1f) : Colors.White;
         _config.Text = _hangar.State is { } hangar ? hangar.ActiveConfig.ToString() : "-";
+        if (_hangar.State is { } hold)
+        {
+            _cargo.Text = $"{hold.MaterialsHeld:N0} / {hold.CargoCapacity:N0}";
+            _cargo.Modulate = hold.CargoRoom <= 0 ? new Color(1f, 0.5f, 0.4f) : Colors.White; // full
+        }
     }
 
     private void OnConfigInput(InputEvent @event)

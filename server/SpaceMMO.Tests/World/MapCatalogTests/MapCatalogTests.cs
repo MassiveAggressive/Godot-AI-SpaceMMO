@@ -25,6 +25,7 @@ public class MapCatalogTests
             Assert.NotNull(back);
             Assert.Equal(map.Id, back.TargetMapId);
             Assert.Equal(gate.Id, back.TargetGateId);
+            Assert.False(gate.ExitOnly && back.ExitOnly); // one side at least jumps
             Assert.Equal(gate.Position, WorldConfig.ClampToMap(gate.Position)); // on the map
         }
     }
@@ -32,7 +33,7 @@ public class MapCatalogTests
     [Fact]
     public void Arrival_is_in_the_middle_of_the_gate_on_the_target_map()
     {
-        foreach (var gate in MapCatalog.All.SelectMany(m => m.Gates))
+        foreach (var gate in MapCatalog.All.SelectMany(m => m.Gates).Where(g => !g.ExitOnly))
         {
             var (mapId, position) = MapCatalog.Arrival(gate);
             var exit = MapCatalog.Get(mapId).FindGate(gate.TargetGateId)!;
@@ -44,7 +45,7 @@ public class MapCatalogTests
     [Fact]
     public void Every_faction_has_eight_maps_with_bases_on_the_first_and_the_last()
     {
-        Assert.Equal(27, MapCatalog.All.Count);
+        Assert.Equal(30, MapCatalog.All.Count);
         foreach (var faction in Factions.All)
         {
             var region = MapCatalog.RegionOf(faction);
@@ -88,7 +89,64 @@ public class MapCatalogTests
         }
         Assert.Equal(["1-4", "2-4", "3-4", "1-5", "2-5", "3-5", "4-2"], Links("4-1"));
         Assert.Equal(["4-1", "4-3"], Links("4-2"));
-        Assert.Equal(["4-2"], Links("4-3"));
+        Assert.Equal(["4-2", "5-1", "5-3"], Links("4-3"));
+        Assert.Equal(["4-3", "5-2"], Links("5-1"));
+        Assert.Equal(["5-1", "5-3"], Links("5-2"));
+        Assert.Equal(["5-2", "4-3"], Links("5-3"));
+    }
+
+    [Fact]
+    public void The_pirate_maps_are_a_one_way_ring_from_4_3_and_back()
+    {
+        static string Code(int id) => MapCatalog.Get(id).Name;
+        static string[] Jumps(string code) => MapCatalog.All.Single(m => m.Name == code).Gates
+            .Where(g => !g.ExitOnly).Select(g => Code(g.TargetMapId)).Order().ToArray();
+
+        Assert.Equal(["4-2", "5-1"], Jumps("4-3"));
+        Assert.Equal(["5-2"], Jumps("5-1"));
+        Assert.Equal(["5-3"], Jumps("5-2"));
+        Assert.Equal(["4-3"], Jumps("5-3"));
+        foreach (var id in new[] { MapCatalog.PirateGate, MapCatalog.PirateOutpost, MapCatalog.PirateFields })
+        {
+            var map = MapCatalog.Get(id);
+            Assert.True(map.Pirate);
+            Assert.Null(map.Owner);
+            Assert.Equal(8, map.Tier);
+            Assert.Equal(id == MapCatalog.PirateOutpost, map.HasStation);
+            Assert.Equal(id == MapCatalog.PirateOutpost, map.Outpost);
+        }
+        Assert.DoesNotContain(MapCatalog.All, m => m.Pirate != (m.Name[0] == '5'));
+
+        // Only the outpost's station has no hangar.
+        var outpost = MapCatalog.Get(MapCatalog.PirateOutpost);
+        Assert.True(outpost.IsAtStation(WorldConfig.StationPosition));
+        Assert.False(outpost.IsAtHangar(WorldConfig.StationPosition));
+        Assert.True(outpost.IsAtOutpost(WorldConfig.StationPosition));
+        var home = MapCatalog.Get(MapCatalog.HomeOf(Faction.Helion));
+        Assert.True(home.IsAtHangar(WorldConfig.StationPosition));
+        Assert.False(home.IsAtOutpost(WorldConfig.StationPosition));
+    }
+
+    [Fact]
+    public void An_exit_only_gate_is_where_ships_come_out_and_cannot_be_jumped_through()
+    {
+        var pirates = MapCatalog.Get(MapCatalog.PirateGate);
+        var exit = pirates.Gates.Single(g => g.ExitOnly);
+        Assert.Equal(MapCatalog.DeepMap, exit.TargetMapId);
+        Assert.Null(pirates.GateInRange(exit.Position));
+
+        var deep = MapCatalog.Get(MapCatalog.DeepMap);
+        var way = deep.Gates.Single(g => g.TargetMapId == MapCatalog.PirateGate);
+        Assert.False(way.ExitOnly);
+        Assert.Equal(way, deep.GateInRange(way.Position));
+        Assert.Equal((MapCatalog.PirateGate, exit.Position), MapCatalog.Arrival(way));
+
+        // Out of 5-3 to 4-3, onto a gate there that does not lead back.
+        var fields = MapCatalog.Get(MapCatalog.PirateFields);
+        var homeward = fields.Gates.Single(g => !g.ExitOnly);
+        var (mapId, at) = MapCatalog.Arrival(homeward);
+        Assert.Equal(MapCatalog.DeepMap, mapId);
+        Assert.Null(deep.GateInRange(at));
     }
 
     [Fact]
@@ -117,6 +175,8 @@ public class MapCatalogTests
         Assert.Equal(28, MapCatalog.RespawnMapFor(Faction.Vanta, 37));
         Assert.Equal(38, MapCatalog.RespawnMapFor(Faction.Kestrel, MapCatalog.UberMap));
         Assert.Equal(18, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.DeepMap));
+        Assert.Equal(28, MapCatalog.RespawnMapFor(Faction.Vanta, MapCatalog.PirateOutpost)); // the outpost is no base
+        Assert.Equal(38, MapCatalog.RespawnMapFor(Faction.Kestrel, MapCatalog.PirateFields));
     }
 
     [Fact]

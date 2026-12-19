@@ -32,6 +32,26 @@ public class ShipCatalogTests
             Assert.True(MaterialCatalog.DropAmount(boss) < MaterialCatalog.DropAmount(uber));
             Assert.True(u.Aggressive);
         }
-        Assert.False(ShipCatalog.IsKnown((ShipType)135));
+        Assert.False(ShipCatalog.IsKnown((ShipType)116));
+        Assert.False(ShipCatalog.IsKnown((ShipType)133));
+    }
+
+    [Fact]
+    public void Pirates_are_three_kinds_without_bosses_or_ubers()
+    {
+        foreach (var pirate in ShipCatalog.PirateKinds)
+        {
+            Assert.True(ShipCatalog.IsPirate(pirate) && ShipCatalog.IsKnown(pirate));
+            Assert.Equal(ShipRank.Normal, ShipCatalog.RankOf(pirate));
+            Assert.False(ShipCatalog.IsKnown(ShipCatalog.Of(pirate, ShipRank.Boss)));
+            Assert.False(ShipCatalog.IsKnown(ShipCatalog.Of(pirate, ShipRank.Uber)));
+        }
+        Assert.DoesNotContain(ShipCatalog.NpcKinds, ShipCatalog.IsPirate);
+        Assert.False(ShipCatalog.IsPirate(ShipType.Maya));
+        Assert.False(ShipCatalog.IsPirate(ShipType.BossYmir));
+        Assert.False(ShipCatalog.IsPirate(ShipType.Starter));
+        // Stronger than anything before them, the weakest pirate included.
+        var korsar = ShipCatalog.Get(ShipType.Korsar);
+        Assert.True(korsar.LaserDamageMax > ShipCatalog.Get(ShipType.Fenrir).LaserDamageMax);
     }
 }
