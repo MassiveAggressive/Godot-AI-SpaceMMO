@@ -6,6 +6,7 @@ using SpaceMMO.Data;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Net;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 
@@ -500,6 +501,7 @@ public sealed class ZoneServer
 
         Send(session, new WelcomePacket(ship.Id, host.Definition.Id, NetConfig.TickRate, now, session.PlayerName!,
             session.Faction, session.Xp, session.Credits));
+        if (CheckVisit(session)) session.HangarDirty = true;
         Send(session, new HangarPacket(HangarError.None, session.Hangar));
         Send(session, new SellLockPacket(session.SellUnlocked));
         if (ship.SlowUntilMs != 0) Send(session, new SpeedPacket(ship.SlowFactor)); // still slowed by a mine
@@ -805,6 +807,19 @@ public sealed class ZoneServer
             result = HangarRules.Upgrade(hangar, action.Arg);
         else if (action.Action == HangarActionType.UpgradeDrone)
             result = HangarRules.UpgradeDrone(hangar, action.Arg);
+        else if (action.Action == HangarActionType.UpgradeShip)
+            result = HangarRules.UpgradeShip(hangar, (ShipType)action.Arg);
+        else if (action.Action == HangarActionType.LearnSkill)
+            result = SkillRules.Learn(hangar.Skills, (SkillType)action.Arg);
+        else if (action.Action == HangarActionType.AcceptQuest)
+        {
+            result = QuestRules.Accept(hangar.Quests, action.Arg);
+            if (result.Ok) CheckVisit(session);
+        }
+        else if (action.Action == HangarActionType.AbandonQuest)
+            result = QuestRules.Abandon(hangar.Quests, action.Arg);
+        else if (action.Action == HangarActionType.ClaimQuest)
+            result = ClaimQuest(session, action.Arg);
         else if (action.Action == HangarActionType.UseMaterial)
             result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.SaveLayout)
@@ -1041,6 +1056,37 @@ public sealed class ZoneServer
         if (SessionOf(ship) is not { } session || NowMs < session.CargoFullNoticeMs) return;
         session.CargoFullNoticeMs = NowMs + 3000;
         Send(session, new NoticePacket("Depo dolu: hammadde alınamıyor."));
+    }
+
+    /// <summary>Skills or quests moved on in play: the pilot sees them, and they are kept with the hangar.</summary>
+    internal void OnProgressChanged(ShipEntity ship)
+    {
+        if (SessionOf(ship) is not { } session) return;
+        session.HangarDirty = true;
+        Enqueue(session, new ProgressPacket(session.Hangar.Skills, session.Hangar.Quests));
+    }
+
+    /// <summary>
+    /// The quests that ask the pilot to reach a map of its faction move on when it is there (on entering, or when
+    /// taking one while there). Returns whether any did.
+    /// </summary>
+    private static bool CheckVisit(Session session)
+    {
+        if (session.Host is not { } host || host.Definition.Owner != session.Faction) return false;
+        return QuestRules.Progress(session.Hangar.Quests, QuestGoal.VisitMap, host.Definition.Id % 10, 1);
+    }
+
+    /// <summary>Pays a finished quest: the XP is the pilot's, the rest goes into the hangar.</summary>
+    private HangarResult ClaimQuest(Session session, int id)
+    {
+        var eterBefore = session.Hangar.Eter;
+        var result = QuestRules.Claim(session.Hangar, id, out var xp);
+        if (!result.Ok) return result;
+        session.Xp += xp;
+        Send(session, new RewardPacket(xp, (int)-result.CreditsSpent, session.Xp, session.Credits,
+            (int)(session.Hangar.Eter - eterBefore), session.Hangar.Eter));
+        Log.Info($"'{session.PlayerName}' finished quest {id}.");
+        return result;
     }
 
     internal void OnMaterialsChanged(ShipEntity ship)

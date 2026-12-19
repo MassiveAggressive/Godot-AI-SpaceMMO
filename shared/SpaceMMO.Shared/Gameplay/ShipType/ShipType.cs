@@ -7,6 +7,9 @@ public enum ShipType : byte
     Starter = 1,
     Lancer = 2,
     Bastion = 3,
+    Falcon = 4,
+    Titan = 5,
+    Admiral = 6,
     /// <summary>A pilot's pet (Economy.PetCatalog): not bought as a ship, flies with one.</summary>
     Pet = 50,
 

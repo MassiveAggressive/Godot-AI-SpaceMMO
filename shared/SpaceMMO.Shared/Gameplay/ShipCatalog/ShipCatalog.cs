@@ -29,6 +29,24 @@ public static class ShipCatalog
         LaserSlots: 6, GeneratorSlots: 5, Price: 50_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
         MineLayerSlots: 1, ExtraSlots: 3, Cargo: 5000);
 
+    private static readonly ShipStats Falcon = new(
+        Name: "Şahin", MaxHull: 24_000, MaxShield: 0, Speed: 34f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        LaserSlots: 8, GeneratorSlots: 7, Price: 150_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, ExtraSlots: 3, Cargo: 6000);
+
+    private static readonly ShipStats Titan = new(
+        Name: "Titan", MaxHull: 40_000, MaxShield: 0, Speed: 29f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        LaserSlots: 10, GeneratorSlots: 10, Price: 400_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, ExtraSlots: 4, Cargo: 8000);
+
+    private static readonly ShipStats Admiral = new(
+        Name: "Amiral", MaxHull: 60_000, MaxShield: 0, Speed: 31f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        LaserSlots: 12, GeneratorSlots: 12, Price: 1_000_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, ExtraSlots: 5, Cargo: 12_000);
+
     /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
     private static readonly ShipStats Pet = new(
         Name: "Pet", MaxHull: 3000, MaxShield: 0, Speed: 30f,
@@ -189,13 +207,16 @@ public static class ShipCatalog
     }
 
     /// <summary>Ships a player can own, in shop order.</summary>
-    public static readonly IReadOnlyList<ShipType> PlayerShips = [ShipType.Starter, ShipType.Lancer, ShipType.Bastion];
+    public static readonly IReadOnlyList<ShipType> PlayerShips = [ShipType.Starter, ShipType.Lancer, ShipType.Bastion, ShipType.Falcon, ShipType.Titan, ShipType.Admiral];
 
     public static ShipStats Get(ShipType type) => type switch
     {
         ShipType.Starter => Starter,
         ShipType.Lancer => Lancer,
         ShipType.Bastion => Bastion,
+        ShipType.Falcon => Falcon,
+        ShipType.Titan => Titan,
+        ShipType.Admiral => Admiral,
         ShipType.Pet => Pet,
         ShipType.Ikarus => Ikarus,
         ShipType.Hermes => Hermes,
@@ -223,5 +244,5 @@ public static class ShipCatalog
     /// <summary>A pirate (Korsar, Turgut, Barbaros): found only on the pirate maps.</summary>
     public static bool IsPirate(ShipType type) => type is ShipType.Korsar or ShipType.Turgut or ShipType.Barbaros;
 
-    public static bool IsPlayerShip(ShipType type) => type is ShipType.Starter or ShipType.Lancer or ShipType.Bastion;
+    public static bool IsPlayerShip(ShipType type) => type is >= ShipType.Starter and <= ShipType.Admiral;
 }

@@ -64,6 +64,7 @@ public sealed class RecordingMapEvents : IMapEvents
     }
 
     public void MaterialsChanged(ShipEntity ship) => Log.Add($"materials {ship.Id}");
+    public void ProgressChanged(ShipEntity ship) => Log.Add($"progress {ship.Id}");
 
     public int CargoFullCount { get; private set; }
 

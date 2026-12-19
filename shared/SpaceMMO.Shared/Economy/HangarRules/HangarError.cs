@@ -63,4 +63,12 @@ public enum HangarError : byte
     PetTooFar = 37,
     /// <summary>The hold it should go into is full.</summary>
     HoldFull = 38,
+    /// <summary>Not enough skill points in the skill's branch.</summary>
+    NotEnoughSkillPoints = 39,
+    /// <summary>The quest is already taken, already finished, or too many are taken.</summary>
+    QuestUnavailable = 40,
+    /// <summary>The quest is not taken.</summary>
+    QuestNotActive = 41,
+    /// <summary>The quest has not reached its target yet.</summary>
+    QuestNotDone = 42,
 }

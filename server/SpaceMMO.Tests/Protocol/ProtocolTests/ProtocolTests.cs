@@ -4,8 +4,11 @@ using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Net;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.Social;
+
+using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.Tests;
 
@@ -360,6 +363,42 @@ public class ProtocolTests
         Assert.InRange(read.BoostLeft(MaterialType.Aegit), 45_000, 50_000);
         Assert.False(read.BoostEndsMs.ContainsKey(MaterialType.Velox));
         Assert.Equal(4, read.LaserBoostRounds);
+    }
+
+    [Fact]
+    public void Skills_quests_and_ship_levels_round_trip()
+    {
+        var state = HangarState.CreateStarter(credits: 10_000_000);
+        HangarRules.BuyShip(state, ShipType.Titan);
+        HangarRules.UpgradeShip(state, ShipType.Titan);
+        state.Skills.Levels[SkillType.RocketAccuracy] = 3;
+        SkillRules.GivePoints(state.Skills, SkillTree.Mining, 4);
+        SkillRules.AddProgress(state.Skills, SkillTree.Combat, 7);
+        QuestRules.Accept(state.Quests, 2);
+        QuestRules.Progress(state.Quests, QuestGoal.CollectMaterials, 0, 9);
+        state.Quests.Done.Add(5);
+
+        var progress = ProgressPacket.Read(RoundTrip(new ProgressPacket(state.Skills, state.Quests), PacketType.Progress));
+        Assert.Equal(3, progress.Skills.Level(SkillType.RocketAccuracy));
+        Assert.Equal(4, progress.Skills.PointsIn(SkillTree.Mining));
+        Assert.Equal(7, progress.Skills.ProgressIn(SkillTree.Combat));
+        Assert.Equal(9, progress.Quests.ProgressOf(2));
+        Assert.Equal([5], progress.Quests.Done);
+
+        var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
+        Assert.Equal(1, read.ShipLevel(ShipType.Titan));
+        Assert.Equal(3, read.Skills.Level(SkillType.RocketAccuracy));
+        Assert.Equal(9, read.Quests.ProgressOf(2));
+
+        var json = HangarJson.Read(HangarJson.Write(state), 0);
+        Assert.Equal(1, json.ShipLevel(ShipType.Titan));
+        Assert.Equal(3, json.Skills.Level(SkillType.RocketAccuracy));
+        Assert.Equal(4, json.Skills.PointsIn(SkillTree.Mining));
+        Assert.Equal(9, json.Quests.ProgressOf(2));
+        Assert.True(json.Quests.IsDone(5));
+
+        var learn = new HangarActionPacket(HangarActionType.LearnSkill, (int)SkillType.LootYield, 0);
+        Assert.Equal(learn, HangarActionPacket.Read(RoundTrip(learn, PacketType.HangarAction)));
     }
 
     [Fact]

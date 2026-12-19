@@ -21,6 +21,12 @@ public static class LoadoutMath
         int? config = null)
     {
         var stats = ShipCatalog.Get(ship);
+        if (state?.ShipLevel(ship) is > 0 and var shipLevel)
+            stats = stats with
+            {
+                MaxHull = Scale(stats.MaxHull, 1f + HangarRules.ShipHullBonus * shipLevel),
+                Speed = stats.Speed * (1f + HangarRules.ShipSpeedBonus * shipLevel),
+            };
         int damageMin = 0, damageMax = 0, shield = 0;
         var speed = 0f;
         var absorbWeighted = 0f;

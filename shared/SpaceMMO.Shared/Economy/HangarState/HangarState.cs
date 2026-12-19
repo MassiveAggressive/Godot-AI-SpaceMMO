@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using LiteNetLib.Utils;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Shared.Economy;
 
@@ -80,6 +81,14 @@ public sealed class HangarState
     /// them once, in <see cref="Normalize"/>).
     /// </summary>
     public bool StarterAmmoGiven { get; set; }
+    /// <summary>Skill levels, points to spend and progress towards the next point (<see cref="SkillRules"/>).</summary>
+    public SkillState Skills { get; set; } = new();
+    /// <summary>Quests taken and finished (<see cref="QuestRules"/>).</summary>
+    public QuestState Quests { get; set; } = new();
+    /// <summary>Upgrade level of each ship owned (missing: 0; <see cref="HangarRules.UpgradeShip"/>).</summary>
+    public Dictionary<ShipType, int> ShipLevels { get; set; } = new();
+
+    public int ShipLevel(ShipType ship) => ShipLevels.GetValueOrDefault(ship);
 
     /// <summary>Standard rounds a new pilot starts with.</summary>
     public const int StarterAmmo = 10_000;
@@ -214,6 +223,13 @@ public sealed class HangarState
             pet.Fitted = pet.Fitted.Where(pet.Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(pet.Level)).ToList();
             if (pet.ActiveModule != PetModule.None && !pet.Fitted.Contains(pet.ActiveModule)) pet.ActiveModule = PetModule.None;
         }
+        Skills ??= new SkillState();
+        Skills.Normalize();
+        Quests ??= new QuestState();
+        Quests.Normalize();
+        ShipLevels ??= new Dictionary<ShipType, int>();
+        foreach (var ship in ShipLevels.Keys.Where(ship => !Owns(ship) || ShipLevels[ship] <= 0).ToList()) ShipLevels.Remove(ship);
+        foreach (var ship in ShipLevels.Keys.ToList()) ShipLevels[ship] = Math.Min(ShipLevels[ship], HangarRules.MaxLevel);
         if (!StarterAmmoGiven)
         {
             Ammo[AmmoType.Standard] = (int)Math.Min(HangarRules.MaxAmmo, (long)AmmoCount(AmmoType.Standard) + StarterAmmo);
@@ -320,6 +336,14 @@ public sealed class HangarState
             foreach (var module in pet.Fitted) writer.Put((byte)module);
         }
         SerializeMaterials(writer);
+        writer.Put((byte)ShipLevels.Count);
+        foreach (var (ship, level) in ShipLevels)
+        {
+            writer.Put((byte)ship);
+            writer.Put((byte)level);
+        }
+        Skills.Serialize(writer);
+        Quests.Serialize(writer);
         writer.Put(SavedLayout is not null);
         if (SavedLayout is null) return;
         writer.Put(SavedLayout.Count);
@@ -443,6 +467,10 @@ public sealed class HangarState
             state.Pet = pet;
         }
         state.ReadMaterials(reader);
+        int shipLevels = reader.GetByte();
+        for (var i = 0; i < shipLevels; i++) state.ShipLevels[(ShipType)reader.GetByte()] = reader.GetByte();
+        state.Skills = SkillState.Read(reader);
+        state.Quests = QuestState.Read(reader);
         if (!reader.GetBool()) return state;
         var saved = reader.GetInt();
         state.SavedLayout = new List<ItemPlacement>(saved);

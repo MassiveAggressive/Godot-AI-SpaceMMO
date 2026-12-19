@@ -1,4 +1,5 @@
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Shared.Economy;
 
@@ -29,11 +30,43 @@ public static class HangarRules
     /// <summary>A sold drone or item brings back this share of its price (in the currency it was bought with).</summary>
     public const float DroneSellShare = 0.5f;
 
-    /// <summary>Cost of raising <paramref name="item"/> to the next level, in the item's currency.</summary>
-    public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
+    /// <summary>
+    /// Cost of raising <paramref name="item"/> to the next level, in the item's currency (cheaper with item
+    /// engineering in <paramref name="state"/>).
+    /// </summary>
+    public static long UpgradeCost(OwnedItem item, HangarState? state = null) =>
+        ItemDiscount(ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1), state);
 
     /// <summary>Cost in credits of raising <paramref name="drone"/> to the next level.</summary>
-    public static long UpgradeCost(OwnedDrone drone) => DroneCatalog.Get(drone.Type).Price / 4 * (drone.Level + 1);
+    public static long UpgradeCost(OwnedDrone drone, HangarState? state = null) =>
+        ItemDiscount(DroneCatalog.Get(drone.Type).Price / 4 * (drone.Level + 1), state);
+
+    /// <summary>Cost in credits of raising the pet from <paramref name="level"/>.</summary>
+    public static long PetUpgradeCost(int level, HangarState? state = null) => ItemDiscount(PetCatalog.UpgradeCost(level), state);
+
+    /// <summary>
+    /// Cost in credits of raising <paramref name="ship"/> from <paramref name="level"/>: a quarter of its price (at
+    /// least of <see cref="MinShipUpgradeBase"/>) times the next level, cheaper with ship engineering.
+    /// </summary>
+    public static long ShipUpgradeCost(ShipType ship, int level, HangarState? state = null) =>
+        SkillCatalog.Discounted(Math.Max(ShipCatalog.Get(ship).Price, MinShipUpgradeBase) / 4 * (level + 1),
+            state?.Skills.Level(SkillType.ShipEngineering) ?? 0);
+
+    /// <summary>The free starter ship is upgraded as though it cost this much.</summary>
+    public const long MinShipUpgradeBase = 20_000;
+    /// <summary>Each ship upgrade level adds this share of its hull and <see cref="ShipSpeedBonus"/> of its speed.</summary>
+    public const float ShipHullBonus = 0.1f;
+    public const float ShipSpeedBonus = 0.02f;
+
+    /// <summary>Anything upgraded: engineering progress and the quests that ask for upgrades.</summary>
+    private static void Upgraded(HangarState state)
+    {
+        SkillRules.AddProgress(state.Skills, SkillTree.Engineering, 1);
+        QuestRules.Progress(state.Quests, QuestGoal.Upgrade, 0, 1);
+    }
+
+    private static long ItemDiscount(long cost, HangarState? state) =>
+        SkillCatalog.Discounted(cost, state?.Skills.Level(SkillType.ItemEngineering) ?? 0);
 
     /// <summary>The error for too little of <paramref name="currency"/>.</summary>
     public static HangarError NotEnough(Currency currency) =>
@@ -268,13 +301,30 @@ public static class HangarRules
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (ItemCatalog.Get(item.Type).IsExtra) return HangarError.NotAllowed; // nothing to strengthen
         if (item.Level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = UpgradeCost(item);
+        var cost = UpgradeCost(item, state);
         var currency = ItemCatalog.Get(item.Type).Currency;
         if (state.Balance(currency) < cost) return NotEnough(currency);
         var credits = Pay(state, currency, cost);
         item.Level++;
+        Upgraded(state);
         return new HangarResult(HangarError.None, credits, $"upgrade:{item.Type}:{item.Level}",
             LoadoutChanged: state.ActiveItems.Contains(item));
+    }
+
+    /// <summary>Raises a ship owned a level (anywhere): more hull and a little speed (<see cref="LoadoutMath"/>).</summary>
+    public static HangarResult UpgradeShip(HangarState state, ShipType ship)
+    {
+        if (!ShipCatalog.IsPlayerShip(ship)) return HangarError.UnknownItem;
+        if (!state.Owns(ship)) return HangarError.NotOwned;
+        var level = state.ShipLevel(ship);
+        if (level >= MaxLevel) return HangarError.MaxLevel;
+        var cost = ShipUpgradeCost(ship, level, state);
+        if (state.Credits < cost) return HangarError.NotEnoughCredits;
+        state.Credits -= cost;
+        state.ShipLevels[ship] = level + 1;
+        Upgraded(state);
+        return new HangarResult(HangarError.None, cost, $"upgrade-ship:{ship}:{level + 1}",
+            LoadoutChanged: ship == state.ActiveShip);
     }
 
     /// <summary>Raises a drone a level: what it carries gets stronger (<see cref="LoadoutMath.DroneFactor"/>).</summary>
@@ -282,10 +332,11 @@ public static class HangarRules
     {
         if (state.FindDrone(droneId) is not { } drone) return HangarError.NotOwned;
         if (drone.Level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = UpgradeCost(drone);
+        var cost = UpgradeCost(drone, state);
         if (state.Credits < cost) return HangarError.NotEnoughCredits;
         state.Credits -= cost;
         drone.Level++;
+        Upgraded(state);
         return new HangarResult(HangarError.None, cost, $"upgrade-drone:{drone.Type}:{drone.Level}", LoadoutChanged: true);
     }
 
@@ -346,6 +397,7 @@ public static class HangarRules
             ? HeldMaterials(state).Where(t => SellsHere(t, atOutpost)).ToList()
             : [type];
         long credits = 0, energy = 0;
+        var unitsSold = 0;
         foreach (var sold in types)
         {
             var held = state.AllMaterialCount(sold);
@@ -354,10 +406,12 @@ public static class HangarRules
             var stats = MaterialCatalog.Get(sold);
             credits += (long)stats.SellPrice * units;
             energy += (long)stats.Energy * units;
+            unitsSold += units;
             var left = Take(state.Materials, sold, units);
             if (left > 0 && state.Pet is { } pet) Take(pet.Materials, sold, left);
         }
         if (credits == 0 && energy == 0) return HangarError.NotOwned;
+        QuestRules.Progress(state.Quests, QuestGoal.SellMaterials, 0, unitsSold);
         state.Credits += credits;
         state.Energy += energy;
         return new HangarResult(HangarError.None, -credits, credits > 0 ? "sell-materials" : "");
@@ -567,10 +621,11 @@ public static class HangarRules
     {
         if (state.Pet is not { } pet) return HangarError.NoPet;
         if (pet.Level >= PetCatalog.MaxLevel) return HangarError.MaxLevel;
-        var cost = PetCatalog.UpgradeCost(pet.Level);
+        var cost = PetUpgradeCost(pet.Level, state);
         if (state.Credits < cost) return HangarError.NotEnoughCredits;
         state.Credits -= cost;
         pet.Level++;
+        Upgraded(state);
         return new HangarResult(HangarError.None, cost, $"upgrade-pet:{pet.Level}");
     }
 
@@ -691,6 +746,10 @@ public static class HangarRules
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetTooFar => $"Hammadde aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.",
         HangarError.HoldFull => "Aktarılacak depoda yer yok.",
+        HangarError.NotEnoughSkillPoints => "Yeterli yetenek puanın yok.",
+        HangarError.QuestUnavailable => $"Bu görev alınamaz (en fazla {Progression.QuestCatalog.MaxActive} görev birden alınır, biten görev yeniden alınmaz).",
+        HangarError.QuestNotActive => "Bu görevi almamışsın.",
+        HangarError.QuestNotDone => "Görev henüz tamamlanmadı.",
         HangarError.PetNotReady => "Pet onarılıyor; biraz sonra yeniden çıkarabilirsin.",
         _ => "İşlem yapılamadı.",
     };

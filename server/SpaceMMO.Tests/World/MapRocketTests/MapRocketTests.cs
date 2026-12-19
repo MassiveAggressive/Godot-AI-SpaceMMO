@@ -2,6 +2,7 @@ using System.Numerics;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
@@ -20,8 +21,10 @@ public class MapRocketTests
     }
 
     /// <summary>A map with a Spartakus (lots of hull) and a player 50 m from it, in rocket range, firing at it.</summary>
-    private (Map map, ShipEntity player, ShipEntity npc) Setup(HangarState hangar)
+    /// <param name="sure">The pilot's rockets never miss (full rocket accuracy), so hits can be counted.</param>
+    private (Map map, ShipEntity player, ShipEntity npc) Setup(HangarState hangar, bool sure = true)
     {
+        if (sure) hangar.Skills.Levels[SkillType.RocketAccuracy] = SkillCatalog.MaxLevel;
         var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 60_000);
         var map = new Map(_events, new Random(5), [spawner]);
         map.Update(0);
@@ -48,6 +51,20 @@ public class MapRocketTests
         HangarRules.BuyItem(hangar, ItemType.MultiLauncher1);
         HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
         if (salvoRockets > 0) HangarRules.BuyAmmo(hangar, AmmoType.Salvo1, salvoRockets);
+    }
+
+    [Fact]
+    public void Without_accuracy_some_rockets_miss()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 200);
+        var (map, player, npc) = Setup(hangar, sure: false);
+        npc.Hull = 100_000_000; // neither goes down meanwhile
+        player.Hull = 100_000_000;
+        Run(map, TickMs, 300_000);
+        var hits = _events.RocketHits.Where(hit => hit.attacker == player.Id).ToList();
+        Assert.True(hits.Count >= 20, $"{hits.Count} rockets");
+        Assert.Contains(hits, hit => hit.damage == 0); // a miss
+        Assert.Contains(hits, hit => hit.damage > 0);
     }
 
     [Fact]

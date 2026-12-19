@@ -59,4 +59,5 @@ public enum PacketType : byte
     Speed = 130,
     Ore = 131,
     OreGone = 132,
+    Progress = 133,
 }

@@ -88,4 +88,14 @@ public enum HangarActionType : byte
     /// 0 into the ship's. Only while the pet is out and within <see cref="Economy.PetCatalog.TransferRange"/>.
     /// </summary>
     PetTransfer = 36,
+    /// <summary>Raises ship Arg (owned) a level; allowed anywhere.</summary>
+    UpgradeShip = 37,
+    /// <summary>Raises skill Arg (<see cref="Progression.SkillType"/>) a level with its branch's points; allowed anywhere.</summary>
+    LearnSkill = 38,
+    /// <summary>Takes quest Arg; allowed anywhere.</summary>
+    AcceptQuest = 39,
+    /// <summary>Gives up quest Arg (its progress is lost; it may be taken again); allowed anywhere.</summary>
+    AbandonQuest = 40,
+    /// <summary>Collects the reward of quest Arg once it reached its target; allowed anywhere.</summary>
+    ClaimQuest = 41,
 }

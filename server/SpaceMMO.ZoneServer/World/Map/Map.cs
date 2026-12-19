@@ -3,6 +3,7 @@ using SpaceMMO.Shared.Combat;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 
@@ -240,18 +241,25 @@ public sealed class Map
         if (owner.Hangar is { } hangar)
         {
             var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
-            var took = false;
+            var took = 0;
             foreach (var type in loot.Materials.Keys.ToList())
             {
                 if (hold is null) break;
-                var units = Math.Min(loot.Materials[type], intoPet ? hangar.PetCargoRoom : hangar.CargoRoom);
+                var room = intoPet ? hangar.PetCargoRoom : hangar.CargoRoom;
+                var units = Math.Min(loot.Materials[type], room);
                 if (units <= 0) continue;
-                hold[type] = hold.GetValueOrDefault(type) + units;
+                // The loot skill adds units on top, as far as they fit.
+                var bonus = Math.Min(SkillCatalog.Yield(units, hangar.Skills.Level(SkillType.LootYield), Random) - units, room - units);
+                hold[type] = hold.GetValueOrDefault(type) + units + bonus;
                 if (units == loot.Materials[type]) loot.Materials.Remove(type);
                 else loot.Materials[type] -= units;
-                took = true;
+                took += units + bonus;
             }
-            if (took) _events.MaterialsChanged(owner);
+            if (took > 0)
+            {
+                _events.MaterialsChanged(owner);
+                Collected(owner, hangar, took);
+            }
             if (loot.Materials.Count > 0)
             {
                 if (intoPet) return false; // the pet just stops collecting
@@ -264,6 +272,14 @@ public sealed class Map
         if (owner.CollectLootId == loot.Id) owner.CollectLootId = 0;
         _events.LootGone(owner, loot, collected: true);
         return true;
+    }
+
+    /// <summary>A pilot (or its pet) collected units of material: mining progress and quests.</summary>
+    private void Collected(ShipEntity owner, HangarState hangar, int units)
+    {
+        SkillRules.AddProgress(hangar.Skills, SkillTree.Mining, units);
+        QuestRules.Progress(hangar.Quests, QuestGoal.CollectMaterials, 0, units);
+        _events.ProgressChanged(owner);
     }
 
     /// <summary>
@@ -284,8 +300,10 @@ public sealed class Map
                 return;
             }
             var units = Math.Min(ore.Amount, room);
-            hold[ore.Type] = hold.GetValueOrDefault(ore.Type) + units;
+            var bonus = Math.Min(SkillCatalog.Yield(units, hangar.Skills.Level(SkillType.CrystalYield), Random) - units, room - units);
+            hold[ore.Type] = hold.GetValueOrDefault(ore.Type) + units + bonus;
             _events.MaterialsChanged(owner);
+            Collected(owner, hangar, units + bonus);
             if (units < ore.Amount)
             {
                 ore.Amount -= units; // the rest stays for later (or for someone else)
@@ -528,7 +546,10 @@ public sealed class Map
             multiplier *= HangarRules.ConsumeLaserBoost(hangar, lasers, out var used);
             if (used) _events.MaterialsChanged(ship);
         }
-        var hit = CombatMath.RollHit(Random, stats.HitChance);
+        var hitChance = ship.Hangar is { } pilot && ship.IsPlayer
+            ? SkillCatalog.HitChance(stats.HitChance, pilot.Skills.Level(SkillType.LaserAccuracy))
+            : stats.HitChance;
+        var hit = CombatMath.RollHit(Random, hitChance);
         var damage = hit
             ? (int)MathF.Round(CombatMath.RollDamage(Random, stats.LaserDamageMin, stats.LaserDamageMax) * multiplier)
             : 0;
@@ -775,6 +796,7 @@ public sealed class Map
         var aim = target.PositionAt(nowMs);
         var seed = (ushort)Random.Next(ushort.MaxValue + 1);
         var pyroxUsed = false;
+        var hitChance = SkillCatalog.HitChance(SkillCatalog.RocketHitChance, hangar.Skills.Level(SkillType.RocketAccuracy));
         for (var i = 0; i < count; i++)
         {
             var boost = HangarRules.ConsumeRocketBoost(hangar);
@@ -786,6 +808,7 @@ public sealed class Map
                 Damage = (int)MathF.Round(damage * boost),
                 ExpiresMs = nowMs + CombatMath.RocketLifetimeMs,
                 LaunchedMs = nowMs,
+                HitChance = hitChance,
                 Position = from,
                 Heading = RocketFlight.LaunchHeading(from, aim, RocketFlight.LaunchAngle(seed, i, count)),
             });
@@ -952,6 +975,11 @@ public sealed class Map
             }
             _rockets.RemoveAt(i);
             if (target.IsPlayerSide && IsInSafeZone(target, nowMs)) continue; // it reached the station: no harm
+            if (!CombatMath.RollHit(Random, rocket.HitChance))
+            {
+                _events.RocketHit(rocket.AttackerId, target, 0); // a miss
+                continue;
+            }
             _events.RocketHit(rocket.AttackerId, target, rocket.Damage);
             Damage(target, rocket.Damage, Find(rocket.AttackerId), nowMs);
         }
@@ -1007,6 +1035,12 @@ public sealed class Map
             var eter = Definition.Tier >= 5 ? ship.Stats.EterReward : 0;
             _events.Rewarded(rewarded, ship.Stats.XpReward, ship.Stats.CreditReward, eter);
             DropLoot(ship, rewarded, nowMs);
+            if (rewarded.Hangar is { } pilot)
+            {
+                SkillRules.AddProgress(pilot.Skills, SkillTree.Combat, SkillRules.CombatWorth(ship.Type));
+                QuestRules.OnKill(pilot.Quests, ship.Type);
+                _events.ProgressChanged(rewarded);
+            }
         }
 
         if (ship.IsPet)

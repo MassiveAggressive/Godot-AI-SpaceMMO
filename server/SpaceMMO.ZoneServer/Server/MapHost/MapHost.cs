@@ -111,6 +111,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.MaterialsChanged(ShipEntity ship) => _server.OnMaterialsChanged(ship);
 
+    void IMapEvents.ProgressChanged(ShipEntity ship) => _server.OnProgressChanged(ship);
+
     void IMapEvents.CargoFull(ShipEntity ship) => _server.OnCargoFull(ship);
 
     void IMapEvents.ShipChanged(ShipEntity ship) =>
