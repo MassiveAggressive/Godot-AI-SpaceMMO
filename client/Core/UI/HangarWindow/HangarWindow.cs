@@ -1035,7 +1035,11 @@ public partial class HangarWindow : HudWindow
         }
         PickOnly(key);
         ShowPicked();
-        if (cell.Module is { } module) FitModules([module], cell.Zone == CellZone.Inventory);
+        if (cell.Module is { } module)
+        {
+            if (cell.Zone != CellZone.Inventory) FitModules([module], false);
+            else if (!ShowsDrones) FitModules([module], true); // drones take no modules: it stays where it is
+        }
         else if (cell.Item is { } item) FitOrRemove(item);
     }
 
@@ -1064,14 +1068,15 @@ public partial class HangarWindow : HudWindow
     }
 
     /// <summary>
-    /// Which of the dragged pet modules a side takes (on any tab: modules always go into the pet's module slots): the
-    /// inventory those fitted, the equipment those not fitted, while there are free module slots.
+    /// Which of the dragged pet modules a side takes (they go into the pet's module slots, from the ship tab too, never
+    /// from the drones tab): the inventory those fitted, the equipment those not fitted, while there are free slots.
     /// </summary>
     private List<PetModule> ModulesTaken(HangarState state, CellZone zone, IEnumerable<int> keys)
     {
         if (state.Pet is not { } pet) return [];
         var modules = ModulesIn(keys).Where(pet.Modules.Contains);
         if (zone == CellZone.Inventory) return modules.Where(pet.Fitted.Contains).ToList();
+        if (ShowsDrones) return []; // drones take no modules
         var room = PetCatalog.ModuleSlots(pet.Level) - pet.Fitted.Count;
         return modules.Where(m => !pet.Fitted.Contains(m)).Take(Math.Max(room, 0)).ToList();
     }
@@ -1093,29 +1098,20 @@ public partial class HangarWindow : HudWindow
     }
 
     /// <summary>
-    /// Where free items go, each into a slot of its own kind: on the pet tab the pet's for what the pet carries and
-    /// the ship's for the rest; on the drones tab the drones' for what drones carry and the ship's for the rest; on
-    /// the ship tab the ship's.
+    /// Where free items go, each into a slot of its own kind: on the pet tab the pet's, on the drones tab the
+    /// drones', on the ship tab the ship's. What the shown tab cannot take stays where it is, without a word.
     /// </summary>
     private List<(HangarActionType Action, List<int> Ids)> FitPlan(HangarState state, List<OwnedItem> free)
     {
-        if (ShowsPet)
-        {
-            var forPet = free.Where(i => PetCatalog.Carries(ItemCatalog.Get(i.Type).Category)).ToList();
-            return
-            [
-                (HangarActionType.EquipPet, FitsOnPet(state, forPet)),
-                (HangarActionType.Equip, FitsOnShip(state, free.Except(forPet))),
-            ];
-        }
-        if (!ShowsDrones) return [(HangarActionType.Equip, FitsOnShip(state, free))];
-        var forDrones = free.Where(i => DroneCatalog.Carries(ItemCatalog.Get(i.Type).Category)).ToList();
-        return
-        [
-            (HangarActionType.EquipDrone, FitsOnDrones(state, forDrones)),
-            (HangarActionType.Equip, FitsOnShip(state, free.Except(forDrones))),
-        ];
+        if (ShowsPet) return [(HangarActionType.EquipPet, FitsOnPet(state, free))];
+        if (ShowsDrones) return [(HangarActionType.EquipDrone, FitsOnDrones(state, free))];
+        return [(HangarActionType.Equip, FitsOnShip(state, free))];
     }
+
+    /// <summary>Whether the shown tab takes this kind of item at all (room aside): the pet and the drones only some.</summary>
+    private bool TabTakes(OwnedItem item) =>
+        ShowsPet ? PetCatalog.Carries(ItemCatalog.Get(item.Type).Category)
+        : !ShowsDrones || DroneCatalog.Carries(ItemCatalog.Get(item.Type).Category);
 
     /// <summary>Fits free items, each into a slot of its own kind (one packet per kind of place).</summary>
     private void FitItems(HangarState state, List<OwnedItem> free, int droneId = 0)
@@ -1203,7 +1199,8 @@ public partial class HangarWindow : HudWindow
         }
 
         var used = picked.Count(i => InUse(state, i)) + modules.Count(m => pet!.Fitted.Contains(m));
-        var free = picked.Count(i => IsFree(state, i)) + modules.Count(m => !pet!.Fitted.Contains(m));
+        var free = picked.Count(i => IsFree(state, i) && TabTakes(i))
+                   + (ShowsDrones ? 0 : modules.Count(m => !pet!.Fitted.Contains(m)));
         var why = _shownDocked ? "" : "Yalnızca üs istasyonunda.";
         _fitButton.Visible = free > 0;
         _fitButton.Text = count > 1 ? $"Tak ({free})" : "Tak";
@@ -1297,18 +1294,21 @@ public partial class HangarWindow : HudWindow
                 _hangar.Send(HangarActionType.UnequipPet, item.Id, 0, 0, _shownShip);
                 return;
             }
-            if (PetCatalog.Carries(stats.Category))
-            {
-                if (IsFree(state, item) && FitsOnPet(state, [item]).Count > 0)
-                    _hangar.Send(HangarActionType.EquipPet, item.Id, 0, 0, _shownShip);
-                return;
-            }
-            // What the pet does not carry goes to the ship, as on the ship tab.
+            // What the pet does not carry stays where it is.
+            if (IsFree(state, item) && FitsOnPet(state, [item]).Count > 0)
+                _hangar.Send(HangarActionType.EquipPet, item.Id, 0, 0, _shownShip);
+            return;
         }
         if (OnShipOrDrone(item))
             _hangar.Send(HangarActionType.Unequip, item.Id, 0, 0, _shownShip);
         else if (!IsFree(state, item))
             return; // on the pet: it comes off there
+        else if (ShowsDrones)
+        {
+            // Only to a drone; what drones do not carry stays where it is.
+            if (FreeDroneFor(state, stats) is { } carrier)
+                _hangar.Send(HangarActionType.EquipDrone, item.Id, 0, carrier.Id, _shownShip);
+        }
         else if (HasFreeSlot(state, stats))
             _hangar.Send(HangarActionType.Equip, item.Id, 0, 0, _shownShip);
         else if (FreeDroneFor(state, stats) is { } drone)
