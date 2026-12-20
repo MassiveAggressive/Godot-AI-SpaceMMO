@@ -27,6 +27,9 @@ namespace SpaceMMO.Client.Dev;
 /// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first, on 5-3) and, at the outpost's
 /// station on 5-2, trades the ore it carries for energy.
 /// </para>
+/// <para>
+/// With <c>--pointer-test</c> (debug) it adds <see cref="PointerTest"/>, which plays a held mouse press near the ship.
+/// </para>
 /// Does nothing otherwise.
 /// </summary>
 [GlobalClass]
@@ -62,6 +65,8 @@ public partial class Autopilot : Node
 
     public override void _Ready()
     {
+        if (OS.IsDebugBuild() && CommandLine.Has("pointer-test"))
+            AddChild(new PointerTest { Entities = Entities, Camera = Entities.Camera });
         _travel = CommandLine.Value("autopilot") == "jump";
         _teleport = CommandLine.Value("autopilot") == "teleport";
         _ore = CommandLine.Value("autopilot") == "ore";

@@ -35,6 +35,8 @@ public partial class SpaceInput : Node
     private const double HoldResendIntervalMs = 100;
     /// <summary>...and only if it moved at least this far.</summary>
     private const float HoldResendMinDistance = 2f;
+    /// <summary>A target that moved less than that is still sent after this long (ms).</summary>
+    private const double HoldSettleResendMs = 250;
     /// <summary>While held, the ship's predicted course is redone when the target moved at least this far.</summary>
     private const float HoldSteerMinDistance = 0.05f;
 
@@ -175,7 +177,13 @@ public partial class SpaceInput : Node
             _holding = true;
         }
         if (Entities.PlayerShip is { } ship) ship.Steering = true;
-        if (PointerTarget() is not { } target) return;
+        if (PointerTarget() is not { } target)
+        {
+            // The pointer came onto the ship: the ship stops where it was last steered to. The server must end
+            // there too, or once the prediction runs out the ship slides back to the last point it was sent.
+            if (_steerTarget is { } last && last != _lastSentTarget) Send(last, predict: false);
+            return;
+        }
 
         // Steer locally every frame so the turn is one smooth curve...
         if (_steerTarget is not { } steered || GameVector.Distance(target, steered) >= HoldSteerMinDistance)
@@ -184,9 +192,12 @@ public partial class SpaceInput : Node
             Guide?.Mark(target);
             _steerTarget = target;
         }
-        // ...and tell the server now and then.
-        if (NetworkClient.LocalNowMs - _lastSendLocalMs >= HoldResendIntervalMs
-            && GameVector.Distance(target, _lastSentTarget) >= HoldResendMinDistance)
+        // ...and tell the server now and then: when the point moved far enough, or, a little later, when it moved
+        // at all (a pointer held still near the ship must not leave the server a little behind).
+        var sinceSend = NetworkClient.LocalNowMs - _lastSendLocalMs;
+        var moved = GameVector.Distance(target, _lastSentTarget);
+        if ((sinceSend >= HoldResendIntervalMs && moved >= HoldResendMinDistance)
+            || (sinceSend >= HoldSettleResendMs && moved > 0f))
             Send(target, predict: false);
     }
 
