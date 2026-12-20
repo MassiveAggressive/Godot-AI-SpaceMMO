@@ -151,9 +151,12 @@ public partial class EntityManager : Node3D
         return best;
     }
 
-    /// <summary>True if the screen point is on the player's own ship (by the same rule as <see cref="PickAt"/>).</summary>
-    public bool IsOnPlayerShip(Vector2 screenPoint) =>
-        PlayerShip is { } me && PickScore(me, screenPoint) <= 1f;
+    /// <summary>
+    /// True if the screen point is on the player's own ship (by the same rule as <see cref="PickAt"/>);
+    /// <paramref name="within"/> above 1 widens the area (to keep a held pointer on the ship).
+    /// </summary>
+    public bool IsOnPlayerShip(Vector2 screenPoint, float within = 1f) =>
+        PlayerShip is { } me && PickScore(me, screenPoint) <= within;
 
     /// <summary>
     /// Distance from the ship's middle on screen relative to its size on screen (at least

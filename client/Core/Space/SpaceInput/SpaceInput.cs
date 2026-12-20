@@ -19,7 +19,11 @@ namespace SpaceMMO.Client.Space;
 /// stays down for <see cref="HoldStartMs"/> or the pointer moves <see cref="HoldStartPixels"/>: then the ship is
 /// steered toward the point under the pointer every frame (a smooth curve), the server gets it every
 /// <see cref="HoldResendIntervalMs"/>, and on release the point under the pointer is sent so both end up there. A
-/// press or a held pointer on the player's own ship gives no course (see <see cref="PointerTarget"/>).
+/// press or a held pointer on the player's own ship gives no course (see <see cref="PointerTarget"/>); a held pointer
+/// that came onto the ship stays on it until it is <see cref="LeaveShipAt"/> times the ship's size away.
+/// Input is read after the ships and the camera have moved this frame: read in between, the ship showed one frame
+/// of travel ahead of the camera, so near the ship the pointer flipped on and off it and the ship crept on in
+/// small steps toward the pointer (and the point aimed at lagged a frame behind the pointer).
 /// </para>
 /// Touch arrives as mouse events (Godot's "emulate mouse from touch"), so one finger works the same way;
 /// pinch zoom comes with the mobile phase. Uses unhandled input, so clicks on the HUD never move the ship.
@@ -39,6 +43,8 @@ public partial class SpaceInput : Node
     /// <summary>...or the pointer moves this far (px) with it down; then it is a hold.</summary>
     private const float HoldStartPixels = 12f;
     private const float ZoomStep = 1.15f;
+    /// <summary>A held pointer on the ship counts as on it until this far out (relative to the ship's size).</summary>
+    private const float LeaveShipAt = 1.2f;
 
     [Export] public SpaceCamera Camera { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
@@ -57,6 +63,12 @@ public partial class SpaceInput : Node
     private GameVector _lastSentTarget;
     private GameVector? _steerTarget; // latest target the ship was steered to while held
     private bool _ctrlClean; // Ctrl is down and nothing else was pressed since
+    private bool _pointerOnShip; // while held: the pointer is on the player's own ship
+
+    public override void _Ready()
+    {
+        ProcessPriority = 105; // after the ships (0) and the camera (100), before the move guide (110)
+    }
 
     /// <summary>
     /// Watches Ctrl before anything else handles the input: a press of Ctrl alone, let go, toggles laser fire;
@@ -115,6 +127,7 @@ public partial class SpaceInput : Node
                     _pressLocalMs = NetworkClient.LocalNowMs;
                     _pressPointer = button.Position;
                     _steerTarget = null;
+                    _pointerOnShip = false;
                     if (PointerTarget() is { } target) Send(target);
                 }
                 else EndHold();
@@ -211,7 +224,8 @@ public partial class SpaceInput : Node
     private GameVector? PointerTarget()
     {
         if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is null) return null;
-        if (Camera.ScreenToGround(_pointer) is not { } ground || Entities.IsOnPlayerShip(_pointer)) return null;
+        _pointerOnShip = Entities.IsOnPlayerShip(_pointer, _held && _pointerOnShip ? LeaveShipAt : 1f);
+        if (Camera.ScreenToGround(_pointer) is not { } ground || _pointerOnShip) return null;
         return WorldConfig.ClampToMap(WorldCoords.ToGame(ground));
     }
 
