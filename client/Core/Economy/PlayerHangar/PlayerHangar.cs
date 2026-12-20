@@ -102,8 +102,8 @@ public partial class PlayerHangar : Node
     public long BoostLeftMs(MaterialType type) => State?.BoostLeft(type) ?? 0;
 
     /// <summary>
-    /// Sells <paramref name="count"/> units (0: all) of a material (null: every one the trade post takes) at the
-    /// trade post the ship is at.
+    /// Sells <paramref name="count"/> units (0: all) of a material (null: every one sold here) at the station the
+    /// ship is at.
     /// </summary>
     public void SellMaterials(MaterialType? type, int count = 0) =>
         Send(HangarActionType.SellMaterials, type is { } one ? (int)one : 0, count);

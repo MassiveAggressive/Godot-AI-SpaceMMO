@@ -55,7 +55,7 @@ public enum HangarError : byte
     NoTeleport = 33,
     /// <summary>Pirate materials are traded (for energy) only at the outpost (5-2).</summary>
     NotAtOutpost = 34,
-    /// <summary>Materials are sold only at a station's trade post.</summary>
+    /// <summary>No longer sent (the trade posts are gone: materials are sold anywhere at a station, <see cref="NotDocked"/>); never reused.</summary>
     NotAtTradePost = 35,
     /// <summary>The material strengthens nothing.</summary>
     CannotBoost = 36,

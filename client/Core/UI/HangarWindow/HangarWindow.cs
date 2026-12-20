@@ -28,9 +28,10 @@ namespace SpaceMMO.Client.UI;
 /// drones or its pet), strongest first. Items are a shared pool: what other ships do with an item does not show here,
 /// it can be fitted to this one too. Drag items between the sides, double press them, or pick them and use the
 /// buttons below the inventory. A press picks one item (and drops what was picked), Ctrl one more, Shift every item
-/// like it (same kind and level, on its side); Shift and a drag draws a box that picks the items it touches (with Ctrl
-/// too, in addition to those picked). Picked items move together, a double press on one of them fits or takes off
-/// all of them, and they can be sold, once the password has unlocked selling for the session (ships are never sold).
+/// like it (same kind and level, on its side; picked when the button comes up); Shift and a drag draws a box that picks
+/// everything it touches, items and pet modules alike (with Ctrl too, in addition to those picked). Picked items move
+/// together, a double press on one of them fits or takes off all of them, each into a slot of its own kind, and they
+/// can be sold, once the password has unlocked selling for the session (ships are never sold).
 /// Upgrades are in their own window.</item>
 /// </list>
 /// </summary>
@@ -85,10 +86,13 @@ public partial class HangarWindow : HudWindow
     private const int DroneEquipmentTab = 1;
     private const int PetEquipmentTab = 2;
     private Label _inventoryTitle = null!;
-    /// <summary>The items picked in the grids, in the order they were picked.</summary>
+    /// <summary>
+    /// What is picked in the grids, in the order picked, by <see cref="ItemCell.Key"/>: item ids, and pet modules as
+    /// negative keys.
+    /// </summary>
     private readonly List<int> _picked = new();
-    /// <summary>The pet module picked (instead of items).</summary>
-    private PetModule? _pickedModule;
+    /// <summary>A press with Shift on this cell: picks every item like it when the button comes up, unless a box was drawn.</summary>
+    private ItemCell? _shiftPress;
     /// <summary>A plain press on one of several picked items: picks it alone when released without a drag.</summary>
     private int? _collapseTo;
     /// <summary>The items picked before a press collapsed them to one, and when: a double press brings them back.</summary>
@@ -205,8 +209,8 @@ public partial class HangarWindow : HudWindow
 
     /// <summary>
     /// A press with Shift on the equipment or the inventory (anywhere but a section's title, a button or a scroll bar,
-    /// an item too) starts a box; dragging it picks the items it touches on that side (with Ctrl, in addition to those
-    /// picked). Without a drag it stays a press (on an item: every item like it).
+    /// an item too) starts a box; dragging it picks everything it touches on that side, items and modules (with Ctrl,
+    /// in addition to those picked). Let go without a drag it is a press: on an item, every item like it.
     /// </summary>
     public override void _Input(InputEvent @event)
     {
@@ -219,6 +223,8 @@ public partial class HangarWindow : HudWindow
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
                 if (_box.Visible) PickInBox(final: true);
+                else if (_shiftPress is { } pressed && IsInstanceValid(pressed)) PickAlike(pressed);
+                _shiftPress = null;
                 EndBox();
                 break;
             case InputEventMouseMotion when _boxFrom is { } from:
@@ -275,14 +281,13 @@ public partial class HangarWindow : HudWindow
         _box.Size = rect.Size;
         var area = (_boxInventory ? _inventoryScroll : _sectionsScroll).GetGlobalRect().Intersection(rect);
         var touched = Cells(_boxInventory ? _inventorySections : _sections)
-            .Where(c => c.Item is not null && c.IsVisibleInTree() && c.GetGlobalRect().Intersects(area))
-            .Select(c => c.Item!.Id);
+            .Where(c => c.IsFilled && c.IsVisibleInTree() && c.GetGlobalRect().Intersects(area))
+            .Select(c => c.Key);
         _picked.Clear();
         _picked.AddRange(_boxBase);
         foreach (var id in touched)
             if (!_picked.Contains(id)) _picked.Add(id);
         _collapseTo = null;
-        if (_picked.Count > 0) _pickedModule = null;
         if (final) ShowPicked();
         else
             foreach (var cell in AllCells()) cell.Selected = IsPicked(cell);
@@ -542,7 +547,8 @@ public partial class HangarWindow : HudWindow
         _equipmentTitle.Text = edited == state.ActiveShip ? $"Ekipman: {ship.Name}" : $"Ekipman: {ship.Name} (etkin değil)";
 
         var onShip = Strongest(state.ItemsOn(edited)).ToList();
-        _picked.RemoveAll(id => state.FindItem(id) is null);
+        _picked.RemoveAll(key => key > 0 ? state.FindItem(key) is null
+            : !ShowsPet || state.Pet is not { } owner || !owner.Modules.Contains((PetModule)(-key)));
 
         var anyFitted = state.Items.Any(i => i.IsTakenIn(edited)) || state.Pet is { Fitted.Count: > 0 };
         var showsPet = ShowsPet;
@@ -608,28 +614,18 @@ public partial class HangarWindow : HudWindow
             if (child is Control control) ForwardDrops(control, inventory);
     }
 
-    private bool CanDropOnSide(bool inventory, Variant data)
-    {
-        if (DraggedModule(data) is { } module)
-            return _shownDocked && ShowsPet && _hangar.State?.Pet is { } pet && pet.Fitted.Contains(module) == inventory
-                   && (inventory || pet.Fitted.Count < PetCatalog.ModuleSlots(pet.Level));
-        return ItemCell.DraggedItems(data) is { } ids && CanDrop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids);
-    }
+    private bool CanDropOnSide(bool inventory, Variant data) =>
+        ItemCell.DraggedItems(data) is { } keys && CanDrop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, keys);
 
     private void DropOnSide(bool inventory, Variant data)
     {
-        if (DraggedModule(data) is { } module)
-        {
-            if (CanDropOnSide(inventory, data)) FitModule(module, !inventory);
-            return;
-        }
-        if (ItemCell.DraggedItems(data) is { } ids) Drop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids);
+        if (ItemCell.DraggedItems(data) is { } keys) Drop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, keys);
     }
 
-    private static PetModule? DraggedModule(Variant data) => ItemCell.DraggedModule(data);
-
-    private void FitModule(PetModule module, bool fit)
+    /// <summary>Fits pet modules into free slots (as many as there is room for) or takes them out, one command each.</summary>
+    private void FitModules(IReadOnlyCollection<PetModule> modules, bool fit)
     {
+        if (modules.Count == 0) return;
         if (!_shownDocked)
         {
             _message.Text = "Donanım yalnızca üs istasyonunda değiştirilir.";
@@ -641,7 +637,7 @@ public partial class HangarWindow : HudWindow
             return;
         }
         _message.Text = "";
-        _hangar.Send(HangarActionType.FitPetModule, (int)module, fit ? 1 : 0);
+        foreach (var module in modules) _hangar.Send(HangarActionType.FitPetModule, (int)module, fit ? 1 : 0);
     }
 
     /// <summary>The inventory's module section on the pet tab: the modules owned but not fitted.</summary>
@@ -915,140 +911,156 @@ public partial class HangarWindow : HudWindow
         cell.Released += OnCellReleased;
         cell.DoublePressed += OnCellDoublePressed;
         cell.DragItems = DraggedWith;
-        cell.CanAccept = (target, ids) => CanDrop(target.Zone, target.DroneId, ids);
-        cell.Accepted = (target, ids) => Drop(target.Zone, target.DroneId, ids);
-        var inventory = zone == CellZone.Inventory;
-        cell.CanAcceptOther = data => CanDropOnSide(inventory, data);
-        cell.AcceptedOther = data => DropOnSide(inventory, data);
+        cell.CanAccept = (target, keys) => CanDrop(target.Zone, target.DroneId, keys);
+        cell.Accepted = (target, keys) => Drop(target.Zone, target.DroneId, keys);
         return cell;
     }
 
-    private bool IsPicked(ItemCell cell) =>
-        cell.Item is { } item ? _picked.Contains(item.Id) : cell.Module is { } module && module == _pickedModule;
+    private bool IsPicked(ItemCell cell) => cell.IsFilled && _picked.Contains(cell.Key);
 
     /// <summary>
-    /// Picks items: a plain press picks one (dropping the others), Ctrl adds or drops one, Shift picks every item like
-    /// it (same kind and level) on the same side (with Ctrl, in addition to those picked). A plain press on one of
-    /// several picked items waits for the release: it may start dragging them all or be the first of a double press.
+    /// Picks: a plain press picks one (dropping the others), Ctrl adds or drops one; Shift waits for the release (see
+    /// <see cref="_Input"/>: a drag draws a box instead). A plain press on one of several picked waits for the release
+    /// too: it may start dragging them all or be the first of a double press.
     /// </summary>
     private void OnCellPressed(ItemCell cell)
     {
         _collapseTo = null;
-        if (cell.Module is { } module)
+        if (cell.ShiftHeld)
         {
-            _picked.Clear();
-            _pickedModule = module;
+            _shiftPress = cell; // picks on release, unless a box is drawn
+            return;
         }
-        else if (cell.Item is not { } item)
+        if (!cell.IsFilled)
         {
-            if (cell.CtrlHeld) return; // perhaps a box that adds: keep what is picked
+            if (cell.CtrlHeld) return;
             _picked.Clear();
-            _pickedModule = null;
-        }
-        else if (cell.ShiftHeld)
-        {
-            if (!cell.CtrlHeld) _picked.Clear();
-            foreach (var like in SideCells(cell).Select(c => c.Item!).Where(i => i.Type == item.Type && i.Level == item.Level))
-                if (!_picked.Contains(like.Id)) _picked.Add(like.Id);
         }
         else if (cell.CtrlHeld)
         {
-            if (!_picked.Remove(item.Id)) _picked.Add(item.Id);
+            if (!_picked.Remove(cell.Key)) _picked.Add(cell.Key);
         }
-        else if (_picked.Count > 1 && _picked.Contains(item.Id))
-            _collapseTo = item.Id; // perhaps the start of dragging them all
+        else if (_picked.Count > 1 && _picked.Contains(cell.Key))
+            _collapseTo = cell.Key; // perhaps the start of dragging them all
         else
-            PickOnly(item.Id);
+            PickOnly(cell.Key);
+        ShowPicked();
+    }
+
+    /// <summary>Shift and a press let go without a box: every item like this one on its side (a module: itself).</summary>
+    private void PickAlike(ItemCell cell)
+    {
+        if (!cell.CtrlHeld) _picked.Clear();
+        if (cell.Item is { } item)
+        {
+            foreach (var like in SideCells(cell).Where(c => c.Item is { } other && other.Type == item.Type && other.Level == item.Level))
+                if (!_picked.Contains(like.Key)) _picked.Add(like.Key);
+        }
+        else if (cell.IsFilled && !_picked.Contains(cell.Key)) _picked.Add(cell.Key);
         ShowPicked();
     }
 
     private void OnCellReleased(ItemCell cell)
     {
-        if (_collapseTo is not { } id || cell.Item?.Id != id) return;
+        if (_collapseTo is not { } key || cell.Key != key) return;
         // Kept a moment: the press may be the first of a double press on the whole group.
         _collapsedFrom = _picked.ToList();
         _collapsedAtMs = Time.GetTicksMsec();
-        PickOnly(id);
+        PickOnly(key);
         ShowPicked();
     }
 
     /// <summary>A double press within this (ms) of a press that collapsed the picked group acts on the whole group.</summary>
     private const ulong GroupDoublePressMs = 600;
 
-    private void PickOnly(int id)
+    private void PickOnly(int key)
     {
         _collapseTo = null;
         _picked.Clear();
-        _picked.Add(id);
+        _picked.Add(key);
     }
 
     private void ShowPicked()
     {
-        if (_picked.Count > 0) _pickedModule = null;
         foreach (var other in AllCells()) other.Selected = IsPicked(other);
         if (_hangar.State is { } state) FillItemDetail(state);
     }
 
-    /// <summary>The cells with items on the same side as <paramref name="cell"/>, in the order shown.</summary>
+    /// <summary>The filled cells (items and modules) on the same side as <paramref name="cell"/>, in the order shown.</summary>
     private List<ItemCell> SideCells(ItemCell cell) =>
-        Cells(cell.Zone == CellZone.Inventory ? _inventorySections : _sections).Where(c => c.Item is not null).ToList();
+        Cells(cell.Zone == CellZone.Inventory ? _inventorySections : _sections).Where(c => c.IsFilled).ToList();
 
-    /// <summary>A drag carries the picked items of its side if it starts on one of them, else just its own.</summary>
+    /// <summary>A drag carries what is picked on its side if it starts on one of them, else just its own.</summary>
     private IReadOnlyList<int> DraggedWith(ItemCell cell)
     {
-        if (cell.Item is not { } item) return [];
-        if (!_picked.Contains(item.Id)) return [item.Id];
-        return SideCells(cell).Select(c => c.Item!.Id).Where(_picked.Contains).ToList();
+        if (!cell.IsFilled) return [];
+        if (!_picked.Contains(cell.Key)) return [cell.Key];
+        return SideCells(cell).Select(c => c.Key).Where(_picked.Contains).ToList();
     }
 
     /// <summary>
-    /// A double press fits or takes off the item, or, on one of several picked items, all of them: those in the
-    /// inventory are fitted, those in the equipment taken off.
+    /// A double press fits or takes off what it is on, or, on one of several picked, all of them: those in the
+    /// inventory are fitted (each into a slot of its own kind), those in the equipment taken off.
     /// </summary>
     private void OnCellDoublePressed(ItemCell cell)
     {
-        if (cell.Module is { } module)
-        {
-            _pickedModule = module;
-            ShowPicked();
-            FitModule(module, cell.Zone == CellZone.Inventory);
-            return;
-        }
-        if (cell.Item is not { } item) return;
-        if (_picked.Count <= 1 && _collapsedFrom.Count > 1 && _collapsedFrom.Contains(item.Id)
+        if (!cell.IsFilled) return;
+        var key = cell.Key;
+        if (_picked.Count <= 1 && _collapsedFrom.Count > 1 && _collapsedFrom.Contains(key)
             && Time.GetTicksMsec() - _collapsedAtMs <= GroupDoublePressMs)
         {
             _picked.Clear();
             _picked.AddRange(_collapsedFrom); // the first press of the double press only collapsed the group
         }
         _collapsedFrom.Clear();
-        if (_picked.Count > 1 && _picked.Contains(item.Id))
+        if (_picked.Count > 1 && _picked.Contains(key))
         {
             ShowPicked();
             if (cell.Zone == CellZone.Inventory) OnFitPressed();
             else OnRemovePressed();
             return;
         }
-        PickOnly(item.Id);
+        PickOnly(key);
         ShowPicked();
-        FitOrRemove(item);
+        if (cell.Module is { } module) FitModules([module], cell.Zone == CellZone.Inventory);
+        else if (cell.Item is { } item) FitOrRemove(item);
     }
 
-    private bool CanDrop(CellZone zone, int droneId, IReadOnlyList<int> ids) =>
-        _shownDocked && _hangar.State is { } state && Takes(state, zone, ids).Count > 0;
+    private static IEnumerable<PetModule> ModulesIn(IEnumerable<int> keys) =>
+        keys.Select(ItemCell.ModuleOf).OfType<PetModule>();
 
-    /// <summary>Dragged items let go on a side: fitted or taken off together (one packet).</summary>
-    private void Drop(CellZone zone, int droneId, IReadOnlyList<int> ids)
+    private static List<OwnedItem> ItemsIn(HangarState state, IEnumerable<int> keys) =>
+        keys.Where(k => k > 0).Select(state.FindItem).OfType<OwnedItem>().ToList();
+
+    private bool CanDrop(CellZone zone, int droneId, IReadOnlyList<int> keys) =>
+        _shownDocked && _hangar.State is { } state
+                     && (Takes(state, zone, keys).Count > 0 || ModulesTaken(state, zone, keys).Count > 0);
+
+    /// <summary>Dragged items and modules let go on a side: fitted (each into its own kind of slot) or taken off.</summary>
+    private void Drop(CellZone zone, int droneId, IReadOnlyList<int> keys)
     {
         if (_hangar.State is not { } state) return;
         _collapseTo = null;
         _message.Text = "";
-        var taken = Takes(state, zone, ids);
-        var action = ShowsPet ? (zone == CellZone.Inventory ? HangarActionType.UnequipPet : HangarActionType.EquipPet)
-            : zone == CellZone.Inventory ? HangarActionType.Unequip
-            : ShowsDrones ? HangarActionType.EquipDrone
-            : HangarActionType.Equip;
-        _hangar.SendBulk(action, taken, droneId, _shownShip);
+        var modules = ModulesTaken(state, zone, keys);
+        if (zone == CellZone.Inventory)
+            _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, Takes(state, zone, keys), 0, _shownShip);
+        else
+            FitItems(state, ItemsIn(state, keys).Where(i => IsFree(state, i)).ToList(), droneId);
+        FitModules(modules, zone != CellZone.Inventory);
+    }
+
+    /// <summary>
+    /// Which of the dragged pet modules a side takes (on the pet tab): the inventory those fitted, the equipment those
+    /// not fitted, while there are free module slots.
+    /// </summary>
+    private List<PetModule> ModulesTaken(HangarState state, CellZone zone, IEnumerable<int> keys)
+    {
+        if (!ShowsPet || state.Pet is not { } pet) return [];
+        var modules = ModulesIn(keys).Where(pet.Modules.Contains);
+        if (zone == CellZone.Inventory) return modules.Where(pet.Fitted.Contains).ToList();
+        var room = PetCatalog.ModuleSlots(pet.Level) - pet.Fitted.Count;
+        return modules.Where(m => !pet.Fitted.Contains(m)).Take(Math.Max(room, 0)).ToList();
     }
 
     private bool ShowsDrones => _equipmentTabs.CurrentTab == DroneEquipmentTab;
@@ -1057,15 +1069,38 @@ public partial class HangarWindow : HudWindow
 
     /// <summary>
     /// Which of the dragged items a side takes: the inventory those in use; the equipment those not in use, while
-    /// there is room (on the drones tab all drones together, on the ship each kind of slot).
+    /// there is room, each into a slot of its own kind (see <see cref="FitItems"/>).
     /// </summary>
-    private List<int> Takes(HangarState state, CellZone zone, IReadOnlyList<int> ids)
+    private List<int> Takes(HangarState state, CellZone zone, IReadOnlyList<int> keys)
     {
-        var items = ids.Select(state.FindItem).OfType<OwnedItem>().ToList();
+        var items = ItemsIn(state, keys);
         if (zone == CellZone.Inventory)
             return items.Where(i => InUse(state, i)).Select(i => i.Id).ToList();
-        var free = items.Where(i => IsFree(state, i));
-        return ShowsPet ? FitsOnPet(state, free) : ShowsDrones ? FitsOnDrones(state, free) : FitsOnShip(state, free);
+        return FitPlan(state, items.Where(i => IsFree(state, i)).ToList()).SelectMany(step => step.Ids).ToList();
+    }
+
+    /// <summary>
+    /// Where free items go, each into a slot of its own kind: on the pet tab the pet's; on the drones tab the drones'
+    /// for what drones carry and the ship's for the rest; on the ship tab the ship's.
+    /// </summary>
+    private List<(HangarActionType Action, List<int> Ids)> FitPlan(HangarState state, List<OwnedItem> free)
+    {
+        if (ShowsPet) return [(HangarActionType.EquipPet, FitsOnPet(state, free))];
+        if (!ShowsDrones) return [(HangarActionType.Equip, FitsOnShip(state, free))];
+        var forDrones = free.Where(i => DroneCatalog.Carries(ItemCatalog.Get(i.Type).Category)).ToList();
+        return
+        [
+            (HangarActionType.EquipDrone, FitsOnDrones(state, forDrones)),
+            (HangarActionType.Equip, FitsOnShip(state, free.Except(forDrones))),
+        ];
+    }
+
+    /// <summary>Fits free items, each into a slot of its own kind (one packet per kind of place).</summary>
+    private void FitItems(HangarState state, List<OwnedItem> free, int droneId = 0)
+    {
+        foreach (var (action, ids) in FitPlan(state, free))
+            if (ids.Count > 0)
+                _hangar.SendBulk(action, ids, action == HangarActionType.EquipDrone ? droneId : 0, _shownShip);
     }
 
     /// <summary>The lasers and shield generators that fit into the pet's free slots.</summary>
@@ -1115,25 +1150,11 @@ public partial class HangarWindow : HudWindow
 
     private void FillItemDetail(HangarState state)
     {
-        var picked = _picked.Select(state.FindItem).OfType<OwnedItem>().ToList();
-        if (picked.Count == 0 && _pickedModule is { } module && ShowsPet && state.Pet is { } pet && pet.Modules.Contains(module))
-        {
-            var fitted = pet.Fitted.Contains(module);
-            var where = _shownDocked ? "" : "Yalnızca üs istasyonunda.";
-            _itemName.Text = PetCatalog.ModuleName(module);
-            _itemInfo.Text = PetCatalog.ModuleText(module);
-            _fitButton.Visible = !fitted;
-            _fitButton.Text = "Tak";
-            _fitButton.Disabled = !_shownDocked;
-            _fitButton.TooltipText = where;
-            _removeButton.Visible = fitted;
-            _removeButton.Text = "Çıkar";
-            _removeButton.Disabled = !_shownDocked;
-            _removeButton.TooltipText = where;
-            _sellButton.Visible = false;
-            return;
-        }
-        if (picked.Count == 0)
+        var picked = ItemsIn(state, _picked);
+        var pet = ShowsPet ? state.Pet : null;
+        var modules = pet is null ? [] : ModulesIn(_picked).Where(pet.Modules.Contains).ToList();
+        var count = picked.Count + modules.Count;
+        if (count == 0)
         {
             _itemName.Text = "";
             _itemInfo.Text = "";
@@ -1141,76 +1162,71 @@ public partial class HangarWindow : HudWindow
             return;
         }
 
-        if (picked.Count == 1)
+        if (count == 1 && picked.Count == 1)
         {
             var item = picked[0];
             var stats = ItemCatalog.Get(item.Type);
             _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
             _itemInfo.Text = ItemEffect(stats, item.Level);
         }
+        else if (count == 1)
+        {
+            _itemName.Text = PetCatalog.ModuleName(modules[0]);
+            _itemInfo.Text = PetCatalog.ModuleText(modules[0]);
+        }
         else
         {
-            _itemName.Text = $"{picked.Count} eşya seçili";
+            _itemName.Text = $"{count} eşya seçili";
             _itemInfo.Text = "";
         }
 
-        var used = picked.Count(i => InUse(state, i));
-        var free = picked.Count(i => IsFree(state, i));
+        var used = picked.Count(i => InUse(state, i)) + modules.Count(m => pet!.Fitted.Contains(m));
+        var free = picked.Count(i => IsFree(state, i)) + modules.Count(m => !pet!.Fitted.Contains(m));
         var why = _shownDocked ? "" : "Yalnızca üs istasyonunda.";
         _fitButton.Visible = free > 0;
-        _fitButton.Text = picked.Count > 1 ? $"Tak ({free})" : "Tak";
+        _fitButton.Text = count > 1 ? $"Tak ({free})" : "Tak";
         _fitButton.Disabled = !_shownDocked;
         _fitButton.TooltipText = why;
         _removeButton.Visible = used > 0;
-        _removeButton.Text = picked.Count > 1 ? $"Çıkar ({used})" : "Çıkar";
+        _removeButton.Text = count > 1 ? $"Çıkar ({used})" : "Çıkar";
         _removeButton.Disabled = !_shownDocked;
         _removeButton.TooltipText = why;
-        _sellButton.Visible = true;
+        // Modules are not sold.
+        _sellButton.Visible = picked.Count > 0;
         _sellButton.Text = picked.Count > 1 ? $"Sat ({picked.Count})" : "Sat";
     }
 
+    /// <summary>Fits what is picked and free, each into a slot of its own kind; pet modules into free module slots.</summary>
     private void OnFitPressed()
     {
         if (_hangar.State is not { } state) return;
-        if (_picked.Count == 0 && _pickedModule is { } module)
+        var free = ItemsIn(state, _picked).Where(i => IsFree(state, i)).ToList();
+        var modules = ModulesTaken(state, CellZone.Pet, _picked);
+        if (free.Count == 1 && modules.Count == 0 && !ShowsDrones && !ShowsPet)
         {
-            FitModule(module, true);
-            return;
-        }
-        var free = _picked.Select(state.FindItem).OfType<OwnedItem>().Where(i => IsFree(state, i)).ToList();
-        if (free.Count == 1 && !ShowsDrones && !ShowsPet)
-        {
-            FitOrRemove(free[0]);
+            FitOrRemove(free[0]); // one item: to a drone when the ship has no room
             return;
         }
         _message.Text = "";
-        if (ShowsPet)
-        {
-            _hangar.SendBulk(HangarActionType.EquipPet, FitsOnPet(state, free), 0, _shownShip);
-            return;
-        }
-        var fits = ShowsDrones ? FitsOnDrones(state, free) : FitsOnShip(state, free);
-        _hangar.SendBulk(ShowsDrones ? HangarActionType.EquipDrone : HangarActionType.Equip, fits, 0, _shownShip);
+        FitItems(state, free);
+        FitModules(modules, true);
     }
 
     private void OnRemovePressed()
     {
         if (_hangar.State is not { } state) return;
-        if (_picked.Count == 0 && _pickedModule is { } module)
-        {
-            FitModule(module, false);
-            return;
-        }
         _message.Text = "";
-        var used = _picked.Select(state.FindItem).OfType<OwnedItem>().Where(i => InUse(state, i)).Select(i => i.Id).ToList();
-        _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, used, 0, _shownShip);
+        var used = ItemsIn(state, _picked).Where(i => InUse(state, i)).Select(i => i.Id).ToList();
+        if (used.Count > 0)
+            _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, used, 0, _shownShip);
+        FitModules(ModulesTaken(state, CellZone.Inventory, _picked), false);
     }
 
     /// <summary>Sells the picked items for half their price (Eter items in Eter), after the password and a question.</summary>
     private void OnSellPressed()
     {
         if (_hangar.State is not { } state) return;
-        var items = _picked.Select(state.FindItem).OfType<OwnedItem>().ToList();
+        var items = ItemsIn(state, _picked);
         if (items.Count == 0) return;
         var ids = items.Select(i => i.Id).ToList();
         var worth = items.GroupBy(i => ItemCatalog.Get(i.Type).Currency)

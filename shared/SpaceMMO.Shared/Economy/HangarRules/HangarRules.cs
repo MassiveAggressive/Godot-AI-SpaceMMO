@@ -355,7 +355,7 @@ public static class HangarRules
             LoadoutChanged: wasInUse);
     }
 
-    /// <summary>Whether a trade post takes this material: pirate materials only the outpost's (5-2).</summary>
+    /// <summary>Whether a station buys this material: pirate materials only the outpost's (5-2).</summary>
     public static bool SellsHere(MaterialType type, bool atOutpost) =>
         MaterialCatalog.IsKnown(type) && (!MaterialCatalog.Get(type).Pirate || atOutpost);
 
@@ -364,7 +364,7 @@ public static class HangarRules
         MaterialCatalog.All.Where(type => state.AllMaterialCount(type) > 0);
 
     /// <summary>
-    /// What a trade post pays for all the materials carried (in the ship's and the pet's holds) that it takes:
+    /// What a station pays for all the materials carried (in the ship's and the pet's holds) that it takes:
     /// credits and energy.
     /// </summary>
     public static (long Credits, long Energy) MaterialsValue(HangarState state, bool atOutpost)
@@ -382,10 +382,10 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Sells <paramref name="count"/> units (0: all) of a material (<paramref name="type"/> 0: every one the trade post
-    /// takes) at a station's trade post: the usual materials for credits, the pirate ones for energy and only at the
+    /// Sells <paramref name="count"/> units (0: all) of a material (<paramref name="type"/> 0: every one the station
+    /// takes) at a station: the usual materials for credits, the pirate ones for energy and only at the
     /// outpost (<paramref name="atOutpost"/>). The pet's hold counts too: the ship's units go first. That the ship is at
-    /// a trade post is the server's check.
+    /// a station is the server's check.
     /// </summary>
     public static HangarResult SellMaterials(HangarState state, MaterialType type, int count, bool atOutpost)
     {
@@ -740,7 +740,7 @@ public static class HangarRules
         HangarError.NoHangar => "Bu istasyonda hangar yok: donanım değiştirilemez.",
         HangarError.NoTeleport => "Korsan haritalarına ve oradan dışarı ışınlanılamaz.",
         HangarError.NotAtOutpost => "Korsan hammaddeleri yalnızca 5-2'deki karakolda Enerjiye çevrilir.",
-        HangarError.NotAtTradePost => "Hammaddeler istasyondaki ticaret noktasında satılır.",
+        HangarError.NotAtTradePost => "Hammaddeler istasyonda satılır.",
         HangarError.CannotBoost => "Bu hammadde hiçbir şeyi güçlendirmez.",
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",

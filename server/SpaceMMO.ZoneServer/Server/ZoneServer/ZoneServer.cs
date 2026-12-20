@@ -825,9 +825,10 @@ public sealed class ZoneServer
         else if (action.Action == HangarActionType.SaveLayout)
             result = HangarRules.SaveLayout(hangar);
         else if (action.Action == HangarActionType.SellMaterials)
-            result = map.Definition.IsAtTradePost(ship.PositionAt(now))
+            // Anywhere at a station (the outpost's too, where pirate materials turn into energy).
+            result = map.Definition.IsAtStation(ship.PositionAt(now))
                 ? HangarRules.SellMaterials(hangar, (MaterialType)action.Arg, action.Count, map.Definition.Outpost)
-                : HangarError.NotAtTradePost;
+                : HangarError.NotDocked;
         else if (action.Action == HangarActionType.PetTransfer)
             // A pet out in space has to be next to the ship; one put away (or being repaired) is aboard anyway.
             result = map.PetOf(ship) is not { IsDead: false } pet

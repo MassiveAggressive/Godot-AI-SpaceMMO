@@ -25,13 +25,6 @@ public static class WorldConfig
     public static readonly Vector2 StationPosition = SpawnCenter;
     public const float StationRadius = 70f;
 
-    /// <summary>
-    /// Every station's trade post, where materials are sold (<see cref="MapDefinition.IsAtTradePost"/>): this far
-    /// from the station, inside its safe zone; a ship within <see cref="TradePostRange"/> of it may trade.
-    /// </summary>
-    public static readonly Vector2 TradePostPosition = StationPosition + new Vector2(42f, 28f);
-    public const float TradePostRange = 18f;
-
     /// <summary>A ship this close to a jump gate may use it.</summary>
     public const float GateRange = 60f;
     /// <summary>A ship that has just come onto a map (through a gate, or any other way) may use a gate only this long (ms) later.</summary>

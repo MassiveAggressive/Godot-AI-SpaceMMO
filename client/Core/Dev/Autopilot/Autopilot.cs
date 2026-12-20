@@ -143,7 +143,7 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// Picks up the nearest crystal; on the outpost's map, once it carries crystals, flies to the trade post and
+    /// Picks up the nearest crystal; on the outpost's map, once it carries crystals, flies to the outpost and
     /// trades them for energy there.
     /// </summary>
     private void GatherOre(ShipView me)
@@ -151,9 +151,9 @@ public partial class Autopilot : Node
         var carried = Hangar.State?.Materials.Where(pair => MaterialCatalog.Get(pair.Key).Pirate).Sum(pair => pair.Value) ?? 0;
         if (NetworkClient.Instance.CurrentMap is { Outpost: true } map && carried > 0)
         {
-            if (!map.IsAtTradePost(me.GamePosition))
+            if (!map.IsAtStation(me.GamePosition))
             {
-                if (GameVector.Distance(me.Destination, WorldConfig.TradePostPosition) > 1f) FlyTo(WorldConfig.TradePostPosition);
+                if (GameVector.Distance(me.Destination, WorldConfig.StationPosition) > 1f) FlyTo(WorldConfig.StationPosition);
                 return;
             }
             if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;

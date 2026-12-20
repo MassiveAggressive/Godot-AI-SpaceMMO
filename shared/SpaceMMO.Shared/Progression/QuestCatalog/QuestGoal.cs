@@ -9,7 +9,7 @@ public enum QuestGoal : byte
     CollectMaterials = 2,
     /// <summary>Upgrade anything (items, drones, ships, the pet).</summary>
     Upgrade = 3,
-    /// <summary>Sell units of material at a trade post.</summary>
+    /// <summary>Sell units of material at a station.</summary>
     SellMaterials = 4,
     /// <summary>Reach map number Arg of one's own faction (f-Arg).</summary>
     VisitMap = 5,

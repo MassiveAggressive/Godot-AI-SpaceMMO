@@ -15,8 +15,8 @@ namespace SpaceMMO.Client.UI;
 /// the picked ones together, onto the other hold; a double press moves one. Passing them needs the pet next to the
 /// ship (<see cref="PetCatalog.TransferRange"/>) while it is out; a pet put away is aboard, so it always can.
 /// Nothing is strengthened here (that is the <see cref="BoostWindow"/>'s), but a boosting material may be dragged from
-/// the ship's hold onto it. At a station's trade post the <see cref="MaterialTradePanel"/> shows below, to sell them
-/// (from both holds).
+/// the ship's hold onto it. At a station the <see cref="MaterialTradePanel"/> shows below, to sell them (from both
+/// holds) or, at the outpost, turn pirate ones into energy.
 /// </summary>
 [GlobalClass]
 public partial class MaterialsWindow : HudWindow
@@ -28,7 +28,7 @@ public partial class MaterialsWindow : HudWindow
     public static readonly Color EnergyColor = new(1f, 0.85f, 0.3f);
 
     private PlayerHangar _hangar = null!;
-    private Func<bool> _atTradePost = () => false;
+    private Func<bool> _atStation = () => false;
     private Func<bool> _atOutpost = () => false;
     private Func<bool> _petNear = () => false;
     private double _untilRefresh;
@@ -96,6 +96,8 @@ public partial class MaterialsWindow : HudWindow
         var emptyLabel = UiKit.Label(empty, 13, UiStyle.TextDim, wrap: true);
         boxes.AddChild(emptyLabel);
         var scroll = UiKit.Scroll(boxes);
+        // Two rows of boxes stay in sight: the window grows when the sale section shows below at a station.
+        scroll.CustomMinimumSize = new Vector2(0, 2 * MaterialCell.CellSize + Gap);
         column.AddChild(scroll);
         var panel = UiKit.Inset(column, 8);
         panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -126,10 +128,10 @@ public partial class MaterialsWindow : HudWindow
         return middle;
     }
 
-    public void Setup(PlayerHangar hangar, Func<bool> atTradePost, Func<bool> atOutpost, Func<bool> petNear)
+    public void Setup(PlayerHangar hangar, Func<bool> atStation, Func<bool> atOutpost, Func<bool> petNear)
     {
         _hangar = hangar;
-        _atTradePost = atTradePost;
+        _atStation = atStation;
         _atOutpost = atOutpost;
         _petNear = petNear;
         _trade.Setup(hangar, atOutpost);
@@ -363,7 +365,7 @@ public partial class MaterialsWindow : HudWindow
             _toShip.TooltipText = why != "" ? why : state.CargoRoom == 0 ? "Geminin deposu dolu."
                 : "Petteki bütün hammaddeleri gemiye aktarır (önce seçilenler).";
         }
-        _trade.Visible = _atTradePost() && HangarRules.HeldMaterials(state).Any();
+        _trade.Visible = _atStation() && HangarRules.HeldMaterials(state).Any();
         if (_trade.Visible) _trade.Refresh();
     }
 }
