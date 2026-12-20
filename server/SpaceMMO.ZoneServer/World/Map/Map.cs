@@ -365,7 +365,7 @@ public sealed class Map
         ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(ship.Shield, ship.Stats.MaxShield);
         var moving = ship.Move.IsMovingAt(nowMs);
         if (moving) // keep going where it was going, at the new speed
-            ship.Move = new MoveState(ship.PositionAt(nowMs), ship.Move.To, ship.MoveSpeed, nowMs);
+            ship.Move = Continued(ship, nowMs);
         _events.ShipChanged(ship);
         if (moving) _events.ShipMoved(ship);
         RefreshPet(ship);
@@ -375,14 +375,19 @@ public sealed class Map
 
     /// <summary>Sends the ship from where it is now toward <paramref name="target"/> (clamped to the map).</summary>
     /// <param name="speed">Slower than the ship can fly (a pet keeping pace with its pilot); never faster.</param>
-    public void MoveTo(ShipEntity ship, Vector2 target, long nowMs, float? speed = null)
+    /// <param name="accel">
+    /// With a rate (m/s², the pet) it goes on from <paramref name="startSpeed"/>, speeds up to its pace and slows down
+    /// to stop on the target (<see cref="MoveState.Accel"/>); without, it flies at its pace all the way.
+    /// </param>
+    public void MoveTo(ShipEntity ship, Vector2 target, long nowMs, float? speed = null, float accel = 0f, float startSpeed = 0f)
     {
         if (ship.IsDead) return;
         ship.CollectLootId = 0;
         ship.CollectOreId = 0;
         ship.GatherSinceMs = 0;
         var pace = speed is { } slower ? Math.Min(slower, ship.MoveSpeed) : ship.MoveSpeed;
-        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), pace, nowMs);
+        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), pace, nowMs,
+            accel > 0f ? startSpeed : 0f, accel);
         _events.ShipMoved(ship);
     }
 
@@ -932,11 +937,22 @@ public sealed class Map
         _events.SpeedChanged(ship);
     }
 
+    /// <summary>
+    /// The ship's course from here on to where it was going, at the speed it may fly now (the pet's smooth start and
+    /// stop kept, from the speed it has).
+    /// </summary>
+    private static MoveState Continued(ShipEntity ship, long nowMs)
+    {
+        var move = ship.Move;
+        return new MoveState(ship.PositionAt(nowMs), move.To, ship.MoveSpeed, nowMs,
+            move.Accel > 0f ? move.SpeedAt(nowMs) : 0f, move.Accel);
+    }
+
     /// <summary>A moving ship keeps going where it was going, at the speed it has now.</summary>
     private void Reroute(ShipEntity ship, long nowMs)
     {
         if (!ship.Move.IsMovingAt(nowMs)) return;
-        ship.Move = new MoveState(ship.PositionAt(nowMs), ship.Move.To, ship.MoveSpeed, nowMs);
+        ship.Move = Continued(ship, nowMs);
         _events.ShipMoved(ship);
     }
 

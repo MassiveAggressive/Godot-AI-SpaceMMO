@@ -1,1 +1,3 @@
-petin davranışını tekrar değiştirelim. basitçe, kendi gemisini takip eden, savuna modülünde gemisinin saldırdığına saldıran, gemisi birisine saldırmıyorsa gemisine saldırana saldıran. toplama modülünde gemisinin etrafında belirli bir menzilde oyuncunun seçtiği kaynakları toplayan. kamikaze modülünde gemisinin saldırdığı hedefe kamikaze dalışı yapan yardımcı olacak. hareket kodlarını bunlara göre tekrardan yaz. çünkü eski hareket kodları çok kötü görünüyor.
+ızgara ve tıkladığımız yerde olan işareti ve işarete doğru çekilen çizgiyi kaldır.
+
+pete hıznalıp yavaşlama efektini ver, direkt tam hıza ulaşmasın. peti geminin sağ arkasına gelecek şekilde kodlamışsın, o noktadan ayrılmıyor. daha doğal hareket etsin. düşmanların etrafında da aynı şekilde daha doğal hareket etsin.

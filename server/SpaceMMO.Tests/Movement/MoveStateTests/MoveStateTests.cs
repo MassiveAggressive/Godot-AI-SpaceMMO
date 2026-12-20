@@ -52,4 +52,42 @@ public class MoveStateTests
         Assert.Equal(1f, diagonal.Direction.Length(), 5);
         Assert.Equal(0.6f, diagonal.Direction.X, 5);
     }
+
+    [Fact]
+    public void A_smooth_move_speeds_up_cruises_and_slows_down_onto_its_end()
+    {
+        // 300 m, cruise 30 m/s, 10 m/s² from standing: 3 s up (45 m), 7 s cruising (210 m), 3 s down (45 m).
+        var move = new MoveState(Vector2.Zero, new Vector2(300, 0), 30f, 0, StartSpeed: 0f, Accel: 10f);
+        Assert.Equal(13_000, move.DurationMs, 1);
+        Assert.Equal(0f, move.SpeedAt(0), 3);
+        Assert.Equal(15f, move.SpeedAt(1500), 3);
+        Assert.Equal(30f, move.SpeedAt(6000), 3);
+        Assert.Equal(15f, move.SpeedAt(11_500), 3);
+        Assert.Equal(45f, move.PositionAt(3000).X, 2);
+        Assert.Equal(255f, move.PositionAt(10_000).X, 2);
+        Assert.Equal(new Vector2(300, 0), move.PositionAt(13_000));
+        Assert.False(move.IsMovingAt(13_000));
+    }
+
+    [Fact]
+    public void A_short_smooth_move_never_reaches_its_cruise()
+    {
+        // 40 m at 10 m/s²: up for 2 s to 20 m/s, down for 2 s.
+        var move = new MoveState(Vector2.Zero, new Vector2(40, 0), 30f, 0, Accel: 10f);
+        Assert.Equal(4000, move.DurationMs, 1);
+        Assert.Equal(20f, move.SpeedAt(2000), 3);
+        Assert.Equal(20f, move.PositionAt(2000).X, 2);
+    }
+
+    [Fact]
+    public void A_smooth_move_goes_on_from_the_speed_it_has()
+    {
+        var move = new MoveState(Vector2.Zero, new Vector2(300, 0), 30f, 0, StartSpeed: 30f, Accel: 10f);
+        Assert.Equal(30f, move.SpeedAt(0), 3);
+        Assert.Equal(30f, move.PositionAt(1000).X, 2);
+        // Too fast to stop on a short trip: it brakes harder, still ending right on its end.
+        var tight = new MoveState(Vector2.Zero, new Vector2(10, 0), 30f, 0, StartSpeed: 30f, Accel: 10f);
+        Assert.Equal(new Vector2(10, 0), tight.PositionAt(tight.ArrivalTimeMs));
+        Assert.True(tight.PositionAt(tight.ArrivalTimeMs - 50).X <= 10f);
+    }
 }

@@ -129,7 +129,8 @@ public class ProtocolTests
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
         spawn = new EntitySpawnPacket(9, EntityKind.Npc, ShipType.UberKorybant, "Uber Korybant", move, 1, 2, 3, 4, 0);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
-        spawn = new EntitySpawnPacket(10, EntityKind.Pet, ShipType.Pet, "Kaptan · Pet", move, 1, 2, 3, 4, Faction.Helion,
+        var smooth = new MoveState(new Vector2(1, 2), new Vector2(30, 40), 50f, 1234, StartSpeed: 12.5f, Accel: 25f);
+        spawn = new EntitySpawnPacket(10, EntityKind.Pet, ShipType.Pet, "Kaptan · Pet", smooth, 1, 2, 3, 4, Faction.Helion,
             OwnerId: 8);
         Assert.Equal(spawn, EntitySpawnPacket.Read(RoundTrip(spawn, PacketType.EntitySpawn)));
 
