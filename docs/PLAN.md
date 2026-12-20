@@ -95,7 +95,7 @@ Godot-AI-SpaceMMO/
 └─ SpaceMMO.sln
 ```
 
-`SpaceMMO.Shared`, Godot projesinin hedeflediği .NET sürümüyle uyumlu olmalı (şu an Godot projelerin `net9.0` kullanıyor). Mümkün olursa hepsini .NET 10 LTS'e taşırız.
+`SpaceMMO.Shared`, Godot projesinin hedeflediği .NET sürümüyle uyumlu olmalı. Godot 4.8 ile bütün projeler .NET 10 (LTS, `net10.0`) kullanıyor.
 
 ---
 
