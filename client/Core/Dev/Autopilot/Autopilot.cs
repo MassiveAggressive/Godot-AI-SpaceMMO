@@ -65,8 +65,11 @@ public partial class Autopilot : Node
 
     public override void _Ready()
     {
-        if (OS.IsDebugBuild() && CommandLine.Has("pointer-test"))
-            AddChild(new PointerTest { Entities = Entities, Camera = Entities.Camera });
+        if (OS.IsDebugBuild() && (CommandLine.Has("pointer-test") || CommandLine.Value("pointer-test") is not null))
+            AddChild(new PointerTest { Entities = Entities, Camera = Entities.Camera, StopTest = CommandLine.Value("pointer-test") == "stop",
+                CircleRate = float.TryParse(CommandLine.Value("circle"), System.Globalization.CultureInfo.InvariantCulture, out var rate) ? rate : 1.5f,
+                HitchMs = int.TryParse(CommandLine.Value("hitch"), out var hitch) ? hitch : 0,
+                ClickPixels = int.TryParse(CommandLine.Value("click"), out var click) ? click : 0 });
         _travel = CommandLine.Value("autopilot") == "jump";
         _teleport = CommandLine.Value("autopilot") == "teleport";
         _ore = CommandLine.Value("autopilot") == "ore";

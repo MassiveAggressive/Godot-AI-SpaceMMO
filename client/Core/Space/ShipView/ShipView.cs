@@ -49,6 +49,11 @@ public partial class ShipView : Node3D
     private const float BankDamping = 0.85f;     // just under critical: settles without visible sway
     private const float MaxStep = 1f / 60f;      // integrate in small steps so a slow frame stays stable
     private const float SameTargetTolerance = 0.5f;
+    /// <summary>
+    /// The player's own ship keeps its predicted course when the server's ends at the same point at the same speed
+    /// and the two are at most this far apart now (m); see <see cref="KeepsOwnCourse"/>.
+    /// </summary>
+    private const float KeepOwnCourseWithin = 8f;
     // Idle sway: a ship standing still bobs and rocks gently (each ship on its own beat), and settles while it flies.
     private const float IdleBobHeight = 0.15f;       // m
     private const float IdleRollAmplitude = 0.045f;  // rad, ~2.5°
@@ -135,6 +140,8 @@ public partial class ShipView : Node3D
     private float _idlePhase;     // seconds; spreads the ships' sway apart
     private GameVector? _predictedTarget;
     private double _predictionExpiresLocalMs;
+    /// <summary>Whether this ship's moves are predicted (the player's own ship).</summary>
+    private bool _predicts;
     private StandardMaterial3D? _ringMaterial;
     /// <summary>Batches the ship's model is drawn with, and where each part sits in the model.</summary>
     private (InstanceBatch Batch, Transform3D Local)[] _parts = [];
@@ -297,8 +304,20 @@ public partial class ShipView : Node3D
             return; // answer to an older click (or the player is steering); the answer to the latest one is on its way
 
         _predictedTarget = null;
-        Adopt(move);
+        if (!KeepsOwnCourse(move)) Adopt(move);
     }
+
+    /// <summary>
+    /// Whether the player's own ship keeps the course it predicted instead of taking the server's: when both end at the
+    /// same point at the same speed and are close now. They differ only in timing (the frame clock is a little off
+    /// from the server's, and a held press curves locally between sends); taking the server's then would push the ship
+    /// a little back or forth, which shows most where it stops: it would slide after coming to rest.
+    /// </summary>
+    private bool KeepsOwnCourse(MoveState move) =>
+        _predicts
+        && GameVector.Distance(move.To, _move.To) <= SameTargetTolerance
+        && System.MathF.Abs(move.Speed - _move.Speed) < 0.01f
+        && GameVector.Distance(move.PositionAt(ServerNow), ShownPosition(ServerNow)) <= KeepOwnCourseWithin;
 
     /// <summary>Starts flying toward <paramref name="target"/> before the server confirms it.</summary>
     public void PredictMoveTo(GameVector target, double confirmWithinMs)
@@ -316,6 +335,7 @@ public partial class ShipView : Node3D
         _errorOffset = GameVector.Zero;
         _predictedTarget = clamped;
         _predictionExpiresLocalMs = NetworkClient.LocalNowMs + confirmWithinMs;
+        _predicts = true;
     }
 
     public override void _Process(double delta)
@@ -324,7 +344,7 @@ public partial class ShipView : Node3D
         if (_predictedTarget is not null && NetworkClient.LocalNowMs >= _predictionExpiresLocalMs)
         {
             _predictedTarget = null;
-            if (_move != _serverMove) Adopt(_serverMove);
+            if (_move != _serverMove && !KeepsOwnCourse(_serverMove)) Adopt(_serverMove);
         }
 
         _errorOffset *= Mathf.Exp(-ErrorDecayPerSecond * (float)delta);
