@@ -1,3 +1,3 @@
-hangarda gemi veya dron düzenleme sekmesindeyken pet modülleri görünmüyor. envanter tarafında gemi dron ve pet veya başka bir şey fark etmez hangi sekmede olursak olalım bütün eşyalar görünecek. şu an pet modülleri sadece pet sekmesinde görünüyor ve pet sekmesine geçince de bazı eşyalar görünmüyor. bunu düzelt.
+hangarda envanter ve ekipman panellerinin en altında bir boşluk var. bu paneller hangar penceresini tam kaplamıyorlar. içinde bulundukları pencereyi tam kaplamalalılar.
 
-gemiyi hareket ettirip durdurunca bazen bir miktar kayma hala oluyor.
+gemiyi basılı tutup hareket ettirince önce tıklamışım gibi bir noktayı seçiyor ve o noktaya işareti koyup oraya gidiyor ardından çok kısa bir süre sonra işaret de gemi de imlecimi takip etmeye başlıyor.

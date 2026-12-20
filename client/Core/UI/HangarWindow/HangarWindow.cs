@@ -137,10 +137,16 @@ public partial class HangarWindow : HudWindow
         main.AddChild(_equipmentPage);
         ShowPage(ShipsTab);
 
+        // A refusal or a hint floats over the bottom of the window while there is one: it takes no room, so the
+        // panels reach the window's bottom edge.
         _message = UiKit.Label("", 14, UiStyle.Bad);
         _message.HorizontalAlignment = HorizontalAlignment.Center;
-        _message.CustomMinimumSize = new Vector2(0, 20);
-        main.AddChild(_message);
+        _message.MouseFilter = MouseFilterEnum.Ignore;
+        _message.TopLevel = true;
+        _message.Visible = false;
+        _message.AddThemeStyleboxOverride("normal", UiStyle.Box(UiStyle.WindowBack with { A = 0.95f },
+            UiStyle.Bad with { A = 0.7f }, radius: 4, marginX: 12, marginY: 6));
+        AddChild(_message);
 
         // The box drawn to pick items, over everything, letting the mouse through.
         _box = new Panel { MouseFilter = MouseFilterEnum.Ignore, Visible = false, TopLevel = true };
@@ -202,6 +208,19 @@ public partial class HangarWindow : HudWindow
     public override void _Process(double delta)
     {
         if (Visible && _isDocked() != _shownDocked) Refresh();
+        PlaceMessage();
+    }
+
+    /// <summary>The message box, while there is a message: centered near the window's bottom edge.</summary>
+    private void PlaceMessage()
+    {
+        _message.Visible = Visible && _message.Text.Length > 0;
+        if (!_message.Visible) return;
+        _message.ResetSize();
+        var size = _message.GetCombinedMinimumSize();
+        var rect = GetGlobalRect();
+        _message.Size = size;
+        _message.GlobalPosition = new Vector2(rect.Position.X + (rect.Size.X - size.X) / 2f, rect.End.Y - size.Y - 14f);
     }
 
     // ---- Picking with a box ----

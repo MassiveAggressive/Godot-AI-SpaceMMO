@@ -15,10 +15,10 @@ namespace SpaceMMO.Client.Space;
 /// launches rockets, Escape drops the target (the quick bar's ammunition and rocket slots do the same on screen). The wheel zooms only over open space, never over a window
 /// (a list scrolled to its end must not zoom the camera behind it).
 /// <para>
-/// The ship always flies to the very point under the pointer, clicked or held. A press becomes a hold once the button
-/// stays down for <see cref="HoldStartMs"/> or the pointer moves <see cref="HoldStartPixels"/>: then the ship is
-/// steered toward the point under the pointer every frame (a smooth curve), the server gets it every
-/// <see cref="HoldResendIntervalMs"/>, and on release the point under the pointer is sent so both end up there. A
+/// The ship always flies to the very point under the pointer, clicked or held. From the moment the button goes down
+/// the ship is steered toward the point under the pointer every frame (a smooth curve; there is no first "click"
+/// point it heads to before following the pointer), the server gets it every <see cref="HoldResendIntervalMs"/>,
+/// and on release the point under the pointer is sent so both end up there (a click is just a short hold). A
 /// press or a held pointer on the player's own ship gives no course (see <see cref="PointerTarget"/>); a held pointer
 /// that came onto the ship stays on it until it is <see cref="LeaveShipAt"/> times the ship's size away.
 /// Input is read after the ships and the camera have moved this frame: read in between, the ship showed one frame
@@ -40,10 +40,6 @@ public partial class SpaceInput : Node
     /// <summary>While held, the ship's predicted course is redone when the target moved at least this far.</summary>
     private const float HoldSteerMinDistance = 0.05f;
 
-    /// <summary>A press is a click until the button stays down this long (ms)...</summary>
-    private const double HoldStartMs = 250;
-    /// <summary>...or the pointer moves this far (px) with it down; then it is a hold.</summary>
-    private const float HoldStartPixels = 12f;
     private const float ZoomStep = 1.15f;
     /// <summary>A held pointer on the ship counts as on it until this far out (relative to the ship's size).</summary>
     private const float LeaveShipAt = 1.2f;
@@ -55,10 +51,6 @@ public partial class SpaceInput : Node
     [Export] public MoveGuide? Guide { get; set; }
 
     private bool _held;
-    private double _pressLocalMs;
-    private Vector2 _pressPointer;
-    /// <summary>Whether the press became a hold (steering every frame).</summary>
-    private bool _holding;
     private bool _handCursor;
     private Vector2 _pointer;
     private double _lastSendLocalMs;
@@ -125,12 +117,13 @@ public partial class SpaceInput : Node
                 else if (button.Pressed)
                 {
                     _held = true;
-                    _holding = false;
-                    _pressLocalMs = NetworkClient.LocalNowMs;
-                    _pressPointer = button.Position;
                     _steerTarget = null;
                     _pointerOnShip = false;
-                    if (PointerTarget() is { } target) Send(target);
+                    if (PointerTarget() is { } target)
+                    {
+                        Send(target);
+                        _steerTarget = target;
+                    }
                 }
                 else EndHold();
                 GetViewport().SetInputAsHandled();
@@ -170,12 +163,6 @@ public partial class SpaceInput : Node
             EndHold(); // released outside the window
             return;
         }
-        if (!_holding)
-        {
-            if (NetworkClient.LocalNowMs - _pressLocalMs < HoldStartMs && _pointer.DistanceTo(_pressPointer) < HoldStartPixels)
-                return; // still a click: the ship flies to the clicked point
-            _holding = true;
-        }
         if (Entities.PlayerShip is { } ship) ship.Steering = true;
         if (PointerTarget() is not { } target)
         {
@@ -212,19 +199,21 @@ public partial class SpaceInput : Node
     }
 
     /// <summary>
-    /// The button is up. After a hold the ship flies to the point under the pointer (the steering target ran ahead
-    /// of it); when the pointer is on the ship itself, it keeps the course it was last steered on.
+    /// The button is up. The ship flies to the point under the pointer (unless that was just sent); when the pointer
+    /// is on the ship itself, it keeps the course it was last steered on.
     /// </summary>
     private void EndHold()
     {
         if (Entities.PlayerShip is { } ship) ship.Steering = false;
-        if (_held && _holding && _steerTarget is { } steered)
+        if (_held && _steerTarget is { } steered)
         {
-            if (PointerTarget() is { } pointed) Send(pointed);
+            if (PointerTarget() is { } pointed)
+            {
+                if (pointed != _lastSentTarget) Send(pointed);
+            }
             else if (steered != _lastSentTarget) Send(steered, predict: false);
         }
         _held = false;
-        _holding = false;
         _steerTarget = null;
     }
 
