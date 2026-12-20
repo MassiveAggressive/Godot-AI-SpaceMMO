@@ -20,14 +20,16 @@ namespace SpaceMMO.Client.UI;
 /// ship has one layout of its own, its drones and pet included. On the left the equipment in three tabs: "Gemi", one
 /// foldable section per slot kind (lasers, generators…), "Dronlar", one foldable section per drone with its slots
 /// (lasers and shield generators) and a button to sell it, and "Pet", the pet's laser and shield slots and its module
-/// slots (the inventory then shows the lasers and shields not on the pet and, in its own section, the modules not
-/// fitted; modules move like items: dragged, double pressed or pressed). Above them "Tümünü Çıkar" empties the ship
+/// slots, which look like any other slot but take only pet modules (the inventory then shows the lasers and shields
+/// not on the pet and, in its own section, the modules not fitted; modules move like items: dragged, double pressed or
+/// picked and the button). Above them "Tümünü Çıkar" empties the ship
 /// (ship, drones, pet and the pet's modules), "Kaydet" keeps where every item is and "Geri Yükle" puts them back. On
 /// the right the inventory, a foldable section per item kind with the items this ship does not use (not on it, its
 /// drones or its pet), strongest first. Items are a shared pool: what other ships do with an item does not show here,
 /// it can be fitted to this one too. Drag items between the sides, double press them, or pick them and use the
-/// buttons below the inventory. Items are picked like files: Ctrl one more, Shift a range, or a box drawn from an empty
-/// spot (Ctrl adds to what is picked); picked items move together, a double press on one of them fits or takes off
+/// buttons below the inventory. A press picks one item (and drops what was picked), Ctrl one more, Shift every item
+/// like it (same kind and level, on its side); Shift and a drag draws a box that picks the items it touches (with Ctrl
+/// too, in addition to those picked). Picked items move together, a double press on one of them fits or takes off
 /// all of them, and they can be sold, once the password has unlocked selling for the session (ships are never sold).
 /// Upgrades are in their own window.</item>
 /// </list>
@@ -85,8 +87,8 @@ public partial class HangarWindow : HudWindow
     private Label _inventoryTitle = null!;
     /// <summary>The items picked in the grids, in the order they were picked.</summary>
     private readonly List<int> _picked = new();
-    /// <summary>Where a Shift range starts: the item picked last on its own or with Ctrl.</summary>
-    private int? _anchor;
+    /// <summary>The pet module picked (instead of items).</summary>
+    private PetModule? _pickedModule;
     /// <summary>A plain press on one of several picked items: picks it alone when released without a drag.</summary>
     private int? _collapseTo;
     /// <summary>The items picked before a press collapsed them to one, and when: a double press brings them back.</summary>
@@ -202,8 +204,9 @@ public partial class HangarWindow : HudWindow
     // ---- Picking with a box ----
 
     /// <summary>
-    /// A press on an empty spot of the equipment or the inventory (not on an item, a section's title or a button)
-    /// starts a box; dragging it picks the items it touches on that side (with Ctrl, in addition to those picked).
+    /// A press with Shift on the equipment or the inventory (anywhere but a section's title, a button or a scroll bar,
+    /// an item too) starts a box; dragging it picks the items it touches on that side (with Ctrl, in addition to those
+    /// picked). Without a drag it stays a press (on an item: every item like it).
     /// </summary>
     public override void _Input(InputEvent @event)
     {
@@ -211,7 +214,7 @@ public partial class HangarWindow : HudWindow
         if (!Visible || _page != EquipmentTab) return;
         switch (@event)
         {
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } press:
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, ShiftPressed: true } press:
                 StartBox(press.CtrlPressed || press.MetaPressed);
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: false }:
@@ -237,17 +240,19 @@ public partial class HangarWindow : HudWindow
         bool Inside(Control area) => area.IsVisibleInTree() && area.GetGlobalRect().HasPoint(mouse);
         var inventory = Inside(_inventoryScroll);
         if (!inventory && !Inside(_sectionsScroll)) return;
-        // Only from an empty spot of this window (not of another one over it): an item starts a drag, titles fold,
-        // buttons press.
+        // Only on this window (not on another one over it), and not where the press does something else: titles fold,
+        // buttons press, scroll bars scroll. The margins of a section around its grid are fine.
         var hovered = GetViewport().GuiGetHoveredControl();
         if (hovered is null || !IsAncestorOf(hovered)) return;
-        var empty = hovered switch
+        var free = hovered switch
         {
-            ItemCell cell => cell.Item is null,
-            FoldableContainer or BaseButton or ScrollBar => false,
+            FoldableContainer section => !section.Folded && section.GetChildCount() > 0
+                                         && section.GetChild(0) is Control content
+                                         && mouse.Y >= content.GetGlobalRect().Position.Y,
+            BaseButton or ScrollBar => false,
             _ => true,
         };
-        if (!empty) return;
+        if (!free) return;
         _boxFrom = mouse;
         _boxInventory = inventory;
         _boxAdds = adds;
@@ -276,11 +281,11 @@ public partial class HangarWindow : HudWindow
         _picked.AddRange(_boxBase);
         foreach (var id in touched)
             if (!_picked.Contains(id)) _picked.Add(id);
-        _anchor = _picked.Count > 0 ? _picked[^1] : null;
         _collapseTo = null;
+        if (_picked.Count > 0) _pickedModule = null;
         if (final) ShowPicked();
         else
-            foreach (var cell in AllCells()) cell.Selected = cell.Item is not null && _picked.Contains(cell.Item.Id);
+            foreach (var cell in AllCells()) cell.Selected = IsPicked(cell);
     }
 
     public override void _Notification(int what)
@@ -298,12 +303,26 @@ public partial class HangarWindow : HudWindow
         var usable = Size.X - 60;
         var inventory = Mathf.Clamp((int)(usable * 0.4f / CellStep), 3, 14);
         var slots = Mathf.Clamp((int)((usable - inventory * CellStep - 40) / CellStep), 2, 20);
-        _inventoryColumn.CustomMinimumSize = new Vector2(inventory * CellStep + 26, 0);
+        _inventoryColumn.CustomMinimumSize = new Vector2(InventoryWidth(inventory), 0);
         _shipGrid.Columns = Mathf.Clamp((int)((usable - 320) / 140), 1, 8);
         if (inventory == _inventoryColumns && slots == _slotColumns) return;
         _inventoryColumns = inventory;
         _slotColumns = slots;
         Refresh(); // the grids are built with the new columns
+    }
+
+    /// <summary>
+    /// The inventory column's width for <paramref name="columns"/> cells: the grid exactly, with its section's margins
+    /// and the scroll bar when it shows, so the cells fill the panel without a gap on the right.
+    /// </summary>
+    private float InventoryWidth(int columns)
+    {
+        var grid = columns * CellStep - 4; // no gap after the last cell
+        var section = GetThemeStylebox("panel", "FoldableContainer").GetMinimumSize().X;
+        var scroll = _inventoryScroll.GetThemeStylebox("panel").GetMinimumSize().X;
+        var bar = _inventoryScroll.GetVScrollBar();
+        if (bar.Visible) scroll += bar.GetCombinedMinimumSize().X + _inventoryScroll.GetThemeConstant("scrollbar_v_separation");
+        return Mathf.Ceil(grid + section + scroll);
     }
 
     private void ShowMessage(string message)
@@ -481,12 +500,15 @@ public partial class HangarWindow : HudWindow
 
         var right = UiKit.Column(6);
         _inventoryColumn = right;
-        right.CustomMinimumSize = new Vector2(_inventoryColumns * CellStep + 26, 0);
+        right.CustomMinimumSize = new Vector2(_inventoryColumns * CellStep, 0); // exact once laid out (FitColumns)
         _inventoryTitle = UiKit.Label("Envanter", 16, UiStyle.Heading);
         right.AddChild(_inventoryTitle);
         _inventorySections = UiKit.Column(6);
         _inventoryScroll = UiKit.Scroll(_inventorySections);
         _inventoryScroll.SizeFlagsVertical = SizeFlags.ExpandFill;
+        // The scroll bar takes room when it shows: the column widens (or narrows) by it.
+        _inventoryScroll.GetVScrollBar().VisibilityChanged += () => _inventoryColumn.CustomMinimumSize =
+            new Vector2(InventoryWidth(_inventoryColumns), 0);
         right.AddChild(_inventoryScroll);
 
         var detail = UiKit.Column(4);
@@ -577,7 +599,7 @@ public partial class HangarWindow : HudWindow
     /// </summary>
     private void ForwardDrops(Control root, bool inventory)
     {
-        if (root is ItemCell || root.HasMeta(ModuleMeta)) return; // they handle drops themselves
+        if (root is ItemCell) return; // cells handle drops themselves
         root.SetDragForwarding(
             Callable.From((Vector2 _) => default(Variant)),
             Callable.From((Vector2 _, Variant data) => CanDropOnSide(inventory, data)),
@@ -604,16 +626,20 @@ public partial class HangarWindow : HudWindow
         if (ItemCell.DraggedItems(data) is { } ids) Drop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, ids);
     }
 
-    /// <summary>Marks a pet module's cell (it has its own drag and drop) and names its drag data's key.</summary>
-    private const string ModuleMeta = "pet_module";
-
-    private static PetModule? DraggedModule(Variant data) =>
-        data.VariantType == Variant.Type.Dictionary && data.AsGodotDictionary() is { } dict && dict.ContainsKey(ModuleMeta)
-            ? (PetModule)dict[ModuleMeta].AsInt32()
-            : null;
+    private static PetModule? DraggedModule(Variant data) => ItemCell.DraggedModule(data);
 
     private void FitModule(PetModule module, bool fit)
     {
+        if (!_shownDocked)
+        {
+            _message.Text = "Donanım yalnızca üs istasyonunda değiştirilir.";
+            return;
+        }
+        if (fit && _hangar.State?.Pet is { } pet && pet.Fitted.Count >= PetCatalog.ModuleSlots(pet.Level))
+        {
+            _message.Text = "Boş modül slotu yok.";
+            return;
+        }
         _message.Text = "";
         _hangar.Send(HangarActionType.FitPetModule, (int)module, fit ? 1 : 0);
     }
@@ -627,10 +653,9 @@ public partial class HangarWindow : HudWindow
         var grid = new GridContainer { Columns = _inventoryColumns };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
-        var slots = PetCatalog.ModuleSlots(pet.Level);
-        foreach (var module in spare) grid.AddChild(ModuleCell(module, false, pet, slots));
-        for (var i = spare.Count; i < Math.Max(_inventoryColumns, spare.Count); i++)
-            grid.AddChild(new Panel { CustomMinimumSize = new Vector2(ItemCell.CellSize, ItemCell.CellSize) });
+        foreach (var module in spare) grid.AddChild(ModuleCell(module, false));
+        var cells = Math.Max(_inventoryColumns, (spare.Count + _inventoryColumns - 1) / _inventoryColumns * _inventoryColumns);
+        for (var i = spare.Count; i < cells; i++) grid.AddChild(MakeCell(CellZone.Inventory, null));
         content.AddChild(grid);
         if (pet.Modules.Count == 0)
             content.AddChild(UiKit.Label("Modülün yok; mağazanın Pet ▸ Modüller bölümünden alabilirsin.", 12, UiStyle.TextDim, wrap: true));
@@ -667,9 +692,13 @@ public partial class HangarWindow : HudWindow
         var grid = new GridContainer { Columns = _slotColumns };
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
-        foreach (var module in pet.Fitted) grid.AddChild(ModuleCell(module, true, pet, slots));
+        foreach (var module in pet.Fitted) grid.AddChild(ModuleCell(module, true));
         for (var i = pet.Fitted.Count; i < slots; i++)
-            grid.AddChild(new Panel { CustomMinimumSize = new Vector2(ItemCell.CellSize, ItemCell.CellSize), TooltipText = "Boş modül slotu" });
+        {
+            var empty = MakeCell(CellZone.Pet, null);
+            empty.TooltipText = "Boş modül slotu (pet modülü takılır)";
+            grid.AddChild(empty);
+        }
         section.AddChild(grid);
         _sections.AddChild(section);
     }
@@ -681,56 +710,14 @@ public partial class HangarWindow : HudWindow
     private const int PetModulesInventoryFold = -4;
 
     /// <summary>
-    /// A pet module as a cell: a press (or a double press) fits it into a free slot or takes it out, and it can be
-    /// dragged to the other side (at the station).
+    /// A pet module as a slot like any other: a press picks it (the button below fits or takes it out), a double press
+    /// fits it into a free slot or takes it out, and it can be dragged to the other side (at the station).
     /// </summary>
-    private Button ModuleCell(PetModule module, bool fitted, OwnedPet pet, int slots)
+    private ItemCell ModuleCell(PetModule module, bool fitted)
     {
-        var name = PetCatalog.ModuleName(module).Replace(" modülü", "");
-        var cell = new Button
-        {
-            Text = name,
-            Icon = UiStyle.Icon("Pet"),
-            ExpandIcon = true,
-            IconAlignment = HorizontalAlignment.Center,
-            VerticalIconAlignment = VerticalAlignment.Top,
-            CustomMinimumSize = new Vector2(ItemCell.CellSize, ItemCell.CellSize),
-            FocusMode = FocusModeEnum.None,
-            Disabled = !_shownDocked || (!fitted && pet.Fitted.Count >= slots),
-        };
-        cell.AddThemeFontSizeOverride("font_size", 10);
-        cell.AddThemeConstantOverride("icon_max_width", 34);
-        var tint = module switch
-        {
-            PetModule.Defense => UiStyle.Accent,
-            PetModule.Collect => UiStyle.Good,
-            _ => UiStyle.Bad,
-        };
-        cell.AddThemeColorOverride("icon_normal_color", fitted ? tint : tint with { A = 0.45f });
-        cell.AddThemeColorOverride("icon_hover_color", tint.Lightened(0.2f));
-        cell.TooltipText = $"{PetCatalog.ModuleName(module)}\n{PetCatalog.ModuleText(module)}\n" +
-                           (!_shownDocked ? "Yalnızca üs istasyonunda takılıp çıkarılır."
-                               : fitted ? "Basınca çıkarılır." : pet.Fitted.Count >= slots ? "Boş modül slotu yok." : "Basınca takılır.");
-        cell.Pressed += () => FitModule(module, !fitted);
-        cell.SetMeta(ModuleMeta, (int)module);
-        var inventory = !fitted; // the side the cell is on
-        cell.SetDragForwarding(
-            Callable.From((Vector2 _) =>
-            {
-                if (!_shownDocked) return default;
-                var preview = new TextureRect
-                {
-                    Texture = UiStyle.Icon("Pet"),
-                    ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-                    StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-                    CustomMinimumSize = new Vector2(36, 36),
-                    Modulate = tint,
-                };
-                cell.SetDragPreview(preview);
-                return new Godot.Collections.Dictionary { [ModuleMeta] = (int)module };
-            }),
-            Callable.From((Vector2 _, Variant data) => CanDropOnSide(inventory, data)),
-            Callable.From((Vector2 _, Variant data) => DropOnSide(inventory, data)));
+        var cell = MakeCell(fitted ? CellZone.Pet : CellZone.Inventory, null, module);
+        cell.TooltipText += !_shownDocked ? "\nYalnızca üs istasyonunda takılıp çıkarılır."
+            : fitted ? "\nÇift basınca çıkarılır." : "\nÇift basınca takılır.";
         return cell;
     }
 
@@ -919,45 +906,54 @@ public partial class HangarWindow : HudWindow
         _sections.AddChild(section);
     }
 
-    private ItemCell MakeCell(CellZone zone, OwnedItem? item)
+    private ItemCell MakeCell(CellZone zone, OwnedItem? item, PetModule? module = null)
     {
-        var cell = ItemCell.Create(zone, item);
+        var cell = module is { } m ? ItemCell.CreateModule(zone, m) : ItemCell.Create(zone, item);
         cell.DragEnabled = _shownDocked;
-        cell.Selected = item is not null && _picked.Contains(item.Id);
+        cell.Selected = IsPicked(cell);
         cell.Pressed += OnCellPressed;
         cell.Released += OnCellReleased;
         cell.DoublePressed += OnCellDoublePressed;
         cell.DragItems = DraggedWith;
         cell.CanAccept = (target, ids) => CanDrop(target.Zone, target.DroneId, ids);
         cell.Accepted = (target, ids) => Drop(target.Zone, target.DroneId, ids);
+        var inventory = zone == CellZone.Inventory;
+        cell.CanAcceptOther = data => CanDropOnSide(inventory, data);
+        cell.AcceptedOther = data => DropOnSide(inventory, data);
         return cell;
     }
 
+    private bool IsPicked(ItemCell cell) =>
+        cell.Item is { } item ? _picked.Contains(item.Id) : cell.Module is { } module && module == _pickedModule;
+
     /// <summary>
-    /// Picks items like a file list: a plain press picks one, Ctrl adds or drops one, Shift picks the range from the
-    /// last one picked (within the same side: inventory or equipment).
+    /// Picks items: a plain press picks one (dropping the others), Ctrl adds or drops one, Shift picks every item like
+    /// it (same kind and level) on the same side (with Ctrl, in addition to those picked). A plain press on one of
+    /// several picked items waits for the release: it may start dragging them all or be the first of a double press.
     /// </summary>
     private void OnCellPressed(ItemCell cell)
     {
         _collapseTo = null;
-        if (cell.Item is not { } item)
+        if (cell.Module is { } module)
+        {
+            _picked.Clear();
+            _pickedModule = module;
+        }
+        else if (cell.Item is not { } item)
         {
             if (cell.CtrlHeld) return; // perhaps a box that adds: keep what is picked
             _picked.Clear();
-            _anchor = null;
+            _pickedModule = null;
         }
-        else if (cell.ShiftHeld && _anchor is { } anchor && SideCells(cell) is var side
-                 && side.FindIndex(c => c.Item!.Id == anchor) is var from and >= 0)
+        else if (cell.ShiftHeld)
         {
-            var to = side.IndexOf(cell);
             if (!cell.CtrlHeld) _picked.Clear();
-            foreach (var picked in side.GetRange(Math.Min(from, to), Math.Abs(to - from) + 1))
-                if (!_picked.Contains(picked.Item!.Id)) _picked.Add(picked.Item.Id);
+            foreach (var like in SideCells(cell).Select(c => c.Item!).Where(i => i.Type == item.Type && i.Level == item.Level))
+                if (!_picked.Contains(like.Id)) _picked.Add(like.Id);
         }
         else if (cell.CtrlHeld)
         {
             if (!_picked.Remove(item.Id)) _picked.Add(item.Id);
-            _anchor = item.Id;
         }
         else if (_picked.Count > 1 && _picked.Contains(item.Id))
             _collapseTo = item.Id; // perhaps the start of dragging them all
@@ -984,12 +980,12 @@ public partial class HangarWindow : HudWindow
         _collapseTo = null;
         _picked.Clear();
         _picked.Add(id);
-        _anchor = id;
     }
 
     private void ShowPicked()
     {
-        foreach (var other in AllCells()) other.Selected = other.Item is not null && _picked.Contains(other.Item.Id);
+        if (_picked.Count > 0) _pickedModule = null;
+        foreach (var other in AllCells()) other.Selected = IsPicked(other);
         if (_hangar.State is { } state) FillItemDetail(state);
     }
 
@@ -1011,6 +1007,13 @@ public partial class HangarWindow : HudWindow
     /// </summary>
     private void OnCellDoublePressed(ItemCell cell)
     {
+        if (cell.Module is { } module)
+        {
+            _pickedModule = module;
+            ShowPicked();
+            FitModule(module, cell.Zone == CellZone.Inventory);
+            return;
+        }
         if (cell.Item is not { } item) return;
         if (_picked.Count <= 1 && _collapsedFrom.Count > 1 && _collapsedFrom.Contains(item.Id)
             && Time.GetTicksMsec() - _collapsedAtMs <= GroupDoublePressMs)
@@ -1113,6 +1116,23 @@ public partial class HangarWindow : HudWindow
     private void FillItemDetail(HangarState state)
     {
         var picked = _picked.Select(state.FindItem).OfType<OwnedItem>().ToList();
+        if (picked.Count == 0 && _pickedModule is { } module && ShowsPet && state.Pet is { } pet && pet.Modules.Contains(module))
+        {
+            var fitted = pet.Fitted.Contains(module);
+            var where = _shownDocked ? "" : "Yalnızca üs istasyonunda.";
+            _itemName.Text = PetCatalog.ModuleName(module);
+            _itemInfo.Text = PetCatalog.ModuleText(module);
+            _fitButton.Visible = !fitted;
+            _fitButton.Text = "Tak";
+            _fitButton.Disabled = !_shownDocked;
+            _fitButton.TooltipText = where;
+            _removeButton.Visible = fitted;
+            _removeButton.Text = "Çıkar";
+            _removeButton.Disabled = !_shownDocked;
+            _removeButton.TooltipText = where;
+            _sellButton.Visible = false;
+            return;
+        }
         if (picked.Count == 0)
         {
             _itemName.Text = "";
@@ -1152,6 +1172,11 @@ public partial class HangarWindow : HudWindow
     private void OnFitPressed()
     {
         if (_hangar.State is not { } state) return;
+        if (_picked.Count == 0 && _pickedModule is { } module)
+        {
+            FitModule(module, true);
+            return;
+        }
         var free = _picked.Select(state.FindItem).OfType<OwnedItem>().Where(i => IsFree(state, i)).ToList();
         if (free.Count == 1 && !ShowsDrones && !ShowsPet)
         {
@@ -1171,6 +1196,11 @@ public partial class HangarWindow : HudWindow
     private void OnRemovePressed()
     {
         if (_hangar.State is not { } state) return;
+        if (_picked.Count == 0 && _pickedModule is { } module)
+        {
+            FitModule(module, false);
+            return;
+        }
         _message.Text = "";
         var used = _picked.Select(state.FindItem).OfType<OwnedItem>().Where(i => InUse(state, i)).Select(i => i.Id).ToList();
         _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, used, 0, _shownShip);

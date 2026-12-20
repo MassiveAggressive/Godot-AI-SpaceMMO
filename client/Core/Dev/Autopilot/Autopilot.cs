@@ -44,6 +44,8 @@ public partial class Autopilot : Node
     [Export] public PlayerCombat Combat { get; set; } = null!;
     /// <summary>For trading ore at the outpost (<c>--autopilot=ore</c>).</summary>
     [Export] public SpaceMMO.Client.Economy.PlayerHangar Hangar { get; set; } = null!;
+    /// <summary>Marks where the ship is sent, as for a click (optional).</summary>
+    [Export] public MoveGuide? Guide { get; set; }
 
     /// <summary>After arriving on a map the traveller waits this long before heading for the next gate.</summary>
     private const double ArrivalPauseMs = 2000;
@@ -103,6 +105,7 @@ public partial class Autopilot : Node
                 _collecting = loot.LootId;
                 NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                 Entities.PredictPlayerMove(loot.GamePosition);
+                Guide?.Mark(loot.GamePosition);
                 Space.LootBox.Claim(loot);
                 GD.Print($"[Autopilot] Collecting loot {loot.LootId}");
             }
@@ -245,5 +248,6 @@ public partial class Autopilot : Node
         target = WorldConfig.ClampToMap(target);
         NetworkClient.Instance.Send(new MoveToPacket(target.X, target.Y));
         Entities.PredictPlayerMove(target);
+        Guide?.Mark(target);
     }
 }

@@ -43,6 +43,8 @@ public partial class SpaceInput : Node
     [Export] public SpaceCamera Camera { get; set; } = null!;
     [Export] public EntityManager Entities { get; set; } = null!;
     [Export] public PlayerCombat Combat { get; set; } = null!;
+    /// <summary>Marks the point the ship was sent to (optional).</summary>
+    [Export] public MoveGuide? Guide { get; set; }
 
     private bool _held;
     private double _pressLocalMs;
@@ -101,6 +103,7 @@ public partial class SpaceInput : Node
                     if (loot.OreId != 0) NetworkClient.Instance.Send(new CollectOrePacket(loot.OreId));
                     else NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                     Entities.PredictPlayerMove(loot.GamePosition);
+                    Guide?.Mark(loot.GamePosition);
                     LootBox.Claim(loot);
                     _lastSendLocalMs = NetworkClient.LocalNowMs;
                     _lastSentTarget = loot.GamePosition;
@@ -165,6 +168,7 @@ public partial class SpaceInput : Node
         if (_steerTarget is not { } steered || GameVector.Distance(target, steered) >= HoldSteerMinDistance)
         {
             Entities.PredictPlayerMove(target);
+            Guide?.Mark(target);
             _steerTarget = target;
         }
         // ...and tell the server now and then.
@@ -215,6 +219,7 @@ public partial class SpaceInput : Node
     {
         NetworkClient.Instance.Send(new MoveToPacket(target.X, target.Y));
         if (predict) Entities.PredictPlayerMove(target);
+        Guide?.Mark(target);
         _lastSendLocalMs = NetworkClient.LocalNowMs;
         _lastSentTarget = target;
     }

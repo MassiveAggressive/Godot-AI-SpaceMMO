@@ -19,6 +19,7 @@
 [ext_resource type="Script" uid="uid://c6rfep0i8vbsr" path="res://Core/Dev/ModelShowroom/ModelShowroom.cs" id="17_showroom"]
 [ext_resource type="Script" uid="uid://cdbb4lpu0etpw" path="res://Core/Space/SpaceRenderer/SpaceRenderer.cs" id="18_renderer"]
 [ext_resource type="Script" uid="uid://bqkvidn4kmt1u" path="res://Core/Space/SpaceOverlay/SpaceOverlay.cs" id="19_overlay"]
+[ext_resource type="Script" uid="uid://dt4a7gv5ms8tq" path="res://Core/Space/MoveGuide/MoveGuide.cs" id="20_guide"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -104,18 +105,26 @@ script = ExtResource("8_combat")
 Entities = NodePath("../Entities")
 metadata/_custom_type_script = "uid://c2k8dmn3xrikx"
 
-[node name="Input" type="Node" parent="." node_paths=PackedStringArray("Camera", "Entities", "Combat")]
+[node name="MoveGuide" type="Node3D" parent="." node_paths=PackedStringArray("Camera", "Entities")]
+script = ExtResource("20_guide")
+Camera = NodePath("../Camera")
+Entities = NodePath("../Entities")
+metadata/_custom_type_script = "uid://dt4a7gv5ms8tq"
+
+[node name="Input" type="Node" parent="." node_paths=PackedStringArray("Camera", "Entities", "Combat", "Guide")]
 script = ExtResource("6_input")
 Camera = NodePath("../Camera")
 Entities = NodePath("../Entities")
 Combat = NodePath("../PlayerCombat")
+Guide = NodePath("../MoveGuide")
 metadata/_custom_type_script = "uid://crtjxsmj4blwh"
 
-[node name="Autopilot" type="Node" parent="." node_paths=PackedStringArray("Entities", "Combat", "Hangar")]
+[node name="Autopilot" type="Node" parent="." node_paths=PackedStringArray("Entities", "Combat", "Hangar", "Guide")]
 script = ExtResource("7_autopilot")
 Entities = NodePath("../Entities")
 Combat = NodePath("../PlayerCombat")
 Hangar = NodePath("../PlayerHangar")
+Guide = NodePath("../MoveGuide")
 metadata/_custom_type_script = "uid://b4b7jdso6ugdj"
 
 [node name="ModelShowroom" type="CanvasLayer" parent="." node_paths=PackedStringArray("Entities")]
