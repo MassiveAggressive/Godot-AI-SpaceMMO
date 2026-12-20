@@ -152,11 +152,15 @@ public partial class EntityManager : Node3D
     }
 
     /// <summary>
-    /// True if the screen point is on the player's own ship (by the same rule as <see cref="PickAt"/>);
-    /// <paramref name="within"/> above 1 widens the area (to keep a held pointer on the ship).
+    /// True if the screen point is on the player's own ship, where a press gives no course: the same circle as
+    /// <see cref="PickAt"/>'s, shrunk to <see cref="OwnShipArea"/> (a press close beside the ship still moves it);
+    /// <paramref name="within"/> above 1 widens it (to keep a held pointer on the ship).
     /// </summary>
     public bool IsOnPlayerShip(Vector2 screenPoint, float within = 1f) =>
-        PlayerShip is { } me && PickScore(me, screenPoint) <= within;
+        PlayerShip is { } me && PickScore(me, screenPoint) <= within * OwnShipArea;
+
+    /// <summary>The share of the picking circle that counts as on the player's own ship.</summary>
+    private const float OwnShipArea = 0.6f;
 
     /// <summary>
     /// Distance from the ship's middle on screen relative to its size on screen (at least
