@@ -10,7 +10,7 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
 {
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Pilot> Pilots => Set<Pilot>();
-    public DbSet<CreditTransaction> CreditTransactions => Set<CreditTransaction>();
+    public DbSet<PilotTransaction> PilotTransactions => Set<PilotTransaction>();
     public DbSet<MapServer> MapServers => Set<MapServer>();
     public DbSet<OnlinePilot> OnlinePilots => Set<OnlinePilot>();
     public DbSet<Clan> Clans => Set<Clan>();
@@ -45,7 +45,7 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
             pilot.Property(p => p.Hangar).HasColumnType("jsonb");
         });
 
-        model.Entity<CreditTransaction>(transaction =>
+        model.Entity<PilotTransaction>(transaction =>
         {
             transaction.Property(t => t.Kind).HasMaxLength(32);
             transaction.Property(t => t.Reference).HasMaxLength(200);

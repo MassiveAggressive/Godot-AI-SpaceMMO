@@ -26,7 +26,7 @@ public class HangarRulesTests
         state.Credits = 2500;
         var result = HangarRules.BuyItem(state, ItemType.Laser1);
         Assert.True(result.Ok);
-        Assert.Equal(2000, result.CreditsSpent);
+        Assert.Equal(2000, result.Spent.Credits);
         Assert.Equal(500, state.Credits);
         Assert.True(state.Items[^1].IsStored); // bought into storage
         Assert.Equal(HangarError.UnknownItem, HangarRules.BuyItem(state, (ItemType)99).Error);
@@ -65,8 +65,8 @@ public class HangarRulesTests
         {
             var result = HangarRules.Upgrade(state, shield.Id);
             Assert.True(result.Ok);
-            Assert.Equal(500 * level, result.CreditsSpent);
-            spent += result.CreditsSpent;
+            Assert.Equal(500 * level, result.Spent.Credits);
+            spent += result.Spent.Credits;
         }
         Assert.Equal(HangarError.MaxLevel, HangarRules.Upgrade(state, shield.Id).Error);
         Assert.Equal(1_000_000 - spent, state.Credits);
@@ -247,7 +247,7 @@ public class HangarRulesTests
 
         var sold = HangarRules.SellDrone(state, drone.Id);
         Assert.True(sold.LoadoutChanged);
-        Assert.Equal(-37_500, sold.CreditsSpent);
+        Assert.Equal(-37_500, sold.Spent.Credits);
         Assert.Equal(100_000 - 75_000 + 37_500, state.Credits);
         Assert.Empty(state.Drones);
         Assert.Null(shield.DroneIn(ShipType.Starter, 2));

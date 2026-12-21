@@ -93,7 +93,7 @@ public class MaterialRulesTests
         Assert.True(result.Ok);
         Assert.Equal(10 * MaterialCatalog.Get(MaterialType.Lumen).SellPrice + 2 * MaterialCatalog.Get(MaterialType.Velox).SellPrice,
             state.Credits - credits);
-        Assert.Equal(-(state.Credits - credits), result.CreditsSpent);
+        Assert.Equal(-(state.Credits - credits), result.Spent.Credits);
         Assert.Equal(4, state.MaterialCount(MaterialType.Quartz));
         Assert.Equal(0, state.Energy);
         Assert.False(HangarRules.SellMaterials(state, 0, 0, atOutpost: false).Ok);
@@ -119,7 +119,9 @@ public class MaterialRulesTests
         var state = WithMaterials((MaterialType.Quartz, 10), (MaterialType.Iridium, 2), (MaterialType.Tritium, 1),
             (MaterialType.Lumen, 1));
         var credits = state.Credits;
-        Assert.True(HangarRules.SellMaterials(state, 0, 0, atOutpost: true).Ok);
+        var sold = HangarRules.SellMaterials(state, 0, 0, atOutpost: true);
+        Assert.True(sold.Ok);
+        Assert.Equal(new Payment(Credits: -(state.Credits - credits), Energy: -state.Energy), sold.Spent); // both logged
         Assert.Equal(10 * MaterialCatalog.Get(MaterialType.Quartz).Energy + 2 * MaterialCatalog.Get(MaterialType.Iridium).Energy
             + MaterialCatalog.Get(MaterialType.Tritium).Energy, state.Energy);
         Assert.Equal(MaterialCatalog.Get(MaterialType.Lumen).SellPrice, state.Credits - credits); // the usual one for credits

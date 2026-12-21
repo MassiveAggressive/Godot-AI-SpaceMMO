@@ -193,11 +193,13 @@ public sealed class PilotStore : IDisposable
                 if (s.Release) online.ExecuteDelete();
                 else online.ExecuteUpdate(set => set.SetProperty(o => o.MapId, s.MapId));
                 foreach (var entry in s.Ledger)
-                    db.CreditTransactions.Add(new CreditTransaction
+                    db.PilotTransactions.Add(new PilotTransaction
                     {
                         PilotId = s.PilotId,
                         Kind = entry.Kind,
-                        Credits = entry.Credits,
+                        Credits = entry.Change.Credits,
+                        Eter = entry.Change.Eter,
+                        Energy = entry.Change.Energy,
                         Reference = entry.Reference,
                         CreatedAt = now,
                     });

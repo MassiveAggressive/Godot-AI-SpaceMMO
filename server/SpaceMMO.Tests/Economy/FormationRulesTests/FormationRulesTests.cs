@@ -14,7 +14,7 @@ public class FormationRulesTests
         var price = FormationCatalog.Get(FormationType.Ring).Price;
         var bought = HangarRules.BuyFormation(state, FormationType.Ring);
         Assert.True(bought.Ok);
-        Assert.Equal(price, bought.CreditsSpent);
+        Assert.Equal(price, bought.Spent.Credits);
         Assert.Equal(1_000_000 - price, state.Credits);
         Assert.Equal(HangarError.AlreadyOwned, HangarRules.BuyFormation(state, FormationType.Ring).Error);
         Assert.Equal(FormationType.Default, state.ActiveFormation);
@@ -34,7 +34,7 @@ public class FormationRulesTests
         state.Eter = 1_000_000;
         var bought = HangarRules.BuyFormation(state, FormationType.Heart);
         Assert.True(bought.Ok);
-        Assert.Equal(0, bought.CreditsSpent);
+        Assert.Equal(new Payment(Eter: FormationCatalog.Get(FormationType.Heart).Price), bought.Spent);
         Assert.Equal(1_000_000 - FormationCatalog.Get(FormationType.Heart).Price, state.Eter);
     }
 

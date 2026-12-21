@@ -53,9 +53,11 @@ public sealed class Session : Observer, ICarrySession
 
     /// <summary>Credits earned from kills (and the kills behind them) since the last save, for the audit log.</summary>
     internal long UnsavedCredits { get; set; }
+    /// <summary>Eter earned from kills since the last save, for the audit log.</summary>
+    internal long UnsavedEter { get; set; }
     internal int UnsavedKills { get; set; }
     /// <summary>Other ledger lines (purchases) since the last save.</summary>
-    internal List<CreditEntry> UnsavedLedger { get; } = new();
+    internal List<LedgerEntry> UnsavedLedger { get; } = new();
     /// <summary>The hangar changed since the last save (equipment, ammunition used).</summary>
     internal bool HangarDirty { get; set; }
 
