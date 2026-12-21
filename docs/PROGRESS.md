@@ -437,3 +437,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Pet uçarken yine pilotun tam arkasında (10 m) duruyor; rastgele dinlenme noktası yalnızca pilot durunca seçiliyor (her duruşta yeni).
 - Pet uçarken pilotun gideceği yere değil, gemisinin o anki konumuna ve yönüne göre rota alıyor.
 - Pet uçarken her zaman geminin o anki konumuna doğru uçuyor (keskin dönüşte pilotun yeni yönüne kırmıyor); yönünü gemiden 3°'den fazla sapınca düzeltiyor (en fazla saniyede dört kez), düz giderken ~2 sn'de bir. Testler: 297.
+- Pet uçarken yönünü yalnızca saniyede bir kez, geminin o anki konumuna doğru düzeltiyor; hızı o uzaklığı bir saniyede alacak kadar, böylece geminin bir saniye önceki yolundan geçiyor ve salınmıyor (uçarken ~1 sn'lik yol geride). Testler: 297.

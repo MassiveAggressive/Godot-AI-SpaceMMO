@@ -97,7 +97,8 @@ public class MapPetTests
             if (t >= 16_000) // a second late, a quarter faster than the pilot: it has caught up by then, behind it
             {
                 var from = pet.PositionAt(t) - player.PositionAt(t);
-                Assert.True(from.Length() <= PetBrain.FollowBehind + PetBrain.CatchUpFrom + 1f, $"away at {t}");
+                // About a second of the ship's flight behind it (where the ship was at the last correction).
+                Assert.True(from.Length() <= player.Move.Speed * PetBrain.FollowEveryMs / 1000f + 6f, $"away {from.Length()} at {t}");
                 Assert.True(Vector2.Dot(from, west) < 0f, $"not behind at {t}");
             }
         }
@@ -139,7 +140,7 @@ public class MapPetTests
             var toShip = Vector2.Normalize(player.PositionAt(t) - pet.PositionAt(t));
             Assert.True(Vector2.Dot(pet.Move.Direction, toShip) > 0.999f, $"course {pet.Move.Direction} vs ship {toShip} at {t}");
         }
-        Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) <= PetBrain.FollowBehind + PetBrain.CatchUpFrom);
+        Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) <= player.Move.Speed * PetBrain.FollowEveryMs / 1000f + 6f);
     }
 
     [Fact]
@@ -204,9 +205,9 @@ public class MapPetTests
         Assert.Equal(pet.MoveSpeed, pet.Move.Speed, 0.01f);
         Assert.True(pet.MoveSpeed > player.Move.Speed);
         Run(map, PetBrain.ReactionMs + 350, 30_000);
-        Assert.Equal(player.Move.Speed, pet.Move.Speed, 0.01f); // caught up: the pilot's speed again
-        var behind = player.PositionAt(30_000) + new Vector2(PetBrain.FollowBehind, 0); // flying west
-        Assert.True(Vector2.Distance(pet.PositionAt(30_000), behind) <= PetBrain.CatchUpFrom);
+        Assert.Equal(player.Move.Speed, pet.Move.Speed, 1f); // caught up: about the pilot's speed again
+        var from = pet.PositionAt(30_000) - player.PositionAt(30_000); // flying west: behind is east
+        Assert.True(from.X > 0 && from.Length() <= player.Move.Speed * PetBrain.FollowEveryMs / 1000f + 6f, $"{from}");
     }
 
     [Fact]
