@@ -73,7 +73,7 @@ public class MapPetTests
     }
 
     [Fact]
-    public void A_following_pet_flies_alongside_its_pilot_and_its_place_drifts_behind_it()
+    public void A_following_pet_flies_alongside_its_pilot_and_rests_while_it_stands()
     {
         var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None);
@@ -105,20 +105,16 @@ public class MapPetTests
         Assert.True(places.Count >= 3, $"{places.Count} places");
         Assert.True(courses <= 3 + seconds / (PetBrain.SlotEveryMs.Min / 1000f) * 3, $"{courses} courses in {seconds} s");
 
-        // The pilot stops: the pet slows down onto its place, then now and then drifts slowly round the pilot.
+        // The pilot stops: the pet slows down onto its place and stays there while the pilot stands.
         Run(map, stopMs, stopMs + 4000);
-        var moved = false;
+        var rest = pet.PositionAt(stopMs + 4000);
+        Assert.True(Vector2.Distance(rest, SlotOf(pet, player, north, stopMs + 4000)) <= PetBrain.CaughtUpWithin + 0.01f);
         for (var t = stopMs + 4050; t <= stopMs + 30_000; t += TickMs)
         {
             map.Update(t);
-            if (pet.Move.IsMovingAt(t))
-            {
-                moved = true;
-                Assert.True(pet.Move.SpeedAt(t) <= pet.MoveSpeed * 0.5f, $"drifting at {pet.Move.SpeedAt(t)}");
-            }
-            Assert.True(Vector2.Distance(pet.PositionAt(t), player.PositionAt(t)) <= 20f);
+            Assert.False(pet.Move.IsMovingAt(t), $"moving at {t}");
+            Assert.Equal(rest, pet.PositionAt(t));
         }
-        Assert.True(moved);
     }
 
     [Fact]
@@ -151,7 +147,9 @@ public class MapPetTests
         Assert.True(pet.MoveSpeed > player.Move.Speed);
         Run(map, 350, 15_000);
         Assert.Equal(player.Move.Speed, pet.Move.Speed, 0.01f); // caught up: the pilot's speed again
-        Assert.True(Vector2.Distance(pet.PositionAt(15_000), SlotOf(pet, player, new Vector2(0, 1), 15_000)) <= PetBrain.CatchUpFrom);
+        // No longer behind its place along the way (its place may just have drifted to one side).
+        var behind = Vector2.Dot(SlotOf(pet, player, new Vector2(0, 1), 15_000) - pet.PositionAt(15_000), new Vector2(0, 1));
+        Assert.True(behind <= PetBrain.CatchUpFrom, $"{behind} m behind");
     }
 
     [Fact]
