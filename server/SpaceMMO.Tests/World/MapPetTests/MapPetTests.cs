@@ -119,6 +119,30 @@ public class MapPetTests
     }
 
     [Fact]
+    public void A_following_pet_heads_for_the_ship_itself_not_where_it_turned_to()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        Run(map, 0, 2000);
+        map.MoveTo(player, player.PositionAt(2000) + new Vector2(-600, 0), 2000); // west, on the map
+        Run(map, 2050, 12_000);
+        map.MoveTo(player, player.PositionAt(12_000) + new Vector2(0, 600), 12_000); // a sharp turn: south
+        var last = pet.Move;
+        for (var t = 12_050L; t <= 20_000; t += TickMs)
+        {
+            map.Update(t);
+            if (pet.Move == last) continue;
+            last = pet.Move;
+            // Every new course points at the ship where it is now, never ahead of it along its new way.
+            var toShip = Vector2.Normalize(player.PositionAt(t) - pet.PositionAt(t));
+            Assert.True(Vector2.Dot(pet.Move.Direction, toShip) > 0.999f, $"course {pet.Move.Direction} vs ship {toShip} at {t}");
+        }
+        Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) <= PetBrain.FollowBehind + PetBrain.CatchUpFrom);
+    }
+
+    [Fact]
     public void The_radiation_zone_hurts_the_pet_too()
     {
         var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
