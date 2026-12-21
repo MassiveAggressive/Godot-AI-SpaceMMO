@@ -4,6 +4,7 @@
 
 ## Her oturumda
 - Mimari, kararlar ve yol haritası: `docs/PLAN.md`. Nerede kaldık: `docs/PROGRESS.md` (faz bitince veya önemli bir şey eklenince güncelle).
+- Kararı verilmiş ama sonraya bırakılmış işler `docs/PLANLANAN-DEGISIKLIKLER.md`'de durur; kullanıcı "ileride yapacağız" dediği bir işi oraya yazdırır, iş yapılınca oradan silinir.
 - Yalnızca test için bırakılan şeyler (ör. sıfırlanmış bekleme süreleri) `docs/TEST-NOTLARI.md`'ye yazılır; oyunun son hâlinden önce oradan bakılıp kaldırılır.
 - Her kod veya planlama adımından sonra (derleme ve testler geçince) sormadan commit'le. Push ancak istenince yapılır. İşler fazlara bölünmez, her iş için dal açılmaz. Dal yalnızca büyük ya da geri alınması zor bir değişiklik için açılır (kullanıcı onaylayınca `main`'e birleştirilir); öbür işler doğrudan `main`'e commit'lenir. Yeni dal, onay bekleyen başka bir dalın üstüne açılmaz; gerekiyorsa önce kullanıcıya sorulur.
 - Kullanıcı testleri terminal açmadan, editördeki "Sunucu" panelinden yapar (`client/addons/DevLauncher`). Test etmesi gereken yeni bir şey çıkınca panelden yapılabilir hâle getir; terminal komutu yazmasını isteme.
