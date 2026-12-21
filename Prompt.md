@@ -1,15 +1,44 @@
-yetenek sisteminde aktif yetenek olmayacak. eğer yetenek sisteminde lazeri geliştirince kazanılan aşırı yük gibi bir yetenek olacaksa bu yetenek oyuncu tarafından değil pasif olarak tetiklenmeli. mesela lazeri belli bir noktaya geliştirdik, artık lazer her 5. atışta 2 kat vuracak gibi bir durum olacak. hızlı erişim çubuğundan etkinleştirilen bir yetenek olmayacak. veya kalkan yenileme durumu oyuncu tarafından değil pasif olarak tetiklenecek. örnek olarak savaş sırasında geminin kalkanı %30 un altına düşünce hızlıca bir kısmı yenilenecek. bu örnekleri uygulama, sadece örnek olarak verdim.
+kale ve titan için önerin gibi olsun.
 
-oyundan eşyayı parayla geliştirme sistemini kaldır. yeni sistemle beraber bir anlamı kalmadı.
+silah yuvası sorunun mantığını anlamadım. bütün gemilerde varsayılan lazer yuvası sayısını artırmayı öneriyorsan öyle yap. başka bir şeyse daha detaylı anlat.
 
-roketatarlar için ayrı bir slot olmayacak. roketatarlar da lazer gibi gemiye istenildiği kadar takılabilecek. çoklu roketatar diye bir silah da olmayacak. artık birden fazla roketatar takıyoruz zaten. mayın bırakıcı diye bir silah olmayacak.
+açılış hediyesi olmayacak.
 
-dronlar da gemiler gibi kullandıkça gelişen ve yeni modellerinin kilidi açılan şeyler olacak. mesela ilk başta dron olmayacak. sonra dron kilidi açıldığında dron satın alacağız ama ilk levellerde 2 tane kullanabileceğiz, sonra 4, 6, 10 diye gidebilir. ilk dron un 1 adet slotu olacak, sonra 2 sonra 3. bütün bunlar örnek olarak söyledim. sayılar ve mantıkları sen ayarla.
+dron, pet, veya ilk başta açık olmayan özelliklerin ilk açılışlarını ertele. onların ilk nasıl açılıp kullanılmaya başlanacağını sonradan belirleyeceğim.
 
-pet i de ilk başta alınabilir yapma. pet ve dronlar veya bazı eşya türleri sonradan açılabilir olacak. tabi ilk açılma kuralı nasıl olacak ona sen karar ver.
+yetenek sistemi 22. karar bekleyenler için kararlarım:
 
-gemiler için şimdilik savunma odaklı bir hat oluşturma.
+1. deneyim dolunca ilgili sistemin leveli direkt atlayacak.
 
-yetenekleri belirlerken eve online veya benzer diğer oyunlardan referans al. yetenek olarak ne yapılabilir. nasıl bir yetenek grubu oluşturulabilir. yetenekler alt başlıklara bölünebilir mi gibi fikir ver.
+2. şimdilik 5 seviye ile sınırla, uzmanlık fikrini bir yere kaydet, daha sonrasında dönülebilir.
 
-bu yetenek sistemiyle beraber örnek senaryolar kur. deneyim nasıl kazanılıyor, eşya türleri neler, eşyaların kilidi nasıl açılıyor, belirli yetenek seviyelerine ne kadar zamanda ulaşılıyor, kaç tane yetenek var, yetenek sistemine neler eklenebilir gibi soruları cevapla.
+3. ustalık model başına olacak. mesela lz-1 lazerini 3 seviye çıkarırsam bütün lz-1 ler 3 seviye olacak.
+
+4. kale ve titan zincirde kalsınlar.
+
+5. eğer kastettiğin bütün gemilerde silah yuvası sayısını 1 artırmaksa artır.
+
+6. gemide 5 tane roketatar olduğunu varsay, roketler dolduğu zaman hepsi birden otomatik ateşlenecek. bizim space ile atmamız bir işe yaramayacak. artık çoklu roketatar silahları da yok. o yüzden space tuşunu boşa al.
+
+7. açılış hediyesi yok.
+
+8. bu sorunun cevabını yukarda belirttim zaten. dron pet gibi şeylerin açılmasını şu anlık ertele. oyunda var olacaklar ama şimdilik açılmayacaklar.
+
+9. şu an oyunda benden başka kimse yok, sistemi baştan başlatsak da olur.
+
+10. verilen hasar kime verildiği farketmeksizin deneyim verecek. ek olarak oyuncularla etkileşime özel yetenekler de oluşturulacak. mesela silahlarla oyunculara hasar verdik, oyunculara verilen hasarı artıran yetenek olacak, veya uzaylılarla etkileşime özel yetenekler olacak. oyuncularla ve uzaylılarla özel etkileşim fikirlerini kaydet. ilerde bunları düşünürüz.
+
+11. şimdilik madencilikten elde edilen hammaddeler sadece satılabilsin. ilerde madenciliği geliştirebiliriz. bunu da fikirlere ekle.
+
+12. şimdilik gri yaratık olmasın. ilerde düşünülebilir, o yüzden fikirlere ekle.
+
+13. her hatta tek uzmanlık.
+
+14. dinlenmiş deneyim olmayacak.
+pilot seviyesine şimdilik dokunma. bazı açılmaların yetenek seviyesine bağlanma fikrini kaydet.
+uzmanlık tavanı olmayacak.
+eğitim görevleri için fikri kaydet.
+grup deneyimi olmayacak.
+liderlik ve ticaret olmayacak.
+yetenek sıfırlama olmayacak.
+tetiklenen özellik olmayacak.
