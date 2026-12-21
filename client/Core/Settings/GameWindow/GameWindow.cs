@@ -11,7 +11,8 @@ namespace SpaceMMO.Client.Settings;
 /// The choice is saved in <see cref="ClientSettings"/> and applied at start, except when the command line sets the
 /// window itself (<c>--resolution</c>, <c>--fullscreen</c>, a movie, headless), when the game runs inside the
 /// editor, or with <c>--default-window</c> (the dev panel's extra player windows). Then changes are not saved
-/// either, so test windows never overwrite the player's choice.
+/// either, so test windows never overwrite the player's choice. With <c>--background</c> (debug builds, test runs) the
+/// window is kept off every screen and never takes the focus, so a test does not cover or interrupt the user's work.
 /// </summary>
 public static class GameWindow
 {
@@ -34,12 +35,17 @@ public static class GameWindow
 
     public static Vector2I Size => DisplayServer.WindowGetSize();
 
+    /// <summary>A test run kept off the screens, without the focus (<c>--background</c>, debug builds only).</summary>
+    public static bool InBackground { get; } =
+        OS.IsDebugBuild() && OS.GetCmdlineUserArgs().Contains("--background");
+
     /// <summary>
     /// Puts the window the way the player left it last time. Before the player chose anything, the window takes the
     /// largest standard size that fits the screen (1280x720 would look small on most screens).
     /// </summary>
     public static void ApplySaved()
     {
+        if (InBackground) MoveOffScreens();
         if (!UsesSavedSettings)
         {
             GD.Print($"[GameWindow] Window set by {(IsEmbeddedInEditor ? "the editor (embedded)" : "the command line")}: {Size.X}x{Size.Y}.");
@@ -49,6 +55,23 @@ public static class GameWindow
         else ResizeAndCenter(ClientSettings.WindowSize ?? LargestFittingSize());
         GD.Print($"[GameWindow] {(IsFullscreen ? "Full screen" : "Window")} {Size.X}x{Size.Y} "
             + $"(screen {DisplayServer.ScreenGetSize(DisplayServer.WindowGetCurrentScreen()).X}x{DisplayServer.ScreenGetSize(DisplayServer.WindowGetCurrentScreen()).Y}).");
+    }
+
+    /// <summary>
+    /// Puts the window past the right edge of every screen and stops it taking the focus. It still renders (screenshots
+    /// and movies work); start it with Godot's <c>--position</c> far away too, so it does not show for a moment.
+    /// </summary>
+    private static void MoveOffScreens()
+    {
+        DisplayServer.WindowSetFlag(DisplayServer.WindowFlags.NoFocus, true);
+        var right = 0;
+        for (var screen = 0; screen < DisplayServer.GetScreenCount(); screen++)
+        {
+            var rect = DisplayServer.ScreenGetUsableRect(screen);
+            right = Mathf.Max(right, rect.Position.X + rect.Size.X);
+        }
+        DisplayServer.WindowSetPosition(new Vector2I(right + 200, 0));
+        GD.Print($"[GameWindow] Kept off the screens at {DisplayServer.WindowGetPosition()}.");
     }
 
     private static Vector2I LargestFittingSize()
@@ -200,7 +223,8 @@ public static class GameWindow
     private static bool ComputeUsesSavedSettings()
     {
         if (DisplayServer.GetName() == "headless" || Engine.IsEmbeddedInEditor() || OS.HasFeature("movie")) return false;
-        if (OS.GetCmdlineUserArgs().Contains("--default-window")) return false;
+        var args = OS.GetCmdlineUserArgs();
+        if (args.Contains("--default-window") || args.Contains("--background")) return false;
         var projectSize = new Vector2I(
             ProjectSettings.GetSetting("display/window/size/viewport_width").AsInt32(),
             ProjectSettings.GetSetting("display/window/size/viewport_height").AsInt32());

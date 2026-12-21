@@ -105,6 +105,8 @@ public partial class HangarWindow : HudWindow
     private ulong _collapsedAtMs;
     /// <summary>A box being drawn to pick items: where it started, on which side, and its rectangle on the screen.</summary>
     private Vector2? _boxFrom;
+    /// <summary>Where the last mouse event was (see <see cref="_Input"/>).</summary>
+    private Vector2 _pointer;
     private bool _boxInventory;
     private bool _boxAdds;
     private Panel _box = null!;
@@ -241,6 +243,8 @@ public partial class HangarWindow : HudWindow
     {
         base._Input(@event);
         if (!Visible || _page != EquipmentTab) return;
+        // The pointer as the event has it (not asked from the system), in this window's canvas.
+        if (@event is InputEventMouse mouse) _pointer = GetCanvasTransform().AffineInverse() * mouse.Position;
         switch (@event)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true, ShiftPressed: true } press:
@@ -253,7 +257,7 @@ public partial class HangarWindow : HudWindow
                 EndBox();
                 break;
             case InputEventMouseMotion when _boxFrom is { } from:
-                if (!_box.Visible && GetGlobalMousePosition().DistanceTo(from) < BoxThreshold) break;
+                if (!_box.Visible && _pointer.DistanceTo(from) < BoxThreshold) break;
                 if (GetViewport().GuiIsDragging())
                 {
                     EndBox(); // an item is being dragged instead
@@ -267,7 +271,7 @@ public partial class HangarWindow : HudWindow
 
     private void StartBox(bool adds)
     {
-        var mouse = GetGlobalMousePosition();
+        var mouse = _pointer;
         bool Inside(Control area) => area.IsVisibleInTree() && area.GetGlobalRect().HasPoint(mouse);
         var inventory = Inside(_inventoryScroll);
         if (!inventory && !Inside(_sectionsScroll)) return;
@@ -300,7 +304,7 @@ public partial class HangarWindow : HudWindow
     private void PickInBox(bool final)
     {
         if (_boxFrom is not { } from) return;
-        var to = GetGlobalMousePosition();
+        var to = _pointer;
         var rect = new Rect2(from, Vector2.Zero).Expand(to);
         _box.Position = rect.Position;
         _box.Size = rect.Size;
