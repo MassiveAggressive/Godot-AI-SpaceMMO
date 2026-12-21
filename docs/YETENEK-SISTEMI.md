@@ -32,7 +32,11 @@ Dört katman:
 3. **Eşya deneyimi (her eşyanın kendisine ait).** Takılı eşya kullanıldıkça kendi deneyimini toplar ve yükseltme seviyeleri bu deneyimle açılır. İstekteki "aynı eşyayı kullandıkça o eşya gelişir" kısmı budur.
 4. **Aktif beceriler.** Belli seviyelerde açılır, hızlı erişim çubuğundan bekleme süresiyle kullanılır (ör. Lazer 3: Aşırı Yük).
 
-Bunlara ek olarak **uzmanlıklar** var: bir hat 5. seviyeye gelince ikinci kademe bir yetenek açılır (ör. Lazer 5 → Lazer Uzmanlığı). En üst modelleri uzmanlıklar açar; oyunun uzun vadesini bunlar taşır.
+Bunlara ek olarak **uzmanlıklar** var: bir hat en üst seviyeye (5) gelince o hatta ilerlemeye devam etmenin yolu, hattın "ikinci katı".
+- **Hat 5. seviyeye gelince:** son pasif bonus gelir, hattın bugünkü en üst modeli (Eter eşyası, ör. EL-1) açılır ve uzmanlık yeteneği 0. seviyeden açılır (ör. Lazer 5 → Lazer Uzmanlığı).
+- **İlerleme:** ayrı bir iş gerekmez. Hat 5 olduktan sonra o hattın eşyalarıyla kazanılan deneyim uzmanlığa yazılır. Zorluk 3 olduğu için temel yetenekten üç kat yavaştır (toplam eşikler kabaca 300, 1.800, 9.000, 45.000, 180.000).
+- **Verdikleri:** katalog genişleyince (Adım 4) bugünkü Eter eşyalarının üstüne eklenecek modeller; daha güçlü pasif bonuslar (ör. seviye başına +%3 lazer hasarı); belki aktif becerinin güçlü bir hâli. İlk sürümde yeni model olmadığı için uzmanlık yalnızca bonus verir.
+- **Tek uzmanlık mı, seçimli mi:** karar bekliyor (karar 12).
 
 Kurallar:
 - Yetenekler hiç düşmez. Eşya satmak ya da gemi değiştirmek yeteneği etkilemez.
@@ -101,7 +105,7 @@ Cephanenin ayrı yeteneği yok, silahının yeteneğine bağlıdır (karar 6).
 | Mayın | MB-1, Patlayıcı | Yavaşlatıcı | MB-2 | | |
 | Navigasyon | | IŞ-1 Işınlayıcı | | | |
 
-Bugün hatlarda az model olduğu için 1. ve 3. seviyelerin çoğu yalnızca pasif bonus veriyor. Katalog genişleyince (Adım 4) her seviye bir model açar; en üst modelleri uzmanlıklar açar.
+Bugün hatlarda az model olduğu için 1. ve 3. seviyelerin çoğu yalnızca pasif bonus veriyor. Katalog genişleyince (Adım 4) her seviye bir model açar; bugünkü Eter eşyalarının üstüne eklenecek modelleri uzmanlıklar açar.
 
 ### Dron, pet, formasyon
 
@@ -295,3 +299,7 @@ Her birinin yanında önerim var; uygun bulmadıklarını birlikte değiştiriri
 9. **Madenciliğin ekonomideki yeri:** cevher krediye mi satılsın, güçlendirme hammaddesine mi dönüşsün, ileride üretimde (crafting) mi kullanılsın? Öneri: ilk ikisi; üretim sonra. Adım 6'da kesinleşir.
 10. **Gemi hatları (bölüm 7) uygun mu?** Kale savunma hattının ilk gemisi olsun mu? Madencilik gemilerinin adları ne olsun?
 11. **Gri yaratık kuralı olsun mu?** Yeteneğin çok altındaki yaratıklar daha az deneyim verir. Öneri: evet, yumuşak bir hâliyle.
+12. **Her hatta tek uzmanlık mı, iki uzmanlıktan seçim mi?** (Kullanıcı sonra karar verecek.)
+    - Tek uzmanlık: hat 5 olunca ör. Lazer Uzmanlığı açılır. Basit ve anlaşılır.
+    - İki uzmanlık, biri seçilir: ör. Ağır Lazer (daha çok hasar, daha yavaş atış) ya da Hızlı Lazer (daha az hasar, hızlı atış, daha iyi isabet). Aynı hatta farklı oyun tarzları çıkar. İkisi de alınabilir ama ikincisi çok daha yavaş ilerler.
+    - Öneri: ilk sürümde tek uzmanlık, seçimli uzmanlıklar katalog genişleyince.
