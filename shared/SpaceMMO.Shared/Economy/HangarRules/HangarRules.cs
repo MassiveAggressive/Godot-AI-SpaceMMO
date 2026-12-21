@@ -71,15 +71,11 @@ public static class HangarRules
         currency == Currency.Eter ? HangarError.NotEnoughEter : HangarError.NotEnoughCredits;
 
     /// <summary>Takes <paramref name="amount"/> of <paramref name="currency"/>; the credits it spent, for the ledger.</summary>
-    private static long Pay(HangarState state, Currency currency, long amount)
+    private static Payment Pay(HangarState state, Currency currency, long amount)
     {
-        if (currency == Currency.Eter)
-        {
-            state.Eter -= amount;
-            return 0;
-        }
-        state.Credits -= amount;
-        return amount;
+        if (currency == Currency.Eter) state.Eter -= amount;
+        else state.Credits -= amount;
+        return Payment.Of(currency, amount);
     }
 
     /// <summary>Slots of the item's kind on <paramref name="ship"/>.</summary>
@@ -97,7 +93,7 @@ public static class HangarRules
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
         state.Ships.Add(ship);
-        return new HangarResult(HangarError.None, price, $"ship:{ship}");
+        return new HangarResult(HangarError.None, new Payment(Credits: price), $"ship:{ship}");
     }
 
     public static HangarResult ActivateShip(HangarState state, ShipType ship)
@@ -118,9 +114,9 @@ public static class HangarRules
         var stats = ItemCatalog.Get(type);
         var price = stats.Price * count;
         if (state.Balance(stats.Currency) < price) return NotEnough(stats.Currency);
-        var credits = Pay(state, stats.Currency, price);
+        var paid = Pay(state, stats.Currency, price);
         for (var i = 0; i < count; i++) state.AddItem(type);
-        return new HangarResult(HangarError.None, credits, count == 1 ? $"item:{type}" : $"item:{type}:{count}");
+        return new HangarResult(HangarError.None, paid, count == 1 ? $"item:{type}" : $"item:{type}:{count}");
     }
 
     /// <summary>The ship a hangar command is for: <paramref name="ship"/> if given (edited without flying it), else the active one.</summary>
@@ -222,7 +218,7 @@ public static class HangarRules
         state.Drones.Remove(drone);
         var price = SellPrice(drone.Type);
         state.Credits += price;
-        return new HangarResult(HangarError.None, -price, $"sell-drone:{drone.Type}", LoadoutChanged: true);
+        return new HangarResult(HangarError.None, new Payment(Credits: -price), $"sell-drone:{drone.Type}", LoadoutChanged: true);
     }
 
     /// <summary>Keeps where every item is fitted, on every ship, drone and pet (replacing an older save).</summary>
@@ -268,7 +264,7 @@ public static class HangarRules
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
         for (var i = 0; i < count; i++) state.AddDrone(type);
-        return new HangarResult(HangarError.None, price, count == 1 ? $"drone:{type}" : $"drone:{type}:{count}",
+        return new HangarResult(HangarError.None, new Payment(Credits: price), count == 1 ? $"drone:{type}" : $"drone:{type}:{count}",
             LoadoutChanged: true);
     }
 
@@ -279,9 +275,9 @@ public static class HangarRules
         if (state.OwnsFormation(type)) return HangarError.AlreadyOwned;
         var stats = FormationCatalog.Get(type);
         if (state.Balance(stats.Currency) < stats.Price) return NotEnough(stats.Currency);
-        var credits = Pay(state, stats.Currency, stats.Price);
+        var paid = Pay(state, stats.Currency, stats.Price);
         state.Formations.Add(type);
-        return new HangarResult(HangarError.None, credits, $"formation:{type}");
+        return new HangarResult(HangarError.None, paid, $"formation:{type}");
     }
 
     /// <summary>Flies the drones in <paramref name="type"/> from now on (bought, or the default).</summary>
@@ -302,10 +298,10 @@ public static class HangarRules
         var cost = UpgradeCost(item, state);
         var currency = ItemCatalog.Get(item.Type).Currency;
         if (state.Balance(currency) < cost) return NotEnough(currency);
-        var credits = Pay(state, currency, cost);
+        var paid = Pay(state, currency, cost);
         item.Level++;
         Upgraded(state);
-        return new HangarResult(HangarError.None, credits, $"upgrade:{item.Type}:{item.Level}",
+        return new HangarResult(HangarError.None, paid, $"upgrade:{item.Type}:{item.Level}",
             LoadoutChanged: state.ActiveItems.Contains(item));
     }
 
@@ -321,7 +317,7 @@ public static class HangarRules
         state.Credits -= cost;
         state.ShipLevels[ship] = level + 1;
         Upgraded(state);
-        return new HangarResult(HangarError.None, cost, $"upgrade-ship:{ship}:{level + 1}",
+        return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-ship:{ship}:{level + 1}",
             LoadoutChanged: ship == state.ActiveShip);
     }
 
@@ -335,7 +331,7 @@ public static class HangarRules
         state.Credits -= cost;
         drone.Level++;
         Upgraded(state);
-        return new HangarResult(HangarError.None, cost, $"upgrade-drone:{drone.Type}:{drone.Level}", LoadoutChanged: true);
+        return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-drone:{drone.Type}:{drone.Level}", LoadoutChanged: true);
     }
 
     /// <summary>What selling <paramref name="item"/> brings back, in its currency.</summary>
@@ -351,7 +347,7 @@ public static class HangarRules
         var currency = ItemCatalog.Get(item.Type).Currency;
         if (currency == Currency.Eter) state.Eter += price;
         else state.Credits += price;
-        return new HangarResult(HangarError.None, currency == Currency.Eter ? 0 : -price, $"sell-item:{item.Type}",
+        return new HangarResult(HangarError.None, -Payment.Of(currency, price), $"sell-item:{item.Type}",
             LoadoutChanged: wasInUse);
     }
 
@@ -412,7 +408,8 @@ public static class HangarRules
         QuestRules.Progress(state.Quests, QuestGoal.SellMaterials, 0, unitsSold);
         state.Credits += credits;
         state.Energy += energy;
-        return new HangarResult(HangarError.None, -credits, credits > 0 ? "sell-materials" : "");
+        return new HangarResult(HangarError.None, new Payment(Credits: -credits, Energy: -energy),
+            credits > 0 || energy > 0 ? "sell-materials" : "");
     }
 
     /// <summary>Takes up to <paramref name="units"/> of a material from a hold; returns how many it still lacked.</summary>
@@ -523,7 +520,7 @@ public static class HangarRules
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
         state.Ammo[type] = state.AmmoCount(type) + count;
-        return new HangarResult(HangarError.None, price, $"ammo:{type}:{count}");
+        return new HangarResult(HangarError.None, new Payment(Credits: price), $"ammo:{type}:{count}");
     }
 
     /// <summary>
@@ -611,7 +608,7 @@ public static class HangarRules
         if (state.Credits < PetCatalog.Price) return HangarError.NotEnoughCredits;
         state.Credits -= PetCatalog.Price;
         state.Pet = new OwnedPet();
-        return new HangarResult(HangarError.None, PetCatalog.Price, "pet");
+        return new HangarResult(HangarError.None, new Payment(Credits: PetCatalog.Price), "pet");
     }
 
     /// <summary>Raises the pet a level: more hull, and now and then another slot.</summary>
@@ -624,7 +621,7 @@ public static class HangarRules
         state.Credits -= cost;
         pet.Level++;
         Upgraded(state);
-        return new HangarResult(HangarError.None, cost, $"upgrade-pet:{pet.Level}");
+        return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-pet:{pet.Level}");
     }
 
     /// <summary>Buys a pet module (once); it goes into a free module slot if there is one.</summary>
@@ -638,7 +635,7 @@ public static class HangarRules
         state.Credits -= price;
         pet.Modules.Add(module);
         if (pet.Fitted.Count < PetCatalog.ModuleSlots(pet.Level)) pet.Fitted.Add(module);
-        return new HangarResult(HangarError.None, price, $"pet-module:{module}");
+        return new HangarResult(HangarError.None, new Payment(Credits: price), $"pet-module:{module}");
     }
 
     /// <summary>Puts a module bought into a free module slot, or (<paramref name="fit"/> false) takes it out.</summary>

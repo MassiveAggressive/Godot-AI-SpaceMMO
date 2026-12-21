@@ -203,7 +203,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 - **Hesaplama:** Fiyatlar, kurallar (`HangarRules`) ve geminin son değerleri (`LoadoutMath`) `Shared`'dadır. İstemci düğmeleri bu kodla açıp kapatır; sunucu her işlemi aynı kodla yeniden doğrular.
 - **Kayıt:**
   - Envanter (gemiler, eşyalar, cephane) pilot satırında tek bir `jsonb` sütununda durur. Kredi ayrı sütunda kalır.
-  - Satın alma ve yükseltme hemen kaydedilir ve her biri `credit_transactions`'a bir satır yazar. Cephane harcaması 30 sn'lik düzenli kayıtla gider.
+  - Satın alma ve yükseltme hemen kaydedilir ve her biri `pilot_transactions`'a (kredi, Eter ve Enerji ayrı sütunlarda) bir satır yazar. Cephane harcaması 30 sn'lik düzenli kayıtla gider.
   - Ayrı tablolar ancak eşyalar oyuncular arasında el değiştirmeye başlayınca (ticaret) gerekir.
 - **Test kolaylığı:** Debug istemcide mağazada "Test: +1.000.000 kredi" ve "Test: +1.000.000 Eter" düğmeleri var. Sunucu bunları yalnızca `--dev` ile başlatıldıysa kabul eder; panel sunucuyu böyle başlatır.
 - **Kapsam dışı (sonraya):** Eşya satma, premium para, düşen ganimet, ölüm cezası, gemi görünüm farkları (yalnızca boyut ve renk).
@@ -360,7 +360,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
   - Oyun bileti (JWT, 60 sn, tek kullanımlık): oyun sunucusuna girişte verilir.
   - İkisi de aynı gizli anahtarla imzalanır. Anahtar ortam değişkeninde (`SPACEMMO_TOKEN_KEY`) veya geliştirmede `.dev/token-key.txt` dosyasında durur.
 - **Kayıt:** Oyun sunucusu veritabanını ayrı bir iş parçacığından kullanır. Değişen pilotlar 30 sn'de bir, çıkışta ve kapanışta toplu olarak yazılır. Bir çökmede en fazla son 30 sn kaybolur.
-- **Kredi hareketleri:** Her kayıtta kazanılan kredi `credit_transactions`'a bir satır olarak eklenir, ekonomi sonradan denetlenebilsin diye.
+- **Kredi hareketleri:** Her kayıtta kazanılan kredi ve Eter `pilot_transactions`'a bir satır olarak eklenir, ekonomi sonradan denetlenebilsin diye.
 - **Hesap başına bir pilot.** Kullanıcı adları büyük/küçük harf duyarsız benzersiz.
 
 ### Ertelenen kararlar

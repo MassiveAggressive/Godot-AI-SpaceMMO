@@ -12,7 +12,8 @@ public class SellAndUpgradeTests
         state.Eter = 700;
         var result = HangarRules.BuyItem(state, ItemType.Laser4);
         Assert.True(result.Ok);
-        Assert.Equal(0, result.CreditsSpent); // not in the credit ledger
+        Assert.Equal(new Payment(Eter: 600), result.Spent); // logged like any purchase, in Eter
+        Assert.True(result.Spent.IsSpending);
         Assert.Equal(100, state.Eter);
         Assert.Equal(10_000_000, state.Credits);
     }
@@ -30,8 +31,10 @@ public class SellAndUpgradeTests
 
         state.Eter = 600;
         HangarRules.BuyItem(state, ItemType.Shield4);
-        HangarRules.SellItem(state, state.Items.Last().Id);
+        var sold = HangarRules.SellItem(state, state.Items.Last().Id);
         Assert.Equal(300, state.Eter);
+        Assert.Equal(new Payment(Eter: -300), sold.Spent);
+        Assert.False(sold.Spent.IsSpending);
     }
 
     [Fact]

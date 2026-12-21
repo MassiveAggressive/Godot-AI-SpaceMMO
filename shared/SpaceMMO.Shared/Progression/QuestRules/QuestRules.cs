@@ -60,6 +60,6 @@ public static class QuestRules
         state.Eter += reward.Eter;
         if (reward.Tree is { } tree) SkillRules.GivePoints(state.Skills, tree, reward.SkillPoints);
         xp = reward.Xp;
-        return new HangarResult(HangarError.None, -reward.Credits, $"quest:{id}");
+        return new HangarResult(HangarError.None, new Payment(Credits: -reward.Credits, Eter: -reward.Eter), $"quest:{id}");
     }
 }

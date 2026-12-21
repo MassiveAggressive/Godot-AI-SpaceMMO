@@ -37,7 +37,7 @@ public class LauncherRulesTests
         var items = state.Items.Count;
         var result = HangarRules.BuyItem(state, ItemType.Shield1, 3);
         Assert.True(result.Ok);
-        Assert.Equal(6000, result.CreditsSpent);
+        Assert.Equal(6000, result.Spent.Credits);
         Assert.Equal(items + 3, state.Items.Count);
 
         Assert.Equal(HangarError.NotEnoughCredits, HangarRules.BuyDrone(state, DroneType.Spark, 5).Error);

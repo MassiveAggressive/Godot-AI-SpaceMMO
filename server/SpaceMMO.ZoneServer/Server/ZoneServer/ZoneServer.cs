@@ -714,16 +714,17 @@ public sealed class ZoneServer
     /// <summary>The pilot's progress to save, at <paramref name="mapId"/>/<paramref name="position"/>; marks it saved.</summary>
     private static PilotSnapshot TakeSnapshot(Session session, int mapId, Vector2 position, bool release = false)
     {
-        var ledger = new List<CreditEntry>(session.UnsavedLedger);
-        if (session.UnsavedCredits != 0)
-            ledger.Add(new CreditEntry(CreditTransactionKinds.NpcRewards, session.UnsavedCredits,
-                $"{session.UnsavedKills} kills"));
+        var ledger = new List<LedgerEntry>(session.UnsavedLedger);
+        if (session.UnsavedCredits != 0 || session.UnsavedEter != 0)
+            ledger.Add(new LedgerEntry(PilotTransactionKinds.NpcRewards,
+                new Payment(Credits: session.UnsavedCredits, Eter: session.UnsavedEter), $"{session.UnsavedKills} kills"));
         var snapshot = new PilotSnapshot(session.PilotId, session.Xp, session.Credits, mapId, position,
             HangarJson.Write(session.Hangar), ledger, release);
         session.SavedXp = session.Xp;
         session.SavedCredits = session.Credits;
         session.SavedPosition = position;
         session.UnsavedCredits = 0;
+        session.UnsavedEter = 0;
         session.UnsavedKills = 0;
         session.UnsavedLedger.Clear();
         session.HangarDirty = false;
@@ -857,10 +858,7 @@ public sealed class ZoneServer
         if (result.Ok)
         {
             session.HangarDirty = true;
-            if (result.CreditsSpent != 0)
-                session.UnsavedLedger.Add(new CreditEntry(
-                    result.CreditsSpent > 0 ? CreditTransactionKinds.Purchase : CreditTransactionKinds.Sale,
-                    -result.CreditsSpent, result.Reference));
+            Record(session, result);
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             else map.RefreshPet(ship);
             if (action.Action is not (HangarActionType.SelectAmmo
@@ -906,10 +904,11 @@ public sealed class ZoneServer
                     HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
                     _ => HangarError.UnknownItem,
                 };
-                if (result.Ok) changed = true;
-                if (result.CreditsSpent != 0)
-                    session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.Sale, -result.CreditsSpent,
-                        result.Reference));
+                if (result.Ok)
+                {
+                    changed = true;
+                    Record(session, result);
+                }
                 else if (error == HangarError.None) error = result.Error;
                 if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             }
@@ -923,6 +922,19 @@ public sealed class ZoneServer
     }
 
     /// <summary>A sell unlock token from the account API (for this account): selling is unlocked for the session.</summary>
+    /// <summary>
+    /// Puts what a hangar action paid or received, in whatever currency, into the pilot's transaction log: a
+    /// purchase is a purchase whether it was paid with credits, Eter or Energy.
+    /// </summary>
+    private static void Record(Session session, HangarResult result)
+    {
+        if (result.Spent.IsNone) return;
+        var kind = result.Reference.StartsWith("quest:", StringComparison.Ordinal) ? PilotTransactionKinds.QuestReward
+            : result.Spent.IsSpending ? PilotTransactionKinds.Purchase
+            : PilotTransactionKinds.Sale;
+        session.UnsavedLedger.Add(new LedgerEntry(kind, -result.Spent, result.Reference));
+    }
+
     private void HandleUnlockSelling(Session session, UnlockSellingPacket unlock)
     {
         if (_tokens.ValidateSellUnlock(unlock.Token) is { } accountId && accountId == session.AccountId)
@@ -935,7 +947,7 @@ public sealed class ZoneServer
         if (!_options.DevMode) return HangarError.NotAllowed;
         if (credits < 1 || credits > MaxDevGrant) return HangarError.InvalidCount;
         session.Hangar.Credits += credits;
-        session.UnsavedLedger.Add(new CreditEntry(CreditTransactionKinds.DevGrant, credits, "dev"));
+        session.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.DevGrant, new Payment(Credits: credits), "dev"));
         Log.Info($"Development grant: '{session.PlayerName}' +{credits} credits.");
         return HangarError.None;
     }
@@ -962,6 +974,7 @@ public sealed class ZoneServer
         if (!_options.DevMode) return HangarError.NotAllowed;
         if (eter < 1 || eter > MaxDevGrant) return HangarError.InvalidCount;
         session.Hangar.Eter += eter;
+        session.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.DevGrant, new Payment(Eter: eter), "dev"));
         Log.Info($"Development grant: '{session.PlayerName}' +{eter} Eter.");
         return HangarError.None;
     }
@@ -1025,6 +1038,7 @@ public sealed class ZoneServer
         owner.Hangar.Credits += credits;
         owner.Hangar.Eter += eter;
         owner.UnsavedCredits += credits;
+        owner.UnsavedEter += eter;
         owner.UnsavedKills++;
         if (eter != 0) owner.HangarDirty = true;
         Send(owner, new RewardPacket(xp, credits, owner.Xp, owner.Credits, eter, owner.Hangar.Eter));
@@ -1076,7 +1090,7 @@ public sealed class ZoneServer
         var result = QuestRules.Claim(session.Hangar, id, out var xp);
         if (!result.Ok) return result;
         session.Xp += xp;
-        Send(session, new RewardPacket(xp, (int)-result.CreditsSpent, session.Xp, session.Credits,
+        Send(session, new RewardPacket(xp, (int)-result.Spent.Credits, session.Xp, session.Credits,
             (int)(session.Hangar.Eter - eterBefore), session.Hangar.Eter));
         Log.Info($"'{session.PlayerName}' finished quest {id}.");
         return result;
