@@ -78,6 +78,8 @@ public partial class Hud : Control
     private float _noticeTimeLeft;
     /// <summary>Frames per second in the bottom right corner, when the settings ask for it.</summary>
     private Label _fps = null!;
+    /// <summary>Shown while the ship is past the map's edges, where it takes damage.</summary>
+    private Label _outside = null!;
     private double _untilFps;
     private double _jumpAllowedAtMs;
     /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once in game (screenshot tests).</summary>
@@ -161,6 +163,17 @@ public partial class Hud : Control
         _fps.AddThemeFontSizeOverride("font_size", 12);
         _fps.AddThemeColorOverride("font_color", UiStyle.TextDim);
         AddChild(_fps);
+        _outside = new Label
+        {
+            Text = "Harita sınırının dışındasın: gemin hasar alıyor!",
+            AnchorLeft = 0.5f, AnchorRight = 0.5f, OffsetTop = 150, GrowHorizontal = GrowDirection.Both,
+            HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore, Visible = false,
+        };
+        _outside.AddThemeFontSizeOverride("font_size", 20);
+        _outside.AddThemeColorOverride("font_color", new Color(1f, 0.45f, 0.35f));
+        _outside.AddThemeColorOverride("font_outline_color", Colors.Black);
+        _outside.AddThemeConstantOverride("outline_size", 4);
+        AddChild(_outside);
         ShowShortcuts();
         KeyBindings.Changed += ShowShortcuts;
 
@@ -310,6 +323,7 @@ public partial class Hud : Control
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
         UpdateDeath(inGame);
         UpdateWindows(inGame);
+        _outside.Visible = inGame && !Combat.IsDead && Entities.PlayerShip is { } me && !WorldConfig.IsOnMap(me.GamePosition);
         _fps.Visible = ClientSettings.ShowFps;
         if (_fps.Visible && (_untilFps -= delta) <= 0)
         {

@@ -127,8 +127,10 @@ public partial class Minimap : Control
 
     private float MapScale => MapRect.Size.X / WorldConfig.MapWidth;
 
+    /// <summary>Where a point is drawn; one past the map's edges (ships may fly there) on the edge.</summary>
     private Vector2 ToMinimap(GameVector point)
     {
+        point = WorldConfig.ClampToMap(point);
         var rect = MapRect;
         return rect.Position + new Vector2(point.X, point.Y) * (rect.Size.X / WorldConfig.MapWidth);
     }

@@ -192,7 +192,7 @@ public sealed class PetBrain
             var away = Vector2.Distance(position, spot);
             if (pet.Move.IsMovingAt(nowMs) || away > CaughtUpWithin)
             {
-                Head(map, pet, WorldConfig.ClampToMap(spot), nowMs, _idleSpot is not null ? pet.MoveSpeed * IdlePace
+                Head(map, pet, WorldConfig.ClampToReach(spot), nowMs, _idleSpot is not null ? pet.MoveSpeed * IdlePace
                     : away > CatchUpFrom ? pet.MoveSpeed : Math.Min(owner.MoveSpeed, pet.MoveSpeed));
                 return;
             }
@@ -201,7 +201,7 @@ public sealed class PetBrain
             _nextIdleMs = nowMs + _random.Next(IdleEveryMs.Min, IdleEveryMs.Max + 1);
             var distance = IdleMinDistance + (float)_random.NextDouble() * (IdleMaxDistance - IdleMinDistance);
             var angle = (float)_random.NextDouble() * MathF.Tau;
-            _idleSpot = WorldConfig.ClampToMap(owner.PositionAt(nowMs) + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
+            _idleSpot = WorldConfig.ClampToReach(owner.PositionAt(nowMs) + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
             Head(map, pet, _idleSpot.Value, nowMs, pet.MoveSpeed * IdlePace);
             return;
         }
@@ -216,7 +216,7 @@ public sealed class PetBrain
         // One straight line to where its place will be once the pilot stops: at the pilot's speed alongside it (the
         // same distance to go, so they arrive together), at its own speed while catching up, a little slower than
         // the pilot when it got well ahead.
-        var end = WorldConfig.ClampToMap(owner.Move.To + Turn(_slot, _heading));
+        var end = WorldConfig.ClampToReach(owner.Move.To + Turn(_slot, _heading));
         var pace = _catchingUp ? pet.MoveSpeed
             : lag < -CatchUpFrom ? owner.Move.Speed * DropBackShare
             : owner.Move.Speed;
@@ -315,7 +315,7 @@ public sealed class PetBrain
         }
         var aim = target.PositionAt(nowMs);
         var far = Vector2.Distance(pet.PositionAt(nowMs), aim) > range * 0.9f;
-        Head(map, pet, WorldConfig.ClampToMap(aim + _fightPlace), nowMs, far ? pet.MoveSpeed : pet.MoveSpeed * FightPace);
+        Head(map, pet, WorldConfig.ClampToReach(aim + _fightPlace), nowMs, far ? pet.MoveSpeed : pet.MoveSpeed * FightPace);
     }
 
     /// <summary>
@@ -352,7 +352,7 @@ public sealed class PetBrain
         var aim = target.PositionAt(nowMs + (long)(Vector2.Distance(position, now) / Math.Max(1f, pet.MoveSpeed) * 1000f));
         var toward = aim - position;
         var through = toward.LengthSquared() > 0.01f ? aim + Vector2.Normalize(toward) * RamOvershoot : aim;
-        Head(map, pet, WorldConfig.ClampToMap(through), nowMs, pet.MoveSpeed, RamAcceleration);
+        Head(map, pet, WorldConfig.ClampToReach(through), nowMs, pet.MoveSpeed, RamAcceleration);
     }
 
     private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)

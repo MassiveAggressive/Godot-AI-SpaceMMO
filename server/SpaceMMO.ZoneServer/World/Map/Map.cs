@@ -383,7 +383,7 @@ public sealed class Map
 
     // ---- Commands ----
 
-    /// <summary>Sends the ship from where it is now toward <paramref name="target"/> (clamped to the map).</summary>
+    /// <summary>Sends the ship from where it is now toward <paramref name="target"/> (at most <see cref="WorldConfig.OutsideReach"/> past the map's edges).</summary>
     /// <param name="speed">Slower than the ship can fly (a pet keeping pace with its pilot); never faster.</param>
     /// <param name="accel">
     /// With a rate (m/s², the pet) it goes on from <paramref name="startSpeed"/>, speeds up to its pace and slows down
@@ -396,7 +396,7 @@ public sealed class Map
         ship.CollectOreId = 0;
         ship.GatherSinceMs = 0;
         var pace = speed is { } slower ? Math.Min(slower, ship.MoveSpeed) : ship.MoveSpeed;
-        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToMap(target), pace, nowMs,
+        ship.Move = new MoveState(ship.PositionAt(nowMs), WorldConfig.ClampToReach(target), pace, nowMs,
             accel > 0f ? startSpeed : 0f, accel);
         _events.ShipMoved(ship);
     }
@@ -495,6 +495,7 @@ public sealed class Map
             Fire(ship, nowMs);
             FireRockets(ship, nowMs);
             Regenerate(ship, nowMs);
+            HurtOutside(ship, nowMs);
         }
         FlyRockets(nowMs);
         UpdateMines(nowMs);
@@ -1097,6 +1098,33 @@ public sealed class Map
     }
 
     /// <summary>Out of combat, shield and then hull fill up again in one-second steps.</summary>
+    /// <summary>
+    /// A player past the map's edges takes <see cref="WorldConfig.OutsideDamageShare"/> of its hull every
+    /// <see cref="WorldConfig.OutsideDamageEveryMs"/> (straight to the hull, the shield does not stop it; the first a
+    /// moment after leaving). Pets and creatures are not hurt.
+    /// </summary>
+    private void HurtOutside(ShipEntity ship, long nowMs)
+    {
+        if (!ship.IsPlayer || WorldConfig.IsOnMap(ship.PositionAt(nowMs)))
+        {
+            ship.OutsideDamageAtMs = 0;
+            return;
+        }
+        if (ship.OutsideDamageAtMs == 0) ship.OutsideDamageAtMs = nowMs + WorldConfig.OutsideDamageEveryMs;
+        if (nowMs < ship.OutsideDamageAtMs) return;
+        ship.OutsideDamageAtMs = nowMs + WorldConfig.OutsideDamageEveryMs;
+        var damage = Math.Max(1, (int)(ship.Stats.MaxHull * WorldConfig.OutsideDamageShare));
+        _events.RocketHit(0, ship, damage); // the number over the ship (nobody attacked it)
+        ship.Hull -= damage;
+        ship.LastDamagedMs = nowMs;
+        ship.HealthDirty = true;
+        if (ship.Hull <= 0)
+        {
+            ship.Hull = 0;
+            Kill(ship, null, nowMs);
+        }
+    }
+
     private static void Regenerate(ShipEntity ship, long nowMs)
     {
         if (nowMs < ship.NextRegenMs) return;

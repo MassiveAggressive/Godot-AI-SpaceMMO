@@ -560,7 +560,6 @@ public partial class ShopWindow : HudWindow
                 Stat("Mayın bırakıcı slotu", ship.MineLayerSlots.ToString());
                 Stat("Ekstra slotu", ship.ExtraSlots.ToString());
                 Stat("Jeneratör slotu", ship.GeneratorSlots.ToString());
-                Stat("Fiyat", $"{ship.Price:N0} kredi");
                 return ("Gemi", state.Owns(type) ? 0 : 1, 1);
             }
             case ShopSection.Drones:
@@ -568,7 +567,6 @@ public partial class ShopWindow : HudWindow
                 var drone = DroneCatalog.Get((DroneType)entry.Type);
                 Stat("Slot", $"{drone.Slots} (lazer veya kalkan jeneratörü)");
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
-                Stat("Fiyat", $"{drone.Price:N0} kredi");
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
             }
             case ShopSection.Pet:
@@ -578,14 +576,12 @@ public partial class ShopWindow : HudWindow
                 Stat("Yükseltme", $"{PetCatalog.MaxLevel} seviye; slot açar, gövdeyi artırır");
                 Stat("Yakıt", "Gerekmez");
                 Stat("Kullanım", "Pet penceresi (L) ve hızlı erişim çubuğu");
-                Stat("Fiyat", UiKit.Money(PetCatalog.Price, Currency.Credits));
                 return ("Seninle uçan yardımcı gemi", state.Pet is null ? 1 : 0, 1);
             }
             case ShopSection.PetModules:
             {
                 var module = (PetModule)entry.Type;
                 Stat("Etkisi", PetCatalog.ModuleText(module));
-                Stat("Fiyat", UiKit.Money(PetCatalog.ModulePrice(module), Currency.Credits));
                 var can = state.Pet is { } pet && !pet.Modules.Contains(module);
                 return ("Pet modülü", can ? 1 : 0, 1);
             }
@@ -595,7 +591,6 @@ public partial class ShopWindow : HudWindow
                 var formation = FormationCatalog.Get(type);
                 Stat("Etkisi", "Yalnızca görünüş: dronların gemi etrafındaki dizilişi");
                 Stat("Kullanım", "Hızlı erişim çubuğunun Formasyonlar sekmesinden seçilir");
-                Stat("Fiyat", UiKit.Money(formation.Price, formation.Currency));
                 return ("Dron formasyonu", state.OwnsFormation(type) ? 0 : 1, 1);
             }
             case ShopSection.LaserAmmo:
@@ -622,8 +617,6 @@ public partial class ShopWindow : HudWindow
                         Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
                         break;
                 }
-                Stat("Elinde", state.AmmoCount(type).ToString("N0"));
-                Stat("Fiyat", $"{ammo.PricePerRound:N0} kredi / adet");
                 var room = HangarRules.MaxAmmo - (long)state.AmmoCount(type);
                 return (ammo.Kind switch
                     {
@@ -669,8 +662,6 @@ public partial class ShopWindow : HudWindow
                         Stat("Kullanım", "Mayınlar hızlı erişim çubuğunun Mayınlar sekmesinden bırakılır");
                         break;
                 }
-                Stat("Elinde", state.Items.Count(i => i.Type == type).ToString());
-                Stat("Fiyat", UiKit.Money(item.Price, item.Currency));
                 var kind = item.Category switch
                 {
                     ItemCategory.Laser => "Silah · Lazer",

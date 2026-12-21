@@ -1,5 +1,6 @@
 using System.Numerics;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
@@ -60,14 +61,42 @@ public class MapTests
     }
 
     [Fact]
-    public void Move_target_is_clamped_to_the_map()
+    public void Move_target_goes_past_the_edges_only_so_far()
     {
         var map = NewMap();
         var ship = map.SpawnPlayerShip("Alpha", 0);
 
         map.MoveTo(ship, new Vector2(-500, WorldConfig.MapHeight + 500), 0);
 
-        Assert.Equal(new Vector2(0, WorldConfig.MapHeight), ship.Move.To);
+        Assert.Equal(new Vector2(-WorldConfig.OutsideReach, WorldConfig.MapHeight + WorldConfig.OutsideReach), ship.Move.To);
+    }
+
+    [Fact]
+    public void A_player_past_the_edges_takes_damage_every_second_until_it_is_destroyed()
+    {
+        var map = NewMap();
+        var ship = map.SpawnPlayerShip("Alpha", 0);
+        var hull = ship.Stats.MaxHull;
+        var step = (int)(hull * WorldConfig.OutsideDamageShare);
+        ship.Move = MoveState.Stationary(new Vector2(-50, 300), 0);
+
+        map.Update(0);
+        Assert.Equal(hull, ship.Hull); // not at once
+        map.Update(WorldConfig.OutsideDamageEveryMs);
+        Assert.Equal(hull - step, ship.Hull);
+        Assert.Contains((0, ship.Id, step), _events.RocketHits);
+        map.Update(WorldConfig.OutsideDamageEveryMs + 500);
+        Assert.Equal(hull - step, ship.Hull);
+
+        // Back on the map: no more damage.
+        ship.Move = MoveState.Stationary(new Vector2(50, 300), 1500);
+        map.Update(5000);
+        Assert.True(ship.Hull >= hull - step); // it may mend
+
+        ship.Move = MoveState.Stationary(new Vector2(50, -50), 5000);
+        for (var t = 5000L; t < 5000 + 25 * WorldConfig.OutsideDamageEveryMs && !ship.IsDead; t += 50) map.Update(t);
+        Assert.True(ship.IsDead);
+        Assert.Contains($"died {ship.Id} by 0", _events.Log);
     }
 
     [Fact]

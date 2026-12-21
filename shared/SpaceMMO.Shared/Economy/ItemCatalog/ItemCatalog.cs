@@ -27,7 +27,7 @@ public static class ItemCatalog
         [ItemType.Shield4] = new("EK-1 Eter Kalkanı", ItemCategory.Shield, 600, Shield: 6000, Currency: Currency.Eter, Absorb: 0.9f),
         [ItemType.Engine1] = new("HJ-1 Hız Jeneratörü", ItemCategory.Engine, 3_000, Speed: 2f),
         [ItemType.Engine2] = new("HJ-2 Hız Jeneratörü", ItemCategory.Engine, 12_000, Speed: 3f),
-        [ItemType.Engine3] = new("EH-1 Eter Hız Jeneratörü", ItemCategory.Engine, 500, Speed: 4f, Currency: Currency.Eter),
+        [ItemType.Engine3] = new("EH-1 Eter Hız Jeneratörü", ItemCategory.Engine, 500, Speed: 5f, Currency: Currency.Eter),
     };
 
     /// <summary>All items, in shop order.</summary>
