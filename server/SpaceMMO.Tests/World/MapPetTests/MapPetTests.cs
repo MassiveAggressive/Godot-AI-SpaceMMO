@@ -162,6 +162,8 @@ public class MapPetTests
         // A new target every tenth of a second, the course bending a little each time (a wide curve).
         var heading = 0f;
         var farthest = 0f;
+        var courses = 0;
+        var last = pet.Move;
         for (var t = 0L; t <= 20_000; t += TickMs)
         {
             if (t % 100 == 0)
@@ -176,9 +178,14 @@ public class MapPetTests
                 // Never crawls: at worst it drops back a little when the curve put it ahead of its place.
                 Assert.True(pet.Move.Speed >= player.Move.Speed * 0.8f - 0.01f, $"{pet.Move.Speed} of {player.Move.Speed} at {t}");
                 farthest = Math.Max(farthest, Vector2.Distance(pet.PositionAt(t), player.PositionAt(t)));
+                if (pet.Move != last) courses++;
             }
+            last = pet.Move;
         }
         Assert.True(farthest <= PetBrain.SlotMaxDistance + 2 * PetBrain.CatchUpFrom, $"{farthest} m away");
+        // It does not follow each small bend (ten a second): about one course a second, and one when it catches up
+        // or falls behind.
+        Assert.True(courses <= 16 * 1000 / PetBrain.FollowEveryMs + 6, $"{courses} courses in 16 s");
     }
 
     [Fact]

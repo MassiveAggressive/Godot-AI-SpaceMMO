@@ -323,7 +323,7 @@ public partial class ShipView : Node3D
     public void PredictMoveTo(GameVector target, double confirmWithinMs)
     {
         var now = ServerNow;
-        var clamped = WorldConfig.ClampToReach(target);
+        var clamped = target;
         // Courses start on whole milliseconds: start the line slightly behind the ship so that it is exactly where
         // it is shown now (otherwise steering every frame while the button is held would nudge it up to 1 ms ahead
         // each time).

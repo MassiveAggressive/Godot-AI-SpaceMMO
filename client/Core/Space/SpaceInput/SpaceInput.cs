@@ -222,7 +222,7 @@ public partial class SpaceInput : Node
         if (NetworkClient.Instance.CurrentState != NetworkClient.State.InGame || Entities.PlayerShip is null) return null;
         _pointerOnShip = Entities.IsOnPlayerShip(_pointer, _held && _pointerOnShip ? LeaveShipAt : 1f);
         if (Camera.ScreenToGround(_pointer) is not { } ground || _pointerOnShip) return null;
-        return WorldConfig.ClampToReach(WorldCoords.ToGame(ground));
+        return WorldCoords.ToGame(ground);
     }
 
     private void Send(GameVector target, bool predict = true)

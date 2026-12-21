@@ -52,6 +52,8 @@ public sealed class PetBrain
     public static readonly (int Min, int Max) SlotEveryMs = (8000, 15000);
     /// <summary>Following a flying pilot, it sets its course again at most this often (ms; see the class summary).</summary>
     public const int FollowEveryMs = 1000;
+    /// <summary>Following a flying pilot it aims at least this much of the pilot's flight ahead (s; see <see cref="Follow"/>).</summary>
+    private const float LookAheadSeconds = 3f;
     /// <summary>The pet speeds up and slows down this fast (m/s²)...</summary>
     public const float Acceleration = 25f;
     /// <summary>...the kamikaze this fast.</summary>
@@ -189,7 +191,7 @@ public sealed class PetBrain
             var spot = SlotAt(owner, nowMs);
             var away = Vector2.Distance(position, spot);
             if (pet.Move.IsMovingAt(nowMs) || away > CaughtUpWithin)
-                Head(map, pet, WorldConfig.ClampToReach(spot), nowMs,
+                Head(map, pet, spot, nowMs,
                     away > CatchUpFrom ? pet.MoveSpeed : Math.Min(owner.MoveSpeed, pet.MoveSpeed));
             return;
         }
@@ -199,14 +201,18 @@ public sealed class PetBrain
         var wasCatchingUp = _catchingUp;
         if (lag > CatchUpFrom) _catchingUp = true;
         else if (lag <= 0f) _catchingUp = false;
-        // Not every small change of the pilot's course: at most every FollowEveryMs, unless something changed.
-        if (!_catchingUp && !wasCatchingUp && !_ownerTurned && nowMs < _nextFollowMs) return;
+        // Not every small change of the pilot's course (ten a second while the button is held): at most every
+        // FollowEveryMs, unless the pilot set off, stopped or turned sharply, or it just caught up or fell behind.
+        if (_catchingUp == wasCatchingUp && !_ownerTurned && nowMs < _nextFollowMs) return;
         _nextFollowMs = nowMs + FollowEveryMs;
         DriftSlot(nowMs);
         // One straight line to where its place will be once the pilot stops: at the pilot's speed alongside it (the
         // same distance to go, so they arrive together), at its own speed while catching up, a little slower than
-        // the pilot when it got well ahead.
-        var end = WorldConfig.ClampToReach(owner.Move.To + Turn(_slot, _heading));
+        // the pilot when it got well ahead. A pilot steered with the button held always has its end just ahead: then
+        // the pet aims at least LookAheadSeconds of flight ahead, or it would brake for that end, fall behind and
+        // chase every new one (when the pilot really stops, it thinks again at once).
+        var toGo = Math.Max(Vector2.Distance(owner.PositionAt(nowMs), owner.Move.To), owner.Move.Speed * LookAheadSeconds);
+        var end = slot + _heading * toGo;
         var pace = _catchingUp ? pet.MoveSpeed
             : lag < -CatchUpFrom ? owner.Move.Speed * DropBackShare
             : owner.Move.Speed;
@@ -305,7 +311,7 @@ public sealed class PetBrain
         }
         var aim = target.PositionAt(nowMs);
         var far = Vector2.Distance(pet.PositionAt(nowMs), aim) > range * 0.9f;
-        Head(map, pet, WorldConfig.ClampToReach(aim + _fightPlace), nowMs, far ? pet.MoveSpeed : pet.MoveSpeed * FightPace);
+        Head(map, pet, aim + _fightPlace, nowMs, far ? pet.MoveSpeed : pet.MoveSpeed * FightPace);
     }
 
     /// <summary>
@@ -342,7 +348,7 @@ public sealed class PetBrain
         var aim = target.PositionAt(nowMs + (long)(Vector2.Distance(position, now) / Math.Max(1f, pet.MoveSpeed) * 1000f));
         var toward = aim - position;
         var through = toward.LengthSquared() > 0.01f ? aim + Vector2.Normalize(toward) * RamOvershoot : aim;
-        Head(map, pet, WorldConfig.ClampToReach(through), nowMs, pet.MoveSpeed, RamAcceleration);
+        Head(map, pet, through, nowMs, pet.MoveSpeed, RamAcceleration);
     }
 
     private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)

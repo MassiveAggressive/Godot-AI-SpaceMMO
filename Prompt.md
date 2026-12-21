@@ -1,7 +1,5 @@
-EH-1 jeneratörünün hız değerini 5 yap.
+gemi haritanın dışına çıkınca hasar almadı, ayrıca pet beni takip etmedi. haritanın dışına çıkma sınırını da kaldır. dayanabildiğimiz kadar dışarıya gideceğiz. ayrıca harita dışına çıkınca 3 saniye sonra hasar almaya başlayalım. ayrıca harita sınırının dışına tıklayınca gemi azıcık gidip hemen sınırın içine kayıyor, mouse u basılı tutup ilerlemeye çalışınca kayma olmuyor ama mouse u bıraktığım anda tekrar içeriye kayıyor.
 
-Haritaların sınırlarının dışına çıkamıyoruz. dışına çıkabilelim ama çıktığımızda hasar yemeye başlayalım.
+pet hala açısını bizimle sürekli olarak ayarlıyor. en son ki prompt ta saniyede bir ayarlıyor demişsin ama değişiklik yapmamışsın.
 
-markette eşyaların bilgi panelinde o eşyadan elimizde kaç tane olduğunu gösterme. fiyatını da gösterme. fiyat sağ tarafta miktarın altında yazıyor zaten.
-
-pet biz duruyorken birkaç saniyede bir etrafımızda rastgele geziyor. pet yanımıza geldikten sonra biz hareket etmeden hareket etmesin. pet sürekli olarak hareket açısını bize göre ayarlıyor. bu uyarlamanın sıklığını düşür.
+bazen söylediklerimi yapmıyorsun veya tam anlamıyorsun, sebebini açıkla.
