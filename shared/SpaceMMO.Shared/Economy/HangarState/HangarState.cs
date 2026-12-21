@@ -20,6 +20,16 @@ public sealed class HangarState
 {
     public const int ConfigCount = 2;
 
+    /// <summary>
+    /// The save format this code writes. Raise it whenever a saved hangar may hold something older code does not know
+    /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
+    /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
+    /// </summary>
+    public const int CurrentSchemaVersion = 1;
+
+    /// <summary>The save format the hangar was written in (0: before versions were written); stamped on every save.</summary>
+    public int SchemaVersion { get; set; }
+
     public long Credits { get; set; }
     /// <summary>The second currency, from NPCs on maps of tier 5 and beyond; buys the special equipment.</summary>
     public long Eter { get; set; }

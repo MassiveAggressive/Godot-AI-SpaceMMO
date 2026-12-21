@@ -445,7 +445,8 @@ public sealed class ZoneServer
 
         if (result.Pilot is not { } pilot)
         {
-            if (result.Failed) Kick(session, ErrorCode.ServerError, "Pilotun yüklenemedi. Biraz sonra yeniden dene.");
+            if (result.Refusal is { } refusal) Kick(session, ErrorCode.ServerError, refusal);
+            else if (result.Failed) Kick(session, ErrorCode.ServerError, "Pilotun yüklenemedi. Biraz sonra yeniden dene.");
             else Kick(session, ErrorCode.InvalidTicket, "Pilot bulunamadı.");
             return;
         }

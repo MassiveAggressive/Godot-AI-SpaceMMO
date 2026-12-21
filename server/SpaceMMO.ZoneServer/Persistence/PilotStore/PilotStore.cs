@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using SpaceMMO.Data;
+using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -161,7 +162,22 @@ public sealed class PilotStore : IDisposable
             }
 
             var position = pilot is { PositionX: { } x, PositionY: { } y } ? new System.Numerics.Vector2(x, y) : (System.Numerics.Vector2?)null;
-            var hangar = HangarJson.Read(pilot.Hangar, pilot.Credits);
+            var load = HangarJson.Load(pilot.Hangar, pilot.Credits);
+            if (load.State is not { } hangar)
+            {
+                // Written by a newer version: playing it here would save it back without what this server does not know.
+                db.OnlinePilots.Where(o => o.PilotId == pilotId && o.ServerId == _serverId).ExecuteDelete();
+                Log.Warn($"Pilot {pilotId} refused: its hangar is save format {load.SavedVersion}, this server knows up to {HangarState.CurrentSchemaVersion}.");
+                return new PilotLoadResult(null, true, Refusal:
+                    "Pilotun daha yeni bir sunucu sürümüyle kaydedilmiş. Kaydı korumak için bu sunucu onu açmıyor; sunucunun güncellenmesi gerekiyor.");
+            }
+            if (load.Losses.Count > 0)
+            {
+                // Keep the hangar as saved before anything is dropped for good by the next save.
+                db.HangarHistory.Add(Copy(pilot.Id, pilot.Hangar!, pilot.Credits, HangarHistoryReasons.LoadLoss, DateTimeOffset.UtcNow));
+                db.SaveChanges();
+                Log.Warn($"Pilot {pilotId}: its saved hangar holds what this server cannot keep ({string.Join("; ", load.Losses)}); a copy was kept in hangar_history.");
+            }
             return new PilotLoadResult(
                 new PilotRecord(pilot.Id, pilot.Name, pilot.Faction, pilot.Xp, pilot.MapId, position, hangar), false);
         }
@@ -172,6 +188,42 @@ public sealed class PilotStore : IDisposable
         }
     }
 
+    /// <summary>
+    /// Copies to the history the saved hangars that these saves are about to overwrite with a change in what the pilot
+    /// owns (not mere play: ammunition, materials, selections; <see cref="HangarJson.SameOwnership"/>). Returns the
+    /// pilots copied, whose old copies are then pruned.
+    /// </summary>
+    private long[] TakeHistoryCopies(SpaceMmoDbContext db, List<SaveJob> saves, DateTimeOffset now)
+    {
+        var ids = saves.Select(save => save.Snapshot.PilotId).Distinct().ToList();
+        var saved = db.Pilots.AsNoTracking().Where(p => ids.Contains(p.Id))
+            .Select(p => new { p.Id, p.Hangar, p.Credits }).ToDictionary(p => p.Id);
+        var copied = new List<long>();
+        foreach (var s in saves.Select(save => save.Snapshot))
+        {
+            // Several saves of one pilot in a batch: compare each with the one before it.
+            if (!saved.TryGetValue(s.PilotId, out var old)) continue;
+            if (old.Hangar is { } oldHangar && !HangarJson.SameOwnership(oldHangar, s.Hangar))
+            {
+                db.HangarHistory.Add(Copy(s.PilotId, oldHangar, old.Credits, HangarHistoryReasons.Save, now));
+                copied.Add(s.PilotId);
+            }
+            saved[s.PilotId] = new { Id = s.PilotId, Hangar = (string?)s.Hangar, s.Credits };
+        }
+        return copied.Distinct().ToArray();
+    }
+
+    private HangarHistory Copy(long pilotId, string hangar, long credits, string reason, DateTimeOffset now) => new()
+    {
+        PilotId = pilotId,
+        CreatedAt = now,
+        Reason = reason,
+        SchemaVersion = HangarJson.VersionOf(hangar),
+        ServerId = _serverId,
+        Credits = credits,
+        Hangar = hangar,
+    };
+
     private bool SaveBatch(List<SaveJob> saves)
     {
         try
@@ -179,6 +231,7 @@ public sealed class PilotStore : IDisposable
             using var db = new SpaceMmoDbContext(_options);
             using var transaction = db.Database.BeginTransaction();
             var now = DateTimeOffset.UtcNow;
+            var copied = TakeHistoryCopies(db, saves, now);
             foreach (var s in saves.Select(save => save.Snapshot))
             {
                 db.Pilots.Where(p => p.Id == s.PilotId).ExecuteUpdate(set => set
@@ -205,6 +258,7 @@ public sealed class PilotStore : IDisposable
                     });
             }
             db.SaveChanges();
+            HangarHistoryRules.Prune(db, copied);
             transaction.Commit();
             return true;
         }

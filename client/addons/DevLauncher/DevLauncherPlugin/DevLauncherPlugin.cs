@@ -165,6 +165,35 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     public void OnStartFormationEditor() => Append(Processes.StartFormationEditor());
 
+    /// <summary>Lists the hangar copies of the pilot named in the history row (newest first) into the log.</summary>
+    public void OnShowHangarHistory()
+    {
+        if (HistoryField("HistoryPilot") is not { } pilot) return;
+        Append(HangarHistoryClient.List(pilot));
+    }
+
+    /// <summary>Puts back the copy numbered in the history row (the pilot must be out of the game).</summary>
+    public void OnRestoreHangar()
+    {
+        if (HistoryField("HistoryPilot") is not { } pilot) return;
+        if (HistoryField("HistoryCopy") is not { } copy) return;
+        if (!long.TryParse(copy.TrimStart('#'), out var id))
+        {
+            Append("Kopya numarası bir sayı olmalı (listede # ile başlayan).");
+            return;
+        }
+        Append(HangarHistoryClient.Restore(pilot, id));
+    }
+
+    /// <summary>The text of a history row field, or null (and a hint in the log) if it is empty.</summary>
+    private string? HistoryField(string name)
+    {
+        var text = EnsureUi() ? (_dock!.FindChild(name, true, false) as LineEdit)?.Text.Trim() : null;
+        if (!string.IsNullOrEmpty(text)) return text;
+        Append(name == "HistoryPilot" ? "Kayıt geçmişi için pilot adını yaz." : "Geri yüklenecek kopyanın numarasını yaz.");
+        return null;
+    }
+
     public void OnClearLog()
     {
         if (EnsureUi()) _log!.Text = "";
@@ -216,6 +245,23 @@ public partial class DevLauncherPlugin : EditorPlugin
             "Dronların dizilimini elle düzenle: formasyonu ve dron sayısını seç, dronları sürükle ya da koordinat yaz. " +
             "Her değişiklik Assets/Formations/FormationLayouts.json'a hemen kaydedilir; açık oyun bir saniye içinde gösterir."));
         root.AddChild(loadRow);
+
+        var historyRow = new HBoxContainer();
+        historyRow.AddChild(new Label
+        {
+            Text = "Kayıt geçmişi:",
+            TooltipText = "Pilotun envanteri (gemiler, eşyalar, dronlar, pet...) sahip olunanlar her değiştiğinde önceki hâliyle saklanır: " +
+                          "son 20 kopya, 30 gün boyunca her günün sonuncusu. Bozulan bir kaydı buradan eski hâline döndürebilirsin.",
+            MouseFilter = Control.MouseFilterEnum.Pass,
+        });
+        historyRow.AddChild(new LineEdit { Name = "HistoryPilot", PlaceholderText = "Pilot adı", CustomMinimumSize = new Vector2(140, 0) });
+        historyRow.AddChild(MakeButton("Geçmişi Göster", MethodName.OnShowHangarHistory,
+            "Pilotun kayıtlı kopyalarını en yenisi üstte kayda yazar: ne zaman, neden alındığı ve içindekiler. Sunucular açık olmalı."));
+        historyRow.AddChild(new LineEdit { Name = "HistoryCopy", PlaceholderText = "Kopya no", CustomMinimumSize = new Vector2(90, 0) });
+        historyRow.AddChild(MakeButton("Geri Yükle", MethodName.OnRestoreHangar,
+            "Numarası yazılan kopyayı pilotun envanterine (ve kredisine) geri koyar. Pilot oyundaysa yapılmaz. " +
+            "Değiştirilen hâl de geçmişe kopyalanır, yani geri yükleme de geri alınabilir."));
+        root.AddChild(historyRow);
 
         _log = new TextEdit
         {

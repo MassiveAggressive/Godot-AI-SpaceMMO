@@ -240,7 +240,7 @@ Bugünkü kristal toplama (bas, üstünde bekle) madenciliğin yalnızca küçü
 
 ## 13. Riskler
 
-- **Kayıt bozulması.** 21 Aralık'ta `eve-fitting` dalının sunucusu tanımadığı her şeyi atıp pilot kayıtlarını bozmuştu. Bu değişiklik de hangarın neredeyse her yerine dokunuyor. Bu yüzden önce `PLANLANAN-DEGISIKLIKLER.md`'deki **envanter koruması** (kayıt geçmişi, sürüm koruması) yapılmalı. Göç yanlış giderse her pilot bir önceki kaydına dönebilir.
+- **Kayıt bozulması.** 21 Aralık'ta `eve-fitting` dalının sunucusu tanımadığı her şeyi atıp pilot kayıtlarını bozmuştu. Bu değişiklik de hangarın neredeyse her yerine dokunuyor. Envanter koruması artık var (kayıt geçmişi, sürüm koruması): göç yanlış giderse her pilot paneldeki "Kayıt geçmişi"nden bir önceki kaydına döndürülebilir.
 - **Fazla tekrar (grind).** Kilitler ilerlemeyi yavaşlatır; eşikler çok yüksekse oyun sıkıcı olur. Değerler tek yerde durur ve ölçümle ayarlanır.
 - **Az model.** Hatlarda 2–4 model var, bu yüzden 1. ve 3. seviyeler yalnızca pasif bonus veriyor. Kilitlerin heyecanlı olması için hat başına ~5 model gerekir (Adım 4).
 - **Anlaşılırlık.** Oyuncu neyin neyi açtığını görmezse sistem görünmez kalır. Mağaza ve Yetenekler penceresi bunu açıkça göstermeli.
@@ -250,10 +250,10 @@ Bugünkü kristal toplama (bas, üstünde bekle) madenciliğin yalnızca küçü
 
 Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapılır ve adım adım commit'lenir. Onaylanınca `main`'e birleştirilir.
 
-0. **Hazırlık.**
-   - `konfigurasyonlar` dalı `main`'e birleştirilir (onayınla).
-   - Envanter koruması yapılır (kayıt geçmişi ve sürüm koruması).
-   - Yeni dal `main`'den açılır.
+0. **Hazırlık.** ✅ (2026-12-21)
+   - `konfigurasyonlar` dalı `main`'e birleştirildi.
+   - Envanter koruması yapıldı (kayıt geçmişi, sürüm koruması, bilinmeyen veriyi atmama).
+   - Yeni dal, kod yazmaya başlanınca `main`'den açılır. Göç `HangarState.CurrentSchemaVersion`'ı artırır.
 1. **Çekirdek: deneyim ve kilitler (savaş).** Sonunda yeni pilot zayıf başlar ve savaştıkça yeni şeyler açar. İçeriği:
    - Deneyim tutan `SkillState`.
    - Savaş hatlarının yetenekleri: Lazer, Kalkan, Motor, Roketatar, Çoklu Roketatar, Mayın, Dron, Pet, Navigasyon. Bugünkü gemilerin yetenekleri.

@@ -16,8 +16,11 @@ public static class DevEndpoints
 {
     private const int MaxBotsPerRequest = 500;
 
-    public static void MapDevEndpoints(this IEndpointRouteBuilder app) =>
+    public static void MapDevEndpoints(this IEndpointRouteBuilder app)
+    {
         app.MapPost("/dev/bot-tickets", BotTickets);
+        app.MapHangarHistoryEndpoints();
+    }
 
     private static async Task<IResult> BotTickets(BotTicketsRequest request, HttpContext http, SpaceMmoDbContext db,
         GameTokens tokens)

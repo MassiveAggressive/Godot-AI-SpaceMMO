@@ -11,6 +11,7 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<Pilot> Pilots => Set<Pilot>();
     public DbSet<PilotTransaction> PilotTransactions => Set<PilotTransaction>();
+    public DbSet<HangarHistory> HangarHistory => Set<HangarHistory>();
     public DbSet<MapServer> MapServers => Set<MapServer>();
     public DbSet<OnlinePilot> OnlinePilots => Set<OnlinePilot>();
     public DbSet<Clan> Clans => Set<Clan>();
@@ -51,6 +52,16 @@ public sealed class SpaceMmoDbContext(DbContextOptions<SpaceMmoDbContext> option
             transaction.Property(t => t.Reference).HasMaxLength(200);
             transaction.HasIndex(t => new { t.PilotId, t.CreatedAt });
             transaction.HasOne<Pilot>().WithMany().HasForeignKey(t => t.PilotId);
+        });
+
+        model.Entity<HangarHistory>(copy =>
+        {
+            copy.ToTable("hangar_history");
+            copy.Property(h => h.Reason).HasMaxLength(32);
+            copy.Property(h => h.ServerId).HasMaxLength(64);
+            copy.Property(h => h.Hangar).HasColumnType("jsonb");
+            copy.HasIndex(h => new { h.PilotId, h.CreatedAt });
+            copy.HasOne<Pilot>().WithMany().HasForeignKey(h => h.PilotId).OnDelete(DeleteBehavior.Cascade);
         });
 
         model.Entity<MapServer>(server =>

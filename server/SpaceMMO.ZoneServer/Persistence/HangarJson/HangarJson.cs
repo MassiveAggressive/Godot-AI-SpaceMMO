@@ -1,19 +1,50 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
-/// The hangar as stored in the <c>pilots.hangar</c> column. Credits are left out: they have their own column.
+/// The hangar as stored in the <c>pilots.hangar</c> column. Credits are left out: they have their own column. Every
+/// save is stamped with <see cref="HangarState.CurrentSchemaVersion"/>; loading guards against what this server
+/// cannot keep (<see cref="Load"/>).
 /// </summary>
 public static class HangarJson
 {
     private static readonly JsonSerializerOptions Options = new() { WriteIndented = false };
 
+    /// <summary>The same, but a property the hangar classes do not have is an error (to notice unknown data).</summary>
+    private static readonly JsonSerializerOptions Strict = new()
+    {
+        WriteIndented = false,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+    };
+
+    /// <summary>
+    /// Parts of a hangar that change all the time in play (ammunition, materials, currencies earned by kills,
+    /// selections, progress counters): a save that changes only these takes no history copy (<see cref="SameOwnership"/>).
+    /// Anything not listed counts as owned, so a field added later is guarded by default.
+    /// </summary>
+    private static readonly string[] Volatile =
+    [
+        nameof(HangarState.Credits), nameof(HangarState.Eter), nameof(HangarState.Energy),
+        nameof(HangarState.ActiveShip), nameof(HangarState.Ammo), nameof(HangarState.SelectedAmmo),
+        nameof(HangarState.SelectedRocket), nameof(HangarState.SelectedSalvo), nameof(HangarState.ActiveConfig),
+        nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs), nameof(HangarState.BoostLeftMs),
+        nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
+        nameof(HangarState.ActiveFormation), nameof(HangarState.AutoRockets), nameof(HangarState.AutoSalvo),
+        nameof(HangarState.SalvoLoaded), nameof(HangarState.SalvoLoadedType),
+    ];
+
+    private static readonly string[] VolatilePet =
+        [nameof(OwnedPet.Out), nameof(OwnedPet.Materials), nameof(OwnedPet.ActiveModule), nameof(OwnedPet.CollectGroups)];
+
     public static string Write(HangarState state)
     {
         var credits = state.Credits;
         state.Credits = 0; // stored in pilots.credits
+        state.SchemaVersion = HangarState.CurrentSchemaVersion;
         try
         {
             return JsonSerializer.Serialize(state, Options);
@@ -25,14 +56,120 @@ public static class HangarJson
     }
 
     /// <summary>The saved hangar with <paramref name="credits"/>, or a new pilot's starter kit if none was saved.</summary>
-    public static HangarState Read(string? json, long credits)
+    public static HangarState Read(string? json, long credits) =>
+        Load(json, credits).State ?? throw new InvalidOperationException("The hangar was saved by a newer version.");
+
+    /// <summary>
+    /// Reads a saved hangar (or gives a new pilot's starter kit) and tells what this server could not keep: a newer
+    /// save format refuses it (<see cref="HangarLoad.TooNew"/>); unknown fields and entries that normalizing drops
+    /// are listed in <see cref="HangarLoad.Losses"/>. A hangar that cannot be read at all throws.
+    /// </summary>
+    public static HangarLoad Load(string? json, long credits)
     {
-        var state = string.IsNullOrEmpty(json)
-            ? HangarState.CreateStarter()
-            : JsonSerializer.Deserialize<HangarState>(json, Options) ?? HangarState.CreateStarter();
+        if (string.IsNullOrEmpty(json))
+        {
+            var starter = HangarState.CreateStarter();
+            starter.Credits = credits;
+            starter.Normalize();
+            return new HangarLoad(starter, HangarState.CurrentSchemaVersion, []);
+        }
+
+        var savedVersion = VersionOf(json);
+        if (savedVersion > HangarState.CurrentSchemaVersion) return new HangarLoad(null, savedVersion, []);
+
+        var losses = new List<string>();
+        try
+        {
+            JsonSerializer.Deserialize<HangarState>(json, Strict);
+        }
+        catch (JsonException e)
+        {
+            losses.Add($"bilinmeyen veri ({e.Message})");
+        }
+
+        var state = JsonSerializer.Deserialize<HangarState>(json, Options) ?? HangarState.CreateStarter();
         state.Credits = credits;
         if (state.Ships.Count == 0) state.Ships.Add(state.ActiveShip);
+        var before = Census(state);
         state.Normalize(); // hangars saved by older versions
-        return state;
+        var after = Census(state);
+        foreach (var (what, count) in before)
+            if (after.GetValueOrDefault(what) < count) losses.Add($"{what}: {count} → {after.GetValueOrDefault(what)}");
+        return new HangarLoad(state, savedVersion, losses);
     }
+
+    /// <summary>
+    /// Whether two saved hangars hold the same things, ignoring what changes all the time in play (<see cref="Volatile"/>)
+    /// and how the JSON is written (the database's jsonb reorders keys).
+    /// </summary>
+    public static bool SameOwnership(string a, string b)
+    {
+        try
+        {
+            return JsonNode.DeepEquals(Owned(a), Owned(b));
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static JsonNode? Owned(string json)
+    {
+        var node = JsonNode.Parse(json);
+        if (node is not JsonObject hangar) return node;
+        foreach (var name in Volatile) hangar.Remove(name);
+        if (hangar[nameof(HangarState.Pet)] is JsonObject pet)
+            foreach (var name in VolatilePet) pet.Remove(name);
+        if (hangar[nameof(HangarState.Skills)] is JsonObject skills) skills.Remove("Progress");
+        if (hangar[nameof(HangarState.Quests)] is JsonObject quests) quests.Remove("Active");
+        return hangar;
+    }
+
+    /// <summary>The save format a saved hangar was written in (0 before versions were written, or if unreadable).</summary>
+    public static int VersionOf(string json)
+    {
+        using var document = TryParse(json);
+        if (document is null) return 0;
+        return document.RootElement.ValueKind == JsonValueKind.Object
+               && document.RootElement.TryGetProperty(nameof(HangarState.SchemaVersion), out var version)
+               && version.TryGetInt32(out var value)
+            ? value
+            : 0;
+    }
+
+    private static JsonDocument? TryParse(string json)
+    {
+        try
+        {
+            return JsonDocument.Parse(json);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>How much of each kind of thing a hangar holds: what loading must not lose.</summary>
+    private static Dictionary<string, long> Census(HangarState state) => new()
+    {
+        ["gemi"] = state.Ships.Distinct().Count(),
+        ["eşya"] = state.Items.Count,
+        ["eşya seviyeleri"] = state.Items.Sum(item => (long)item.Level),
+        ["dron"] = state.Drones.Count,
+        ["dron seviyeleri"] = state.Drones.Sum(drone => (long)drone.Level),
+        ["formasyon"] = state.Formations.Where(type => type != FormationType.Default).Distinct().Count(),
+        ["cephane türü"] = state.Ammo.Count(pair => pair.Value > 0),
+        ["hammadde türü"] = state.Materials.Count(pair => pair.Value > 0)
+                            + (state.Pet?.Materials.Count(pair => pair.Value > 0) ?? 0),
+        ["pet"] = state.Pet is null ? 0 : 1,
+        ["pet seviyesi"] = state.Pet?.Level ?? 0,
+        ["pet modülü"] = state.Pet?.Modules.Distinct().Count() ?? 0,
+        ["yetenek seviyeleri"] = state.Skills?.Levels.Values.Where(level => level > 0).Sum() ?? 0,
+        ["biten görev"] = state.Quests?.Done.Distinct().Count() ?? 0,
+        ["gemi seviyeleri"] = state.ShipLevels?.Where(pair => state.Ships.Contains(pair.Key) && pair.Value > 0)
+            .Sum(pair => pair.Value) ?? 0,
+        ["Eter"] = state.Eter,
+        ["Enerji"] = state.Energy,
+    };
 }
