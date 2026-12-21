@@ -341,6 +341,9 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 - Loglama (Serilog) ve metrikler: online sayısı, tick süresi, hatalar.
 - Güncelleme dağıtımı (Steam veya kendi başlatıcın), kapalı beta.
 
+### Yetenek sistemi: kullandıkça gelişme (planlanıyor)
+- Her şeyi almak ve kullanmak bir yetenek seviyesi ister; yetenekler kullanarak gelişir. Plan, yol haritası ve karar bekleyen sorular: `docs/YETENEK-SISTEMI.md`.
+
 ---
 
 ## 8. Kararlar ve ertelenenler
