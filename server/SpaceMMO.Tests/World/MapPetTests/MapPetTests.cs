@@ -94,9 +94,12 @@ public class MapPetTests
             last = pet.Move;
             var rest = pet.PetBrain!.Rest.Length();
             Assert.True(rest is >= PetBrain.RestMinDistance - 0.01f and <= PetBrain.RestMaxDistance + 0.01f, $"rest {rest}");
-            if (t >= 16_000) // a second late, a quarter faster than the pilot: it has caught up by then
-                Assert.True(Vector2.Distance(pet.PositionAt(t), player.PositionAt(t)) <= PetBrain.RestMaxDistance + PetBrain.CatchUpFrom + 1f,
-                    $"away at {t}");
+            if (t >= 16_000) // a second late, a quarter faster than the pilot: it has caught up by then, behind it
+            {
+                var from = pet.PositionAt(t) - player.PositionAt(t);
+                Assert.True(from.Length() <= PetBrain.FollowBehind + PetBrain.CatchUpFrom + 1f, $"away at {t}");
+                Assert.True(Vector2.Dot(from, west) < 0f, $"not behind at {t}");
+            }
         }
         Assert.True(pet.Move.IsMovingAt(stopMs - 50));
         var seconds = (stopMs - 4000) / 1000f;
@@ -131,7 +134,7 @@ public class MapPetTests
     }
 
     [Fact]
-    public void A_pets_rest_spot_is_chosen_anew_each_time_its_pilot_sets_off()
+    public void A_pets_rest_spot_is_chosen_anew_each_time_its_pilot_stops()
     {
         var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None);
@@ -178,7 +181,8 @@ public class MapPetTests
         Assert.True(pet.MoveSpeed > player.Move.Speed);
         Run(map, PetBrain.ReactionMs + 350, 30_000);
         Assert.Equal(player.Move.Speed, pet.Move.Speed, 0.01f); // caught up: the pilot's speed again
-        Assert.True(Vector2.Distance(pet.PositionAt(30_000), RestOf(pet, player, 30_000)) <= PetBrain.CatchUpFrom);
+        var behind = player.PositionAt(30_000) + new Vector2(PetBrain.FollowBehind, 0); // flying west
+        Assert.True(Vector2.Distance(pet.PositionAt(30_000), behind) <= PetBrain.CatchUpFrom);
     }
 
     [Fact]

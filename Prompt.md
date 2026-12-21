@@ -1,3 +1,1 @@
-haritanın dışına rasdyasyon bölgesi diyelim. radyasyon bölgesi pete de hasar verecek.
-
-pet biz harekete geçer geçmez harekete geçiyor. hareket düzeltmesi gibi biz hareket ettikten 1 saniye sonra harekete geçsin. ayrıca pet biz hareket ederken hep arkada kalmaya çabalıyormuş gibi. pet biz hareket ederken bize yetişmeye çalışacak, biz durduğumuz zaman merkezi biz olan belirli büyükte bir çemberin içinde geminin içine girmeyecek şekilde rastgele bir noktaya gelecek.
+pet in biz hareket ediyorken rastgele hareketini geri al. pet artık bana yetişmeye çalışıyor ama arkamda kalıyor, ben durunca yine etrafımda rastgele bir noktaya yerleşiyor olsun.
