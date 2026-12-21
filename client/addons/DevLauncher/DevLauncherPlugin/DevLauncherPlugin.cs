@@ -269,6 +269,7 @@ public partial class DevLauncherPlugin : EditorPlugin
         if (LogTail.ReadNew(Processes.BenchmarkLogPath, ref _benchmarkLogOffset) is { } benchText) AppendRaw(benchText);
 
         var building = Processes.IsBuilding;
+        if (!building) TakeRestartRequest();
         var zones = string.Join(", ", DevZone.All.Select(zone => DevProcesses.IsZonePortOpen(zone)
             ? Processes.OwnZonePid(zone) is { } pid ? $"{zone.Name} çalışıyor (PID {pid})" : $"{zone.Name} çalışıyor (dışarıdan)"
             : building ? $"{zone.Name} derleniyor..." : $"{zone.Name} kapalı"));
@@ -276,6 +277,25 @@ public partial class DevLauncherPlugin : EditorPlugin
         var database = DevProcesses.IsDatabasePortOpen() ? "çalışıyor" : "KAPALI";
         _status!.Text = $"Oyun sunucuları: {zones}   |   Hesap API: {api}   |   Veritabanı: {database}   |   " +
                         $"Ek istemciler: {Processes.ClientCount}   |   Yük botu süreçleri: {Processes.BotProcessCount}";
+    }
+
+    /// <summary>
+    /// <c>.dev/restart.request</c>, left when the server code changed (by Claude after a change, or anyone): the
+    /// panel's servers, if up, are restarted as with the button (pilots saved, code built). Closed servers are left
+    /// alone: F5 builds and starts them anyway.
+    /// </summary>
+    private void TakeRestartRequest()
+    {
+        var request = System.IO.Path.Combine(Processes.DevDir, "restart.request");
+        if (!System.IO.File.Exists(request)) return;
+        System.IO.File.Delete(request);
+        if (!DevZone.All.Any(zone => Processes.OwnZonePid(zone) is not null) && Processes.OwnApiPid is null)
+        {
+            Append("Sunucu kodu değişti; sunucular kapalı, F5'te yeni kodla açılacak.");
+            return;
+        }
+        Append("Sunucu kodu değişti: sunucular yeniden başlatılıyor...");
+        OnRestartServer();
     }
 
     private void Append(string line) => AppendRaw($"[Panel] {line}\n");
