@@ -1,305 +1,436 @@
 # Yetenek Sistemi: Kullandıkça Gelişme (plan taslağı)
 
-Durum: taslak, birlikte incelenecek (2026-12-21). İstek: `Prompt.md`, 21 Aralık. Bütün sayılar taslaktır, ilk denemelerden sonra ayarlanır.
+Durum: taslak, ikinci tur (2026-12-22). İstekler: `Prompt.md`, 21 ve 22 Aralık. Henüz kod yok. Bütün sayılar taslaktır, ilk denemelerden sonra ayarlanır.
 
 ## 1. İstenen
 
-- Oyundaki her şeyi satın almak ve kullanmak bir yetenek ya da o yeteneğin belli bir seviyesini ister: gemiler, silahlar, cephane, dronlar, pet ve modülleri, ekstralar, formasyonlar, özellikler. EVE Online'daki gibi.
-- EVE'den farkı: yetenekler zamanla değil, **kullanarak** gelişir. Lazer kullanan Lazer'de, maden kazan Madencilik'te, bir gemiyle uçan o geminin hattında ilerler.
-- Oyuncu her hattın en zayıf hâliyle başlar. Bir hattı kullandıkça o hattın üst modelleri ve daha iyi pasif ve aktif özellikler açılır.
-- Aynı eşyayı sürekli kullanmak o eşyanın kendisini de geliştirir.
-- Oyuncu yolunu donanımıyla seçer. Savaş için dizilen gemi savaştıkça silah ve savunma hatlarında ilerler. Madencilik için dizilen gemi kazdıkça madencilikte ilerler: farklı madenlere ve farklı madencilik türlerine özel eşyalar açılır, tek seferde kazılan miktar artar.
-- Gemi hatları: başlangıç gemileriyle uçtukça aynı hattın üst gemileri ve özellikleri açılır.
-- **Öncelik savaş.** Oyunun mantığı önce savaş yolunun üstüne kurulur, madencilik sonra gelir.
+- Oyundaki her şeyi satın almak ve kullanmak bir yetenek ya da o yeteneğin belli bir seviyesini ister: gemiler, silahlar, cephane, dronlar, pet ve modülleri, ekstralar, formasyonlar. EVE Online'daki gibi.
+- EVE'den farkı: yetenekler zamanla değil, **kullanarak** gelişir. Lazer kullanan Lazer'de, kalkanı vurulan Kalkan'da, bir gemiyle uçan o geminin yeteneğinde ilerler.
+- Oyuncu her hattın en zayıf hâliyle başlar. Bir hattı kullandıkça o hattın üst modelleri ve daha iyi özellikleri açılır. Aynı eşyayı sürekli kullanmak o eşyanın kendisini de geliştirir.
+- **Aktif yetenek yok.** Hızlı erişim çubuğundan basılan beceri olmaz. Gelişmeyle gelen özel etkiler kendiliğinden tetiklenir (pasif).
+- **Eşyayı parayla yükseltme kalkar.** Eşyalar kullanıldıkça güçlenir.
+- **Silah düzeni değişir.** Roketatarın ayrı yuvası olmaz: lazer gibi silah yuvalarına istenildiği kadar takılır. Çoklu roketatar ve mayın bırakıcı kalkar.
+- **Dronlar gemiler gibi:** kullandıkça gelişir, yeni modelleri açılır. Oyuncu dronsuz başlar; dron hattı açılınca önce az dron kullanır, sonra sayı artar; modellerin yuva sayısı da artar.
+- **Pet ve dronlar başta alınamaz.** Bunlar ve bazı eşya türleri sonradan açılır. İlk açılma kuralı bu plandadır (bölüm 8).
+- **Gemilerde şimdilik savunma hattı yok.**
+- Öncelik savaş. Madencilik sonra gelir.
 
 ## 2. Bugün olan
 
-- 6 yetenek ve 3 dal var (Savaş, Madencilik, Mühendislik; `Shared/Progression`). Dal puanı yaparak kazanılır: 25 yaratık, 100 birim hammadde ya da 3 yükseltme 1 puandır. Puanlar elle harcanır. Her yeteneğin 5 seviyesi var.
+- 6 yetenek ve 3 dal var (Savaş, Madencilik, Mühendislik; `Shared/Progression`). Dal puanı yaparak kazanılır ve elle harcanır. Her yeteneğin 5 seviyesi var.
 - Eşya, gemi, dron, cephane, pet ve formasyonlar yalnızca parayla alınır, hiçbir kilit yok.
-- Eşya, dron, pet ve gemi yükseltmeleri kredi ya da Eter'le yapılır (eşyalar 5, pet 10 seviye).
-- Her hatta 2–4 model var: LZ-1..3 ve EL-1, KJ-1..3 ve EK-1, HJ-1, HJ-2 ve EH-1, roketatarlar, mayın bırakıcılar, 2 dron. Gemiler hatlara ayrılmamış, fiyata göre sıralı (Çaylak → Amiral).
+- Eşya, dron, pet ve gemi parayla yükseltilir (Yükseltme penceresi, U). Mühendislik yetenekleri bu yükseltmeleri ucuzlatır.
+- Gemilerde lazer, jeneratör, roketatar, çoklu roketatar, mayın bırakıcı ve ekstra yuvaları var. Roketatar, çoklu roketatar ve mayın bırakıcıdan birer tane takılır.
 - Madencilik yalnızca 5-3'teki kristallerden ibaret: kristale basılır, üstünde beklenir, eşya gerekmez.
-- Pilot seviyesi (XP) yalnızca gösterilir.
+- Kalkan son hasardan 5 sn sonra saniyede %10, gövde 10 sn sonra saniyede %2 yenilenir.
 
-Yeni sistem bunların çoğunu değiştirir. Değişiklik büyük olduğu için kendi dalında yapılır (bkz. 14).
+## 3. Başka oyunlardan alınabilecekler
 
-## 3. Temel fikir
+| Oyun | Nasıl çalışıyor | Bizim alacağımız |
+|---|---|---|
+| **EVE Online** | Yüzlerce yetenek, gruplara ayrılmış: Silahlar (Gunnery), Füzeler, Dronlar, Kalkan, Zırh, Navigasyon, Gemi Komutası, Elektronik, Mühendislik, Kaynak İşleme (madencilik), Ticaret, Liderlik… Her grupta **ana yetenekler** (silahı açar: "Small Energy Turret") ve **destek yetenekleri** var (aynı silahın tek bir yönünü güçlendirir: atış hızı, menzil, isabet, hasar). Yeteneklerin ön koşulları var; zorluk çarpanı (rank) yeteneğin ne kadar uzun sürdüğünü belirler. Gemi yeteneklerinin seviye başına bonusları var. | Grup → ana yetenek → destek yeteneği yapısı, ön koşullar, zorluk çarpanı, gemi bonusları. Zamanla değil kullanarak öğrenme. |
+| **Albion Online** | Yaparak öğrenme: bir eşyayı kullandıkça "şöhret" toplanır. Bu şöhret hattın üst kademesini açar (T4 → T5) ve **o eşya modelinin ustalığını** artırır: o modelin bütün kopyaları güçlenir. Aynı hattın modelleri birbirinin ustalığına biraz katkı verir. | **Model ustalığı:** parayla yükseltmenin yerini alır (bölüm 13). Bizim isteğimize en yakın oyun bu. |
+| **World of Tanks** | Bir tankla oynamak o tankın deneyimini verir; deneyim, ağaçtaki sonraki tankı ve tankın parçalarını açar. Kazanılanın bir kısmı her şeye harcanabilen "serbest deneyim" olur. | Gemi ve dron modeli yetenekleri: uçtukça sonraki model açılır. Görev ödülleri serbest deneyim olur. |
+| **Skyrim, RuneScape** | Bir şeyi yaptıkça o yetenek artar (kılıç sallamak kılıcı, büyü yapmak büyüyü). Belli seviyelerde özel etkiler (perk) gelir. | Yeteneği nasıl kullandığın hangi destek yeteneğinin gelişeceğini belirler (bölüm 5). |
+| **Ultima Online** | Kullanarak gelişen yetenekler, ama toplam yetenek puanının bir tavanı var: her şeyde usta olunamaz, oyuncu rol seçer. | İleride düşünülebilir (bölüm 19): yalnız uzmanlık katında bir tavan. |
+| **Warframe** | Her silahı ve gövdeyi kullanmak oyuncunun genel "ustalık" seviyesine katkı verir; genel seviye yeni şeylerin kilidini açar. | Pilot seviyesi yeteneklerin toplamından hesaplanabilir (bölüm 19). |
 
-Dört katman:
+## 4. Yapı
 
-1. **Yetenekler (pilota ait).** Her hattın bir yeteneği var: Lazer, Kalkan, Roketatar, Dron, Madencilik… Hattın eşyaları kullanıldıkça yetenek deneyim toplar. Eşik geçilince kendiliğinden seviye atlar (0–5). Her seviye iki şey verir: hattın üst modellerinin kilidini açar ve hattın bütün eşyalarına küçük bir pasif bonus verir.
-2. **Gemi yetenekleri (gemi türüne ait).** Her gemi türünün kendi yeteneği var: Çaylak, Mızrak, Kale… O gemiyle uçarken kazanılan deneyimin bir kısmı geminin yeteneğine de yazılır. Seviyeler hattaki sonraki gemiyi açar ve o gemiye özel bonus verir. EVE'deki gemi bonusları gibi: "Mızrak: seviye başına +%3 lazer hasarı".
-3. **Eşya deneyimi (her eşyanın kendisine ait).** Takılı eşya kullanıldıkça kendi deneyimini toplar ve yükseltme seviyeleri bu deneyimle açılır. İstekteki "aynı eşyayı kullandıkça o eşya gelişir" kısmı budur.
-4. **Aktif beceriler.** Belli seviyelerde açılır, hızlı erişim çubuğundan bekleme süresiyle kullanılır (ör. Lazer 3: Aşırı Yük).
+Yetenekler **gruplara** ayrılır (Silahlar, Savunma, Navigasyon, Dronlar, Pet, Gemi Komutası, Toplama; sonra Madencilik). Bir grupta dört tür şey var:
 
-Bunlara ek olarak **uzmanlıklar** var: bir hat en üst seviyeye (5) gelince o hatta ilerlemeye devam etmenin yolu, hattın "ikinci katı".
-- **Hat 5. seviyeye gelince:** son pasif bonus gelir, hattın bugünkü en üst modeli (Eter eşyası, ör. EL-1) açılır ve uzmanlık yeteneği 0. seviyeden açılır (ör. Lazer 5 → Lazer Uzmanlığı).
-- **İlerleme:** ayrı bir iş gerekmez. Hat 5 olduktan sonra o hattın eşyalarıyla kazanılan deneyim uzmanlığa yazılır. Zorluk 3 olduğu için temel yetenekten üç kat yavaştır (toplam eşikler kabaca 300, 1.800, 9.000, 45.000, 180.000).
-- **Verdikleri:** katalog genişleyince (Adım 4) bugünkü Eter eşyalarının üstüne eklenecek modeller; daha güçlü pasif bonuslar (ör. seviye başına +%3 lazer hasarı); belki aktif becerinin güçlü bir hâli. İlk sürümde yeni model olmadığı için uzmanlık yalnızca bonus verir.
-- **Tek uzmanlık mı, seçimli mi:** karar bekliyor (karar 12).
+1. **Ana yetenek (hat yeteneği).** Ör. Lazer, Roketatar, Kalkan. Hattın eşyaları iş gördükçe deneyim toplar ve eşik geçilince kendiliğinden seviye atlar (0–5). Hattın üst modellerini ve cephanesini açar, hattın bütün eşyalarına küçük bir pasif bonus verir.
+2. **Destek yetenekleri.** Aynı hattın tek bir yönünü güçlendirir: menzil, isabet, dolum hızı, yenilenme… Hattı **nasıl** kullandığından öğrenir. Ör. uzaktan vuran Keskin Nişancı'yı, hareketli hedefi vuran Atış Kontrolü'nü geliştirir. Böylece iki lazerci farklı oynayınca farklı gelişir. Ana yeteneğin belli bir seviyesiyle açılır.
+3. **Model yetenekleri (gemiler ve dronlar).** Her gemi ve dron modelinin kendi yeteneği var (Çaylak, Mızrak…; Kıvılcım, Nöbetçi…). O modelle iş gördükçe gelişir, hattaki sonraki modeli açar ve o modele bonus verir.
+4. **Model ustalığı (eşyalar).** Her eşya modelinin pilota ait bir ustalığı var (LZ-2 ustalığı, KJ-3 ustalığı…). O model kullanıldıkça gelişir ve o modelin bütün kopyalarını güçlendirir. Parayla yükseltmenin yerini alır (bölüm 13).
+
+Bir ana yetenek 5. seviyeye gelince **uzmanlığı** açılır: hattın "ikinci katı" (ör. Lazer 5 → Lazer Uzmanlığı). Hat 5 olduktan sonra o hattan gelen deneyim uzmanlığa yazılır. Uzmanlık temel yetenekten üç kat yavaş ilerler (toplam eşikler kabaca 750, 4.500, 36.000, 225.000, 1.200.000). Verdikleri:
+- katalog genişleyince bugünkü Eter eşyalarının üstüne gelecek modeller,
+- daha güçlü pasif bonuslar,
+- daha güçlü tetiklenen özellikler.
+
+İlk sürümde yeni model olmadığı için uzmanlık yalnızca bonus verir. Her hatta tek uzmanlık mı, iki uzmanlıktan seçim mi olacağı karar bekliyor (karar 13).
 
 Kurallar:
 - Yetenekler hiç düşmez. Eşya satmak ya da gemi değiştirmek yeteneği etkilemez.
-- Kilit sunucuda iki yerde denetlenir: satın almada ve kullanımda. Kullanım şunlardır: eşyayı takmak, gemiyi etkin etmek, cephaneyi seçmek, pet modülünü seçmek. Gereksinimi karşılanmayan takılı bir eşya iş görmez, gemi değerlerine eklenmez. Göç (bkz. 11) bunun olmasını önler.
-- Para kalır: yetenek kilidi açar, eşya yine kredi ya da Eter'le alınır.
+- Kilit sunucuda iki yerde denetlenir: satın almada ve kullanımda (takmak, gemiyi etkin etmek, cephaneyi seçmek, pet modülünü seçmek). Gereksinimi karşılanmayan takılı bir eşya iş görmez.
+- Para kalır: yetenek kilidi açar, eşya yine kredi ya da Eter'le alınır. Para artık yükseltmeye gitmez (bölüm 13).
+- Bir **hattın açılması**: yetenek görünür olur ve 0. seviyeden başlar; hattın ilk modeli satın alınabilir. Açılmamış hatlar Yetenekler penceresinde kilitli ve ön koşuluyla görünür.
 
-## 4. Deneyim nereden gelir
+## 5. Yetenek listesi (ilk sürüm)
+
+| Grup | Yetenek | Tür | Açılma | Deneyimi nereden | Ne verir |
+|---|---|---|---|---|---|
+| Silahlar | **Lazer** | ana | başta açık | Lazerlerin yaratıklara verdiği hasar | Lazer modelleri ve cephanesi; seviye başına +%2 lazer hasarı |
+| Silahlar | Atış Kontrolü | destek | Lazer 1 | Hareket eden hedefe isabet eden lazer atışları | Lazer ıskalarının beşte biri gider (bugünkü Lazer Hassasiyeti) |
+| Silahlar | Keskin Nişancı | destek | Lazer 2 | Menzilin %70'inden uzaktaki hedefe isabetler | +%3 lazer menzili |
+| Silahlar | **Roketatar** | ana | Lazer 2 | Roketlerin verdiği hasar | Roketatar modelleri ve roketler; +%3 roket hasarı |
+| Silahlar | Güdüm | destek | Roketatar 1 | Hedefe çarpan roketler | Roket ıskalarının beşte biri gider (bugünkü Roket Hassasiyeti) |
+| Silahlar | Hızlı Dolum | destek | Roketatar 2 | Atılan roketler | Roketatarlar %3 hızlı dolar |
+| Savunma | **Kalkan** | ana | başta açık | Kalkanın yaratık vuruşlarından emdiği hasar | Kalkan modelleri; +%3 kalkan puanı |
+| Savunma | Kalkan Yönetimi | destek | Kalkan 2 | Kalkanın kendiliğinden yenilediği puan | Kalkan %5 hızlı yenilenir, yenilenme %5 erken başlar |
+| Savunma | Gövde Dayanımı | destek | Kalkan 1 | Gövdeye yaratıklardan gelen hasar | +%2 gövde |
+| Navigasyon | **Motor** | ana | başta açık | Savaştayken uçulan mesafe | Hız jeneratörleri; +%1 hız |
+| Navigasyon | Navigasyon | ana | başta açık | Kapı atlayışları | Işınlayıcı; kapı beklemesi %10 kısa |
+| Dronlar | **Dron Kontrolü** | ana | Lazer 2 + Kalkan 2 | Dronlardaki eşyaların işi | Kullanılabilen dron sayısı (bölüm 10) |
+| Dronlar | Kıvılcım, Nöbetçi, Muhafız | model | sırayla (bölüm 10) | O modeldeki dronların eşyalarının işi | Sonraki model; o modelin eşyalarına +%2 |
+| Pet | **Pet Kontrolü** | ana | Dron Kontrolü 2 | Petin hasarı ve topladıkları | Petin seviyesi, yuvaları ve modülleri (bölüm 11) |
+| Gemi Komutası | Çaylak, Mızrak, Kale, Şahin, Titan, Amiral | model | sırayla (bölüm 9) | O gemiyle uçarken kazanılan bütün deneyimin yarısı | Sonraki gemi; o gemiye bonus |
+| Toplama | Ganimet Toplama | ana | başta açık | Toplanan yaratık kutusu birimleri | Kutulardan %10 fazla birim |
+
+**Sayılar:**
+- 9 ana yetenek: Lazer, Roketatar, Kalkan, Motor, Navigasyon, Dron Kontrolü, Pet Kontrolü, Ganimet Toplama ve madencilikle gelecek Madencilik.
+- 6 destek yeteneği.
+- 6 gemi yeteneği ve 3 dron modeli yeteneği.
+- Bunlar Yetenekler penceresinde görünen **24 yetenek**.
+
+Bunlara ek olarak her eşya modelinin ustalığı var: bugünkü katalogda 14 model. Ustalık eşyanın bilgi kutusunda ve hangarda görünür. Sonradan gelecekler: uzmanlıklar (ana yetenek başına bir), madencilik yetenekleri (bölüm 16).
+
+**Gruplara sonra eklenebilecek destek yetenekleri:**
+- Silahlar: Ağır Atış (aynı hedefe uzun süre ateş), Cephane Tasarrufu (atışların bir kısmı cephane harcamaz).
+- Navigasyon: Radyasyon Direnci (harita dışında daha geç hasar).
+- Toplama: Depo Yönetimi (+depo).
+- Yeni gruplar: Ticaret (satışta daha iyi fiyat), Liderlik (grup üyelerine küçük bonus).
+
+Bugünkü Mühendislik dalı kalkar: yükseltme olmayınca anlamı kalmıyor.
+
+## 6. Deneyim nereden gelir
 
 Temel ilke: yetenek, o hattın eşyası **gerçekten iş gördüğünde** deneyim kazanır.
 
-Hasarla kazanılan deneyim yaratığın gücüne göre ölçeklenir. Yaratığın toplam canının (gövde + kalkan) yüzde kaçını o hattın eşyasıyla aldıysan, yaratığın deneyim değerinin (`XpReward`) o oranının yüzde biri o yeteneğe yazılır. Örnekler:
-- Ikarus'u yalnızca lazerle öldürmek Lazer'e 6, Spartakus 30, Attila 160 deneyim verir.
-- Yarısını roketle aldıysan deneyim Lazer ile Roketatar arasında ikiye bölünür.
-- Güçlü donanım daha hızlı öldürdüğü için deneyimi hızlandırır ama bir yaratıktan alınacak toplamı artırmaz.
+Hasarla kazanılan deneyim yaratığın gücüne göre ölçeklenir. Yaratığın toplam canının (gövde + kalkan) yüzde kaçını o hattın eşyasıyla aldıysan, yaratığın deneyim değerinin (`XpReward`) o oranının yüzde biri o yeteneğe yazılır.
 
-| Yetenek | Deneyim kaynağı |
+| Yaratık | Yalnızca lazerle öldürmek Lazer'e |
 |---|---|
-| Lazer | Lazerlerin yaratıklara verdiği hasar (yukarıdaki ölçekle) |
-| Roketatar, Çoklu Roketatar | Kendi roketlerinin verdiği hasar |
-| Mayın | Mayınların yaratıklara verdiği hasar; yavaşlatıcı mayında yavaşlatılan yaratıklardan küçük bir pay |
-| Kalkan | Kalkanın yaratık vuruşlarından emdiği hasar. Her vuruş: vuran yaratığın değerinin binde biri × vuruşun kalkana giden payı |
-| Motor (Hız) | Savaştayken (son 10 sn'de saldırdıysan ya da saldırıya uğradıysan) güvenli bölge dışında uçulan mesafe: 300 m başına 1 × haritanın kademesi |
-| Dron | Dronlara takılı eşyalar kendi hatlarına (Lazer, Kalkan) deneyim verirken aynı miktar Dron'a da yazılır |
-| Pet | Petin yaratıklara verdiği hasar (lazer ve kamikaze) ve topladığı birimler; petteki lazerler dronlardaki gibi Lazer'e de yazar |
-| Navigasyon | Kapıdan atlamak (aynı kapı saatte en fazla 6 kez sayılır) ve bir haritaya o gün ilk kez girmek |
-| Ganimet Toplama | Toplanan yaratık kutusu birimleri (bugünkü gibi) |
-| Madencilik yetenekleri | Kazılan birimler × madenin kademe değeri |
-| Mühendislik | Yükseltmeler (bugünkü gibi) |
-| Gemi yetenekleri | O gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı. Gemi tek başına deneyim üretmez: boşta durmak ya da dönüp durmak işe yaramaz. |
-| Serbest deneyim | Görev ödülleri. Oyuncu açık olan herhangi bir yeteneğe yatırır. |
+| Ikarus | 6 |
+| Hermes | 12,5 |
+| Spartakus | 30 |
+| Atalanta | 75 |
+| Attila | 160 |
+| Fenrir | 300 |
+| Ymir | 2.500 |
 
-**Sayılmayanlar.** Kötüye kullanmayı önler. Hepsi sunucuda tek bir kuralda durur:
-- Oyunculara verilen hasar ilk sürümde sayılmaz (karar 8).
-- Kendi petine ateş etmek, kendi mayınına basmak, radyasyon ve güvenli bölge sayılmaz.
+Boss 4 kat, uber 8 kat verir. Hasarın yarısını roketle aldıysan deneyim Lazer ile Roketatar arasında ikiye bölünür. Güçlü donanım daha hızlı öldürdüğü için deneyimi hızlandırır ama bir yaratıktan alınacak toplamı artırmaz.
+
+Öbür kaynaklar:
+- **Kalkan:** her yaratık vuruşu, vuran yaratığın değerinin binde biri × vuruşun kalkana giden payı.
+- **Motor:** savaştayken (son 10 sn'de saldırdıysan ya da saldırıya uğradıysan) güvenli bölge dışında uçulan her 300 m, 1 × haritanın kademesi.
+- **Navigasyon:** her kapı atlayışı 5. Aynı kapı saatte en fazla 6 kez sayılır.
+- **Destek yetenekleri:** deneyimi, ana yeteneğin kazandığının bir payı olarak alır. Pay yalnızca o yönden gelir: Keskin Nişancı, uzaktan isabet eden atışların Lazer deneyimine eşit deneyim alır.
+- **Dronlar ve pet:** dronlara ve pete takılı eşyalar kendi hatlarına (Lazer, Kalkan) deneyim verirken aynı miktar Dron Kontrolü'ne (ya da Pet Kontrolü'ne) ve dronun model yeteneğine de yazılır.
+- **Gemi yetenekleri:** o gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı. Gemi tek başına deneyim üretmez.
+- **Model ustalığı:** o model ne kadar deneyim kazandırdıysa o kadar.
+- **Serbest deneyim:** görev ödülleri. Oyuncu istediği açık yeteneğe yatırır.
+
+**Sayılmayanlar** (kötüye kullanmaya karşı; hepsi sunucuda tek bir kuralda):
+- Oyunculara verilen hasar ilk sürümde sayılmaz (karar 10).
+- Kendi petine ateş etmek, radyasyon ve güvenli bölge sayılmaz.
 - Bir yaratıktan alınan deneyim, yaratığın toplam canını geçemez. Kalkanı dolan bir yaratığı sonsuza kadar dövmek işe yaramaz.
-- Gri yaratık kuralı (karar 11): yaratığın kademesi yeteneğin çok altındaysa deneyim azalır. Ör. seviye 3'ten sonra 1. ve 2. kademe yaratıklar yarım, seviye 5'te çeyrek deneyim verir.
-- Mesafe yalnızca savaşta sayılır; güvenli bölgede dönüp durmak işe yaramaz.
+- Gri yaratık kuralı (karar 12): yaratığın kademesi yeteneğin çok altındaysa deneyim azalır.
+- Mesafe yalnızca savaşta sayılır.
 
-## 5. Seviye eğrisi (taslak)
+## 7. Seviye eğrisi ve süreler
 
-Her yeteneğin bir zorluk çarpanı var: temel yetenekler 1, gelişmiş yetenekler 2, uzmanlıklar 3. Gemilerin çarpanı kademelerine göredir. Toplam deneyim eşikleri (zorluk 1):
+Her yeteneğin bir zorluk çarpanı var:
+- ana yetenekler 1,
+- destek yetenekleri 0,5,
+- uzmanlıklar 3,
+- gemiler kademelerine göre (Çaylak 0,5, Mızrak 1, Kale 2, Şahin 3, Titan 5, Amiral 8),
+- dron modelleri 1, 2, 3.
 
-| Seviye | Toplam deneyim | Bir önceki seviyeden sonra, yalnızca lazerle |
-|---|---|---|
-| 1 | 100 | ~17 Ikarus (başlangıçta ~5 dk) |
-| 2 | 600 | ~40 Hermes |
-| 3 | 3.000 | ~80 Spartakus |
-| 4 | 15.000 | ~160 Atalanta |
-| 5 | 60.000 | ~280 Attila |
+Eşikler, **hedef sürelerden** geri hesaplandı. Hedef süre, savaş odaklı bir pilotun, çoğunlukla o hattı kullanarak, kendi seviyesine uygun haritada aktif oynadığı süredir. Güçlü donanım ve güçlü yaratık deneyimi hızlandırdığı için eşikler her seviyede kabaca 5 katına çıkar.
 
-Bütün eşikler ve kaynak çarpanları tek bir yerde (`SkillCatalog`) durur. Ayar, sunucu kaydına yazılan "saatte kazanılan deneyim" ölçümleriyle yapılır. Test için `--dev` sunucuya bir deneyim çarpanı konur ve `TEST-NOTLARI.md`'ye yazılır.
-
-## 6. Kilitler (taslak)
-
-### Silahlar, savunma ve cephane
-
-Cephanenin ayrı yeteneği yok, silahının yeteneğine bağlıdır (karar 6).
-
-| Hat (yetenek) | 0 (başlangıç) | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| Lazer | LZ-1, Standart | LZ-2, Yoğun | | LZ-3, Plazma | EL-1 |
-| Kalkan | KJ-1 | KJ-2 | | KJ-3 | EK-1 |
-| Motor | HJ-1 | | HJ-2 | | EH-1 |
-| Roketatar | RA-1, R-1 | R-2 | RA-2 | R-3 | ER-1 |
-| Çoklu Roketatar | ÇR-1, Ç-1 | Ç-2 | ÇR-2 | Ç-3 | EÇ-1 |
-| Mayın | MB-1, Patlayıcı | Yavaşlatıcı | MB-2 | | |
-| Navigasyon | | IŞ-1 Işınlayıcı | | | |
-
-Bugün hatlarda az model olduğu için 1. ve 3. seviyelerin çoğu yalnızca pasif bonus veriyor. Katalog genişleyince (Adım 4) her seviye bir model açar; bugünkü Eter eşyalarının üstüne eklenecek modelleri uzmanlıklar açar.
-
-### Dron, pet, formasyon
-
-- **Dron:** Dron sayısının sınırı yeteneğe bağlıdır: 0. seviyede 2 dron, her seviye +2 (4. seviyede 10). 5. seviye dronlardaki eşyalara +%5 verir. Kıvılcım 0. seviyede, Nöbetçi 3. seviyede açılır. Standart formasyon herkesindir; öbür 12 formasyon Dron 1–5 arasına dağıtılır.
-- **Pet:** Pet 0. seviyede açılır (başlangıç setinde var). Petin yükseltme seviyesi en fazla Pet yeteneğinin 2 katı olabilir (5'te 10). Modüller: Savunma 0, Toplama Pet 2, Kamikaze Pet 4.
-
-## 7. Gemi hatları (taslak)
-
-Üç hat. Her hattın ilk gemisi başlangıçta verilir:
-
-```
-Saldırı:    Çaylak ──(Çaylak 3)──► Mızrak ──(Mızrak 4)──► Şahin ──(Şahin 5 + Titan 3)──► Amiral
-Savunma:    Kale ──(Kale 4)──► Titan ──► (ileride)
-Madencilik: Kazıcı* ──(Kazıcı 3)──► Cevher* ──(Cevher 4)──► Rafineri*        (* yeni gemiler, adlar taslak)
-```
-
-- Kale bugün 50.000'lik orta bir gemi. Savunma hattının ilk gemisi olunca değerleri Çaylak düzeyine indirilir: daha yavaş, daha çok gövde ve jeneratör, daha az lazer.
-- Amiral iki hattın ustalığını ister, EVE'deki ön koşul zinciri gibi.
-- Gemi yeteneklerinin seviye bonusları geminin rolünü güçlendirir:
-  - Çaylak: seviye başına +%2 lazer hasarı ve hız.
-  - Mızrak, Şahin, Amiral: +%3 lazer hasarı.
-  - Kale, Titan: +%4 kalkan ve gövde.
-  - Madencilik gemileri: +%8 maden verimi, +%5 depo.
-- Bugünkü gemi yükseltmesi (krediyle 5 seviye, seviye başına +%10 gövde, +%2 hız) gemi yeteneğine dönüşür (karar 4). Gemi parayla değil, uçarak gelişir.
-- Yeni gemilerin modelleri gelene kadar geçici gövdeyle görünür.
-
-## 8. Başlangıç seti
-
-Yeni pilot her hattın en zayıf hâline sahip başlar (karar 5):
-- Gemiler: Çaylak ve Kale. Kazıcı, madencilik adımında eklenir.
-- Eşyalar: 2 LZ-1, 2 KJ-1, 1 HJ-1, RA-1, ÇR-1, MB-1. Madencilik gelince bir de ML-1 Maden Lazeri.
-- Cephane: 10.000 Standart (bugünkü gibi), 100 R-1, 100 Ç-1, 10 Patlayıcı Mayın.
-- 1 Kıvılcım dron ve pet (seviye 0, Savunma modülüyle).
-- Bütün yetenekler 0.
-
-Çaylak savaşa dizili gelir. Oyuncu Kale'yi (ve sonra Kazıcı'yı) kendi dizer.
-
-## 9. Pasif ve aktif özellikler (taslak)
-
-**Pasif bonuslar** (seviye başına):
-
-| Yetenek | Seviye başına |
-|---|---|
-| Lazer | +%2 lazer hasarı; ıskaların beşte biri gider (bugünkü Lazer Hassasiyeti) |
-| Roketatar | +%3 roket hasarı; ıskaların beşte biri gider (bugünkü Roket Hassasiyeti) |
-| Çoklu Roketatar | Salvo %3 hızlı dolar |
-| Mayın | +%5 mayın hasarı, bekleme %4 kısa |
-| Kalkan | +%3 kalkan puanı |
-| Motor | +%1 hız |
-| Dron | +2 dron (bkz. 6) |
-| Pet | +%5 pet gövdesi ve kalkanı |
-| Navigasyon | Kapı beklemesi ve ışınlanma süresi %10 kısa |
-| Ganimet Toplama | Kutulardan %10 fazla birim (bugünkü) |
-| Eşya ve Gemi Mühendisliği | Yükseltmeler %8 ucuz (bugünkü) |
-| Madencilik yetenekleri | +%10 verim (bugünkü Kristal Madenciliği gibi) |
-
-**Aktif beceriler.** Hızlı erişim çubuğunda yeni bir "Yetenekler" kategorisinde durur. Bekleme süreleri sunucuda tutulur ve harita değişiminde `ShipCarry` ile taşınır.
-
-| Açan | Beceri | Etki | Bekleme |
+| Seviye | Toplam deneyim (zorluk 1) | Hedef süre (ana yetenek) | Kabaca nerede |
 |---|---|---|---|
-| Lazer 3 | Aşırı Yük | 8 sn lazer hasarı +%25 | 90 sn |
-| Kalkan 3 | Kalkan Yenileme | Anında azami kalkanın %30'u | 120 sn |
-| Motor 3 | Ani Hız | 5 sn hız +%50 | 60 sn |
-| Roketatar 4 | Hızlı Dolum | Roketatarlar anında dolar | 120 sn |
-| Dron 4 | Dron Odağı | 10 sn dronlardaki lazerler +%30 | 120 sn |
-| Madencilik 3 | Derin Kazı | 20 sn maden verimi ×2 | 180 sn |
+| 1 | 250 | 15 dk | f-1, Ikarus |
+| 2 | 1.500 | 1 sa | f-1/f-2, Hermes |
+| 3 | 12.000 | 4 sa | f-3/f-4, Spartakus |
+| 4 | 75.000 | 12 sa | f-4/4-1, Atalanta, Attila |
+| 5 | 400.000 | 30 sa | f-5 ve ötesi |
 
-İleride: 3. ve 5. seviyede iki özellikten biri seçilir, böylece aynı hatta farklı oyun tarzları çıkar. İlk sürümde yok.
+Örnek hesap: Çaylak, 2 LZ-1 ve Standart cephaneyle saniyede ~95 hasar verir. Bir Ikarus'u (950 can) ~10 sn'de öldürür. Uçuşla birlikte dakikada ~3 Ikarus, Lazer'e dakikada ~18 deneyim eder, yani Lazer 1 ~15 dk'da gelir. Lazer 4 civarında Şahin, 8 LZ-3 ve Plazmayla Attila avlayan pilot dakikada ~300 deneyim alır. Süreler bu hızların ortalamasıdır.
 
-## 10. Madencilik (savaştan sonra)
+Bütün eşikler ve kaynak çarpanları tek bir yerde (`SkillCatalog`) durur. Sunucu kaydına "saatte kazanılan deneyim" ölçümü yazılır ve ayar ona göre yapılır. Test için `--dev` sunucuya bir deneyim çarpanı konur (`TEST-NOTLARI.md`).
 
-Bugünkü kristal toplama (bas, üstünde bekle) madenciliğin yalnızca küçük bir parçası. İstenen madencilik donanımla yapılır:
+## 8. Kilitler ve açılma sırası
 
-- **Her kademede maden alanları.** f-1'den itibaren asteroit alanları olur. Her kademenin kendi cevherleri var; kademe yükseldikçe cevherler değerlenir. 5-3'teki korsan kristalleri kalır.
-- **Madencilik türleri ve araçları.** Her türün kendi araç hattı ve yeteneği var:
-  - Cevher kazısı (asteroitler): ML-1..ML-4 Maden Lazeri.
-  - Kristal kesimi (kristaller): KK-1..KK-3 Kristal Kesici.
-  - Gaz toplama (gaz bulutları, daha sonra): GT-1..GT-2 Gaz Toplayıcı.
+```
+Başlangıç (açık): Lazer · Kalkan · Motor · Navigasyon · Ganimet Toplama · Çaylak
+│
+├─ Lazer 1 ──────────────► Atış Kontrolü
+├─ Lazer 2 ──────────────► Roketatar hattı (RA-1, R-1) · Keskin Nişancı
+├─ Kalkan 1 ─────────────► Gövde Dayanımı
+├─ Kalkan 2 ─────────────► Kalkan Yönetimi
+├─ Lazer 2 + Kalkan 2 ───► Dron Kontrolü (Kıvılcım, 2 dron)
+│      └─ Dron Kontrolü 2 ► Pet Kontrolü (pet)
+├─ Navigasyon 2 ─────────► IŞ-1 Işınlayıcı
+└─ Çaylak 2 ─────────────► Mızrak ─► … (bölüm 9)
+```
 
-  Her araç kendi türünde tam verimle çalışır; öbür türlerde ya yarım verimle çalışır ya da hiç çalışmaz. Üst modeller belli cevherlere özeldir (ör. "Ametist Kesici": Ametist'te +%50).
-- **Araçlar lazer slotuna takılır.** Madencilik için dizilen gemi daha az silah taşır. Bu, savaş ile madencilik arasında gerçek bir seçim yaratır. İki konfigürasyon tam buna yarar: 1 savaş, 2 maden.
-- **Kazma, savaşa benzer.** Asteroide basılır, gemi menzile girer, araçlar döngü döngü çalışır ve her döngüde birimler depoya gider. Asteroidin miktarı tükenir, alan yavaş yavaş yenilenir. Sunucuda asteroit, canı miktarı kadar olan bir hedef gibi işler; hedefleme ve ateş kodunun çoğu yeniden kullanılır.
-- **Gelişme.** Madencilik yetenekleri verimi (tek döngüde daha çok birim) ve döngü hızını artırır, üst araçları ve maden gemilerini açar.
-- **Ekonomideki yeri (karar 9).** Cevherler istasyonda krediye satılır. Bir kısmı rafine edilip güçlendirme hammaddelerine (Neon, Titanyum…) dönüşür. Böylece madenci savaşçının ihtiyacını karşılar.
-- **Tehlike.** Alanlar yaratıklı haritalarda olur; madenci pet ve dronlarla korunur.
+Açılma kuralı: bir hat, **zaten kullandığın hatlarda belli bir yere gelince** açılır. Böylece oyuncu oyunun temelini (lazer, kalkan, hareket) öğrenmeden roket, dron ve pet yükü almaz; yeni şeyler birer birer, ödül gibi gelir. Hat açılınca ekranda ve Seyir Defteri'nde yazar ("Yeni hat açıldı: Dronlar").
 
-## 11. Bugünkü sistemle ilişki ve eski pilotlar
+**Açılış hediyesi (karar 7):** bir hat açılınca ilk modelinden bir tane bir kez hediye edilir. Roketatar hattında 1 RA-1 ve 200 R-1, dron hattında 1 Kıvılcım, pet hattında pet. Oyuncu yeni hattı hemen deneyebilir.
 
-- 6 eski yetenek yenilerinin içine girer: Lazer Hassasiyeti Lazer'in pasifi olur, Kristal Madenciliği Madencilik'e katılır, öbürleri de böyle. Seviyeleri deneyime çevrilir.
-- Dal puanları kalkar; harcanmamış puanlar serbest deneyim olur. Görev ödüllerindeki yetenek puanı da serbest deneyim olur.
-- `SkillType` değerleri kayıtlarda adlarıyla durduğu için eski adlar silinmez; yalnızca okunup taşınır.
-- Eşya ve dron yükseltmeleri kredi ister, ayrıca eşyanın kendi deneyimini de ister (karar 3).
-- Pilot seviyesi (XP) bugünkü gibi kalır, kilitlerde kullanılmaz.
-- **Eski pilotlar (karar 7).** Yüklenirken bir kez, sahip oldukları her şeyin gerektirdiği seviyeler verilir (o seviyenin eşiği kadar deneyim). Böylece hiçbir eşya ya da gemi kullanılamaz hâle gelmez. Gemi yükseltme seviyeleri gemi yeteneğine çevrilir.
+**Eşyaların kilitleri:**
 
-## 12. Teknik tasarım
+| Hat (yetenek) | 0 | 1 | 2 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|
+| Lazer | LZ-1, Standart | | LZ-2, Yoğun | | LZ-3, Plazma | EL-1 |
+| Roketatar | RA-1, R-1 | | R-2 | RA-2 | R-3 | ER-1 |
+| Kalkan | KJ-1 | | KJ-2 | | KJ-3 | EK-1 |
+| Motor | HJ-1 | | | HJ-2 | | EH-1 |
+| Navigasyon | | | IŞ-1 | | | |
 
-### Ortak kod (`Shared/Progression`)
-- `SkillType`: yeni değerler eklenir, eskiler kalır.
+- Cephanenin ayrı yeteneği yok, silahının yeteneğine bağlı.
+- Bugün hatlarda az model olduğu için bazı seviyeler yalnızca pasif bonus veriyor. Katalog genişleyince (yol haritası, Adım 5) her seviye bir model açar; bugünkü Eter eşyalarının üstüne gelecek modelleri uzmanlıklar açar.
+- Formasyonlar: Standart herkesin. Öbür 12 formasyon Dron Kontrolü 1–5 arasına dağıtılır.
+
+## 9. Gemiler
+
+Şimdilik tek hat var, savaş gemileri. Savunma hattı kurulmaz. Madencilik hattı madencilikle gelir (bölüm 16).
+
+```
+Çaylak ─(Çaylak 2)─► Mızrak ─(Mızrak 3)─► Kale ─(Kale 3)─► Şahin ─(Şahin 4)─► Titan ─(Titan 4)─► Amiral
+```
+
+- Bugünkü altı gemi fiyat sırasıyla tek zincire dizilir. Kale ve Titan zincirde ara basamak olur; değerleri zincirdeki yerlerine göre dengelenir. Seçenek (karar 4): Kale ve Titan zincirden çıkarılıp ileride savunma hattına ayrılır, o zamana kadar satılmaz.
+- Her gemi yeteneği o gemiye seviye başına bonus verir: Çaylak ve Mızrak +%2 lazer hasarı ve hız; Kale ve Titan +%3 kalkan ve gövde; Şahin ve Amiral +%3 lazer ve roket hasarı.
+- Gemiyi parayla yükseltmek kalkar: gemi, kendi yeteneği geliştikçe güçlenir.
+- Hedef süreler: Mızrak ~1 sa, Kale ~4 sa, Şahin ~12 sa, Titan ~30 sa, Amiral ~60 sa (aktif oyun).
+
+## 10. Dronlar
+
+- **Açılma:** Lazer 2 + Kalkan 2 (~2 sa). Açılınca Kıvılcım alınabilir; açılış hediyesi 1 Kıvılcım.
+- **Dron sayısı Dron Kontrolü'ne bağlı:**
+
+  | Dron Kontrolü | 0 | 1 | 2 | 3 | 4 | 5 |
+  |---|---|---|---|---|---|---|
+  | Kullanılabilen dron | 2 | 3 | 4 | 6 | 8 | 10 |
+
+  İlk seviyeler yavaş artar ki dronlar gemiyi bir anda ikiye katlamasın. Sınırdan fazla dron alınabilir ama yalnızca sınır kadarı uçar.
+- **Modeller ve yuvaları** (gemiler gibi, her modelin kendi yeteneği):
+
+  | Model | Yuva | Açılma |
+  |---|---|---|
+  | Kıvılcım | 1 | Dron Kontrolü açılınca |
+  | Nöbetçi | 2 | Kıvılcım 3 |
+  | Muhafız (yeni, ad taslak) | 3 | Nöbetçi 4 + Dron Kontrolü 3 |
+
+- Bir modelin yeteneği o modeldeki dronlar iş gördükçe gelişir; o modelin eşyalarına seviye başına +%2 verir.
+- Dronu parayla yükseltmek kalkar.
+
+## 11. Pet
+
+- **Açılma:** Dron Kontrolü 2 (~6 sa). Açılış hediyesi pet: şimdiki 50.000 kredilik pet bedava verilir, ikinci bir pet yok.
+- **Petin seviyesi Pet Kontrolü'nden gelir:** pet seviyesi = 2 × Pet Kontrolü (0–10). Gövde ve lazer, kalkan ve modül yuvaları bugünkü gibi seviyeyle açılır. Parayla yükseltme kalkar.
+- **Modüller:** Savunma (Pet Kontrolü 0), Toplama (2), Kamikaze (4). Modüller yine satın alınır.
+
+## 12. Silah düzeni
+
+- Lazer yuvaları **silah yuvası** olur: lazer de roketatar da takılır, istenen karışımda. Gemilerin silah yuvası, bugünkü lazer yuvası + 1 (eski roketatar yuvası buraya katılır): Çaylak 3, Mızrak 5, Kale 7, Şahin 9, Titan 11, Amiral 13 (karar 5).
+- **Roketatarlar:** her roketatar kendi dolum süresinde kendi roketini atar. Hepsi seçili roket türünü kullanır. Saldırırken kendiliğinden ateş ederler (otomasyon kapatılabilir). Space dolu olan bütün roketatarları birden atar: çoklu roketatarın yaptığını artık birkaç roketatar yapar (karar 6). Hızlı erişim çubuğundaki roket kutuları dolu roketatar sayısını gösterir.
+- **Kaldırılanlar:** çoklu roketatar ve onun Ç-1..Ç-3 roketleri; mayın bırakıcılar, mayınlar ve onlarla ilgili her şey (yavaşlatma, mayın görünüşü, hızlı erişim kategorileri, otomasyondaki salvo anahtarı).
+- Jeneratör ve ekstra yuvaları aynı kalır.
+
+## 13. Parayla yükseltmenin kalkması ve model ustalığı
+
+- Yükseltme penceresi (U), eşya, dron, pet ve gemi yükseltmeleri ve Mühendislik yetenekleri kalkar.
+- Eşyanın gücü **model ustalığından** gelir. Her eşya modelinin pilota ait bir ustalığı var (0–5). O model kullanıldıkça gelişir ve o modelin **bütün kopyalarını** seviye başına %4 güçlendirir: lazerde hasar, kalkanda puan, motorda hız, roketatarda roket hasarı. 5. seviyede +%20 eder.
+- Ustalık eşyanın değil pilotundur. 5. LZ-2'yi alan pilotun yeni lazeri de hemen o ustalıkla gelir; satılan eşya ustalığı götürmez.
+- Hattın üst modeline geçince alt modelin ustalığı boşa gitmez: yeni modelin ustalığı, aynı hattaki alt modellerin ustalıklarının toplamının dörtte biriyle başlar (Albion'daki gibi).
+- Neden eşya başına değil de model başına: aynı modelden 10 tane kullanılınca hepsi birlikte gelişir. Yeni alınan eşya sıfırdan başlamaz. Envanterde aynı eşyanın farklı seviyeli kopyaları birikmez.
+- Bugünkü yükseltme seviyeleri göçte ustalığa çevrilir (bölüm 17).
+- Paranın harcandığı en büyük yer yükseltmeydi; o kalkınca kredi birikir. Bunun dengesi bölüm 20'de.
+
+## 14. Tetiklenen özellikler
+
+Aktif beceri yok; hızlı erişim çubuğuna beceri eklenmez. Ana yeteneklerin 3. seviyesi (ve uzmanlıklar) bir **tetiklenen özellik** açar: belli bir durum oluşunca kendiliğinden işler. Sunucu tetikler; ekranda geminin üstünde kısa bir işaret ve Gemi penceresinde etkin olanların simgesi görünür. Bekleme ve etki süreleri `ShipCarry` ile taşınır.
+
+Taslak liste (hepsi değişebilir):
+
+| Açan | Özellik | Ne zaman | Etki |
+|---|---|---|---|
+| Lazer 3 | Isınma | Aynı hedefe kesintisiz ateş ettikçe | Her saniye +%2 lazer hasarı, en fazla +%15; hedef değişince sıfırlanır |
+| Roketatar 3 | Çapraz Ateş | Lazerin son 2 sn'de vurduğu hedefe roket çarpınca | O roket +%20 hasar |
+| Kalkan 3 | Sertleşme | 2 sn içinde 4 vuruş alınca | 5 sn kalkan emmesi +%10 (20 sn'de bir) |
+| Motor 3 | Kaçış Refleksi | Gövde %40'ın altına inince | 4 sn hız +%25 (60 sn'de bir) |
+| Dron Kontrolü 3 | Sürü Odağı | Dronlar geminin ateş ettiği hedefe ateş ederken | Dronlardaki lazerler +%10 |
+| Pet Kontrolü 3 | Kendini Onarma | Pet 5 sn hasar almayınca | Saniyede gövdesinin %2'si |
+
+## 15. Sorular ve cevaplar (örnek senaryolarla)
+
+**Deneyim nasıl kazanılıyor?** Eşyayı kullanarak (bölüm 6). Lazerle yaratık vurmak Lazer'e, kalkanın vuruş emmesi Kalkan'a, savaşta uçmak Motor'a yazılır. Aynı anda uçulan gemi, kullanılan dron modeli ve kullanılan eşya modelinin ustalığı da kazanır. Boşta durmak, güvenli bölgede dönmek, kendi petine ateş etmek hiçbir şey vermez.
+
+**Eşya türleri neler?**
+- Silah yuvasına: lazerler (LZ-1, LZ-2, LZ-3, EL-1), roketatarlar (RA-1, RA-2, ER-1); madencilikle maden araçları.
+- Jeneratör yuvasına: kalkan jeneratörleri (KJ-1, KJ-2, KJ-3, EK-1), hız jeneratörleri (HJ-1, HJ-2, EH-1).
+- Ekstra yuvasına: IŞ-1 Işınlayıcı.
+- Dronlar (Kıvılcım, Nöbetçi, Muhafız), pet ve modülleri.
+- Cephane: lazer (Standart, Yoğun, Plazma) ve roket (R-1, R-2, R-3).
+- Dron formasyonları.
+
+**Kilitler nasıl açılıyor?** Hatlar açılma sırasıyla (bölüm 8), modeller hattın seviyeleriyle, gemiler ve dronlar bir önceki modelin yeteneğiyle.
+
+**Ne kadar sürede?** Hedef süreler bölüm 7, 9, 10 ve 11'de. Bir savaş pilotu için aşağıdaki senaryo.
+
+**Kaç yetenek var?** İlk sürümde Yetenekler penceresinde 24 yetenek ve 14 model ustalığı. Uzmanlıklar ve madencilikle ~35 yetenek olur (bölüm 5).
+
+**Neler eklenebilir?** Bölüm 19.
+
+### Senaryo 1: Yeni bir savaş pilotunun ilk 12 saati
+
+| Aktif oyun | Nerede, ne yapıyor | Ne oluyor |
+|---|---|---|
+| 0 | f-1, Çaylak: 2 LZ-1 (3. silah yuvası boş), 1 KJ-1, 1 HJ-1, Standart | Açık hatlar: Lazer, Kalkan, Motor, Navigasyon, Ganimet; dron, pet ve roket yok |
+| 15 dk | Ikarus avlıyor | Lazer 1 → Atış Kontrolü açılır |
+| 30 dk | Hermes'e geçiyor | Kalkan 1 → Gövde Dayanımı açılır; Çaylak 1 |
+| 1 sa | f-2 | Lazer 2 → LZ-2, Yoğun cephane, Roketatar hattı (hediye 1 RA-1 + 200 R-1; 3. yuvaya takar), Keskin Nişancı. Çaylak 2 → Mızrak alınabilir |
+| 1,5 sa | Mızrak: 4 LZ-2 + 1 RA-1 | Deneyim Lazer, Roketatar, Kalkan, Motor ve Mızrak'a dağılıyor; LZ-2 ustalığı artıyor |
+| 2 sa | f-2/f-3 | Kalkan 2 → KJ-2, Kalkan Yönetimi. Lazer 2 + Kalkan 2 → Dron hattı (hediye 1 Kıvılcım; 2 dron uçabilir, ikincisini satın alır) |
+| 4 sa | f-3, Spartakus | Lazer 3 → Isınma özelliği. Kıvılcım 3 → Nöbetçi alınabilir |
+| 6 sa | f-3/f-4 | Dron Kontrolü 2 → 4 dron, Pet hattı (hediye pet, Savunma modülü) |
+| 8 sa | f-4 | Mızrak 3 → Kale alınabilir. LZ-2 ustalığı 4 (+%16) |
+| 12 sa | f-4, 4-1 | Lazer 4 → LZ-3, Plazma. Roketatar 3 → RA-2 |
+
+### Senaryo 2: Aynı eşyayı kullanmak
+
+Pilot 4 LZ-2'yi üç saat kullanıyor. LZ-2 ustalığı 3 oluyor: dört lazerin hepsi %12 güçlü. Beşinci bir LZ-2 alınca o da hemen %12 güçlü gelir. Lazer 4 olup LZ-3'e geçince LZ-3 ustalığı, LZ-1 ve LZ-2 ustalıklarından gelen bir payla başlar.
+
+### Senaryo 3: Roket ağırlıklı oynamak
+
+Mızrak'ta 2 LZ-2 + 3 RA-1. Hasarın yarısı roketten geliyor, deneyimin yarısı Roketatar'a gidiyor. Roketatar Lazer'den hızlı ilerliyor. Güdüm (çarpan roketler) ve Hızlı Dolum (atılan roketler) gelişiyor, Keskin Nişancı ise hiç ilerlemiyor. Aynı gemi, farklı bir pilot.
+
+## 16. Madencilik (savaştan sonra)
+
+- **Her kademede maden alanları:** f-1'den itibaren asteroit alanları; her kademenin kendi cevherleri. 5-3'teki korsan kristalleri kalır.
+- **Türler ve araçlar:** cevher kazısı (ML Maden Lazeri), kristal kesimi (KK Kristal Kesici), sonra gaz toplama (GT Gaz Toplayıcı). Her araç kendi türünde tam, öbürlerinde yarım verimle çalışır ya da hiç çalışmaz. Üst modeller belli cevherlere özeldir.
+- **Araçlar silah yuvasına takılır:** madencilik için dizilen gemi daha az silah taşır. İki konfigürasyon buna uygun: 1 savaş, 2 maden.
+- **Kazma, savaşa benzer:** asteroide basılır, gemi menzile girer, araçlar döngü döngü çalışır, birimler depoya gider. Sunucuda asteroit, canı miktarı kadar olan bir hedef gibi işler.
+- **Yetenekler:** Madencilik (ana; açılma: Çaylak 1, yani hemen) ve tür yetenekleri: Asteroit Kazısı, Kristal Kesimi, Gaz Toplama. Verim (tek döngüde daha çok birim) ve döngü hızı artar, üst araçlar açılır.
+- **Madencilik gemileri:** kendi hatları (3 gemi, adlar taslak), Çaylak'tan dallanır.
+- **Ekonomideki yeri (karar 11):** cevher istasyonda krediye satılır; bir kısmı rafine edilip güçlendirme hammaddelerine dönüşür.
+
+## 17. Eski pilotlar ve göç
+
+Kayıt bir kez taşınır (`HangarState.CurrentSchemaVersion` artar; envanter koruması önceki hâli saklar):
+- **Yetenek seviyeleri:** sahip olunan her şeyin gerektirdiği seviyeler verilir, hiçbir şey kilitlenmez. 10 dronu olan pilot Dron Kontrolü 5 alır, peti olan pilot Pet Kontrolü açık gelir.
+- **Bugünkü 6 yetenek:** yeni karşılıklarına deneyim olarak çevrilir. Dal puanları serbest deneyim olur.
+- **Yükseltme seviyeleri:**
+  - eşya seviyeleri, o modelin ustalığına (bir modelin kopyalarındaki en yüksek seviye),
+  - dron seviyeleri, dron modeli yeteneğine,
+  - pet seviyesi, Pet Kontrolü'ne (yarısı, yukarı yuvarlanır),
+  - gemi seviyeleri, gemi yeteneğine.
+- **Kaldırılan silahlar:** çoklu roketatarlar, mayın bırakıcılar, salvo roketleri ve mayınlar, alındıkları para birimiyle tam fiyatına geri ödenir (`pilot_transactions`'a `refund` satırı). Roketatarlar silah yuvasına geçer.
+- **Görevler:** "Usta Eller" (iki yükseltme) yerine başka bir görev gelir (ör. "bir yeteneği 2. seviyeye çıkar"). Alınmış hâli tamamlanmış sayılır.
+
+## 18. Teknik tasarım
+
+### Ortak kod (`Shared/Progression`, `Shared/Economy`)
+- `SkillType`: yeni değerler eklenir, eskiler kalır (kayıtlarda adlarıyla).
 - `SkillCatalog`: her yeteneğin şunları tutar:
-  - adı ve grubu (Silahlar, Savunma, Destek, Madencilik, Mühendislik, Gemiler, Uzmanlıklar),
-  - zorluğu ve ön koşulları (ör. Lazer Uzmanlığı ← Lazer 5),
-  - seviye başına pasif etkileri ve açtığı aktif beceri.
+  - grubu, türü (ana, destek, model, uzmanlık), zorluğu, ön koşulları,
+  - seviye başına pasif etkileri, açtığı tetiklenen özellik.
 
   Seviye eşikleri de burada durur.
-- `SkillState`: yetenek başına deneyim (`Xp`); seviye deneyimden hesaplanır. Serbest deneyim ve göç sürümü (`Version`) de burada.
-- `SkillRules`: `AddXp` (seviye atlandıysa bunu döner), `SpendFreeXp`, `Meets`.
-- `Requirements` (yeni): her şeyin gereksinimi tek tabloda.
-  - `For(ItemType)`, `For(ShipType)`, `For(DroneType)`, `For(AmmoType)`, `For(PetModule)`, `For(FormationType)`; petin seviyesi ve dron sayısı.
+- `SkillState`: yetenek başına deneyim, model başına ustalık, serbest deneyim; seviyeler deneyimden hesaplanır.
+- `SkillRules`: `AddXp` (seviye atlandıysa ve yeni hat açıldıysa bunu döner), `SpendFreeXp`, `Meets`.
+- `Requirements`: her şeyin gereksinimi tek tabloda.
+  - `For(ItemType)`, `For(ShipType)`, `For(DroneType)`, `For(AmmoType)`, `For(PetModule)`, `For(FormationType)`; dron sayısı, pet seviyesi.
   - Tersi: `Unlocks(yetenek, seviye)`. Arayüz "sonraki seviye neyi açar"ı buradan okur.
-- `LoadoutMath`: pasif bonuslar gemi değerlerine burada eklenir; sunucu ve istemci aynı sonucu bulur.
+- `LoadoutMath`: pasif bonuslar ve ustalıklar gemi değerlerine burada eklenir; sunucu ve istemci aynı sonucu bulur.
+- Silah düzeni:
+  - `SlotKind.Weapon` (lazer ve roketatar), `ShipStats` yuva sayıları.
+  - Kaldırılanlar: `ItemCategory.MultiLauncher`, `MineLayer`, `AmmoKind.Salvo`, `Mine`. Enum değerleri kayıtlarda geçtiği için yeniden kullanılmaz.
 
 ### Sunucu
-- `HangarRules` şunları denetler: satın alma, takma, gemiyi etkin etme, cephane, roket ve mayın seçme, pet modülü seçme. Yeni hata: `HangarError.SkillTooLow` ("Lazer 3 gerekir").
-- `Map`, deneyim kaynaklarını ve "sayılmaz" kurallarını tek yerde tutar. Kaynaklar: lazer isabeti, roket isabeti, mayın, kalkanın emdiği hasar, savaşta uçuş, pet, toplama, kazı. Deneyim pilotun bellekteki hangarına yazılır; veritabanına bugünkü gibi 30 sn'de bir gider.
-- Deneyim her atışta değişir; her değişikliği ayrı paketle yollamak trafiği boşa harcar. Bu yüzden deneyim pilot başına toplanır ve değişenler saniyede bir tek pakette gider. Seviye atlama hemen gider.
-- Aktif becerilerin bekleme ve etki süreleri `ShipCarry`'ye (ve `ShipCarryTests`'e) eklenir.
-- Seviye atlamalar ve dengeleme için saatlik deneyim ölçümü sunucu kaydına yazılır.
+- `HangarRules`: kilit denetimleri, yeni hata `SkillTooLow` ("Lazer 3 gerekir"); yükseltme komutları kalkar.
+- `Map`:
+  - deneyim kaynakları, destek yeteneklerinin yönleri ve "sayılmaz" kuralları tek yerde;
+  - her roketatarın kendi dolumu, Space ile dolu olanların hepsi;
+  - tetiklenen özellikler.
+- Deneyim pilot başına toplanır, değişenler saniyede bir tek pakette gider; seviye atlama ve hat açılması hemen gider.
+- Tetiklenen özelliklerin süreleri ve roketatarların dolumları `ShipCarry`'ye (ve testlerine).
+- Seviye atlamalar ve saatlik deneyim ölçümü sunucu kaydına yazılır.
 
 ### İstemci
-- **Yetenekler penceresi (V)** yeniden yapılır: gruplar, her yetenekte seviye ve deneyim çubuğu, sonraki seviyenin açtıkları. Serbest deneyim buradan yatırılır.
-- **Mağaza:** kilitli kartta kilit ve gereksinim görünür ("Lazer 3 · 1.240 / 3.000"); Satın Al kapalıdır.
-- **Hangar:** kilitli eşya takılmaz, ipucunda gereksinimi yazar. Gemiler sayfasında gemi yetenekleri ve hattaki sonraki gemi görünür.
-- **Yükseltme penceresi:** eşya deneyimi çubuğu.
-- **Kazanç satırı:** seviye atlamalar yazılır ("Lazer 3. seviye: LZ-3 açıldı"); Seyir Defteri'ne de geçer. Her küçük deneyim kazancı yazılmaz.
-- **Hızlı erişim:** "Yetenekler" kategorisi (aktif beceriler).
+- **Yetenekler penceresi (V)** yeniden yapılır:
+  - gruplar ve her grupta ana ve destek yetenekleri,
+  - deneyim çubukları ve sonraki seviyenin açtıkları,
+  - kilitli hatlar ön koşullarıyla,
+  - gemi ve dron modeli ağaçları (World of Tanks'teki gibi küçük bir ağaç),
+  - serbest deneyim yatırma.
+- **Mağaza:** kilitli kartta kilit ve gereksinim ("Lazer 3 · 1.240 / 12.000"); Satın Al kapalı.
+- **Hangar:** silah yuvaları; kilitli eşya takılmaz; eşya kutusunda ve bilgi kutusunda model ustalığı.
+- **Kaldırılanlar:** Yükseltme penceresi; hızlı erişimde salvo, mayın ve salvo otomasyonu.
+- **Kazanç satırı ve Seyir Defteri:** seviye atlama ve hat açılması ("Yeni hat açıldı: Dronlar"). Her küçük deneyim kazancı yazılmaz.
 
 ### Protokol ve testler
-- Yeni paketler gelir (deneyim güncellemesi, beceri kullanımı). `NetConfig.ProtocolVersion` artar, gidiş-dönüş testleri eklenir.
+- Protokol değişir: deneyim paketi, silah yuvaları, kaldırılan paketler. `NetConfig.ProtocolVersion` artar, gidiş-dönüş testleri eklenir.
 - Test edilecekler:
-  - eşikler ve gereksinimler;
-  - göç: eski bir kayıt doğru seviyelere çevrilmeli ve hiçbir eşya kilitlenmemeli;
-  - "sayılmaz" kuralları (ör. kendi petine ateş deneyim vermez);
-  - sunucu denetimleri;
-  - `ShipCarry`.
+  - eşikler, gereksinimler, açılma sırası;
+  - göç (hiçbir şey kilitlenmez, kaldırılan silahlar geri ödenir, yükseltmeler ustalığa döner);
+  - "sayılmaz" kuralları;
+  - çoklu roketatar dolumu;
+  - tetiklenen özellikler ve `ShipCarry`.
 
-## 13. Riskler
+## 19. Yetenek sistemine eklenebilecekler
 
-- **Kayıt bozulması.** 21 Aralık'ta `eve-fitting` dalının sunucusu tanımadığı her şeyi atıp pilot kayıtlarını bozmuştu. Bu değişiklik de hangarın neredeyse her yerine dokunuyor. Envanter koruması artık var (kayıt geçmişi, sürüm koruması): göç yanlış giderse her pilot paneldeki "Kayıt geçmişi"nden bir önceki kaydına döndürülebilir.
-- **Fazla tekrar (grind).** Kilitler ilerlemeyi yavaşlatır; eşikler çok yüksekse oyun sıkıcı olur. Değerler tek yerde durur ve ölçümle ayarlanır.
-- **Az model.** Hatlarda 2–4 model var, bu yüzden 1. ve 3. seviyeler yalnızca pasif bonus veriyor. Kilitlerin heyecanlı olması için hat başına ~5 model gerekir (Adım 4).
-- **Anlaşılırlık.** Oyuncu neyin neyi açtığını görmezse sistem görünmez kalır. Mağaza ve Yetenekler penceresi bunu açıkça göstermeli.
-- **Madencilik çok içerik ister:** harita içerikleri, gemiler, araçlar. Bu yüzden savaştan sonraya kalır.
+- **Dinlenmiş deneyim (EVE'ye selam):** oyunda olunmayan her saat, bir sonraki oyunda kazanılan deneyimi bir süre ikiye katlayan bir birikim (en fazla ~10 saatlik). Az oynayan oyuncu geride kalmaz, ama yine kullanarak öğrenir.
+- **Pilot seviyesi yeteneklerden:** bugünkü XP'li pilot seviyesi yerine yetenek seviyelerinin toplamı (Warframe'deki gibi). Bazı açılmalar ona bağlanabilir.
+- **Uzmanlık tavanı (Ultima Online):** uzmanlık seviyelerinin toplamına bir tavan. Her şeyde usta olunmaz, pilot bir rol seçer.
+- **Eğitim görevleri:** yeni hat açılınca o hattı tanıtan kısa bir görev (ör. "Kıvılcımlarınla 10 yaratık yok et"), ödülü serbest deneyim.
+- **Grup deneyimi:** grupta aynı yaratığa saldıranlar deneyimi paylaşmak yerine her biri kendi payının biraz fazlasını alır (birlikte oynamayı ödüllendirir).
+- **Liderlik ve Ticaret grupları:** grup üyelerine küçük bonuslar, satışta daha iyi fiyat.
+- **Yetenek sıfırlama (yeniden uzmanlaşma):** uzmanlık seçimini Eter'le değiştirmek.
+- **Uzmanlık seçimiyle tetiklenen özellik seçimi:** iki uzmanlıktan biri seçilecekse (karar 13), her biri farklı bir tetiklenen özellik getirebilir.
 
-## 14. Yol haritası
+## 20. Riskler
+
+- **Kayıt bozulması:** göç hangarın neredeyse her yerine dokunuyor. Envanter koruması var (kayıt geçmişi, sürüm koruması); yanlış giden göç paneldeki "Kayıt geçmişi"nden geri alınır.
+- **Kredi birikmesi:** yükseltme kalkınca paranın en büyük harcandığı yer gidiyor. Yeni eşyalar, gemiler ve cephane harcamayı sürdürür; gerekirse onarım bedeli gibi yeni harcamalar düşünülür.
+- **Fazla tekrar (grind):** eşikler tek yerde, ölçümle ayarlanır.
+- **Az model:** hatlarda 2–4 model var; kilitlerin heyecanlı olması için hat başına ~5 model gerekir (Adım 5).
+- **Anlaşılırlık:** oyuncu neyin neyi açtığını görmezse sistem görünmez kalır. Yetenekler penceresi, mağaza ve hat açılma yazıları bunu açıkça göstermeli.
+- **Silah düzeni değişikliği:** çoklu roketatar ve mayın kalkınca bazı denenmiş kod (salvo, mayın) silinir. Yetenek sisteminden önce, ayrı bir adımda yapılması daha güvenli.
+
+## 21. Yol haritası
 
 Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapılır ve adım adım commit'lenir. Onaylanınca `main`'e birleştirilir.
 
-0. **Hazırlık.** ✅ (2026-12-21)
-   - `konfigurasyonlar` dalı `main`'e birleştirildi.
-   - Envanter koruması yapıldı (kayıt geçmişi, sürüm koruması, bilinmeyen veriyi atmama).
-   - Yeni dal, kod yazmaya başlanınca `main`'den açılır. Göç `HangarState.CurrentSchemaVersion`'ı artırır.
-1. **Çekirdek: deneyim ve kilitler (savaş).** Sonunda yeni pilot zayıf başlar ve savaştıkça yeni şeyler açar. İçeriği:
-   - Deneyim tutan `SkillState`.
-   - Savaş hatlarının yetenekleri: Lazer, Kalkan, Motor, Roketatar, Çoklu Roketatar, Mayın, Dron, Pet, Navigasyon. Bugünkü gemilerin yetenekleri.
-   - Bütün mevcut eşya, cephane, dron, pet, formasyon ve gemiler için `Requirements` tablosu ve sunucu denetimleri.
+0. **Hazırlık.** ✅ (2026-12-21) `konfigurasyonlar` dalı `main`'e birleştirildi, envanter koruması yapıldı.
+1. **Silah düzeni.** Silah yuvaları, birden çok roketatar (her biri kendi dolumuyla, Space hepsini atar); çoklu roketatar ve mayınların kaldırılması, geri ödeme.
+2. **Çekirdek: deneyim ve kilitler.**
+   - Ana yetenekler, gemi ve dron modeli yetenekleri.
+   - `Requirements` ve sunucu denetimleri; açılma sırası ve açılış hediyeleri.
    - Deneyim kaynakları ve "sayılmaz" kuralları.
-   - Başlangıç seti ve eski pilotların göçü.
-   - Arayüz: Yetenekler penceresi, mağaza ve hangarda kilitler, seviye atlama yazısı.
-2. **Pasif bonuslar ve gemi hatları.**
-   - Seviye başına bonuslar (eski 6 yeteneğin etkileri dahil) ve gemi yeteneklerinin bonusları.
-   - Gemi hattı ön koşulları (Amiral ← Şahin 5 + Titan 3).
-   - Gemi yükseltmesinin gemi yeteneğine dönüşmesi.
-   - Kale'nin savunma hattının ilk gemisi olarak yeniden dengelenmesi.
-   - Sunucu kaydına dengeleme ölçümleri (saatte deneyim).
-3. **Eşya deneyimi.** Her eşyanın kendi deneyimi olur; yükseltme seviyeleri deneyimle açılır. Yükseltme penceresinde deneyim çubuğu.
-4. **Katalog genişletme.** Her hatta ~5 model ve uzmanlık yetenekleri (Lazer Uzmanlığı…); en üst modelleri uzmanlıklar açar. Boş kalan 1. ve 3. seviyeler de bir model açar.
-5. **Aktif beceriler.** Altı beceri, hızlı erişimde "Yetenekler" kategorisi, `ShipCarry`.
-6. **Madencilik.**
-   - Asteroit alanları ve cevherler.
-   - Maden Lazeri ve Kristal Kesici hatları, madencilik yetenekleri.
-   - Madencilik gemileri hattı.
-   - Cevherin satışı ve rafine edilmesi.
-   - Gaz toplama ayrıca, sonra.
-7. **Sonra:** oyuncu savaşından sınırlı deneyim, 3. ve 5. seviyede özellik seçimi, gaz toplama.
+   - Yeni başlangıç seti, eski pilotların göçü.
+   - Arayüz: Yetenekler penceresi, mağaza ve hangarda kilitler, hat açılma yazısı.
 
-## 15. Karar bekleyenler
+   Sonunda yeni pilot zayıf ve dronsuz başlar, savaştıkça yeni şeyler açar.
+3. **Parayla yükseltmenin kalkması ve model ustalığı.** Yükseltme penceresi ve Mühendislik gider, ustalık gelir, yükseltme seviyeleri göçle ustalığa döner.
+4. **Pasif bonuslar, destek yetenekleri ve tetiklenen özellikler.** Seviye bonusları, 6 destek yeteneği ve deneyim yönleri, 3. seviye özellikleri; sunucu kaydına dengeleme ölçümleri.
+5. **Katalog genişletme.** Her hatta ~5 model, Muhafız dronu, uzmanlıklar; boş seviyeler de bir şey açar.
+6. **Madencilik.** Asteroit alanları, cevherler, maden araçları, madencilik yetenekleri, madencilik gemileri, satış ve rafine.
+7. **Sonra:** oyuncu savaşından sınırlı deneyim, bölüm 19'dan seçilenler, gaz toplama.
 
-Her birinin yanında önerim var; uygun bulmadıklarını birlikte değiştiririz.
+## 22. Karar bekleyenler
 
-1. **Seviye nasıl atlanır?**
-   - Öneri: deneyim dolunca kendiliğinden. İstekteki "kullandıkça"ya en yakını budur.
-   - Seçenek: deneyim puana dönüşür, oyuncu puanı harcar (bugünkü gibi). Daha çok seçim verir ama "kullandıkça" hissi zayıflar.
+Önerilerim yanlarında. Kararlaştırılanlar: aktif beceri yok, parayla yükseltme yok, roketatarlar silah yuvasında, çoklu roketatar ve mayın yok, dronlar ve pet sonradan açılır, savunma hattı şimdilik yok.
+
+1. **Seviye nasıl atlanır?** Öneri: deneyim dolunca kendiliğinden. Seçenek: deneyim puana dönüşür, oyuncu harcar.
 2. **Kaç seviye?** Öneri: 5 seviye ve uzmanlıklar. Seçenek: 10 seviye; ödüller daha küçük ama daha sık gelir.
-3. **Eşyanın kendi deneyimi olsun mu, yükseltmeler ona bağlansın mı?** Öneri: evet (Adım 3).
-4. **Gemi yükseltmesi gemi yeteneğine dönüşsün mü?** Yani gemi parayla değil, uçarak gelişsin mi? Öneri: evet.
-5. **Başlangıç seti:** her hattın en zayıfı (dron ve pet dahil), gemilerde her hattın ilk gemisi mi? Öneri: evet.
-6. **Cephane kilidi silahın yeteneğine mi bağlı?** Ayrı bir cephane yeteneği olmaz. Öneri: evet.
-7. **Eski pilotlar:** sahip olduklarına yetecek seviyeler mi verilsin, herkes sıfırdan mı başlasın? Öneri: seviyeler verilsin. Şu an yalnızca test pilotları olduğu için sıfırlamak da mümkün.
-8. **Oyunculara verilen hasar deneyim versin mi?** Öneri: ilk sürümde hayır; sonra hedef başına sınırlı olarak.
-9. **Madenciliğin ekonomideki yeri:** cevher krediye mi satılsın, güçlendirme hammaddesine mi dönüşsün, ileride üretimde (crafting) mi kullanılsın? Öneri: ilk ikisi; üretim sonra. Adım 6'da kesinleşir.
-10. **Gemi hatları (bölüm 7) uygun mu?** Kale savunma hattının ilk gemisi olsun mu? Madencilik gemilerinin adları ne olsun?
-11. **Gri yaratık kuralı olsun mu?** Yeteneğin çok altındaki yaratıklar daha az deneyim verir. Öneri: evet, yumuşak bir hâliyle.
-12. **Her hatta tek uzmanlık mı, iki uzmanlıktan seçim mi?** (Kullanıcı sonra karar verecek.)
+3. **Model ustalığı model başına mı (pilotun), eşya başına mı?** Öneri: model başına (bölüm 13).
+4. **Kale ve Titan** tek savaş zincirinde ara basamak mı olsun, yoksa ileride savunma hattına ayrılıp o zamana kadar satıştan mı kalksın? Öneri: zincirde kalsınlar.
+5. **Silah yuvası sayısı:** bugünkü lazer yuvası + 1 mi? Öneri: evet.
+6. **Space** dolu bütün roketatarları birden mi atsın? Öneri: evet (çoklu roketatarın yerini tutar).
+7. **Açılış hediyesi:** hat açılınca ilk modelden bir tane hediye edilsin mi (pet dahil)? Öneri: evet.
+8. **Açılma sırası** (bölüm 8: roket Lazer 2'de, dron Lazer 2 + Kalkan 2'de, pet Dron Kontrolü 2'de) uygun mu?
+9. **Eski pilotlar:** sahip olduklarına yetecek seviyeler mi verilsin, herkes sıfırdan mı başlasın? Öneri: seviyeler verilsin; şu an yalnızca test pilotları olduğu için sıfırlamak da mümkün.
+10. **Oyunculara verilen hasar deneyim versin mi?** Öneri: ilk sürümde hayır; sonra hedef başına sınırlı olarak.
+11. **Madenciliğin ekonomideki yeri:** cevher krediye mi satılsın, hammaddeye mi dönüşsün, ileride üretimde (crafting) mi kullanılsın? Öneri: ilk ikisi; üretim sonra. Adım 6'da kesinleşir.
+12. **Gri yaratık kuralı olsun mu?** Yeteneğin çok altındaki yaratıklar daha az deneyim verir. Öneri: evet, yumuşak bir hâliyle.
+13. **Her hatta tek uzmanlık mı, iki uzmanlıktan seçim mi?** (Kullanıcı sonra karar verecek.)
     - Tek uzmanlık: hat 5 olunca ör. Lazer Uzmanlığı açılır. Basit ve anlaşılır.
-    - İki uzmanlık, biri seçilir: ör. Ağır Lazer (daha çok hasar, daha yavaş atış) ya da Hızlı Lazer (daha az hasar, hızlı atış, daha iyi isabet). Aynı hatta farklı oyun tarzları çıkar. İkisi de alınabilir ama ikincisi çok daha yavaş ilerler.
+    - İki uzmanlık, biri seçilir: ör. Ağır Lazer (daha çok hasar, daha yavaş atış) ya da Hızlı Lazer (daha az hasar, hızlı atış, daha iyi isabet). Aynı hatta farklı oyun tarzları çıkar; ikisi de alınabilir ama ikincisi çok daha yavaş ilerler.
     - Öneri: ilk sürümde tek uzmanlık, seçimli uzmanlıklar katalog genişleyince.
+14. **Bölüm 19'dan hangileri?** Öneri: dinlenmiş deneyim ve eğitim görevleri Adım 4'le birlikte; öbürleri sonra.
