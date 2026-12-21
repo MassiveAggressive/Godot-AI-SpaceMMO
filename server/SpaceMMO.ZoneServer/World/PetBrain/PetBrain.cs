@@ -10,15 +10,14 @@ namespace SpaceMMO.ZoneServer;
 /// says. Every move sets off from the speed it has, speeds up and slows down to stop on its spot
 /// (<see cref="Acceleration"/>, <see cref="MoveState.Accel"/>: client and server work out the same smooth path), and
 /// a sharp turn costs it some speed (<see cref="TurnKeep"/>). It thinks four times a second, at once when its pilot
-/// sets off or turns; following, it sets its course again at most every <see cref="FollowEveryMs"/> (at once when the
-/// pilot sets off, stops or turns sharply, every tick while catching up).
+/// sets off or stops.
 /// <list type="bullet">
-/// <item>Following (when nothing else is to be done): it has a place of its own behind the pilot (in the pilot's
-/// frame), which drifts to another now and then while the pilot flies (<see cref="SlotEveryMs"/>: nearer or farther,
-/// left or right).
-/// While the pilot flies it flies alongside it, at the pilot's speed, to where its place will be when the pilot stops;
-/// more than <see cref="CatchUpFrom"/> behind it catches up at its own speed, as far ahead it drops back a little.
-/// While the pilot stands it comes to rest at its place and stays there until the pilot moves.</item>
+/// <item>Following (when nothing else is to be done): when the pilot sets off the pet waits
+/// <see cref="ReactionMs"/>, then flies after it, at its own speed until it reached it, then at the pilot's; it
+/// corrects its course at most every <see cref="FollowEveryMs"/> (not at every small change of the pilot's).
+/// It heads for its rest spot by the pilot, chosen at random each time the pilot sets off: within
+/// <see cref="RestMaxDistance"/> of the pilot but not on its ship (<see cref="RestMinDistance"/>), any side. When the
+/// pilot stops it comes to rest there and stays until the pilot moves again.</item>
 /// <item>Defense: fires at what the pilot attacks (with lasers, or rockets in the last
 /// <see cref="RocketAttackWindowMs"/>); if the pilot attacks nothing, at whoever attacked the pilot in the last
 /// <see cref="DefendWindowMs"/>; never at a target more than <see cref="LeashDistance"/> from the pilot. It takes a
@@ -43,14 +42,12 @@ public sealed class PetBrain
 
     /// <summary>Where a pet starts in its pilot's frame (X forward, Y to the left): 10 m away, 30° off straight behind.</summary>
     public static readonly Vector2 Slot = new Vector2(MathF.Cos(MathF.PI * 5f / 6f), MathF.Sin(MathF.PI * 5f / 6f)) * 10f;
-    /// <summary>Its place behind the pilot is this far from it (m, at random in between)...</summary>
-    public const float SlotMinDistance = 8f;
-    public const float SlotMaxDistance = 18f;
-    /// <summary>...at most this far (radians, 70°) off straight behind, either side...</summary>
-    private const float SlotSpread = 1.22f;
-    /// <summary>...and drifts to another every this long (ms, at random in between).</summary>
-    public static readonly (int Min, int Max) SlotEveryMs = (8000, 15000);
-    /// <summary>Following a flying pilot, it sets its course again at most this often (ms; see the class summary).</summary>
+    /// <summary>Its rest spot by the pilot is this far from the pilot's centre (m, at random in between; not on its ship).</summary>
+    public const float RestMinDistance = 9f;
+    public const float RestMaxDistance = 18f;
+    /// <summary>The pilot set off: the pet follows this much later (ms), as a correction.</summary>
+    public const int ReactionMs = 1000;
+    /// <summary>Following a flying pilot, it corrects its course at most this often (ms).</summary>
     public const int FollowEveryMs = 1000;
     /// <summary>Following a flying pilot it aims at least this much of the pilot's flight ahead (s; see <see cref="Follow"/>).</summary>
     private const float LookAheadSeconds = 3f;
@@ -67,14 +64,11 @@ public sealed class PetBrain
     private static readonly (float Min, float Max) FightRange = (0.45f, 0.8f);
     /// <summary>...at this share of its speed (all of it while out of range).</summary>
     private const float FightPace = 0.6f;
-    /// <summary>Farther than this (m) from its place, the pet flies at its own speed to catch up...</summary>
+    /// <summary>Farther than this (m) from its rest spot, the pet flies at its own speed to catch up...</summary>
     public const float CatchUpFrom = 5f;
-    /// <summary>
-    /// Once it is no longer behind its place it keeps the pilot's speed; standing, it counts as at its place within
-    /// this (m).
-    /// </summary>
+    /// <summary>...until it is no longer behind it; standing, it counts as there within this (m).</summary>
     public const float CaughtUpWithin = 1.5f;
-    /// <summary>Got more than <see cref="CatchUpFrom"/> ahead of its place, it flies at this share of the pilot's speed.</summary>
+    /// <summary>Got more than <see cref="CatchUpFrom"/> ahead of its rest spot, it flies at this share of the pilot's speed.</summary>
     private const float DropBackShare = 0.8f;
     /// <summary>A course is set again only when where it heads moved this far (m)...</summary>
     private const float RepathDistance = 1.5f;
@@ -86,22 +80,20 @@ public sealed class PetBrain
 
     private readonly Random _random;
     private long _nextThinkMs;
-    /// <summary>Its place behind the pilot now (pilot's frame) and when it drifts to another.</summary>
-    private Vector2 _slot = Slot;
-    /// <summary>Its place behind the pilot now, in the pilot's frame (X forward, Y to the left).</summary>
-    public Vector2 Place => _slot;
-    private long _nextSlotMs;
-    /// <summary>When the following pet sets its course again at the latest (see <see cref="FollowEveryMs"/>).</summary>
+    /// <summary>Its rest spot by the pilot (from the pilot, not turned with it).</summary>
+    private Vector2 _rest = Slot;
+    /// <summary>Its rest spot by the pilot now (from the pilot's centre).</summary>
+    public Vector2 Rest => _rest;
+    /// <summary>When the pilot set off (0: it stands) and when the following pet corrects its course at the latest.</summary>
+    private long _ownerSetOffMs;
     private long _nextFollowMs;
-    /// <summary>The pilot set off, stopped or turned sharply since it last thought.</summary>
-    private bool _ownerTurned;
     /// <summary>The target it fights, its spot round it (from the target) and when it moves to another.</summary>
     private int _fightTargetId;
     private Vector2 _fightPlace;
     private long _nextFightPlaceMs;
-    /// <summary>Where the pilot last flew: its place is kept turned that way while the pilot stands.</summary>
+    /// <summary>Where the pilot last flew.</summary>
     private Vector2 _heading = new(0, 1);
-    /// <summary>Whether it is catching up with its place (at its own speed).</summary>
+    /// <summary>Whether it is catching up with its pilot (at its own speed).</summary>
     private bool _catchingUp;
     /// <summary>The pilot's course when it last thought.</summary>
     private MoveState _ownerMove;
@@ -126,8 +118,8 @@ public sealed class PetBrain
             return; // the map takes the pet away with its pilot
         // It thinks at once when the pilot sets off, stops or turns (so it goes with it, not a moment later), and every
         // tick while catching up (it must take the pilot's speed the moment it reaches its place).
-        _ownerTurned = Turned(_ownerMove, owner.Move, nowMs);
-        if (nowMs < _nextThinkMs && !_catchingUp && !_ownerTurned) return;
+        if (nowMs < _nextThinkMs && !_catchingUp && !Turned(_ownerMove, owner.Move, nowMs)
+            && !(_ownerSetOffMs != 0 && nowMs - _ownerSetOffMs >= ReactionMs && _nextFollowMs == 0)) return;
         _nextThinkMs = nowMs + ThinkIntervalMs;
         _ownerMove = owner.Move;
         if (Math.Abs(pet.Stats.Speed - owner.Stats.Speed * PetCatalog.SpeedFactor) > 0.01f) map.RefreshPet(owner);
@@ -164,58 +156,59 @@ public sealed class PetBrain
                && Vector2.Dot(before.Direction, now.Direction) < MathF.Cos(FreeTurn);
     }
 
-    /// <summary>Its place next to the pilot at <paramref name="atMs"/>, turned with where the pilot flies.</summary>
-    private Vector2 SlotAt(ShipEntity owner, long atMs) => owner.PositionAt(atMs) + Turn(_slot, _heading);
-
-    /// <summary>Every few seconds its place behind the pilot drifts to another: nearer or farther, left or right.</summary>
-    private void DriftSlot(long nowMs)
+    /// <summary>A rest spot by the pilot at random: any side, not on its ship.</summary>
+    private Vector2 RandomRest()
     {
-        if (nowMs < _nextSlotMs) return;
-        _nextSlotMs = nowMs + _random.Next(SlotEveryMs.Min, SlotEveryMs.Max + 1);
-        var distance = SlotMinDistance + (float)_random.NextDouble() * (SlotMaxDistance - SlotMinDistance);
-        var angle = MathF.PI + ((float)_random.NextDouble() * 2f - 1f) * SlotSpread;
-        _slot = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
+        var distance = RestMinDistance + (float)_random.NextDouble() * (RestMaxDistance - RestMinDistance);
+        var angle = (float)_random.NextDouble() * MathF.Tau;
+        return new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance;
     }
 
     /// <summary>
-    /// Keeps its place by the pilot: alongside it at its speed while it flies (catching up at its own speed when far
-    /// behind), onto its place when it stands.
+    /// Keeps with the pilot: a moment after it sets off, after it (at its own speed until it reached it, then at the
+    /// pilot's), correcting the course now and then; to its rest spot by the pilot when the pilot stands.
     /// </summary>
     private void Follow(Map map, ShipEntity pet, ShipEntity owner, long nowMs)
     {
         var position = pet.PositionAt(nowMs);
+        var pilot = owner.PositionAt(nowMs);
         if (!owner.Move.IsMovingAt(nowMs))
         {
-            // The pilot stands: to its place, and there it stays until the pilot moves.
+            // The pilot stands: to its rest spot, and there it stays until the pilot moves.
+            _ownerSetOffMs = 0;
+            _nextFollowMs = 0;
             _catchingUp = false;
-            var spot = SlotAt(owner, nowMs);
+            var spot = pilot + _rest;
             var away = Vector2.Distance(position, spot);
             if (pet.Move.IsMovingAt(nowMs) || away > CaughtUpWithin)
-                Head(map, pet, spot, nowMs,
-                    away > CatchUpFrom ? pet.MoveSpeed : Math.Min(owner.MoveSpeed, pet.MoveSpeed));
+                Head(map, pet, spot, nowMs, away > CatchUpFrom ? pet.MoveSpeed : Math.Min(owner.MoveSpeed, pet.MoveSpeed));
             return;
         }
-        var slot = SlotAt(owner, nowMs);
-        // The pilot flies. How far the pet is behind its place along the way (negative: ahead of it).
-        var lag = Vector2.Dot(slot - position, _heading);
+        if (_ownerSetOffMs == 0)
+        {
+            // It just set off: a new rest spot, and a moment before the pet goes after it.
+            _ownerSetOffMs = nowMs;
+            _rest = RandomRest();
+        }
+        if (nowMs - _ownerSetOffMs < ReactionMs) return;
+
+        // How far it is behind its rest spot along the way (negative: ahead of it); it may be a little to one side.
         var wasCatchingUp = _catchingUp;
-        if (lag > CatchUpFrom) _catchingUp = true;
-        else if (lag <= 0f) _catchingUp = false;
-        // Not every small change of the pilot's course (ten a second while the button is held): at most every
-        // FollowEveryMs, unless the pilot set off, stopped or turned sharply, or it just caught up or fell behind.
-        if (_catchingUp == wasCatchingUp && !_ownerTurned && nowMs < _nextFollowMs) return;
+        var spotNow = pilot + _rest;
+        var behind = Vector2.Dot(spotNow - position, _heading);
+        if (behind > 0f && Vector2.Distance(position, spotNow) > CatchUpFrom) _catchingUp = true;
+        else if (behind <= 0f) _catchingUp = false;
+        // Corrections now and then, not at every small change of the pilot's course (ten a second while the button is
+        // held); at once when it has caught up (so it does not fly past the pilot), falling behind waits for the next.
+        var caughtUp = wasCatchingUp && !_catchingUp;
+        if (_nextFollowMs != 0 && !caughtUp && nowMs < _nextFollowMs) return;
         _nextFollowMs = nowMs + FollowEveryMs;
-        DriftSlot(nowMs);
-        // One straight line to where its place will be once the pilot stops: at the pilot's speed alongside it (the
-        // same distance to go, so they arrive together), at its own speed while catching up, a little slower than
-        // the pilot when it got well ahead. A pilot steered with the button held always has its end just ahead: then
-        // the pet aims at least LookAheadSeconds of flight ahead, or it would brake for that end, fall behind and
-        // chase every new one (when the pilot really stops, it thinks again at once).
-        var toGo = Math.Max(Vector2.Distance(owner.PositionAt(nowMs), owner.Move.To), owner.Move.Speed * LookAheadSeconds);
-        var end = slot + _heading * toGo;
-        var pace = _catchingUp ? pet.MoveSpeed
-            : lag < -CatchUpFrom ? owner.Move.Speed * DropBackShare
-            : owner.Move.Speed;
+        // Toward where the pilot goes, its rest spot there. A pilot steered with the button held always has its end
+        // just ahead: the pet aims at least LookAheadSeconds of flight ahead, or it would brake for that end and fall
+        // behind (when the pilot really stops, it thinks again at once).
+        var toGo = Math.Max(Vector2.Distance(pilot, owner.Move.To), owner.Move.Speed * LookAheadSeconds);
+        var end = pilot + _heading * toGo + _rest;
+        var pace = _catchingUp ? pet.MoveSpeed : behind < -CatchUpFrom ? owner.Move.Speed * DropBackShare : owner.Move.Speed;
         Head(map, pet, end, nowMs, Math.Min(pace, pet.MoveSpeed));
     }
 

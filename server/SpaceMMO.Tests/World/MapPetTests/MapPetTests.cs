@@ -58,63 +58,94 @@ public class MapPetTests
 
         map.MoveTo(player, player.PositionAt(0) + new Vector2(0, 200), 0);
         Run(map, 0, 12_000);
-        Assert.True(Vector2.Distance(pet.PositionAt(12_000), player.PositionAt(12_000)) <= PetBrain.SlotMaxDistance + PetBrain.CatchUpFrom);
+        Assert.True(Vector2.Distance(pet.PositionAt(12_000), player.PositionAt(12_000)) <= PetBrain.RestMaxDistance + PetBrain.CatchUpFrom);
 
         map.RemovePlayerShip(player);
         Assert.Null(map.Find(pet.Id));
         Assert.True(player.Hangar!.Pet!.Out); // comes out again on the next map
     }
 
-    /// <summary>Its place next to the pilot (as the brain keeps it now), the pilot heading <paramref name="heading"/>.</summary>
-    private static Vector2 SlotOf(ShipEntity pet, ShipEntity player, Vector2 heading, long atMs)
-    {
-        var place = pet.PetBrain!.Place;
-        return player.PositionAt(atMs) + heading * place.X + new Vector2(-heading.Y, heading.X) * place.Y;
-    }
+    /// <summary>Its rest spot by the pilot (as the brain keeps it now).</summary>
+    private static Vector2 RestOf(ShipEntity pet, ShipEntity player, long atMs) => player.PositionAt(atMs) + pet.PetBrain!.Rest;
 
     [Fact]
-    public void A_following_pet_flies_alongside_its_pilot_and_rests_while_it_stands()
+    public void A_following_pet_goes_a_moment_after_its_pilot_and_rests_by_it_while_it_stands()
     {
         var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
-        Run(map, 0, 2000);
-        var north = new Vector2(0, 1);
-        map.MoveTo(player, player.PositionAt(2000) + north * 1500, 2000);
+        Run(map, 0, 4000);
+        var west = new Vector2(-1, 0); // stays on the map (no radiation)
+        var start = pet.Move;
+        Assert.False(start.IsMovingAt(4000));
+        map.MoveTo(player, player.PositionAt(4000) + west * 800, 4000);
         var stopMs = player.Move.ArrivalTimeMs;
 
-        // Under way: with the pilot, a little behind it, now on one side now on the other; a few courses, not a stream.
+        // It stays a moment, then goes after the pilot, correcting its course about once a second.
+        Run(map, 4050, 4000 + PetBrain.ReactionMs - 300);
+        Assert.Equal(start, pet.Move);
         var courses = 0;
         var last = pet.Move;
-        var places = new HashSet<Vector2>();
-        for (var t = 2050L; t < stopMs; t += TickMs)
+        for (var t = 4000 + PetBrain.ReactionMs - 250; t < stopMs; t += TickMs)
         {
             map.Update(t);
             if (pet.Move != last) courses++;
             last = pet.Move;
-            places.Add(pet.PetBrain!.Place);
-            var place = pet.PetBrain!.Place;
-            Assert.True(place.X < 0 && place.Length() is >= PetBrain.SlotMinDistance - 0.01f and <= PetBrain.SlotMaxDistance + 0.01f
-                        || place == PetBrain.Slot, $"place {place}");
-            if (t >= 6000)
-                Assert.True(Vector2.Distance(pet.PositionAt(t), player.PositionAt(t)) <= PetBrain.SlotMaxDistance + PetBrain.CatchUpFrom + 1f,
+            var rest = pet.PetBrain!.Rest.Length();
+            Assert.True(rest is >= PetBrain.RestMinDistance - 0.01f and <= PetBrain.RestMaxDistance + 0.01f, $"rest {rest}");
+            if (t >= 16_000) // a second late, a quarter faster than the pilot: it has caught up by then
+                Assert.True(Vector2.Distance(pet.PositionAt(t), player.PositionAt(t)) <= PetBrain.RestMaxDistance + PetBrain.CatchUpFrom + 1f,
                     $"away at {t}");
         }
-        var seconds = (stopMs - 2000) / 1000f;
-        Assert.True(places.Count >= 3, $"{places.Count} places");
-        Assert.True(courses <= 3 + seconds / (PetBrain.SlotEveryMs.Min / 1000f) * 3, $"{courses} courses in {seconds} s");
+        Assert.True(pet.Move.IsMovingAt(stopMs - 50));
+        var seconds = (stopMs - 4000) / 1000f;
+        Assert.True(courses <= seconds * 1000 / PetBrain.FollowEveryMs + 4, $"{courses} courses in {seconds} s");
 
-        // The pilot stops: the pet slows down onto its place and stays there while the pilot stands.
+        // The pilot stops: the pet comes to its rest spot (not on the ship) and stays there while the pilot stands.
         Run(map, stopMs, stopMs + 4000);
-        var rest = pet.PositionAt(stopMs + 4000);
-        Assert.True(Vector2.Distance(rest, SlotOf(pet, player, north, stopMs + 4000)) <= PetBrain.CaughtUpWithin + 0.01f);
+        var at = pet.PositionAt(stopMs + 4000);
+        Assert.True(Vector2.Distance(at, RestOf(pet, player, stopMs + 4000)) <= PetBrain.CaughtUpWithin + 0.01f);
+        Assert.True(Vector2.Distance(at, player.PositionAt(stopMs + 4000)) >= PetBrain.RestMinDistance - PetBrain.CaughtUpWithin);
         for (var t = stopMs + 4050; t <= stopMs + 30_000; t += TickMs)
         {
             map.Update(t);
             Assert.False(pet.Move.IsMovingAt(t), $"moving at {t}");
-            Assert.Equal(rest, pet.PositionAt(t));
+            Assert.Equal(at, pet.PositionAt(t));
         }
+    }
+
+    [Fact]
+    public void The_radiation_zone_hurts_the_pet_too()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        player.Move = MoveState.Stationary(new Vector2(-60, 300), 0); // past the map's edge, pet with it
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        var hull = pet.Hull;
+        Run(map, 0, WorldConfig.RadiationGraceMs - 100);
+        Assert.Equal(hull, pet.Hull);
+        Run(map, WorldConfig.RadiationGraceMs, WorldConfig.RadiationGraceMs + 100);
+        Assert.Equal(hull - (int)(pet.Stats.MaxHull * WorldConfig.RadiationDamageShare), pet.Hull);
+    }
+
+    [Fact]
+    public void A_pets_rest_spot_is_chosen_anew_each_time_its_pilot_sets_off()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        HangarRules.SetPetModule(player.Hangar!, PetModule.None);
+        map.LaunchPet(player, true, 0);
+        var pet = map.PetOf(player)!;
+        var spots = new HashSet<Vector2>();
+        var t = 0L;
+        for (var trip = 0; trip < 4; trip++)
+        {
+            map.MoveTo(player, player.PositionAt(t) + new Vector2(trip % 2 == 0 ? 100 : -100, 0), t);
+            for (var end = t + 8000; t < end; t += TickMs) map.Update(t);
+            spots.Add(pet.PetBrain!.Rest);
+        }
+        Assert.Equal(4, spots.Count);
     }
 
     [Fact]
@@ -134,22 +165,20 @@ public class MapPetTests
     }
 
     [Fact]
-    public void A_pet_far_behind_its_place_catches_up_at_its_own_speed()
+    public void A_pet_far_behind_catches_up_at_its_own_speed()
     {
         var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
         HangarRules.SetPetModule(player.Hangar!, PetModule.None);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
-        pet.Move = MoveState.Stationary(player.PositionAt(0) + new Vector2(0, -80), 0); // left behind
-        map.MoveTo(player, player.PositionAt(0) + new Vector2(0, 900), 0);
-        Run(map, 0, 300);
+        pet.Move = MoveState.Stationary(player.PositionAt(0) + new Vector2(80, 0), 0); // left behind
+        map.MoveTo(player, player.PositionAt(0) + new Vector2(-1300, 0), 0); // stays on the map
+        Run(map, 0, PetBrain.ReactionMs + 300);
         Assert.Equal(pet.MoveSpeed, pet.Move.Speed, 0.01f);
         Assert.True(pet.MoveSpeed > player.Move.Speed);
-        Run(map, 350, 15_000);
+        Run(map, PetBrain.ReactionMs + 350, 30_000);
         Assert.Equal(player.Move.Speed, pet.Move.Speed, 0.01f); // caught up: the pilot's speed again
-        // No longer behind its place along the way (its place may just have drifted to one side).
-        var behind = Vector2.Dot(SlotOf(pet, player, new Vector2(0, 1), 15_000) - pet.PositionAt(15_000), new Vector2(0, 1));
-        Assert.True(behind <= PetBrain.CatchUpFrom, $"{behind} m behind");
+        Assert.True(Vector2.Distance(pet.PositionAt(30_000), RestOf(pet, player, 30_000)) <= PetBrain.CatchUpFrom);
     }
 
     [Fact]
@@ -177,12 +206,14 @@ public class MapPetTests
             {
                 // Never crawls: at worst it drops back a little when the curve put it ahead of its place.
                 Assert.True(pet.Move.Speed >= player.Move.Speed * 0.8f - 0.01f, $"{pet.Move.Speed} of {player.Move.Speed} at {t}");
-                farthest = Math.Max(farthest, Vector2.Distance(pet.PositionAt(t), player.PositionAt(t)));
+                // It set off a second late; by now it has caught up.
+                if (t >= 10_000) farthest = Math.Max(farthest, Vector2.Distance(pet.PositionAt(t), player.PositionAt(t)));
                 if (pet.Move != last) courses++;
             }
             last = pet.Move;
         }
-        Assert.True(farthest <= PetBrain.SlotMaxDistance + 2 * PetBrain.CatchUpFrom, $"{farthest} m away");
+        // On a curve that never ends it corrects only once a second: somewhat wider, never left behind.
+        Assert.True(farthest <= PetBrain.RestMaxDistance + 4 * PetBrain.CatchUpFrom, $"{farthest} m away");
         // It does not follow each small bend (ten a second): about one course a second, and one when it catches up
         // or falls behind.
         Assert.True(courses <= 16 * 1000 / PetBrain.FollowEveryMs + 6, $"{courses} courses in 16 s");
@@ -421,7 +452,7 @@ public class MapPetTests
         Assert.True(npc.IsDead);
         Assert.NotEmpty(map.LootBoxes); // nobody took it
         var pet = map.PetOf(player)!;
-        Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) <= PetBrain.SlotMaxDistance + PetBrain.CatchUpFrom);
+        Assert.True(Vector2.Distance(pet.PositionAt(20_000), player.PositionAt(20_000)) <= PetBrain.RestMaxDistance + PetBrain.CatchUpFrom);
     }
 
     [Fact]

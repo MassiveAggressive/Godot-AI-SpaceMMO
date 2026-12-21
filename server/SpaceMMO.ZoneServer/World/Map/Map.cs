@@ -495,7 +495,7 @@ public sealed class Map
             Fire(ship, nowMs);
             FireRockets(ship, nowMs);
             Regenerate(ship, nowMs);
-            HurtOutside(ship, nowMs);
+            HurtInRadiation(ship, nowMs);
         }
         FlyRockets(nowMs);
         UpdateMines(nowMs);
@@ -1099,21 +1099,21 @@ public sealed class Map
 
     /// <summary>Out of combat, shield and then hull fill up again in one-second steps.</summary>
     /// <summary>
-    /// A player past the map's edges takes <see cref="WorldConfig.OutsideDamageShare"/> of its hull every
-    /// <see cref="WorldConfig.OutsideDamageEveryMs"/> (straight to the hull, the shield does not stop it; the first
-    /// <see cref="WorldConfig.OutsideGraceMs"/> after leaving). Pets and creatures are not hurt.
+    /// The radiation zone, past the map's edges: a player or a pet there takes <see cref="WorldConfig.RadiationDamageShare"/> of its hull every
+    /// <see cref="WorldConfig.RadiationDamageEveryMs"/> (straight to the hull, the shield does not stop it; the first
+    /// <see cref="WorldConfig.RadiationGraceMs"/> after going in). Creatures are not hurt.
     /// </summary>
-    private void HurtOutside(ShipEntity ship, long nowMs)
+    private void HurtInRadiation(ShipEntity ship, long nowMs)
     {
-        if (!ship.IsPlayer || WorldConfig.IsOnMap(ship.PositionAt(nowMs)))
+        if (!ship.IsPlayerSide || WorldConfig.IsOnMap(ship.PositionAt(nowMs)))
         {
-            ship.OutsideDamageAtMs = 0;
+            ship.RadiationDamageAtMs = 0;
             return;
         }
-        if (ship.OutsideDamageAtMs == 0) ship.OutsideDamageAtMs = nowMs + WorldConfig.OutsideGraceMs;
-        if (nowMs < ship.OutsideDamageAtMs) return;
-        ship.OutsideDamageAtMs = nowMs + WorldConfig.OutsideDamageEveryMs;
-        var damage = Math.Max(1, (int)(ship.Stats.MaxHull * WorldConfig.OutsideDamageShare));
+        if (ship.RadiationDamageAtMs == 0) ship.RadiationDamageAtMs = nowMs + WorldConfig.RadiationGraceMs;
+        if (nowMs < ship.RadiationDamageAtMs) return;
+        ship.RadiationDamageAtMs = nowMs + WorldConfig.RadiationDamageEveryMs;
+        var damage = Math.Max(1, (int)(ship.Stats.MaxHull * WorldConfig.RadiationDamageShare));
         _events.RocketHit(0, ship, damage); // the number over the ship (nobody attacked it)
         ship.Hull -= damage;
         ship.LastDamagedMs = nowMs;

@@ -131,10 +131,10 @@ public sealed class ShipEntity
     internal long LastDamagedMs { get; set; } = long.MinValue / 2;
     internal long NextRegenMs { get; set; }
     /// <summary>
-    /// When a player past the map's edges takes damage next (0: on the map). Not carried to another map: a ship always
-    /// arrives on the map.
+    /// When a player or pet in the radiation zone (past the map's edges) takes damage next (0: on the map). Not carried
+    /// to another map: a ship always arrives on the map.
     /// </summary>
-    internal long OutsideDamageAtMs { get; set; }
+    internal long RadiationDamageAtMs { get; set; }
 
     /// <summary>Hull or shield changed this tick; the map reports it once at the end of the tick.</summary>
     internal bool HealthDirty { get; set; }

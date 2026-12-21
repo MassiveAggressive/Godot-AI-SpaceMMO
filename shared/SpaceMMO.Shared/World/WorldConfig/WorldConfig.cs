@@ -34,15 +34,15 @@ public static class WorldConfig
         new(Math.Clamp(point.X, 0f, MapWidth), Math.Clamp(point.Y, 0f, MapHeight));
 
     /// <summary>
-    /// Ships may fly past the map's edges as far as they like; a player out there takes <see cref="OutsideDamageShare"/>
-    /// of its hull every <see cref="OutsideDamageEveryMs"/>, the first <see cref="OutsideGraceMs"/> after it left
+    /// Ships may fly past the map's edges as far as they like, into the radiation zone: a player or a pet there takes <see cref="RadiationDamageShare"/>
+    /// of its hull every <see cref="RadiationDamageEveryMs"/>, the first <see cref="RadiationGraceMs"/> after it went in
     /// (see <see cref="IsOnMap"/>).
     /// </summary>
-    public const int OutsideGraceMs = 3000;
-    public const int OutsideDamageEveryMs = 1000;
-    public const float OutsideDamageShare = 0.05f;
+    public const int RadiationGraceMs = 3000;
+    public const int RadiationDamageEveryMs = 1000;
+    public const float RadiationDamageShare = 0.05f;
 
-    /// <summary>Whether the point is within the map's edges (outside them a player takes damage).</summary>
+    /// <summary>Whether the point is within the map's edges (outside them is the radiation zone).</summary>
     public static bool IsOnMap(Vector2 point) =>
         point.X >= 0f && point.X <= MapWidth && point.Y >= 0f && point.Y <= MapHeight;
 

@@ -79,18 +79,18 @@ public class MapTests
         var map = NewMap();
         var ship = map.SpawnPlayerShip("Alpha", 0);
         var hull = ship.Stats.MaxHull;
-        var step = (int)(hull * WorldConfig.OutsideDamageShare);
+        var step = (int)(hull * WorldConfig.RadiationDamageShare);
         ship.Move = MoveState.Stationary(new Vector2(-50, 300), 0);
 
         map.Update(0);
-        map.Update(WorldConfig.OutsideGraceMs - 50);
+        map.Update(WorldConfig.RadiationGraceMs - 50);
         Assert.Equal(hull, ship.Hull); // not in the first three seconds
-        map.Update(WorldConfig.OutsideGraceMs);
+        map.Update(WorldConfig.RadiationGraceMs);
         Assert.Equal(hull - step, ship.Hull);
         Assert.Contains((0, ship.Id, step), _events.RocketHits);
-        map.Update(WorldConfig.OutsideGraceMs + 500);
+        map.Update(WorldConfig.RadiationGraceMs + 500);
         Assert.Equal(hull - step, ship.Hull);
-        map.Update(WorldConfig.OutsideGraceMs + WorldConfig.OutsideDamageEveryMs);
+        map.Update(WorldConfig.RadiationGraceMs + WorldConfig.RadiationDamageEveryMs);
         Assert.Equal(hull - 2 * step, ship.Hull);
 
         // Back on the map: no more damage.
@@ -99,7 +99,7 @@ public class MapTests
         Assert.True(ship.Hull >= hull - 2 * step); // it may mend
 
         ship.Move = MoveState.Stationary(new Vector2(50, -50), 5000);
-        for (var t = 5000L; t < 5000 + WorldConfig.OutsideGraceMs + 25 * WorldConfig.OutsideDamageEveryMs && !ship.IsDead; t += 50) map.Update(t);
+        for (var t = 5000L; t < 5000 + WorldConfig.RadiationGraceMs + 25 * WorldConfig.RadiationDamageEveryMs && !ship.IsDead; t += 50) map.Update(t);
         Assert.True(ship.IsDead);
         Assert.Contains($"died {ship.Id} by 0", _events.Log);
     }

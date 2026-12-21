@@ -1,5 +1,3 @@
-gemi haritanın dışına çıkınca hasar almadı, ayrıca pet beni takip etmedi. haritanın dışına çıkma sınırını da kaldır. dayanabildiğimiz kadar dışarıya gideceğiz. ayrıca harita dışına çıkınca 3 saniye sonra hasar almaya başlayalım. ayrıca harita sınırının dışına tıklayınca gemi azıcık gidip hemen sınırın içine kayıyor, mouse u basılı tutup ilerlemeye çalışınca kayma olmuyor ama mouse u bıraktığım anda tekrar içeriye kayıyor.
+haritanın dışına rasdyasyon bölgesi diyelim. radyasyon bölgesi pete de hasar verecek.
 
-pet hala açısını bizimle sürekli olarak ayarlıyor. en son ki prompt ta saniyede bir ayarlıyor demişsin ama değişiklik yapmamışsın.
-
-bazen söylediklerimi yapmıyorsun veya tam anlamıyorsun, sebebini açıkla.
+pet biz harekete geçer geçmez harekete geçiyor. hareket düzeltmesi gibi biz hareket ettikten 1 saniye sonra harekete geçsin. ayrıca pet biz hareket ederken hep arkada kalmaya çabalıyormuş gibi. pet biz hareket ederken bize yetişmeye çalışacak, biz durduğumuz zaman merkezi biz olan belirli büyükte bir çemberin içinde geminin içine girmeyecek şekilde rastgele bir noktaya gelecek.
