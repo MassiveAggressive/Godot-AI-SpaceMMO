@@ -40,7 +40,7 @@ public class MapPetTests
         HangarRules.SetPetModule(hangar, module);
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
         foreach (var item in hangar.Items.Where(item => item.Type == ItemType.Laser3).ToList())
-            HangarRules.EquipPet(hangar, item.Id);
+            HangarRules.EquipPet(hangar, item.Id, 1);
         return hangar;
     }
 
@@ -206,7 +206,7 @@ public class MapPetTests
     {
         var hangar = player.Hangar!;
         HangarRules.BuyItem(hangar, ItemType.RocketLauncher1);
-        HangarRules.Equip(hangar, hangar.Items.Last().Id);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
         HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 50);
         hangar.AutoRockets = false;
         map.SelectTarget(player, npc.Id, 0);

@@ -94,12 +94,12 @@ public static class PetCatalog
 
     /// <summary>
     /// The pet's values: its hull, the damage of its lasers and the shield of its generators (in the active
-    /// ship's layout), flying <see cref="SpeedFactor"/> times <paramref name="speed"/> (its pilot's).
+    /// configuration), flying <see cref="SpeedFactor"/> times <paramref name="speed"/> (its pilot's).
     /// </summary>
     public static ShipStats Stats(HangarState state, float speed)
     {
         var level = state.Pet?.Level ?? 0;
-        var items = state.ItemsOnPet(state.ActiveShip).ToList();
+        var items = state.ItemsOnPet(state.ActiveShip, state.ActiveConfig).ToList();
         var loadout = LoadoutMath.Compute(ShipType.Pet, items);
         return loadout with { MaxHull = MaxHull(level), Speed = speed * SpeedFactor };
     }

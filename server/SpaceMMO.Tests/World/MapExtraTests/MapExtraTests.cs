@@ -23,7 +23,7 @@ public class MapExtraTests
         if (teleporter)
         {
             Assert.True(HangarRules.BuyItem(hangar, ItemType.Teleporter).Ok);
-            Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id).Ok);
+            Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id, 1).Ok);
         }
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
         player.Move = MoveState.Stationary(new Vector2(1500, 300), 0);
@@ -69,7 +69,7 @@ public class MapExtraTests
         var map = new Map(_events, new Random(1), definition: MapCatalog.Get(MapCatalog.PirateFields));
         var hangar = HangarState.CreateStarter(credits: 1_000_000);
         Assert.True(HangarRules.BuyItem(hangar, ItemType.Teleporter).Ok);
-        Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id).Ok);
+        Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id, 1).Ok);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
         Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.DeepMap, 0));
         Assert.Equal(HangarError.NoTeleport, map.UseExtra(player, ItemType.Teleporter, MapCatalog.HomeOf(Shared.Gameplay.Faction.Helion), 0));

@@ -116,6 +116,7 @@ public sealed class Map
             Hangar = hangar,
             Faction = faction,
             ClanTag = clanTag,
+            ShieldConfig = hangar.ActiveConfig,
             ArrivedMs = nowMs,
         };
         if (health is var (hull, shield))
@@ -353,16 +354,25 @@ public sealed class Map
 
     /// <summary>
     /// The player's hangar changed its active ship or equipment: takes over the new values. Another ship comes fully
-    /// repaired (it was waiting in the hangar); other equipment keeps the damage taken, within the new maximums.
+    /// repaired (it was waiting in the hangar); other equipment keeps the damage taken, within the new maximums. The
+    /// other configuration brings back the shield it had when it was left (full if it has not been used yet).
     /// </summary>
     public void ApplyLoadout(ShipEntity ship, long nowMs)
     {
         if (ship.Hangar is not { } hangar) return;
         var newShip = hangar.ActiveShip != ship.Type;
+        var shield = ship.Shield;
+        if (hangar.ActiveConfig != ship.ShieldConfig && hangar.ActiveConfig is 1 or 2)
+        {
+            if (ship.ShieldConfig is 1 or 2) ship.ConfigShield[ship.ShieldConfig - 1] = ship.Shield;
+            shield = ship.ConfigShield[hangar.ActiveConfig - 1] is >= 0 and var kept ? kept : int.MaxValue;
+            ship.ShieldConfig = hangar.ActiveConfig;
+        }
         ship.Type = hangar.ActiveShip;
         ship.Stats = LoadoutMath.Compute(hangar);
         ship.Hull = newShip ? ship.Stats.MaxHull : Math.Min(ship.Hull, ship.Stats.MaxHull);
-        ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(ship.Shield, ship.Stats.MaxShield);
+        ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(shield, ship.Stats.MaxShield);
+        if (newShip) ship.ConfigShield[0] = ship.ConfigShield[1] = -1; // the other ship's configurations are full
         var moving = ship.Move.IsMovingAt(nowMs);
         if (moving) // keep going where it was going, at the new speed
             ship.Move = Continued(ship, nowMs);
@@ -827,7 +837,7 @@ public sealed class Map
     public IReadOnlyList<Mine> Mines => _mines;
 
     /// <summary>
-    /// Lays a mine of <paramref name="type"/> where the ship is, with the mine layer it has fitted, once
+    /// Lays a mine of <paramref name="type"/> where the ship is, with the mine layer of its configuration in use, once
     /// it has reloaded (<see cref="ItemStats.ReloadMs"/>); not in the station's safe zone. Uses one of its rounds.
     /// </summary>
     public HangarError LayMine(ShipEntity ship, AmmoType type, long nowMs)
@@ -1079,6 +1089,7 @@ public sealed class Map
         ship.IsDead = false;
         ship.Hull = ship.Stats.MaxHull;
         ship.Shield = ship.Stats.MaxShield;
+        ship.ConfigShield[0] = ship.ConfigShield[1] = -1;
         ship.Move = MoveState.Stationary(RandomSpawnPoint(), nowMs);
         ship.LastDamagedMs = long.MinValue / 2;
         _events.ShipSpawned(ship);

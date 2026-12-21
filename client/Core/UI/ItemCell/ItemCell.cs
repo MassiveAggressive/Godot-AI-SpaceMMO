@@ -49,6 +49,22 @@ public partial class ItemCell : Control
             QueueRedraw();
         }
     }
+    /// <summary>
+    /// The item is used in the other configuration of the ship shown (the hangar's inventory): drawn with a thin
+    /// frame inside the cell's own.
+    /// </summary>
+    public bool InOtherConfig
+    {
+        get => _inOtherConfig;
+        set
+        {
+            _inOtherConfig = value;
+            QueueRedraw();
+        }
+    }
+
+    /// <summary>The colour of the <see cref="InOtherConfig"/> frame.</summary>
+    public static readonly Color OtherConfigColor = new(0.72f, 0.55f, 1f, 0.9f);
     /// <summary>Whether the item may be dragged out (the hangar works only at the station).</summary>
     public bool DragEnabled { get; set; }
 
@@ -67,6 +83,7 @@ public partial class ItemCell : Control
 
     private bool _hovered;
     private bool _selected;
+    private bool _inOtherConfig;
 
     public static ItemCell Create(CellZone zone, OwnedItem? item)
     {
@@ -139,6 +156,7 @@ public partial class ItemCell : Control
             return;
         }
         if (Item is null) return;
+        if (_inOtherConfig) DrawRect(rect.Grow(-3f), OtherConfigColor, filled: false, width: 1f);
 
         var stats = ItemCatalog.Get(Item.Type);
         var tint = UiStyle.TierColor(Item.Type);

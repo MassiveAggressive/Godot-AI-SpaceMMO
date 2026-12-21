@@ -48,38 +48,41 @@ public class PetRulesTests
         var laser = state.Items[0]; // fitted to the starter ship
         var shipDamage = LoadoutMath.Compute(state).LaserDamageMax;
 
-        // Used on the ship: not free for the pet until taken off.
-        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipPet(state, laser.Id).Error);
-        Assert.True(HangarRules.Unequip(state, laser.Id).LoadoutChanged);
-        Assert.True(HangarRules.EquipPet(state, laser.Id).Ok);
-        Assert.Empty(laser.ShipsOn());
-        Assert.True(laser.IsOnPet(ShipType.Starter));
+        // Used on the ship in this configuration: not free for the pet until taken off.
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipPet(state, laser.Id, 1).Error);
+        Assert.True(HangarRules.Unequip(state, laser.Id, 1).LoadoutChanged);
+        Assert.True(HangarRules.EquipPet(state, laser.Id, 1).Ok);
+        Assert.Empty(laser.ShipsOn(1));
+        Assert.True(laser.IsOnPet(ShipType.Starter, 1));
+        Assert.False(laser.IsOnPet(ShipType.Starter, 2));
         Assert.True(LoadoutMath.Compute(state).LaserDamageMax < shipDamage);
         Assert.True(PetCatalog.Stats(state, 30f).LaserDamageMax > 0);
         HangarRules.BuyItem(state, ItemType.Laser1);
-        Assert.Equal(HangarError.NoFreeSlot, HangarRules.EquipPet(state, state.Items[^1].Id).Error);
+        Assert.Equal(HangarError.NoFreeSlot, HangarRules.EquipPet(state, state.Items[^1].Id, 1).Error);
 
-        // On the pet it cannot go back on the ship, until it comes off the pet.
-        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id).Error);
-        Assert.True(HangarRules.UnequipPet(state, laser.Id).Ok);
-        Assert.True(HangarRules.Equip(state, laser.Id).Ok);
-        Assert.False(laser.IsOnPet(ShipType.Starter));
-        Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipPet(state, laser.Id).Error);
+        // On the pet it cannot go back on the ship in that configuration, until it comes off the pet.
+        Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id, 1).Error);
+        Assert.True(HangarRules.UnequipPet(state, laser.Id, 1).Ok);
+        Assert.True(HangarRules.Equip(state, laser.Id, 1).Ok);
+        Assert.False(laser.IsOnPet(ShipType.Starter, 1));
+        Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipPet(state, laser.Id, 1).Error);
     }
 
     [Fact]
-    public void Taking_everything_off_empties_the_pet_too()
+    public void Taking_everything_off_empties_the_pet_of_that_configuration_only()
     {
         var state = HangarState.CreateStarter(credits: 1_000_000);
         HangarRules.BuyPet(state);
         HangarRules.BuyItem(state, ItemType.Laser1);
         var laser = state.Items[^1];
-        Assert.True(HangarRules.EquipPet(state, laser.Id).Ok);
+        Assert.True(HangarRules.EquipPet(state, laser.Id, 1).Ok);
+        Assert.True(HangarRules.EquipPet(state, laser.Id, 2).Ok);
 
-        Assert.True(HangarRules.UnequipAll(state).Ok);
+        Assert.True(HangarRules.UnequipAll(state, 1).Ok);
 
-        Assert.False(laser.IsOnPet(ShipType.Starter));
-        Assert.Empty(state.Items.Where(i => i.IsTakenIn(state.ActiveShip)));
+        Assert.False(laser.IsOnPet(ShipType.Starter, 1));
+        Assert.True(laser.IsOnPet(ShipType.Starter, 2));
+        Assert.Empty(state.Items.Where(i => i.IsTakenIn(state.ActiveShip, 1)));
     }
 
     [Fact]
@@ -91,12 +94,12 @@ public class PetRulesTests
         Assert.True(HangarRules.SetPetModule(state, PetModule.Defense).Ok);
 
         // Only a module fitted: still something to take off.
-        foreach (var item in state.Items) item.TakeOff(state.ActiveShip);
-        Assert.True(HangarRules.UnequipAll(state).Ok);
+        foreach (var item in state.Items) item.TakeOff(1, state.ActiveShip);
+        Assert.True(HangarRules.UnequipAll(state, 1).Ok);
 
         Assert.Empty(state.Pet!.Fitted);
         Assert.Equal(PetModule.None, state.Pet.ActiveModule);
         Assert.Contains(PetModule.Defense, state.Pet.Modules);
-        Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipAll(state).Error);
+        Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipAll(state, 1).Error);
     }
 }

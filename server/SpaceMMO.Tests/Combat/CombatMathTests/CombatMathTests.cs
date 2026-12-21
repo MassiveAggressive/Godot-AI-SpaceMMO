@@ -58,11 +58,11 @@ public class CombatMathTests
         // Two generators: their shares weighted by their points.
         var hangar = Shared.Economy.HangarState.CreateStarter(credits: 1_000_000);
         foreach (var item in hangar.Items.Where(i => Shared.Economy.ItemCatalog.Get(i.Type).Category == Shared.Economy.ItemCategory.Shield).ToList())
-            Shared.Economy.HangarRules.Unequip(hangar, item.Id);
+            Shared.Economy.HangarRules.Unequip(hangar, item.Id, 1);
         Shared.Economy.HangarRules.BuyItem(hangar, Shared.Economy.ItemType.Shield1);
-        Shared.Economy.HangarRules.Equip(hangar, hangar.Items.Last().Id);
+        Shared.Economy.HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
         Shared.Economy.HangarRules.BuyItem(hangar, Shared.Economy.ItemType.Shield3);
-        Shared.Economy.HangarRules.Equip(hangar, hangar.Items.Last().Id);
+        Shared.Economy.HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
         var stats = Shared.Economy.LoadoutMath.Compute(hangar);
         Assert.Equal((2000 * cheap + 4000 * dear) / 6000f, stats.ShieldAbsorb, 3);
     }

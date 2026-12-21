@@ -4,7 +4,7 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Where an item sits while <see cref="Ship"/> flies: on the ship itself, on one of the
+/// Where an item sits, in one configuration, while <see cref="Ship"/> flies: on the ship itself, on one of the
 /// drones (<see cref="Drone"/>, by id) or on the pet (<see cref="Pet"/>). Every ship has its own layout, drones and
 /// pet included.
 /// </summary>

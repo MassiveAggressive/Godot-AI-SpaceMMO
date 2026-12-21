@@ -4,11 +4,11 @@ using SpaceMMO.Shared.Progression;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Every change to a <see cref="HangarState"/>: buying, fitting (to ships, drones and the pet), upgrading,
-/// ammunition. Every ship has one layout of its own.
+/// Every change to a <see cref="HangarState"/>: buying, fitting (to ships and drones), upgrading, configurations,
+/// ammunition. Each configuration is a separate layout: fitting or removing an item in one leaves the other alone.
 /// Items are a shared pool: fitting one to a ship does not take it off the other ships. The server applies them;
 /// the client uses the same checks to enable its buttons. Whether the pilot is at the station (needed for all but
-/// buying and ammunition) is the server's check, not part of these rules.
+/// buying, ammunition and configurations) is the server's check, not part of these rules.
 /// </summary>
 public static class HangarRules
 {
@@ -24,6 +24,8 @@ public static class HangarRules
     public const float LevelBonus = 0.06f;
     public const int MaxAmmoPerPurchase = 10_000;
     public const int MaxAmmo = 1_000_000;
+    /// <summary>The server takes a configuration change at most this often.</summary>
+    public const long ConfigSwitchCooldownMs = 5000;
     public const int MaxDrones = 10;
     /// <summary>A sold drone or item brings back this share of its price (in the currency it was bought with).</summary>
     public const float DroneSellShare = 0.5f;
@@ -85,9 +87,9 @@ public static class HangarRules
     /// <summary>Slots of the item's kind on <paramref name="ship"/>.</summary>
     public static int SlotsFor(ShipType ship, ItemStats item) => ShipCatalog.Get(ship).SlotsOf(item.Slot);
 
-    /// <summary>Items in slots of the same kind as <paramref name="item"/> on <paramref name="ship"/>.</summary>
-    public static int UsedSlots(HangarState state, ShipType ship, ItemStats item) =>
-        state.ItemsOn(ship).Count(other => ItemCatalog.Get(other.Type).Slot == item.Slot);
+    /// <summary>Items in slots of the same kind as <paramref name="item"/> in configuration <paramref name="config"/> of <paramref name="ship"/>.</summary>
+    public static int UsedSlots(HangarState state, ShipType ship, int config, ItemStats item) =>
+        state.ItemsIn(ship, config).Count(other => ItemCatalog.Get(other.Type).Slot == item.Slot);
 
     public static HangarResult BuyShip(HangarState state, ShipType ship)
     {
@@ -126,89 +128,94 @@ public static class HangarRules
     /// <summary>The ship a hangar command is for: <paramref name="ship"/> if given (edited without flying it), else the active one.</summary>
     private static ShipType ShipFor(HangarState state, ShipType? ship) => ship ?? state.ActiveShip;
 
-    /// <summary>Whether a change to <paramref name="ship"/>'s layout changes what flies now.</summary>
-    private static bool Flies(HangarState state, ShipType ship) => ship == state.ActiveShip;
+    /// <summary>Whether a change to <paramref name="ship"/>'s configuration <paramref name="config"/> changes what flies now.</summary>
+    private static bool Flies(HangarState state, ShipType ship, int config) =>
+        ship == state.ActiveShip && config == state.ActiveConfig;
 
     /// <summary>
-    /// Fits an item to <paramref name="ship"/> (default: the active ship),
+    /// Fits an item to configuration <paramref name="config"/> of <paramref name="ship"/> (default: the active ship),
     /// in a free slot of its kind. Other ships do not matter; on that ship's drones or pet it is in use and refused
-    /// (an item is used once per ship).
+    /// (an item is used once per ship and configuration). The other configuration is not touched.
     /// </summary>
-    public static HangarResult Equip(HangarState state, int itemId, ShipType? ship = null)
+    public static HangarResult Equip(HangarState state, int itemId, int config, ShipType? ship = null)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         var on = ShipFor(state, ship);
         if (!state.Owns(on)) return HangarError.NotOwned;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
-        if (item.IsTakenIn(on)) return HangarError.AlreadyEquipped;
+        if (item.IsTakenIn(on, config)) return HangarError.AlreadyEquipped;
         var stats = ItemCatalog.Get(item.Type);
-        if (UsedSlots(state, on, stats) >= SlotsFor(on, stats)) return HangarError.NoFreeSlot;
-        item.Place(on);
-        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on));
+        if (UsedSlots(state, on, config, stats) >= SlotsFor(on, stats)) return HangarError.NoFreeSlot;
+        item.Place(config, on);
+        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on, config));
     }
 
     /// <summary>
-    /// Fits a laser or shield generator to drone <paramref name="droneId"/>
+    /// Fits a laser or shield generator to drone <paramref name="droneId"/> in configuration <paramref name="config"/>
     /// of <paramref name="ship"/> (every ship has its own drone layout). It may move from another of that ship's
     /// drones; on the ship itself or its pet there it is in use and refused.
     /// </summary>
-    public static HangarResult EquipDrone(HangarState state, int itemId, int droneId, ShipType? ship = null)
+    public static HangarResult EquipDrone(HangarState state, int itemId, int droneId, int config, ShipType? ship = null)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         var on = ShipFor(state, ship);
         if (!state.Owns(on)) return HangarError.NotOwned;
         if (state.FindItem(itemId) is not { } item || state.FindDrone(droneId) is not { } drone)
             return HangarError.NotOwned;
         if (!DroneCatalog.Carries(ItemCatalog.Get(item.Type).Category)) return HangarError.NotForDrone;
-        if (item.IsOnDrone(droneId, on) || item.IsIn(on) || item.IsOnPet(on))
+        if (item.IsOnDrone(droneId, on, config) || item.IsIn(on, config) || item.IsOnPet(on, config))
             return HangarError.AlreadyEquipped;
-        if (state.ItemsOnDrone(droneId, on).Count() >= DroneCatalog.Get(drone.Type).Slots)
+        if (state.ItemsOnDrone(droneId, on, config).Count() >= DroneCatalog.Get(drone.Type).Slots)
             return HangarError.NoFreeSlot;
-        item.Place(on, droneId);
-        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on));
+        item.Place(config, on, droneId);
+        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on, config));
     }
 
     /// <summary>
-    /// The drone an item dropped on the drones goes to for <paramref name="ship"/>:
+    /// The drone an item dropped on the drones goes to in <paramref name="config"/> of <paramref name="ship"/>:
     /// <paramref name="preferred"/> if it has a free slot, else the first drone that has one (0 if none).
     /// </summary>
-    public static int DroneWithRoom(HangarState state, int preferred = 0, ShipType? ship = null)
+    public static int DroneWithRoom(HangarState state, int config, int preferred = 0, ShipType? ship = null)
     {
         var on = ShipFor(state, ship);
-        bool HasRoom(OwnedDrone drone) => state.ItemsOnDrone(drone.Id, on).Count() < DroneCatalog.Get(drone.Type).Slots;
+        bool HasRoom(OwnedDrone drone) => state.ItemsOnDrone(drone.Id, on, config).Count() < DroneCatalog.Get(drone.Type).Slots;
         if (state.FindDrone(preferred) is { } wanted && HasRoom(wanted)) return wanted.Id;
         return state.Drones.FirstOrDefault(HasRoom)?.Id ?? 0;
     }
 
     /// <summary>
-    /// Takes an item off <paramref name="ship"/> or its drones (other ships
+    /// Takes an item off <paramref name="ship"/> or its drones in configuration <paramref name="config"/> (other ships
     /// keep theirs).
     /// </summary>
-    public static HangarResult Unequip(HangarState state, int itemId, ShipType? ship = null)
+    public static HangarResult Unequip(HangarState state, int itemId, int config, ShipType? ship = null)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         var on = ShipFor(state, ship);
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
-        if (item.FitOn(on) is not { Pet: false }) return HangarError.NotEquipped;
-        item.TakeOff(on);
-        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on));
+        if (item.FitOn(on, config) is not { Pet: false }) return HangarError.NotEquipped;
+        item.TakeOff(config, on);
+        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on, config));
     }
 
     /// <summary>
-    /// Empties <paramref name="ship"/>: every item comes off it, its drones
+    /// Empties configuration <paramref name="config"/> of <paramref name="ship"/>: every item comes off it, its drones
     /// and its pet (other ships keep theirs).
     /// </summary>
-    public static HangarResult UnequipAll(HangarState state, ShipType? ship = null)
+    public static HangarResult UnequipAll(HangarState state, int config, ShipType? ship = null)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         var on = ShipFor(state, ship);
-        var items = state.Items.Where(item => item.IsTakenIn(on)).ToList();
+        var items = state.Items.Where(item => item.IsTakenIn(on, config)).ToList();
         var modules = state.Pet is { Fitted.Count: > 0 } pet ? pet : null;
         if (items.Count == 0 && modules is null) return HangarError.NotEquipped;
-        foreach (var item in items) item.TakeOff(on);
+        foreach (var item in items) item.TakeOff(config, on);
         // Every slot ends up empty, the pet's module slots included (modules are fitted on the pet itself).
         if (modules is not null)
         {
             modules.Fitted.Clear();
             modules.ActiveModule = PetModule.None;
         }
-        return new HangarResult(HangarError.None, LoadoutChanged: items.Count > 0 && Flies(state, on));
+        return new HangarResult(HangarError.None, LoadoutChanged: items.Count > 0 && Flies(state, on, config));
     }
 
     /// <summary>What selling a drone of this kind brings back.</summary>
@@ -225,7 +232,7 @@ public static class HangarRules
         return new HangarResult(HangarError.None, -price, $"sell-drone:{drone.Type}", LoadoutChanged: true);
     }
 
-    /// <summary>Keeps where every item is fitted, on every ship, drone and pet (replacing an older save).</summary>
+    /// <summary>Keeps where every item is fitted, on every ship and drone in both configurations (replacing an older save).</summary>
     public static HangarResult SaveLayout(HangarState state)
     {
         state.SavedLayout = state.Items.Select(ItemPlacement.Of).ToList();
@@ -243,15 +250,18 @@ public static class HangarRules
         foreach (var item in state.Items)
         {
             places.TryGetValue(item.Id, out var place);
-            item.Fits.Clear();
-            if (place is null) continue;
-            foreach (var fit in place.Fits)
+            for (var config = 1; config <= HangarState.ConfigCount; config++)
             {
-                // One place per ship; ships, drones and the pet no longer owned leave it in the inventory.
-                if (!state.Owns(fit.Ship) || item.FitOn(fit.Ship) is not null) continue;
-                if (fit.Drone > 0 && state.FindDrone(fit.Drone) is null) continue;
-                if (fit.Pet && state.Pet is null) continue;
-                item.Place(fit.Ship, fit.Drone, fit.Pet);
+                item.FitsIn(config).Clear();
+                if (place is null) continue;
+                foreach (var fit in place.FitsIn(config))
+                {
+                    // One place per ship; ships, drones and the pet no longer owned leave it in the inventory.
+                    if (!state.Owns(fit.Ship) || item.FitOn(fit.Ship, config) is not null) continue;
+                    if (fit.Drone > 0 && state.FindDrone(fit.Drone) is null) continue;
+                    if (fit.Pet && state.Pet is null) continue;
+                    item.Place(config, fit.Ship, fit.Drone, fit.Pet);
+                }
             }
         }
         return new HangarResult(HangarError.None, LoadoutChanged: true);
@@ -291,6 +301,15 @@ public static class HangarRules
         if (!state.OwnsFormation(type)) return HangarError.NotOwned;
         if (state.ActiveFormation == type) return HangarError.None;
         state.ActiveFormation = type;
+        return new HangarResult(HangarError.None, LoadoutChanged: true);
+    }
+
+    /// <summary>Uses configuration <paramref name="config"/> from now on (how often is the server's check).</summary>
+    public static HangarResult SwitchConfig(HangarState state, int config)
+    {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
+        if (state.ActiveConfig == config) return HangarError.None;
+        state.ActiveConfig = config;
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
 
@@ -676,32 +695,34 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Fits a laser or shield generator to the pet of
+    /// Fits a laser or shield generator to the pet in configuration <paramref name="config"/> of
     /// <paramref name="ship"/> (every ship has its own pet layout), in a free slot of its kind. On that ship or its
     /// drones there it is in use and refused.
     /// </summary>
-    public static HangarResult EquipPet(HangarState state, int itemId, ShipType? ship = null)
+    public static HangarResult EquipPet(HangarState state, int itemId, int config, ShipType? ship = null)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         if (state.Pet is not { } pet) return HangarError.NoPet;
         var on = ShipFor(state, ship);
         if (!state.Owns(on)) return HangarError.NotOwned;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         var category = ItemCatalog.Get(item.Type).Category;
         if (!PetCatalog.Carries(category)) return HangarError.NotForDrone;
-        if (item.IsTakenIn(on)) return HangarError.AlreadyEquipped;
-        var used = state.ItemsOnPet(on).Count(other => ItemCatalog.Get(other.Type).Category == category);
+        if (item.IsTakenIn(on, config)) return HangarError.AlreadyEquipped;
+        var used = state.ItemsOnPet(on, config).Count(other => ItemCatalog.Get(other.Type).Category == category);
         if (used >= PetCatalog.SlotsFor(category, pet.Level)) return HangarError.NoFreeSlot;
-        item.Place(on, pet: true);
+        item.Place(config, on, pet: true);
         return HangarError.None;
     }
 
-    /// <summary>Takes an item off the pet on <paramref name="ship"/>.</summary>
-    public static HangarResult UnequipPet(HangarState state, int itemId, ShipType? ship = null)
+    /// <summary>Takes an item off the pet in configuration <paramref name="config"/> of <paramref name="ship"/>.</summary>
+    public static HangarResult UnequipPet(HangarState state, int itemId, int config, ShipType? ship = null)
     {
+        if (!HangarState.IsValidConfig(config)) return HangarError.InvalidCount;
         var on = ShipFor(state, ship);
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
-        if (!item.IsOnPet(on)) return HangarError.NotEquipped;
-        item.TakeOff(on);
+        if (!item.IsOnPet(on, config)) return HangarError.NotEquipped;
+        item.TakeOff(config, on);
         return HangarError.None;
     }
 
@@ -724,7 +745,7 @@ public static class HangarRules
         HangarError.NotDocked => "Bunun için üs istasyonunda olmalısın.",
         HangarError.NotAllowed => "Bu sunucuda izin verilmiyor.",
         HangarError.ShipDestroyed => "Gemin yok edilmişken olmaz.",
-        HangarError.TooSoon => "Biraz bekle.",
+        HangarError.TooSoon => "Konfigürasyonu az önce değiştirdin; biraz bekle.",
         HangarError.NotForDrone => "Dronlara yalnızca lazer ve kalkan jeneratörü takılır.",
         HangarError.TooManyDrones => $"En fazla {MaxDrones} dronun olabilir.",
         HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",

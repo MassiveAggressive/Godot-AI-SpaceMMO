@@ -6,9 +6,10 @@ using SpaceMMO.Shared.Progression;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// What a pilot owns: credits, Eter, energy, ships (one of them active), drones, items, ammunition and raw materials.
-/// Every ship has one layout of fitted items, on itself, its drones and its pet (see <see cref="OwnedItem"/>: items are
-/// a shared pool, one item can be fitted to several ships). Drones and the pet follow the active ship. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
+/// What a pilot owns: credits, Eter, energy, ships (one of them active), drones, items, ammunition and raw materials. There are
+/// <see cref="ConfigCount"/> configurations, each its own layout of fitted items on the ships and drones (see
+/// <see cref="OwnedItem"/>: items are a shared pool, one item can be fitted to several ships); <see cref="ActiveConfig"/> is the one in use, on whichever ship is active. Drones follow
+/// the active ship. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
 /// <c>HangarPacket</c>.
 /// <para>
 /// Plain properties so the server can store it as JSON. <see cref="Credits"/> is stored in its own column and
@@ -17,6 +18,8 @@ namespace SpaceMMO.Shared.Economy;
 /// </summary>
 public sealed class HangarState
 {
+    public const int ConfigCount = 2;
+
     public long Credits { get; set; }
     /// <summary>The second currency, from NPCs on maps of tier 5 and beyond; buys the special equipment.</summary>
     public long Eter { get; set; }
@@ -35,9 +38,8 @@ public sealed class HangarState
     public AmmoType SelectedSalvo { get; set; } = AmmoType.Salvo1;
     /// <summary>The next id for an item or a drone.</summary>
     public int NextItemId { get; set; } = 1;
-    /// <summary>Hangars saved with two configurations: the one in use (its layout is kept, see <see cref="Normalize"/>).</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public int? ActiveConfig { get; set; }
+    /// <summary>The configuration in use, 1 or 2.</summary>
+    public int ActiveConfig { get; set; } = 1;
     /// <summary>Where every item was fitted when the pilot last saved the layout (null: never saved).</summary>
     public List<ItemPlacement>? SavedLayout { get; set; }
     /// <summary>Raw materials in the ship's hold (at most <see cref="CargoCapacity"/> units in all).</summary>
@@ -92,7 +94,7 @@ public sealed class HangarState
     public const int StarterAmmo = 10_000;
 
     /// <summary>
-    /// A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator
+    /// A new pilot's hangar: the starter ship with two LZ-1 lasers and a KJ-1 shield generator (in configuration 1)
     /// and <see cref="StarterAmmo"/> standard rounds.
     /// </summary>
     public static HangarState CreateStarter(long credits = 0)
@@ -104,9 +106,9 @@ public sealed class HangarState
             Ammo = { [AmmoType.Standard] = StarterAmmo },
             StarterAmmoGiven = true,
         };
-        state.AddItem(ItemType.Laser1).Place(ShipType.Starter);
-        state.AddItem(ItemType.Laser1).Place(ShipType.Starter);
-        state.AddItem(ItemType.Shield1).Place(ShipType.Starter);
+        state.AddItem(ItemType.Laser1).Place(1, ShipType.Starter);
+        state.AddItem(ItemType.Laser1).Place(1, ShipType.Starter);
+        state.AddItem(ItemType.Shield1).Place(1, ShipType.Starter);
         return state;
     }
 
@@ -116,19 +118,27 @@ public sealed class HangarState
 
     public OwnedDrone? FindDrone(int id) => Drones.Find(drone => drone.Id == id);
 
-    /// <summary>Items fitted to <paramref name="ship"/> itself.</summary>
-    public IEnumerable<OwnedItem> ItemsOn(ShipType ship) => Items.Where(item => item.IsIn(ship));
+    /// <summary>Items fitted to <paramref name="ship"/> in any configuration.</summary>
+    public IEnumerable<OwnedItem> ItemsOn(ShipType ship) => Items.Where(item => item.IsIn(ship, 1) || item.IsIn(ship, 2));
 
-    /// <summary>Items on drone <paramref name="droneId"/> while <paramref name="ship"/> flies.</summary>
-    public IEnumerable<OwnedItem> ItemsOnDrone(int droneId, ShipType ship) => Items.Where(item => item.IsOnDrone(droneId, ship));
+    /// <summary>Items in configuration <paramref name="config"/> of <paramref name="ship"/>.</summary>
+    public IEnumerable<OwnedItem> ItemsIn(ShipType ship, int config) => Items.Where(item => item.IsIn(ship, config));
 
-    /// <summary>Items on the pet while <paramref name="ship"/> flies.</summary>
-    public IEnumerable<OwnedItem> ItemsOnPet(ShipType ship) => Items.Where(item => item.IsOnPet(ship));
+    /// <summary>Items on drone <paramref name="droneId"/> while <paramref name="ship"/> flies in configuration <paramref name="config"/>.</summary>
+    public IEnumerable<OwnedItem> ItemsOnDrone(int droneId, ShipType ship, int config) =>
+        Items.Where(item => item.IsOnDrone(droneId, ship, config));
 
-    /// <summary>The items in use: on the active ship and on its drones.</summary>
+    /// <summary>Items on the pet while <paramref name="ship"/> flies in configuration <paramref name="config"/>.</summary>
+    public IEnumerable<OwnedItem> ItemsOnPet(ShipType ship, int config) => Items.Where(item => item.IsOnPet(ship, config));
+
+    /// <summary>Items in configuration <paramref name="config"/> of the active ship and of its drones.</summary>
+    public IEnumerable<OwnedItem> ItemsInUse(int config) =>
+        Items.Where(item => item.IsIn(ActiveShip, config)
+                            || (item.DroneIn(ActiveShip, config) is { } drone && FindDrone(drone) is not null));
+
+    /// <summary>The items in use: the active configuration of the active ship and its drones.</summary>
     [JsonIgnore]
-    public IEnumerable<OwnedItem> ActiveItems =>
-        Items.Where(item => item.IsIn(ActiveShip) || (item.DroneIn(ActiveShip) is { } drone && FindDrone(drone) is not null));
+    public IEnumerable<OwnedItem> ActiveItems => ItemsInUse(ActiveConfig);
 
     /// <summary>Whether the pilot can fly <paramref name="type"/> (the default always).</summary>
     public bool OwnsFormation(FormationType type) => type == FormationType.Default || Formations.Contains(type);
@@ -176,17 +186,15 @@ public sealed class HangarState
     /// <summary>Rounds left.</summary>
     public int AmmoCount(AmmoType type) => Ammo.GetValueOrDefault(type);
 
-    /// <summary>
-    /// Brings a hangar saved by an older version up to date (of two configurations, the one in use is kept as the
-    /// ships' layout).
-    /// </summary>
+    public static bool IsValidConfig(int config) => config is >= 1 and <= ConfigCount;
+
+    /// <summary>Brings a hangar saved by an older version up to date (items fitted before configurations).</summary>
     public void Normalize()
     {
-        var config = ActiveConfig == 2 ? 2 : 1;
-        foreach (var item in Items) item.MigrateLegacy(Ships, config);
+        foreach (var item in Items) item.MigrateLegacy(Ships);
         if (SavedLayout is { } layout)
-            foreach (var place in layout) place.MigrateLegacy(Ships, config);
-        ActiveConfig = null;
+            foreach (var place in layout) place.MigrateLegacy(Ships);
+        if (!IsValidConfig(ActiveConfig)) ActiveConfig = 1;
         if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
         if (!AmmoCatalog.IsSalvo(SelectedSalvo)) SelectedSalvo = AmmoType.Salvo1;
         if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
@@ -284,6 +292,7 @@ public sealed class HangarState
         writer.Put(Energy);
         writer.Put((byte)ActiveShip);
         writer.Put((byte)SelectedAmmo);
+        writer.Put((byte)ActiveConfig);
         writer.Put((byte)SelectedRocket);
         writer.Put((byte)SelectedSalvo);
         writer.Put((byte)Ships.Count);
@@ -301,7 +310,8 @@ public sealed class HangarState
             writer.Put(item.Id);
             writer.Put((byte)item.Type);
             writer.Put((byte)item.Level);
-            PutFits(writer, item.Fits);
+            PutFits(writer, item.Fits1);
+            PutFits(writer, item.Fits2);
         }
         writer.Put((byte)Ammo.Count);
         foreach (var (type, count) in Ammo)
@@ -340,7 +350,8 @@ public sealed class HangarState
         foreach (var place in SavedLayout)
         {
             writer.Put(place.Id);
-            PutFits(writer, place.Fits);
+            PutFits(writer, place.Fits1);
+            PutFits(writer, place.Fits2);
         }
     }
 
@@ -398,6 +409,7 @@ public sealed class HangarState
             Energy = reader.GetLong(),
             ActiveShip = (ShipType)reader.GetByte(),
             SelectedAmmo = (AmmoType)reader.GetByte(),
+            ActiveConfig = reader.GetByte(),
             SelectedRocket = (AmmoType)reader.GetByte(),
             SelectedSalvo = (AmmoType)reader.GetByte(),
         };
@@ -418,7 +430,8 @@ public sealed class HangarState
                 Id = reader.GetInt(),
                 Type = (ItemType)reader.GetByte(),
                 Level = reader.GetByte(),
-                Fits = GetFits(reader),
+                Fits1 = GetFits(reader),
+                Fits2 = GetFits(reader),
             };
             state.Items.Add(item);
             state.NextItemId = Math.Max(state.NextItemId, item.Id + 1);
@@ -458,7 +471,8 @@ public sealed class HangarState
             state.SavedLayout.Add(new ItemPlacement
             {
                 Id = reader.GetInt(),
-                Fits = GetFits(reader),
+                Fits1 = GetFits(reader),
+                Fits2 = GetFits(reader),
             });
         return state;
     }

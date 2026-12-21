@@ -18,6 +18,7 @@ public enum KeyAction
     Skills,
     PetWindow,
     PetLaunch,
+    SwitchConfig,
     Jump,
     Settings,
     Fullscreen,
