@@ -51,7 +51,7 @@ public sealed class PetBrain
     public const int ReactionMs = 1000;
     /// <summary>Following a flying pilot, it corrects its course at most this often (ms).</summary>
     public const int FollowEveryMs = 1000;
-    /// <summary>Following a flying pilot it aims at least this much of the pilot's flight ahead (s; see <see cref="Follow"/>).</summary>
+    /// <summary>Following a flying pilot its course runs this much of the pilot's flight on from where the pilot is now (s; see <see cref="Follow"/>).</summary>
     private const float LookAheadSeconds = 3f;
     /// <summary>The pet speeds up and slows down this fast (m/s²)...</summary>
     public const float Acceleration = 25f;
@@ -203,11 +203,10 @@ public sealed class PetBrain
         var caughtUp = wasCatchingUp && !_catchingUp;
         if (_nextFollowMs != 0 && !caughtUp && nowMs < _nextFollowMs) return;
         _nextFollowMs = nowMs + FollowEveryMs;
-        // Toward where the pilot goes, behind it there. A pilot steered with the button held always has its end
-        // just ahead: the pet aims at least LookAheadSeconds of flight ahead, or it would brake for that end and fall
-        // behind (when the pilot really stops, it thinks again at once).
-        var toGo = Math.Max(Vector2.Distance(pilot, owner.Move.To), owner.Move.Speed * LookAheadSeconds);
-        var end = pilot + _heading * (toGo - FollowBehind);
+        // After the ship itself, not where it is going: from where it is now, the way it flies now. The course runs
+        // LookAheadSeconds of the ship's flight on, so the pet does not brake before the next correction (when the
+        // ship stops it thinks again at once and goes to its rest spot).
+        var end = pilot + _heading * (owner.Move.Speed * LookAheadSeconds - FollowBehind);
         var pace = _catchingUp ? pet.MoveSpeed : behind < -CatchUpFrom ? owner.Move.Speed * DropBackShare : owner.Move.Speed;
         Head(map, pet, end, nowMs, Math.Min(pace, pet.MoveSpeed));
     }
