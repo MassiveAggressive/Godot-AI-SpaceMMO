@@ -9,4 +9,6 @@ public enum SkillKind : byte
     Ship = 2,
     /// <summary>Using one drone model: opens the next.</summary>
     Drone = 3,
+    /// <summary>Improves a main skill's line in one respect; learns once the main skill is far enough.</summary>
+    Support = 4,
 }

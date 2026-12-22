@@ -472,3 +472,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Model ustalığı:** her lazer ve roketatar modelinin 0–5 ustalığı; kullandıkça artar, bütün kopyaları seviye başına %4 güçlendirir. Hangarda eşya kutusunda ve bilgi yazısında, mağazada bilgi panelinde görünür.
   - **Pet seviyesi** = 2 × Pet Kontrolü.
   - Protokol 41. Ayrı veritabanıyla denendi: avlanırken LZ-1 ustalığı 3'e çıktı, hangar ve mağaza görüntülendi. Testler: 318.
+
+### Yetenek sistemi, Adım 6: seviye bonusları ve destek yetenekleri (2026-12-22)
+- Her seviye artık bir değeri de güçlendiriyor (`SkillBonuses`, tek tablo): lazer ve roket hasarı, kalkan, hız, kapı beklemesi, kutulardaki hammadde; gemi ve dron modeli yetenekleri kendi modellerini.
+- Altı destek yeteneği: Atış Kontrolü, Keskin Nişancı, Güdüm, Hızlı Dolum, Kalkan Yönetimi, Gövde Dayanımı. Ana yetenek 1 ya da 2 olunca açılır, hattın o yönü kullanıldıkça gelişir.
+- Yetenekler penceresinde her yeteneğin seviye başına ne verdiği ve şimdiki toplamı yazıyor.
+- Sunucu kaydındaki saatlik ölçüm öldürme, ölüm, verilen/alınan hasar ve isabet oranını da yazıyor.
+- Protokol 42, kayıt sürümü 7 (eski kayıtlar olduğu gibi açılır). Testler: 331. Avlanan ekransız istemcide lazer ve savunma destek yetenekleri yükseldi; roketinkiler yalnızca testlerle denendi.

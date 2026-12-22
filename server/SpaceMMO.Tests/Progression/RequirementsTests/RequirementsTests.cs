@@ -99,11 +99,13 @@ public class RequirementsTests
         HangarRules.BuyItem(state, ItemType.Laser3);
         var strong = state.Items[^1];
         Assert.True(HangarRules.Equip(state, strong.Id).Ok);
+        var strongOne = 75 * state.Bonus(BonusKind.LaserDamage);
         var all = LoadoutMath.Compute(state).LaserDamageMin;
+        Assert.Equal(90 * state.Bonus(BonusKind.LaserDamage) + strongOne, all, 0.51);
 
         state.Skills.Set(SkillType.Laser, 3);
         Assert.Equal(2, LoadoutMath.LaserCount(state));
-        Assert.Equal(all - 75, LoadoutMath.Compute(state).LaserDamageMin);
+        Assert.Equal(90 * state.Bonus(BonusKind.LaserDamage), LoadoutMath.Compute(state).LaserDamageMin, 0.51);
         HangarRules.Unequip(state, strong.Id);
         Assert.Equal(HangarError.SkillTooLow, HangarRules.Equip(state, strong.Id).Error);
     }
@@ -143,9 +145,10 @@ public class RequirementsTests
     [Fact]
     public void What_a_level_opens_can_be_looked_up()
     {
-        Assert.Equal(["LZ-2 Lazer", "Yoğun cephane"], Requirements.Unlocks(SkillType.Laser, 2));
+        Assert.Equal(["LZ-2 Lazer", "Yoğun cephane", "Keskin Nişancı yeteneği"], Requirements.Unlocks(SkillType.Laser, 2));
         Assert.Equal(["Mızrak"], Requirements.Unlocks(SkillType.ShipStarter, 2));
-        Assert.Empty(Requirements.Unlocks(SkillType.Laser, 1));
+        Assert.Equal(["Atış Kontrolü yeteneği"], Requirements.Unlocks(SkillType.Laser, 1));
+        Assert.Empty(Requirements.Unlocks(SkillType.Laser, 3));
         Assert.Contains("Nöbetçi dronu", Requirements.Unlocks(SkillType.DroneSpark, 3));
         // Everything sold is in the table.
         Assert.All(ItemCatalog.In(ItemCategory.Laser).Concat(ItemCatalog.In(ItemCategory.RocketLauncher)), type => Assert.NotEmpty(Requirements.For(type)));

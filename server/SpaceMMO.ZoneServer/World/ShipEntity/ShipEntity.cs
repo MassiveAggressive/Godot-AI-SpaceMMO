@@ -67,6 +67,10 @@ public sealed class ShipEntity
     internal XpLimits XpLimits { get; } = new();
     /// <summary>When a player's ship last fired. Not carried to another map: nobody fights there yet.</summary>
     internal long LastAttackMs { get; set; } = long.MinValue / 2;
+    /// <summary>What a player's shield learnt from hits it has not regenerated yet: shield management earns it as the points come back.</summary>
+    internal double ShieldRepairXp { get; set; }
+    /// <summary>The pilot's fights, for the server's log (its session's, <see cref="SkillMeter.Tally"/>).</summary>
+    internal FightTally Tally { get; set; } = new();
     /// <summary>Where a player's ship was on the last tick (null: just arrived or back).</summary>
     internal Vector2? FlownFrom { get; set; }
     /// <summary>

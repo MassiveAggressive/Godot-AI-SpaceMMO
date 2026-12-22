@@ -1,0 +1,27 @@
+namespace SpaceMMO.Shared.Progression;
+
+/// <summary>What the levels of a skill improve (<see cref="SkillBonuses"/>).</summary>
+public enum BonusKind : byte
+{
+    LaserDamage = 1,
+    /// <summary>Laser misses that become hits.</summary>
+    LaserMisses = 2,
+    LaserRange = 3,
+    RocketDamage = 4,
+    /// <summary>Rocket misses that become hits.</summary>
+    RocketMisses = 5,
+    /// <summary>How much faster the launchers load.</summary>
+    LoadSpeed = 6,
+    Shield = 7,
+    ShieldRegen = 8,
+    /// <summary>How much earlier the shield starts to regenerate.</summary>
+    RegenStart = 9,
+    Hull = 10,
+    Speed = 11,
+    /// <summary>How much shorter a ship waits before it may use a gate.</summary>
+    GateWait = 12,
+    /// <summary>More units in creatures' boxes.</summary>
+    Loot = 13,
+    /// <summary>Damage of the lasers on drones of the skill's model.</summary>
+    DroneDamage = 14,
+}

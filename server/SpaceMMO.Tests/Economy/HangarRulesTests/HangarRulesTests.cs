@@ -1,5 +1,6 @@
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Tests;
 
@@ -46,7 +47,7 @@ public class HangarRulesTests
         var oldLaser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         Assert.True(HangarRules.Unequip(state, oldLaser.Id).Ok);
         Assert.True(HangarRules.Equip(state, laser.Id).Ok);
-        Assert.Equal(45 + 60, LoadoutMath.Compute(state).LaserDamageMin);
+        Assert.Equal((45 + 60) * state.Bonus(BonusKind.LaserDamage), LoadoutMath.Compute(state).LaserDamageMin, 0.51);
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id).Error);
         Assert.Equal(HangarError.NotEquipped, HangarRules.Unequip(state, oldLaser.Id).Error);
         Assert.Equal(HangarError.NotOwned, HangarRules.Equip(state, 999).Error);
@@ -64,9 +65,9 @@ public class HangarRulesTests
 
         Assert.True(HangarRules.ActivateShip(state, ShipType.Lancer).LoadoutChanged);
         var bare = LoadoutMath.Compute(state);
-        Assert.Equal(8000, bare.MaxHull);
-        Assert.Equal(6000, bare.MaxShield); // the ship's own, nothing fitted
-        Assert.Equal(43f, bare.Speed);
+        Assert.Equal(8000 * state.Bonus(BonusKind.Hull), bare.MaxHull, 0.51);
+        Assert.Equal(6000 * state.Bonus(BonusKind.Shield), bare.MaxShield, 0.51); // the ship's own, nothing fitted
+        Assert.Equal(43f * state.Bonus(BonusKind.Speed), bare.Speed, 0.01f);
         Assert.Equal(0, bare.LaserDamageMax);
 
         // The starter's laser fits the Lancer too and stays on the starter.
@@ -125,7 +126,7 @@ public class HangarRulesTests
     [Fact]
     public void Drones_carry_lasers_and_count_for_the_ship()
     {
-        var state = Hangars.Veteran(credits: 200_000);
+        var state = Hangars.Veteran(credits: 200_000).Without(SkillType.ShipStarter);
         var before = LoadoutMath.Compute(state);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).LoadoutChanged);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
@@ -148,7 +149,7 @@ public class HangarRulesTests
         Assert.Equal(HangarError.NotOwned, HangarRules.EquipDrone(state, second.Id, 999).Error);
 
         var after = LoadoutMath.Compute(state);
-        Assert.Equal(before.LaserDamageMax + 85 + 65, after.LaserDamageMax);
+        Assert.Equal(before.LaserDamageMax + (85 + 65) * 1.1 * 1.1, after.LaserDamageMax, 1.01); // the lasers' and the drones' skills
         Assert.Equal(before.MaxShield, after.MaxShield);
         Assert.Equal(4, LoadoutMath.LaserCount(state)); // two on the ship, two on drones
 

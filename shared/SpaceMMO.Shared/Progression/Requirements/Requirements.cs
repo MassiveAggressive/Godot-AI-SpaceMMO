@@ -72,6 +72,17 @@ public static class Requirements
         [FormationType.Wall] = [new(SkillType.DroneControl, 5)],
     };
 
+    /// <summary>What support skills wait for before they learn.</summary>
+    private static readonly Dictionary<SkillType, Requirement[]> Supports = new()
+    {
+        [SkillType.FireControl] = [new(SkillType.Laser, 1)],
+        [SkillType.Marksman] = [new(SkillType.Laser, 2)],
+        [SkillType.Guidance] = [new(SkillType.Launcher, 1)],
+        [SkillType.QuickLoading] = [new(SkillType.Launcher, 2)],
+        [SkillType.HullStrength] = [new(SkillType.Shield, 1)],
+        [SkillType.ShieldManagement] = [new(SkillType.Shield, 2)],
+    };
+
     /// <summary>Drones that fly at each level of drone control.</summary>
     private static readonly int[] DroneLimits = [2, 3, 4, 6, 8, 10];
 
@@ -81,6 +92,15 @@ public static class Requirements
     public static IReadOnlyList<Requirement> For(DroneType type) => Drones.GetValueOrDefault(type) ?? None;
     public static IReadOnlyList<Requirement> For(PetModule type) => Modules.GetValueOrDefault(type) ?? None;
     public static IReadOnlyList<Requirement> For(FormationType type) => Formations.GetValueOrDefault(type) ?? None;
+
+    /// <summary>
+    /// What a skill waits for before it learns: a support skill for its main skill, a ship's or drone model's for the
+    /// model itself (so XP cannot be put into a ship before its turn).
+    /// </summary>
+    public static IReadOnlyList<Requirement> For(SkillType skill) =>
+        SkillCatalog.ShipOf(skill) is { } ship ? For(ship)
+        : SkillCatalog.DroneOf(skill) is { } drone ? For(drone)
+        : Supports.GetValueOrDefault(skill) ?? None;
 
     /// <summary>What the pet itself asks for.</summary>
     public static readonly IReadOnlyList<Requirement> Pet = [new(SkillType.PetControl, 0)];
@@ -107,14 +127,9 @@ public static class Requirements
         return null;
     }
 
-    /// <summary>
-    /// Whether a skill can learn: its line is open, and for a ship or drone model, the model itself is (so XP cannot
-    /// be put into a ship before its turn).
-    /// </summary>
+    /// <summary>Whether a skill can learn: its line is open and what it waits for is there (<see cref="For(SkillType)"/>).</summary>
     public static bool CanLearn(SkillState skills, SkillType skill) =>
-        skills.IsOpen(SkillCatalog.Get(skill).Line)
-        && (SkillCatalog.ShipOf(skill) is not { } ship || Meets(skills, For(ship)))
-        && (SkillCatalog.DroneOf(skill) is not { } drone || Meets(skills, For(drone)));
+        skills.IsOpen(SkillCatalog.Get(skill).Line) && Meets(skills, For(skill));
 
     /// <summary>A requirement in words ("Lazer 3 gerekir").</summary>
     public static string Text(SkillState skills, Requirement need)
@@ -142,6 +157,7 @@ public static class Requirements
         names.AddRange(Drones.Where(pair => pair.Value.Contains(need)).Select(pair => $"{DroneCatalog.Get(pair.Key).Name} dronu"));
         names.AddRange(Modules.Where(pair => pair.Value.Contains(need)).Select(pair => PetCatalog.ModuleName(pair.Key)));
         names.AddRange(Formations.Where(pair => pair.Value.Contains(need)).Select(pair => $"{FormationCatalog.Get(pair.Key).Name} formasyonu"));
+        names.AddRange(Supports.Where(pair => pair.Value.Contains(need)).Select(pair => $"{SkillCatalog.Get(pair.Key).Name} yeteneği"));
         if (skill == SkillType.DroneControl) names.Add($"{DroneLimits[Math.Clamp(level, 0, SkillCatalog.MaxLevel)]} dron uçar");
         if (skill == SkillType.PetControl && level > 0)
         {

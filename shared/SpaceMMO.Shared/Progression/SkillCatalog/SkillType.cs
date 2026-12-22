@@ -14,6 +14,14 @@ public enum SkillType : byte
     PetControl = 16,
     Looting = 17,
 
+    // Support skills: 20..29
+    FireControl = 20,
+    Marksman = 21,
+    Guidance = 22,
+    QuickLoading = 23,
+    ShieldManagement = 24,
+    HullStrength = 25,
+
     // Flying a ship model: 30..49
     ShipStarter = 30,
     ShipLancer = 31,

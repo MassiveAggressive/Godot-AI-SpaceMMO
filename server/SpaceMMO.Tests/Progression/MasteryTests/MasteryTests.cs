@@ -10,15 +10,15 @@ public class MasteryTests
     [Fact]
     public void Mastery_strengthens_every_copy_of_a_model_now_and_later()
     {
-        var state = Hangars.Veteran(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000).Without(SkillType.Laser, SkillType.ShipStarter);
         Assert.Equal(90, LoadoutMath.Compute(state).LaserDamageMin);
         Assert.Equal(3, Mastery.Add(state.Skills, ItemType.Laser1, Mastery.XpFor(3)));
         Assert.Equal(1.12f, Mastery.Factor(state.Skills, ItemType.Laser1));
-        Assert.Equal(100, LoadoutMath.Compute(state).LaserDamageMin); // 45 → 50, twice
+        Assert.Equal(101, LoadoutMath.Compute(state).LaserDamageMin); // 45 → 50.4, twice
 
         HangarRules.BuyItem(state, ItemType.Laser1);
         HangarRules.Equip(state, state.Items[^1].Id);
-        Assert.Equal(150, LoadoutMath.Compute(state).LaserDamageMin); // the new one too
+        Assert.Equal(151, LoadoutMath.Compute(state).LaserDamageMin); // the new one too
         HangarRules.SellItem(state, state.Items[^1].Id);
         Assert.Equal(3, Mastery.Level(state.Skills, ItemType.Laser1)); // selling takes nothing with it
     }
@@ -80,7 +80,7 @@ public class MasteryTests
     [Fact]
     public void Hangars_with_paid_upgrades_only_lose_the_levels()
     {
-        var state = Hangars.Veteran(credits: 500);
+        var state = Hangars.Veteran(credits: 500).Without(SkillType.Laser, SkillType.ShipStarter);
         var json = HangarJson.Write(state).Replace($"\"SchemaVersion\":{HangarState.CurrentSchemaVersion}", "\"SchemaVersion\":5")
             .Replace("\"Type\":1", "\"Type\":1,\"Level\":4");
         var load = HangarJson.Load(json, credits: 500);

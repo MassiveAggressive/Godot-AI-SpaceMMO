@@ -3,6 +3,7 @@ using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.World;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.Tests;
@@ -40,6 +41,7 @@ public class MapEconomyTests
     {
         var (map, npc) = MapWithNpc(ShipType.Spartakus, new Vector2(1500, 300));
         var hangar = Hangars.Veteran(credits: 1000);
+        var bonus = hangar.Bonus(BonusKind.LaserDamage);
         HangarRules.BuyAmmo(hangar, AmmoType.Plasma, 4); // two shots with two lasers
         HangarRules.SelectAmmo(hangar, AmmoType.Plasma);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
@@ -50,8 +52,8 @@ public class MapEconomyTests
 
         var shots = _events.Shots.Where(s => s.attacker == player.Id).ToList();
         Assert.Equal(3, shots.Count);
-        Assert.All(shots.Take(2).Where(s => s.hit), s => Assert.InRange(s.damage, 270, 390));
-        Assert.All(shots.Skip(2).Where(s => s.hit), s => Assert.InRange(s.damage, 90, 130));
+        Assert.All(shots.Take(2).Where(s => s.hit), s => Assert.InRange(s.damage, 270 * bonus - 1, 390 * bonus + 1));
+        Assert.All(shots.Skip(2).Where(s => s.hit), s => Assert.InRange(s.damage, 90 * bonus - 1, 130 * bonus + 1));
         Assert.Equal(AmmoType.Standard, hangar.SelectedAmmo);
         Assert.Equal(0, hangar.AmmoCount(AmmoType.Plasma));
         Assert.Contains($"ammo {player.Id} {AmmoType.Plasma}", _events.Log);
@@ -118,7 +120,7 @@ public class MapEconomyTests
 
         HangarRules.Unequip(hangar, hangar.Items[0].Id);
         map.ApplyLoadout(player, 100);
-        Assert.Equal(65, player.Stats.LaserDamageMax);
+        Assert.Equal(65 * hangar.Bonus(BonusKind.LaserDamage), player.Stats.LaserDamageMax, 0.51);
         Assert.Equal(1000, player.Hull); // same ship: damage stays
         Assert.Contains($"changed {player.Id}", _events.Log);
 
@@ -126,7 +128,7 @@ public class MapEconomyTests
         HangarRules.ActivateShip(hangar, ShipType.Lancer);
         map.ApplyLoadout(player, 200);
         Assert.Equal(ShipType.Lancer, player.Type);
-        Assert.Equal(8000, player.Hull); // another ship: comes repaired
+        Assert.Equal(8000 * hangar.Bonus(BonusKind.Hull), player.Hull, 0.51); // another ship: comes repaired
         Assert.Equal(0, player.Stats.LaserDamageMax);
     }
 

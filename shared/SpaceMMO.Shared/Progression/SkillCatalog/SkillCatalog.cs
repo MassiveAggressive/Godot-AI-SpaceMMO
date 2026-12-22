@@ -6,7 +6,7 @@ namespace SpaceMMO.Shared.Progression;
 /// <summary>
 /// Skills and every number of theirs (thresholds and what a deed is worth), to be balanced here. A skill rises on its
 /// own, by use, from 0 to <see cref="MaxLevel"/> as its XP passes the thresholds (<see cref="XpFor"/>) and never drops.
-/// What a level opens is in <see cref="Requirements"/>; who earns what is decided by the zone server.
+/// What a level opens is in <see cref="Requirements"/>, what it improves in <see cref="SkillBonuses"/>; who earns what is decided by the zone server.
 /// </summary>
 public static class SkillCatalog
 {
@@ -31,6 +31,8 @@ public static class SkillCatalog
     public const int JumpsPerHour = 6;
     /// <summary>The ship flown gets this share of all other skill XP earned.</summary>
     public const double ShipShare = 0.5;
+    /// <summary>A target past this share of the laser range is far (the marksman's hits).</summary>
+    public const float FarShare = 0.7f;
     /// <summary>One player is worth at most this many of its kills within an hour (two accounts shooting each other).</summary>
     public const double PlayerKillsPerHour = 3;
 
@@ -38,10 +40,19 @@ public static class SkillCatalog
     {
         [SkillType.Laser] = new("Lazer", SkillGroup.Weapons, SkillKind.Main, SkillLine.Open, 1,
             "Lazerlerinin verdiği hasar."),
+        [SkillType.FireControl] = Support("Atış Kontrolü", SkillGroup.Weapons, SkillLine.Open,
+            "Hareket eden hedeflere isabet eden lazerler."),
+        [SkillType.Marksman] = Support("Keskin Nişancı", SkillGroup.Weapons, SkillLine.Open,
+            $"Lazer menzilinin %{(int)Math.Round(FarShare * 100)}'inden uzaktaki hedeflere isabet eden lazerler."),
         [SkillType.Launcher] = new("Roketatar", SkillGroup.Weapons, SkillKind.Main, SkillLine.Launchers, 1,
             "Roketlerinin verdiği hasar."),
+        [SkillType.Guidance] = Support("Güdüm", SkillGroup.Weapons, SkillLine.Launchers, "Hedefine çarpan roketler."),
+        [SkillType.QuickLoading] = Support("Hızlı Dolum", SkillGroup.Weapons, SkillLine.Launchers, "Atılan her roket, ıskalasa da."),
         [SkillType.Shield] = new("Kalkan", SkillGroup.Defence, SkillKind.Main, SkillLine.Open, 1,
             "Kalkanının emdiği hasar."),
+        [SkillType.ShieldManagement] = Support("Kalkan Yönetimi", SkillGroup.Defence, SkillLine.Open,
+            "Savaşta kaybedilen kalkanın kendiliğinden yenilenmesi."),
+        [SkillType.HullStrength] = Support("Gövde Dayanımı", SkillGroup.Defence, SkillLine.Open, "Saldırılarda gövdeye gelen hasar."),
         [SkillType.Engine] = new("Motor", SkillGroup.Navigation, SkillKind.Main, SkillLine.Open, 1,
             "Savaştayken uçulan mesafe."),
         [SkillType.Navigation] = new("Navigasyon", SkillGroup.Navigation, SkillKind.Main, SkillLine.Open, 1,
@@ -61,6 +72,9 @@ public static class SkillCatalog
         [SkillType.DroneSpark] = Drone(DroneType.Spark, 1),
         [SkillType.DroneSentinel] = Drone(DroneType.Sentinel, 2),
     };
+
+    private static SkillStats Support(string name, SkillGroup group, SkillLine line, string earned) =>
+        new(name, group, SkillKind.Support, line, 0.5, earned);
 
     private static SkillStats Ship(ShipType ship, double difficulty) => new(ShipCatalog.Get(ship).Name, SkillGroup.Ships, SkillKind.Ship,
         SkillLine.Open, difficulty, "Bu gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı.");

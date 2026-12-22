@@ -115,7 +115,7 @@ Boss 4 kat, uber 8 kat verir. Hasarın yarısını roketle aldıysan deneyim Laz
 - **Kalkan:** her vuruş (yaratıktan ya da oyuncudan), vuranın deneyim değerinin binde biri × vuruşun kalkana giden payı.
 - **Motor:** savaştayken (son 10 sn'de saldırdıysan ya da saldırıya uğradıysan) güvenli bölge dışında uçulan her 300 m, 1 × haritanın kademesi.
 - **Navigasyon:** her kapı atlayışı 5. Aynı kapı saatte en fazla 6 kez sayılır.
-- **Destek yetenekleri:** deneyimi, ana yeteneğin kazandığının bir payı olarak alır. Pay yalnızca o yönden gelir: Keskin Nişancı, uzaktan isabet eden atışların Lazer deneyimine eşit deneyim alır.
+- **Destek yetenekleri:** deneyimi, ana yeteneğin kazandığının bir payı olarak alır; gemiye ayrıca pay yazılmaz. Hızlı Dolum atılan roketin isabet etse kazandıracağı kadar, Kalkan Yönetimi de geri dolan kalkan kaybedilirken Kalkan'a ne yazıldıysa o kadar alır. Pay yalnızca o yönden gelir: Keskin Nişancı, uzaktan isabet eden atışların Lazer deneyimine eşit deneyim alır.
 - **Dronlar ve pet:** dronlara ve pete takılı silahlar kendi hatlarına (ör. Lazer) deneyim verirken aynı miktar Dron Kontrolü'ne (ya da Pet Kontrolü'ne) ve dronun model yeteneğine de yazılır.
 - **Gemi yetenekleri:** o gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı. Gemi tek başına deneyim üretmez. Her olay bir kez sayılır: aynı hasarın Dron ya da Pet Kontrolü'ne de yazılması geminin payını artırmaz.
 - **Model ustalığı:** o model ne kadar deneyim kazandırdıysa o kadar.
@@ -384,7 +384,7 @@ Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapı
 
    Sonunda yeni pilot zayıf, roketsiz ve dronsuz başlar, savaştıkça yeni modeller açar.
 5. **Parayla yükseltmenin kalkması ve model ustalığı.** ✅ (2026-12-22) Yükseltme penceresi ve Mühendislik gider, ustalık gelir.
-6. **Pasif bonuslar ve destek yetenekleri.** Seviye bonusları, 6 destek yeteneği ve deneyim yönleri; sunucu kaydına dengeleme ölçümleri.
+6. **Pasif bonuslar ve destek yetenekleri.** ✅ (2026-12-22) Seviye bonusları, 6 destek yeteneği ve deneyim yönleri; sunucu kaydına dengeleme ölçümleri.
 7. **Katalog genişletme.** Her hatta ~5 model, Muhafız dronu; boş seviyeler de bir şey açar.
 8. **Madencilik.** Asteroit alanları, cevherler, maden araçları, madencilik yetenekleri, madencilik gemileri, satış.
 

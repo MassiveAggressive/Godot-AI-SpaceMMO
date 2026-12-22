@@ -482,6 +482,7 @@ public sealed class ZoneServer
             carry?.Health, session.Social.State.ClanTag);
         session.Host = host;
         session.Ship = ship;
+        ship.Tally = session.SkillMeter.Tally;
         carry?.ApplyTo(session, ship, host.Map, now, UtcNowMs);
         session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;

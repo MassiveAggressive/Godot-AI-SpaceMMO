@@ -147,10 +147,15 @@ public sealed class Map
 
     /// <summary>
     /// How long (ms) until <paramref name="ship"/> may use a gate: <see cref="WorldConfig.GateCooldownMs"/> after it
-    /// came onto this map, so a jump is not followed at once by another one back (0: now).
+    /// came onto this map (less with the pilot's navigation skill), so a jump is not followed at once by another one back
+    /// (0: now).
     /// </summary>
     public static long GateReadyInMs(ShipEntity ship, long nowMs) =>
-        Math.Max(0, ship.ArrivedMs + WorldConfig.GateCooldownMs - nowMs);
+        Math.Max(0, ship.ArrivedMs + (long)(WorldConfig.GateCooldownMs * (1f - BonusOf(ship, BonusKind.GateWait))) - nowMs);
+
+    /// <summary>The bonus of the skills of the ship's pilot (0 for NPCs and pets).</summary>
+    private static float BonusOf(ShipEntity ship, BonusKind kind) =>
+        ship.Hangar is { } hangar ? SkillBonuses.Total(hangar.Skills, kind, hangar.ActiveShip) : 0f;
 
     // ---- Pet ----
 
@@ -582,6 +587,8 @@ public sealed class Map
             if (used) _events.MaterialsChanged(ship);
         }
         var hit = CombatMath.RollHit(Random, stats.HitChance);
+        ship.Tally.Shots++;
+        if (hit) ship.Tally.ShotHits++;
         var damage = hit
             ? (int)MathF.Round(CombatMath.RollDamage(Random, stats.LaserDamageMin, stats.LaserDamageMax) * multiplier)
             : 0;
@@ -596,6 +603,13 @@ public sealed class Map
     {
         var drop = MaterialCatalog.RollDrop(npc.Type, Random);
         if (drop.Count == 0) return;
+        if (BonusOf(owner, BonusKind.Loot) is > 0 and var more)
+            foreach (var type in drop.Keys.ToList())
+            {
+                // A part of a unit is a chance for a whole one, so small boxes gain as much on average.
+                var units = drop[type] * (1f + more);
+                drop[type] = (int)units + (Random.NextDouble() < units - (int)units ? 1 : 0);
+            }
         var loot = new Loot
         {
             Id = _nextLootId++,
@@ -745,7 +759,7 @@ public sealed class Map
     {
         if (ship.Hangar is not { } hangar) return;
         var launchers = LoadoutMath.Launchers(hangar).ToList();
-        var reloadMs = LoadoutMath.LauncherReloadMs(launchers);
+        var reloadMs = LoadoutMath.LauncherReloadMs(hangar);
         if (launchers.Count > 0)
         {
             if (hangar.PickRocketInStock()) _events.AmmoChanged(ship, hangar.SelectedRocket);
@@ -784,24 +798,30 @@ public sealed class Map
         var aim = target.PositionAt(nowMs);
         var seed = (ushort)Random.Next(ushort.MaxValue + 1);
         var pyroxUsed = false;
+        var hitChance = SkillBonuses.HitChance(RocketHitChance, BonusOf(ship, BonusKind.RocketMisses));
+        var volley = 0;
         for (var i = 0; i < count; i++)
         {
             var boost = HangarRules.ConsumeRocketBoost(hangar);
             pyroxUsed |= boost > 1f;
+            var damage = (int)MathF.Round(LoadoutMath.RocketDamage(hangar, type, launchers[i].Type) * boost);
+            volley += damage;
             _rockets.Add(new Rocket
             {
                 AttackerId = ship.Id,
                 TargetId = target.Id,
-                Damage = (int)MathF.Round(AmmoCatalog.Get(type).Damage * Mastery.Factor(hangar.Skills, launchers[i].Type) * boost),
+                Damage = damage,
                 Launcher = launchers[i].Type,
                 ExpiresMs = nowMs + CombatMath.RocketLifetimeMs,
                 LaunchedMs = nowMs,
-                HitChance = RocketHitChance,
+                HitChance = hitChance,
                 Position = from,
                 Heading = RocketFlight.LaunchHeading(from, aim, RocketFlight.LaunchAngle(seed, i, count)),
             });
         }
         if (pyroxUsed) _events.MaterialsChanged(ship);
+        ship.Tally.Rockets += count;
+        _skillXp.RocketsFired(ship, target, volley, nowMs);
         ship.LastRocketTargetId = target.Id;
         ship.LastRocketMs = nowMs;
         if (target.OwnerId != ship.Id) ship.LastAttackMs = nowMs;
@@ -850,6 +870,7 @@ public sealed class Map
                 continue;
             }
             _events.RocketHit(rocket.AttackerId, target, rocket.Damage);
+            if (Find(rocket.AttackerId) is { } shooter) shooter.Tally.RocketHits++;
             Damage(target, rocket.Damage, Find(rocket.AttackerId), nowMs, DamageSource.Rocket, rocket.Launcher);
         }
     }
@@ -866,6 +887,9 @@ public sealed class Map
         {
             target.LastAttackerId = attacker.Id;
             target.LastAttackedMs = nowMs;
+            var done = result.HullDamage + result.ShieldDamage;
+            (attacker.IsPet ? Find(attacker.OwnerId) ?? attacker : attacker).Tally.Dealt += done;
+            target.Tally.Taken += done;
             _skillXp.DamageDone(attacker, target, result, source, launcher, nowMs);
             _skillXp.DamageTaken(target, attacker, result, nowMs);
         }
@@ -897,6 +921,7 @@ public sealed class Map
         if (rewarded is { IsPlayer: true } && ship.Kind == EntityKind.Npc)
         {
             var eter = Definition.Tier >= 5 ? ship.Stats.EterReward : 0;
+            rewarded.Tally.Kills++;
             _events.Rewarded(rewarded, ship.Stats.XpReward, ship.Stats.CreditReward, eter);
             DropLoot(ship, rewarded, nowMs);
             if (rewarded.Hangar is { } pilot)
@@ -918,6 +943,7 @@ public sealed class Map
         else if (ship.IsPlayer)
         {
             RemovePet(ship);
+            ship.Tally.Deaths++;
             ship.RespawnAtMs = nowMs + WorldConfig.PlayerRespawnDelayMs;
             _events.CombatStateChanged(ship);
         }
@@ -939,11 +965,11 @@ public sealed class Map
         ship.LastDamagedMs = long.MinValue / 2;
         ship.FlownFrom = null;
         ship.XpDamage.Clear();
+        ship.ShieldRepairXp = 0;
         _events.ShipSpawned(ship);
         if (ship.Hangar is { Pet.Out: true, CanUsePet: true } && ship.PetId == 0) SpawnPet(ship, nowMs);
     }
 
-    /// <summary>Out of combat, shield and then hull fill up again in one-second steps.</summary>
     /// <summary>
     /// The radiation zone, past the map's edges: a player or a pet there takes <see cref="WorldConfig.RadiationDamageShare"/> of its hull every
     /// <see cref="WorldConfig.RadiationDamageEveryMs"/> (straight to the hull, the shield does not stop it; the first
@@ -971,18 +997,23 @@ public sealed class Map
         }
     }
 
-    private static void Regenerate(ShipEntity ship, long nowMs)
+    /// <summary>Out of combat, shield and then hull fill up again in one-second steps; a pilot's skills help the shield.</summary>
+    private void Regenerate(ShipEntity ship, long nowMs)
     {
         if (nowMs < ship.NextRegenMs) return;
         ship.NextRegenMs = nowMs + RegenStepMs;
 
         var stats = ship.Stats;
         var sinceDamage = nowMs - ship.LastDamagedMs;
-        if (sinceDamage >= CombatMath.ShieldRegenDelayMs && ship.Shield < stats.MaxShield)
+        if (ship.Shield < stats.MaxShield
+            && sinceDamage >= CombatMath.ShieldRegenDelayMs * (1f - BonusOf(ship, BonusKind.RegenStart)))
         {
-            ship.Shield = Math.Min(stats.MaxShield,
-                ship.Shield + CombatMath.RegenAmount(stats.MaxShield, CombatMath.ShieldRegenPerSecond));
+            var missing = stats.MaxShield - ship.Shield;
+            var points = Math.Min(missing, CombatMath.RegenAmount(stats.MaxShield,
+                CombatMath.ShieldRegenPerSecond * (1f + BonusOf(ship, BonusKind.ShieldRegen))));
+            ship.Shield += points;
             ship.HealthDirty = true;
+            _skillXp.Regenerated(ship, points, missing);
         }
         if (sinceDamage >= CombatMath.HullRegenDelayMs && ship.Hull < stats.MaxHull)
         {

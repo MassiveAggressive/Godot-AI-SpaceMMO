@@ -11,7 +11,7 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// Skills (V). They rise on their own, by use (<see cref="SkillCatalog"/>). On the left every skill as a card, by group:
 /// its level, the XP towards the next and what that opens; those not open yet are dimmed with what they wait for. On
-/// the right the chosen one: how it is earned, what each level opens, and putting free XP into it. The values change in
+/// the right the chosen one: how it is earned, what each level improves and opens, and putting free XP into it. The values change in
 /// place (XP comes every second in a fight). Debug builds have buttons for free XP and for opening every line.
 /// </summary>
 [GlobalClass]
@@ -44,6 +44,8 @@ public partial class SkillWindow : HudWindow
     private Label _progress = null!;
     private Label _lock = null!;
     private Label _earned = null!;
+    private Label _bonusTitle = null!;
+    private Label _bonus = null!;
     private AmountPicker _amount = null!;
     private Button _invest = null!;
     private Button? _openLines;
@@ -162,6 +164,10 @@ public partial class SkillWindow : HudWindow
         detail.AddChild(UiKit.Label("Deneyim kaynağı", 13, UiStyle.TextDim));
         _earned = UiKit.Label("", 13, UiStyle.Text, wrap: true);
         detail.AddChild(_earned);
+        _bonusTitle = UiKit.Label("Her seviye", 13, UiStyle.TextDim);
+        detail.AddChild(_bonusTitle);
+        _bonus = UiKit.Label("", 13, UiStyle.Text, wrap: true);
+        detail.AddChild(_bonus);
         detail.AddChild(UiKit.Label("Seviyeler", 13, UiStyle.TextDim));
         for (var i = 0; i < _levels.Length; i++)
         {
@@ -223,8 +229,7 @@ public partial class SkillWindow : HudWindow
         if (Requirements.CanLearn(skills, skill)) return null;
         var stats = SkillCatalog.Get(skill);
         if (!skills.IsOpen(stats.Line)) return $"{Requirements.LineName(stats.Line)} henüz açılmadı";
-        if (SkillCatalog.ShipOf(skill) is { } ship) return UiKit.LockText(skills, Requirements.For(ship));
-        return SkillCatalog.DroneOf(skill) is { } drone ? UiKit.LockText(skills, Requirements.For(drone)) : null;
+        return UiKit.LockText(skills, Requirements.For(skill));
     }
 
     private void Refresh()
@@ -253,7 +258,7 @@ public partial class SkillWindow : HudWindow
         for (var next = level + 1; next <= SkillCatalog.MaxLevel; next++)
             if (Requirements.Unlocks(skill, next) is { Count: > 0 } opens)
                 return $"{next}: {string.Join(", ", opens)}";
-        return "";
+        return SkillBonuses.Text(skill, Math.Max(level, 1));
     }
 
     /// <summary>XP in all against what the next level asks; the bar shows the way from the level reached.</summary>
@@ -284,6 +289,9 @@ public partial class SkillWindow : HudWindow
         _lock.Text = locked is null ? "" : $"{locked}.";
         _lock.Visible = locked is not null;
         _earned.Text = stats.Earned;
+        var bonus = SkillBonuses.Text(_selected);
+        _bonusTitle.Visible = _bonus.Visible = bonus.Length > 0;
+        _bonus.Text = level == 0 ? bonus : $"{bonus}\nŞimdi: {SkillBonuses.Text(_selected, level)}";
         for (var i = 0; i < _levels.Length; i++)
         {
             var opens = Requirements.Unlocks(_selected, i + 1);

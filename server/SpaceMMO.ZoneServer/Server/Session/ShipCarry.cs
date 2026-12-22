@@ -6,7 +6,7 @@ namespace SpaceMMO.ZoneServer;
 /// <summary>
 /// What a pilot takes along to its next map that lives only in the server's memory, not in the database: damage,
 /// cooldowns, the time since the last hit (for regeneration),
-/// the pet's damage, the unlocked sell lock and the hourly XP limits. The database (the saved
+/// the pet's damage, the unlocked sell lock, the hourly XP limits and what regenerating the shield is still worth. The database (the saved
 /// hangar) carries everything else. The same carry is used for a map of this process (<see cref="Session.Carry"/>)
 /// and for one of another process (inside the handover ticket, <see cref="Serialize"/>), so a new piece of such state
 /// added here goes along both ways.
@@ -38,6 +38,9 @@ public sealed record ShipCarry
     /// <summary>Keeps the handover ticket small.</summary>
     private const int MostXpLimits = 24;
 
+    /// <summary>What the lost shield is worth to shield management once it comes back (<see cref="ShipEntity.ShieldRepairXp"/>).</summary>
+    public double ShieldRepairXp { get; init; }
+
     /// <summary>The pet's hull and shield, if it was out (null: it comes out repaired).</summary>
     public int? PetHull { get; init; }
     public int? PetShield { get; init; }
@@ -67,6 +70,7 @@ public sealed record ShipCarry
             SellUnlocked = session.SellUnlocked,
             XpLimits = ship.XpLimits.Running(nowMs).OrderByDescending(entry => entry.Limit.EndsMs).Take(MostXpLimits)
                 .ToDictionary(entry => entry.Source, entry => entry.Limit with { EndsMs = Left(entry.Limit.EndsMs, nowMs) }),
+            ShieldRepairXp = keepHealth ? Math.Round(ship.ShieldRepairXp, 4) : 0,
             PetHull = keepHealth ? pet?.Hull : null,
             PetShield = keepHealth ? pet?.Shield : null,
             TakenUtcMs = utcNowMs,
@@ -87,6 +91,7 @@ public sealed record ShipCarry
         ship.LoadedRocket = LoadedRocket;
         ship.LastDamagedMs = nowMs - Math.Min(LongAgoMs, SinceDamageMs + gone);
         session.SellUnlocked = SellUnlocked;
+        ship.ShieldRepairXp = ShieldRepairXp;
         foreach (var (source, limit) in XpLimits) ship.XpLimits.Set(source, limit with { EndsMs = At(limit.EndsMs) });
         if (map.PetOf(ship) is { } pet && PetHull is { } petHull)
         {

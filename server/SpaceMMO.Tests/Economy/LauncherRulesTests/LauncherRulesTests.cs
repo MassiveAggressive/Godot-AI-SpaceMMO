@@ -1,5 +1,6 @@
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Tests;
 
@@ -27,16 +28,16 @@ public class LauncherRulesTests
     [Fact]
     public void Launchers_load_as_long_as_the_slowest_of_them()
     {
-        var state = Hangars.Veteran(credits: 1_000_000);
-        Assert.Equal(0, LoadoutMath.LauncherReloadMs(LoadoutMath.Launchers(state)));
+        var state = Hangars.Veteran(credits: 1_000_000).Without(SkillType.QuickLoading);
+        Assert.Equal(0, LoadoutMath.LauncherReloadMs(state));
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.ActivateShip(state, ShipType.Lancer);
         HangarRules.BuyItem(state, ItemType.RocketLauncher2);
         HangarRules.Equip(state, state.Items[^1].Id);
-        Assert.Equal(ItemCatalog.Get(ItemType.RocketLauncher2).ReloadMs, LoadoutMath.LauncherReloadMs(LoadoutMath.Launchers(state)));
+        Assert.Equal(ItemCatalog.Get(ItemType.RocketLauncher2).ReloadMs, LoadoutMath.LauncherReloadMs(state));
         HangarRules.BuyItem(state, ItemType.RocketLauncher1);
         HangarRules.Equip(state, state.Items[^1].Id);
-        Assert.Equal(ItemCatalog.Get(ItemType.RocketLauncher1).ReloadMs, LoadoutMath.LauncherReloadMs(LoadoutMath.Launchers(state)));
+        Assert.Equal(ItemCatalog.Get(ItemType.RocketLauncher1).ReloadMs, LoadoutMath.LauncherReloadMs(state));
     }
 
     [Fact]

@@ -51,6 +51,7 @@ public class ShipCarryTests
         ship.Shield = 56;
         ship.NextRocketMs = OldNow + 2000;
         ship.LoadedRocket = AmmoType.Rocket2;
+        ship.ShieldRepairXp = 1.25;
         ship.LastDamagedMs = OldNow - 1000;
         oldMap.PetOf(ship)!.Hull = 999;
         session.SellUnlocked = true;
@@ -70,6 +71,7 @@ public class ShipCarryTests
         Assert.Equal(NewNow + 2000 - OnTheWay, arrived.NextRocketMs);
         Assert.Equal(AmmoType.Rocket2, arrived.LoadedRocket);
         Assert.Equal(NewNow - 1000 - OnTheWay, arrived.LastDamagedMs);
+        Assert.Equal(1.25, arrived.ShieldRepairXp);
         Assert.Equal(999, newMap.PetOf(arrived)!.Hull);
         Assert.True(newSession.SellUnlocked);
         var (source, limit) = arrived.XpLimits.Running(NewNow).Single();

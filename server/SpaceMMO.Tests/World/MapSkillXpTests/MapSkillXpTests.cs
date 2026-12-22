@@ -202,4 +202,147 @@ public class MapSkillXpTests
         Assert.Contains($"raised {player.Id} Laser", _events.Log);
         Assert.True(player.Hangar.Quests.IsComplete(6)); // a skill at level 2
     }
+
+    /// <summary>A pilot whose support skills learn, everything else at the plain values.</summary>
+    private static HangarState Learning()
+    {
+        var hangar = Fresh(SkillLine.Launchers);
+        foreach (var skill in new[] { SkillType.Laser, SkillType.Launcher, SkillType.Shield }) hangar.Skills.Set(skill, 2);
+        return hangar;
+    }
+
+    [Fact]
+    public void Far_and_moving_targets_teach_the_marksman_and_fire_control()
+    {
+        var map = NewMap(ShipType.Korybant);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        npc.Move = MoveState.Stationary(new Vector2(1500, 300), 0);
+        var player = Player(map, "Alpha", new Vector2(1490, 300), Learning());
+        var health = npc.Stats.MaxHull + npc.Stats.MaxShield;
+        var each = 1000.0 / health * npc.Stats.XpReward * SkillCatalog.DamageShare;
+
+        map.Damage(npc, 1000, player, 0); // near and still
+        Assert.Equal(0, Xp(player, SkillType.Marksman));
+        Assert.Equal(0, Xp(player, SkillType.FireControl));
+
+        player.Move = MoveState.Stationary(new Vector2(1460, 300), 0); // 40 of 45 m
+        map.Damage(npc, 1000, player, 0);
+        Assert.Equal(each, Xp(player, SkillType.Marksman), 2);
+        Assert.Equal(0, Xp(player, SkillType.FireControl));
+
+        npc.Move = new MoveState(new Vector2(1500, 300), new Vector2(1600, 300), 10, 0);
+        player.Move = MoveState.Stationary(new Vector2(1495, 300), 0);
+        map.Damage(npc, 1000, player, 0);
+        Assert.Equal(each, Xp(player, SkillType.Marksman), 2);
+        Assert.Equal(each, Xp(player, SkillType.FireControl), 2);
+
+        var ship = Xp(player, SkillType.ShipStarter);
+        Assert.Equal(3 * each / 2, ship, 2); // support skills add nothing to the ship's
+        map.Damage(npc, 1000, player, 0, DamageSource.Rocket);
+        Assert.Equal(each, Xp(player, SkillType.Guidance), 2);
+        Assert.Equal(each, Xp(player, SkillType.FireControl), 2);
+    }
+
+    [Fact]
+    public void Hits_teach_the_hull_and_the_shield_coming_back_teaches_shield_management_once()
+    {
+        var map = NewMap(ShipType.Korybant);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = Player(map, "Alpha", new Vector2(100, 100), Learning());
+        var before = Xp(player, SkillType.Shield);
+        map.Damage(player, 1000, npc, 0);
+        var hit = npc.Stats.XpReward * SkillCatalog.ShieldShare;
+        Assert.Equal(hit * 0.8, Xp(player, SkillType.Shield) - before, 2);
+        Assert.Equal(hit * 0.2, Xp(player, SkillType.HullStrength), 2);
+        Assert.Equal(0, Xp(player, SkillType.ShieldManagement));
+
+        for (long t = TickMs; t <= 60_000; t += TickMs) map.Update(t);
+        Assert.Equal(player.Stats.MaxShield, player.Shield);
+        Assert.Equal(hit * 0.8, Xp(player, SkillType.ShieldManagement), 2);
+
+        // Shield lost otherwise is worth nothing.
+        player.Shield = 10;
+        for (long t = 60_000; t <= 90_000; t += TickMs) map.Update(t);
+        Assert.Equal(hit * 0.8, Xp(player, SkillType.ShieldManagement), 2);
+    }
+
+    [Fact]
+    public void Rockets_fired_teach_loading_up_to_what_the_target_counts_for()
+    {
+        var hangar = Learning();
+        HangarRules.Unequip(hangar, hangar.Items[0].Id);
+        HangarRules.BuyItem(hangar, ItemType.RocketLauncher1);
+        Assert.True(HangarRules.Equip(hangar, hangar.Items[^1].Id).Ok);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 100);
+        var map = NewMap(ShipType.Korybant);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = Player(map, "Alpha", npc.PositionAt(0) + new Vector2(55, 0), hangar);
+        map.SelectTarget(player, npc.Id, 0);
+        map.SetAttacking(player, true, 0);
+        map.Update(TickMs);
+        var health = npc.Stats.MaxHull + npc.Stats.MaxShield;
+        var damage = (int)MathF.Round(LoadoutMath.RocketDamage(hangar, AmmoType.Rocket1, ItemType.RocketLauncher1));
+        Assert.Equal((double)damage / health * npc.Stats.XpReward * SkillCatalog.DamageShare, Xp(player, SkillType.QuickLoading), 2);
+
+        var learnt = Xp(player, SkillType.QuickLoading);
+        npc.XpDamage[player.Id] = health; // everything it is worth is counted
+        for (long t = 2 * TickMs; t <= 20_000; t += TickMs) map.Update(t);
+        Assert.Equal(learnt, Xp(player, SkillType.QuickLoading));
+    }
+
+    [Fact]
+    public void Navigation_shortens_the_wait_at_a_gate()
+    {
+        var map = NewMap();
+        var hangar = Fresh();
+        var ship = map.SpawnPlayerShip("Alpha", 10_000, hangar: hangar);
+        hangar.Skills.Set(SkillType.Navigation, 3);
+        Assert.Equal(WorldConfig.GateCooldownMs * 0.7, Map.GateReadyInMs(ship, 10_000), 1.0);
+    }
+
+    [Fact]
+    public void Looting_puts_more_into_the_boxes()
+    {
+        int Units(int level)
+        {
+            var events = new RecordingMapEvents();
+            var total = 0;
+            for (var seed = 0; seed < 200; seed++)
+            {
+                var map = new Map(events, new Random(seed), [new SpawnerConfig(ShipType.Attila, new Vector2(1500, 300), 1, 1, 600_000)], MapCatalog.Default);
+                map.Update(0);
+                var hangar = Fresh();
+                hangar.Skills.Set(SkillType.Looting, level);
+                var player = Player(map, "Alpha", new Vector2(100, 100), hangar);
+                map.Damage(map.AliveShips.First(ship => !ship.IsPlayer), 10_000_000, player, 0);
+                total += map.LootBoxes.Sum(box => box.Materials.Values.Sum());
+            }
+            return total;
+        }
+        var plain = Units(0);
+        Assert.InRange(Units(5) / (double)plain, 1.42, 1.58);
+    }
+
+    [Fact]
+    public void The_log_measures_the_fights_too()
+    {
+        var map = NewMap(ShipType.Ikarus);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = Player(map, "Alpha", new Vector2(100, 100), Fresh());
+        var meter = new SkillMeter();
+        meter.Start(player.Hangar!.Skills, 0);
+        player.Tally = meter.Tally;
+        map.Damage(player, 100, npc, 0);
+        map.Damage(npc, 1_000_000, player, 0);
+        player.Hangar.Skills.Xp[SkillType.Laser] = 50;
+        var report = meter.Report(player.Hangar.Skills, SkillMeter.ReportEveryMs);
+        Assert.Contains("Lazer 50", report);
+        Assert.Contains("1 kills, 0 deaths", report);
+        Assert.Contains("100 taken", report);
+        Assert.Equal(0, meter.Tally.Kills); // starts again
+    }
 }

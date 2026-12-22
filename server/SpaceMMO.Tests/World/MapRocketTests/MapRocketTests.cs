@@ -38,7 +38,7 @@ public class MapRocketTests
     /// <summary>A hangar of the Lancer (5 weapon slots, the starter's lasers left off it) with launchers and R-1 rockets.</summary>
     private static HangarState WithLaunchers(int rockets, params ItemType[] launchers)
     {
-        var hangar = Hangars.Veteran(credits: 10_000_000);
+        var hangar = Hangars.Veteran(credits: 10_000_000).Without(SkillType.QuickLoading, SkillType.Guidance);
         HangarRules.BuyShip(hangar, ShipType.Lancer);
         HangarRules.ActivateShip(hangar, ShipType.Lancer);
         foreach (var launcher in launchers)
@@ -49,6 +49,10 @@ public class MapRocketTests
         if (rockets > 0) HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, rockets);
         return hangar;
     }
+
+    /// <summary>What a rocket does from the plain launcher, in the pilot's hands.</summary>
+    private static int Strength(HangarState hangar, AmmoType rocket) =>
+        (int)MathF.Round(LoadoutMath.RocketDamage(hangar, rocket, ItemType.RocketLauncher1));
 
     private static HangarState WithLauncher(ItemType launcher, int rockets) => WithLaunchers(rockets, launcher);
 
@@ -79,7 +83,7 @@ public class MapRocketTests
 
         Assert.Equal(2, _events.Rockets.Count(r => r.attacker == player.Id));
         Assert.Equal(
-            [AmmoCatalog.Get(AmmoType.Rocket2).Damage, AmmoCatalog.Get(AmmoType.Rocket3).Damage],
+            [Strength(hangar, AmmoType.Rocket2), Strength(hangar, AmmoType.Rocket3)],
             _events.RocketHits.Where(h => h.attacker == player.Id).Select(h => h.damage));
         Assert.Equal(0, hangar.AmmoCount(AmmoType.Rocket2) + hangar.AmmoCount(AmmoType.Rocket3));
     }
@@ -94,7 +98,7 @@ public class MapRocketTests
 
         Assert.Equal(3, _events.Rockets.Count(r => r.attacker == player.Id && r.count == 1));
         Assert.Equal(3, _events.RocketHits.Count(h => h.attacker == player.Id && h.target == npc.Id));
-        Assert.All(_events.RocketHits, h => Assert.Equal(AmmoCatalog.Get(AmmoType.Rocket1).Damage, h.damage));
+        Assert.All(_events.RocketHits, h => Assert.Equal(Strength(hangar, AmmoType.Rocket1), h.damage));
         Assert.Equal(0, hangar.AmmoCount(AmmoType.Rocket1));
         Assert.Equal(0, map.RocketsInFlight);
         Assert.Contains($"ammo {player.Id} {AmmoType.Rocket1}", _events.Log);
@@ -129,8 +133,8 @@ public class MapRocketTests
         hangar.Skills.Mastery[ItemType.RocketLauncher2] = Mastery.XpFor(5);
         var (map, _, _) = Setup(hangar);
         Run(map, 0, 2000);
-        var damage = AmmoCatalog.Get(AmmoType.Rocket1).Damage;
-        Assert.Equal([damage, (int)MathF.Round(damage * 1.2f)],
+        var damage = AmmoCatalog.Get(AmmoType.Rocket1).Damage * hangar.Bonus(BonusKind.RocketDamage);
+        Assert.Equal([(int)MathF.Round(damage), (int)MathF.Round(damage * 1.2f)],
             _events.RocketHits.Select(h => h.damage).Order().ToList());
         Assert.Equal([ItemType.RocketLauncher1, ItemType.RocketLauncher2], hangar.Skills.Mastery.Keys.Order()); // each learns by its own hit
     }
