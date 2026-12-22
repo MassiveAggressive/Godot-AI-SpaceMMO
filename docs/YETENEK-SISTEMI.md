@@ -1,16 +1,18 @@
 # Yetenek Sistemi: Kullandıkça Gelişme (plan taslağı)
 
-Durum: taslak, üçüncü tur (2026-12-22). İstekler ve kararlar: `Prompt.md`, 21 ve 22 Aralık. Henüz kod yok. Bütün sayılar taslaktır, ilk denemelerden sonra ayarlanır.
+Durum: taslak, dördüncü tur (2026-12-22). Sisteme geçince **ilk yapılacak işler bölüm 22'de**. İstekler ve kararlar: `Prompt.md`, 21 ve 22 Aralık. Henüz kod yok. Bütün sayılar taslaktır, ilk denemelerden sonra ayarlanır.
 
 ## 1. İstenen
 
-- Oyundaki her şeyi satın almak ve kullanmak bir yetenek ya da o yeteneğin belli bir seviyesini ister: gemiler, silahlar, cephane, dronlar, pet ve modülleri, ekstralar, formasyonlar. EVE Online'daki gibi.
+- Oyundaki her şeyi satın almak ve kullanmak bir yetenek ya da o yeteneğin belli bir seviyesini ister: gemiler, silahlar, cephane, dronlar, pet ve modülleri, formasyonlar. EVE Online'daki gibi.
 - EVE'den farkı: yetenekler zamanla değil, **kullanarak** gelişir. Lazer kullanan Lazer'de, kalkanı vurulan Kalkan'da, bir gemiyle uçan o geminin yeteneğinde ilerler.
 - Oyuncu her hattın en zayıf hâliyle başlar. Bir hattı kullandıkça o hattın üst modelleri açılır. Aynı eşyayı sürekli kullanmak o eşyanın modelini de geliştirir.
 - Deneyim dolunca yetenek kendiliğinden seviye atlar. Her yeteneğin 5 seviyesi var.
 - **Aktif yetenek ve tetiklenen özellik yok.** Yetenekler yalnızca sürekli işleyen pasif bonuslar verir.
 - **Eşyayı parayla yükseltme kalkar.** Eşyalar kullanıldıkça güçlenir (model ustalığı).
 - **Silah düzeni değişir.** Roketatarın ayrı yuvası olmaz: lazer gibi silah yuvalarına istenildiği kadar takılır. Dolan roketler hepsi birden, kendiliğinden atılır. Çoklu roketatar ve mayın bırakıcı kalkar. Space boşa çıkar.
+- **Sadeleşen donanım:** iki konfigürasyon, jeneratörler ve ekstra yuvaları kalkar. Can, kalkan ve hız geminin kendi değeridir (bölüm 22).
+- **Daha büyük dünya:** fraksiyon başına 10 harita, daha çok dallanma, madencilik haritaları (bölüm 22).
 - **Dronlar gemiler gibi:** kullandıkça gelişir, yeni modelleri açılır. Kullanılabilen dron sayısı ve modellerin yuva sayısı da artar.
 - **Başta kapalı olanlar:** Roketatar, dronlar, pet ve madencilik oyunda durur ama şimdilik açılmaz. İlk açılışlarının nasıl olacağına kullanıcı sonra karar verecek (bölüm 8).
 - **Gemilerde şimdilik savunma hattı yok.** Tek savaş zinciri var.
@@ -39,10 +41,10 @@ Durum: taslak, üçüncü tur (2026-12-22). İstekler ve kararlar: `Prompt.md`, 
 
 Yetenekler **gruplara** ayrılır (Silahlar, Savunma, Navigasyon, Dronlar, Pet, Gemi Komutası, Toplama; sonra Madencilik). Bir grupta dört tür şey var:
 
-1. **Ana yetenek (hat yeteneği).** Ör. Lazer, Roketatar, Kalkan. Hattın eşyaları iş gördükçe deneyim toplar ve eşik geçilince kendiliğinden seviye atlar (0–5). Hattın üst modellerini ve cephanesini açar, hattın bütün eşyalarına küçük bir pasif bonus verir.
+1. **Ana yetenek (hat yeteneği).** Ör. Lazer, Roketatar, Kalkan. Hattın eşyaları iş gördükçe deneyim toplar ve eşik geçilince kendiliğinden seviye atlar (0–5). Hattın üst modellerini ve cephanesini açar, hattın bütün eşyalarına küçük bir pasif bonus verir. Kalkan, Motor ve Navigasyon'un eşyası yok: geminin kendi değerleri iş gördükçe gelişir ve yalnızca pasif bonus verirler.
 2. **Destek yetenekleri.** Aynı hattın tek bir yönünü güçlendirir: menzil, isabet, dolum hızı, yenilenme… Hattı **nasıl** kullandığından öğrenir. Ör. uzaktan vuran Keskin Nişancı'yı, hareketli hedefi vuran Atış Kontrolü'nü geliştirir. Böylece iki lazerci farklı oynayınca farklı gelişir. Ana yeteneğin belli bir seviyesiyle açılır.
 3. **Model yetenekleri (gemiler ve dronlar).** Her gemi ve dron modelinin kendi yeteneği var (Çaylak, Mızrak…; Kıvılcım, Nöbetçi…). O modelle iş gördükçe gelişir, hattaki sonraki modeli açar ve o modele bonus verir.
-4. **Model ustalığı (eşyalar).** Her eşya modelinin pilota ait bir ustalığı var (LZ-1 ustalığı, KJ-3 ustalığı…). O model kullanıldıkça gelişir ve o modelin bütün kopyalarını güçlendirir. Parayla yükseltmenin yerini alır (bölüm 13).
+4. **Model ustalığı (eşyalar).** Her eşya modelinin pilota ait bir ustalığı var (LZ-1 ustalığı, RA-2 ustalığı…). O model kullanıldıkça gelişir ve o modelin bütün kopyalarını güçlendirir. Parayla yükseltmenin yerini alır (bölüm 13).
 
 Kurallar:
 - Her yetenek ve ustalık 0'dan 5'e çıkar. 5 en üst seviyedir; ötesi (uzmanlık) sonraya bırakılan fikirlerde (bölüm 21).
@@ -62,11 +64,11 @@ Kurallar:
 | Silahlar | **Roketatar** | ana | ertelendi | Roketlerin verdiği hasar | Roketatar modelleri ve roketler; +%3 roket hasarı |
 | Silahlar | Güdüm | destek | Roketatar 1 | Hedefe çarpan roketler | Roket ıskalarının beşte biri gider (bugünkü Roket Hassasiyeti) |
 | Silahlar | Hızlı Dolum | destek | Roketatar 2 | Atılan roketler | Roketatarlar %3 hızlı dolar |
-| Savunma | **Kalkan** | ana | başta açık | Kalkanın emdiği hasar | Kalkan modelleri; +%3 kalkan puanı |
+| Savunma | **Kalkan** | ana | başta açık | Kalkanın emdiği hasar | Geminin kalkanına +%3 |
 | Savunma | Kalkan Yönetimi | destek | Kalkan 2 | Kalkanın kendiliğinden yenilediği puan | Kalkan %5 hızlı yenilenir, yenilenme %5 erken başlar |
 | Savunma | Gövde Dayanımı | destek | Kalkan 1 | Gövdeye gelen hasar | +%2 gövde |
-| Navigasyon | **Motor** | ana | başta açık | Savaştayken uçulan mesafe | Hız jeneratörleri; +%1 hız |
-| Navigasyon | Navigasyon | ana | başta açık | Kapı atlayışları | Işınlayıcı; kapı beklemesi %10 kısa |
+| Navigasyon | **Motor** | ana | başta açık | Savaştayken uçulan mesafe | Geminin hızına +%1 |
+| Navigasyon | Navigasyon | ana | başta açık | Kapı atlayışları | Kapı beklemesi %10 kısa |
 | Dronlar | **Dron Kontrolü** | ana | ertelendi | Dronlardaki eşyaların işi | Kullanılabilen dron sayısı (bölüm 10) |
 | Dronlar | Kıvılcım, Nöbetçi, Muhafız | model | sırayla (bölüm 10) | O modeldeki dronların eşyalarının işi | Sonraki model; o modelin eşyalarına +%2 |
 | Pet | **Pet Kontrolü** | ana | ertelendi | Petin hasarı ve topladıkları | Petin seviyesi, yuvaları ve modülleri (bölüm 11) |
@@ -79,7 +81,7 @@ Kurallar:
 - 6 gemi yeteneği ve 3 dron modeli yeteneği (Muhafız yeni bir dron; katalogla gelir).
 - Toplam **23 yetenek**; Yetenekler penceresinde görünürler, ertelenenler kilitli.
 
-Bunlara ek olarak her eşya modelinin ustalığı var: bugünkü katalogda 14 model. Ustalık eşyanın bilgi kutusunda ve hangarda görünür. Madencilik yetenekleri madencilikle gelir (bölüm 15).
+Bunlara ek olarak her eşya modelinin ustalığı var: 7 model (4 lazer, 3 roketatar). Ustalık eşyanın bilgi kutusunda ve hangarda görünür. Madencilik yetenekleri madencilikle gelir (bölüm 15).
 
 **Gruplara sonra eklenebilecek destek yetenekleri:**
 - Silahlar: Ağır Atış (aynı hedefe uzun süre ateş), Cephane Tasarrufu (atışların bir kısmı cephane harcamaz).
@@ -114,7 +116,7 @@ Boss 4 kat, uber 8 kat verir. Hasarın yarısını roketle aldıysan deneyim Laz
 - **Motor:** savaştayken (son 10 sn'de saldırdıysan ya da saldırıya uğradıysan) güvenli bölge dışında uçulan her 300 m, 1 × haritanın kademesi.
 - **Navigasyon:** her kapı atlayışı 5. Aynı kapı saatte en fazla 6 kez sayılır.
 - **Destek yetenekleri:** deneyimi, ana yeteneğin kazandığının bir payı olarak alır. Pay yalnızca o yönden gelir: Keskin Nişancı, uzaktan isabet eden atışların Lazer deneyimine eşit deneyim alır.
-- **Dronlar ve pet:** dronlara ve pete takılı eşyalar kendi hatlarına (Lazer, Kalkan) deneyim verirken aynı miktar Dron Kontrolü'ne (ya da Pet Kontrolü'ne) ve dronun model yeteneğine de yazılır.
+- **Dronlar ve pet:** dronlara ve pete takılı silahlar kendi hatlarına (ör. Lazer) deneyim verirken aynı miktar Dron Kontrolü'ne (ya da Pet Kontrolü'ne) ve dronun model yeteneğine de yazılır.
 - **Gemi yetenekleri:** o gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı. Gemi tek başına deneyim üretmez.
 - **Model ustalığı:** o model ne kadar deneyim kazandırdıysa o kadar.
 - **Serbest deneyim:** görev ödülleri. Oyuncu istediği açık yeteneğe yatırır.
@@ -156,14 +158,13 @@ Başlangıç (açık): Lazer · Kalkan · Motor · Navigasyon · Ganimet Toplama
 ├─ Lazer 2 ──────► Keskin Nişancı
 ├─ Kalkan 1 ─────► Gövde Dayanımı
 ├─ Kalkan 2 ─────► Kalkan Yönetimi
-├─ Navigasyon 2 ─► IŞ-1 Işınlayıcı
 └─ Çaylak 2 ─────► Mızrak ─► … (bölüm 9)
 
 Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar dahil) · Pet · Madencilik
 ```
 
 - Başta açık hatlarda her şey o hattı kullandıkça açılır: modeller ve cephane hattın seviyesiyle, destek yetenekleri ana yeteneğin seviyesiyle, gemiler bir önceki geminin yeteneğiyle.
-- **Ertelenen hatlar:** bu hatların ilk açılışı (neyle açılacakları ve nasıl kullanılmaya başlanacakları) kullanıcı sonra karar verince belirlenir. O zamana kadar oyunda durur, mağazada kilitli görünür ve alınamaz. Kodları yine yapılır (Adım 1'deki roketatarlar gibi) ve test sunucusunda (`--dev`) açık gelir ki denenebilsin.
+- **Ertelenen hatlar:** bu hatların ilk açılışı (neyle açılacakları ve nasıl kullanılmaya başlanacakları) kullanıcı sonra karar verince belirlenir. O zamana kadar oyunda durur, mağazada kilitli görünür ve alınamaz. Kodları yine yapılır (Adım 3'teki roketatarlar gibi) ve test sunucusunda (`--dev`) açık gelir ki denenebilsin.
 - Açılınca hattın içindeki ilerleme bu plandaki gibidir: Roketatar seviyeleri modelleri, Dron Kontrolü dron sayısını (bölüm 10), Pet Kontrolü petin seviyesini (bölüm 11) belirler.
 - Açılış hediyesi yok: yeni açılan model satın alınır.
 - Hat ya da model açılınca ekranda ve Seyir Defteri'nde yazar ("Yeni model açıldı: LZ-2").
@@ -174,12 +175,10 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 |---|---|---|---|---|---|---|
 | Lazer | LZ-1, Standart | | LZ-2, Yoğun | | LZ-3, Plazma | EL-1 |
 | Roketatar (açılınca) | RA-1, R-1 | | R-2 | RA-2 | R-3 | ER-1 |
-| Kalkan | KJ-1 | | KJ-2 | | KJ-3 | EK-1 |
-| Motor | HJ-1 | | | HJ-2 | | EH-1 |
-| Navigasyon | | | IŞ-1 | | | |
 
 - Cephanenin ayrı yeteneği yok, silahının yeteneğine bağlı.
-- Bugün hatlarda az model olduğu için bazı seviyeler yalnızca pasif bonus veriyor. Katalog genişleyince (yol haritası, Adım 5) her seviye bir model açar.
+- Harita adları bu belgenin süre ve senaryo tablolarında bugünkü dünyaya göredir; yeni haritalarla (bölüm 22) güncellenir.
+- Bugün hatlarda az model olduğu için bazı seviyeler yalnızca pasif bonus veriyor. Katalog genişleyince (yol haritası, Adım 7) her seviye bir model açar.
 - Formasyonlar: Standart herkesin. Öbür 12 formasyon, dronlar açılınca Dron Kontrolü 1–5 arasına dağıtılır.
 
 ## 9. Gemiler
@@ -219,7 +218,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 ## 11. Pet
 
 - **Açılma:** ertelendi (bölüm 8). Açılınca pet satın alınır (bugün 50.000 kredi).
-- **Petin seviyesi Pet Kontrolü'nden gelir:** pet seviyesi = 2 × Pet Kontrolü (0–10). Gövde ve lazer, kalkan ve modül yuvaları bugünkü gibi seviyeyle açılır. Parayla yükseltme kalkar.
+- **Petin seviyesi Pet Kontrolü'nden gelir:** pet seviyesi = 2 × Pet Kontrolü (0–10). Gövde ve kalkan seviyeyle artar; lazer ve modül yuvaları bugünkü gibi seviyeyle açılır. Parayla yükseltme kalkar.
 - **Modüller:** Savunma (Pet Kontrolü 0), Toplama (2), Kamikaze (4). Modüller yine satın alınır.
 
 ## 12. Silah düzeni
@@ -232,12 +231,12 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
   - Elle atış yok: **Space boşa çıkar** (Kısayollar'da atanmamış görünür, istenirse başka bir işe verilir). Hızlı erişim çubuğundaki roket slotu yalnızca roket türünü seçer. Slotun kutuları takılı roketatar sayısı kadardır, dolunca dolu görünür.
   - Otomasyon anahtarı roketleri açıp kapatan anahtar olarak kalır: kapalıyken roket atılmaz, cephane harcanmaz.
 - **Kaldırılanlar:** çoklu roketatar ve onun Ç-1..Ç-3 roketleri; mayın bırakıcılar, mayınlar ve onlarla ilgili her şey (yavaşlatma, mayın görünüşü, hızlı erişim kategorileri, otomasyondaki salvo anahtarı); Space ile roket atma (`LaunchRocketsPacket`).
-- Jeneratör ve ekstra yuvaları aynı kalır.
+- Jeneratör ve ekstra yuvaları da kalkar (bölüm 22): gemide yalnızca silah yuvaları kalır.
 
 ## 13. Parayla yükseltmenin kalkması ve model ustalığı
 
 - Yükseltme penceresi (U), eşya, dron, pet ve gemi yükseltmeleri ve Mühendislik yetenekleri kalkar.
-- Eşyanın gücü **model ustalığından** gelir. Her eşya modelinin pilota ait bir ustalığı var (0–5). O model kullanıldıkça gelişir ve o modelin **bütün kopyalarını** seviye başına %4 güçlendirir: lazerde hasar, kalkanda puan, motorda hız, roketatarda roket hasarı. 5. seviyede +%20 eder.
+- Eşyanın gücü **model ustalığından** gelir. Her eşya modelinin pilota ait bir ustalığı var (0–5). O model kullanıldıkça gelişir ve o modelin **bütün kopyalarını** seviye başına %4 güçlendirir: lazerde hasar, roketatarda roket hasarı. 5. seviyede +%20 eder.
 - Ör. LZ-1 ustalığı 3 olunca pilotun bütün LZ-1'leri 3. seviyededir; sonradan alınan LZ-1 de 3. seviyede gelir.
 - Ustalık eşyanın değil pilotundur: satılan eşya ustalığı götürmez.
 - Hattın üst modeline geçince alt modelin ustalığı boşa gitmez: yeni modelin ustalığı, aynı hattaki alt modellerin ustalıklarının toplamının dörtte biriyle başlar (Albion'daki gibi).
@@ -250,8 +249,6 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 
 **Eşya türleri neler?**
 - Silah yuvasına: lazerler (LZ-1, LZ-2, LZ-3, EL-1), roketatarlar (RA-1, RA-2, ER-1); madencilikle maden araçları.
-- Jeneratör yuvasına: kalkan jeneratörleri (KJ-1, KJ-2, KJ-3, EK-1), hız jeneratörleri (HJ-1, HJ-2, EH-1).
-- Ekstra yuvasına: IŞ-1 Işınlayıcı.
 - Dronlar (Kıvılcım, Nöbetçi, Muhafız), pet ve modülleri.
 - Cephane: lazer (Standart, Yoğun, Plazma) ve roket (R-1, R-2, R-3).
 - Dron formasyonları.
@@ -260,7 +257,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 
 **Ne kadar sürede?** Hedef süreler bölüm 7, 9, 10 ve 11'de. Bir savaş pilotu için aşağıdaki senaryo.
 
-**Kaç yetenek var?** İlk sürümde 23 yetenek ve 14 model ustalığı. Madencilikle ~27 yetenek olur (bölüm 5, 15).
+**Kaç yetenek var?** İlk sürümde 23 yetenek ve 7 model ustalığı. Madencilikle ~27 yetenek olur (bölüm 5, 15).
 
 **Neler eklenebilir?** Bölüm 21.
 
@@ -270,12 +267,12 @@ Ertelenen hatlar açılmadan önce. Roket, dron ve pet yok.
 
 | Aktif oyun | Nerede, ne yapıyor | Ne oluyor |
 |---|---|---|
-| 0 | f-1, Çaylak: 3 LZ-1, 1 KJ-1, 1 HJ-1, Standart | Açık hatlar: Lazer, Kalkan, Motor, Navigasyon, Ganimet |
+| 0 | f-1, Çaylak: 3 LZ-1, Standart | Açık hatlar: Lazer, Kalkan, Motor, Navigasyon, Ganimet |
 | 15 dk | Ikarus avlıyor | Lazer 1 → Atış Kontrolü açılır |
 | 30 dk | Hermes'e geçiyor | Kalkan 1 → Gövde Dayanımı açılır; Çaylak 1 |
 | 1 sa | f-2 | Lazer 2 → LZ-2, Yoğun cephane, Keskin Nişancı. Çaylak 2 → Mızrak alınabilir |
 | 1,5 sa | Mızrak: 5 LZ-2 | Deneyim Lazer, Kalkan, Motor ve Mızrak'a dağılıyor; LZ-2 ustalığı artıyor |
-| 2 sa | f-2/f-3 | Kalkan 2 → KJ-2, Kalkan Yönetimi. Navigasyon 2 → IŞ-1 |
+| 2 sa | f-2/f-3 | Kalkan 2 → Kalkan Yönetimi |
 | 4 sa | f-3, Spartakus | Lazer 3: bütün lazerlere +%6 |
 | 8 sa | f-4 | Mızrak 3 → Kale alınabilir. LZ-2 ustalığı 4 (+%16) |
 | 12 sa | f-4, 4-1 | Lazer 4 → LZ-3, Plazma |
@@ -291,9 +288,9 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 ## 15. Madencilik (savaştan sonra)
 
 - **Açılma:** ertelendi (bölüm 8).
-- **Her kademede maden alanları:** f-1'den itibaren asteroit alanları; her kademenin kendi cevherleri. 5-3'teki korsan kristalleri kalır.
+- **Her kademede maden alanları:** f-1'den itibaren asteroit alanları; her kademenin kendi cevherleri. Madencilik haritaları ve rastgele çıkan değerli madenler bölüm 22'de. 5-3'teki korsan kristalleri kalır.
 - **Türler ve araçlar:** cevher kazısı (ML Maden Lazeri), kristal kesimi (KK Kristal Kesici), sonra gaz toplama (GT Gaz Toplayıcı). Her araç kendi türünde tam, öbürlerinde yarım verimle çalışır ya da hiç çalışmaz. Üst modeller belli cevherlere özeldir.
-- **Araçlar silah yuvasına takılır:** madencilik için dizilen gemi daha az silah taşır. İki konfigürasyon buna uygun: 1 savaş, 2 maden.
+- **Araçlar silah yuvasına takılır:** madencilik için dizilen gemi daha az silah taşır. Konfigürasyon olmadığı için savaş ve maden dizilimi arasında istasyonda geçilir; madencilik gemisi kendi dizilimiyle durur.
 - **Kazma, savaşa benzer:** asteroide basılır, gemi menzile girer, araçlar döngü döngü çalışır, birimler depoya gider. Sunucuda asteroit, canı miktarı kadar olan bir hedef gibi işler.
 - **Yetenekler:** Madencilik (ana) ve tür yetenekleri: Asteroit Kazısı, Kristal Kesimi, Gaz Toplama. Verim (tek döngüde daha çok birim) ve döngü hızı artar, üst araçlar açılır.
 - **Madencilik gemileri:** kendi hatları (3 gemi, adlar taslak), Çaylak'tan dallanır.
@@ -302,7 +299,7 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 ## 16. Baştan başlama
 
 Şu an oyunda gerçek oyuncu yok; eski kayıtlar taşınmaz, sistem baştan başlar:
-- Yeni sistemle her pilotun hangarı, kredisi ve yetenekleri sıfırlanır; yeni başlangıç setiyle (Çaylak, 3 LZ-1, KJ-1, HJ-1, Standart cephane ve başlangıç kredisi) başlar.
+- Yeni sistemle her pilotun hangarı, kredisi ve yetenekleri sıfırlanır; yeni başlangıç setiyle (Çaylak, 3 LZ-1, Standart cephane ve başlangıç kredisi) başlar.
 - Önceki hâl envanter korumasıyla kayıt geçmişine (`hangar_history`) alınır; gerekirse paneldeki "Kayıt geçmişi"nden bakılır.
 - `HangarState.CurrentSchemaVersion` artar.
 - Pilot XP'si ve seviyesine dokunulmaz.
@@ -364,7 +361,7 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 - **Kayıt bozulması:** baştan başlama bütün hangarları değiştiriyor. Envanter koruması var (kayıt geçmişi, sürüm koruması); yanlış giden değişiklik paneldeki "Kayıt geçmişi"nden geri alınır.
 - **Kredi birikmesi:** yükseltme kalkınca paranın en büyük harcandığı yer gidiyor. Yeni eşyalar, gemiler ve cephane harcamayı sürdürür; gerekirse onarım bedeli gibi yeni harcamalar düşünülür.
 - **Fazla tekrar (grind):** eşikler tek yerde, ölçümle ayarlanır.
-- **Az model:** hatlarda 2–4 model var; kilitlerin heyecanlı olması için hat başına ~5 model gerekir (Adım 5).
+- **Az model:** hatlarda 2–4 model var; kilitlerin heyecanlı olması için hat başına ~5 model gerekir (Adım 7).
 - **Oyuncu savaşından deneyim kasma:** iki hesabın birbirini dövmesi saatlik tavanla sınırlı; gerekirse sıkılaştırılır.
 - **Anlaşılırlık:** oyuncu neyin neyi açtığını görmezse sistem görünmez kalır. Yetenekler penceresi, mağaza ve açılma yazıları bunu açıkça göstermeli.
 - **Silah düzeni değişikliği:** çoklu roketatar ve mayın kalkınca bazı denenmiş kod (salvo, mayın) silinir. Yetenek sisteminden önce, ayrı bir adımda yapılması daha güvenli.
@@ -374,19 +371,21 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapılır ve adım adım commit'lenir. Onaylanınca `main`'e birleştirilir.
 
 0. **Hazırlık.** ✅ (2026-12-21) `konfigurasyonlar` dalı `main`'e birleştirildi, envanter koruması yapıldı.
-1. **Silah düzeni.** Silah yuvaları (her gemide +1), birden çok roketatar (birlikte dolar, dolunca hepsi kendiliğinden atılır), Space'in boşa çıkması; çoklu roketatar ve mayınların kaldırılması.
-2. **Çekirdek: deneyim ve kilitler.**
+1. **Sadeleştirme (bölüm 22).** Konfigürasyonlar, jeneratörler ve ekstra yuvaları kalkar; can, kalkan ve hız geminin kendi değeri olur. Baştan başlama (bölüm 16) burada yapılır.
+2. **Yeni haritalar (bölüm 22).** Fraksiyon başına 10 harita, iki kat dallanma, geniş tarafsız haritalar, madencilik haritaları, rastgele değerli madenler.
+3. **Silah düzeni.** Silah yuvaları (her gemide +1), birden çok roketatar (birlikte dolar, dolunca hepsi kendiliğinden atılır), Space'in boşa çıkması; çoklu roketatar ve mayınların kaldırılması.
+4. **Çekirdek: deneyim ve kilitler.**
    - Ana yetenekler, gemi ve dron modeli yetenekleri.
    - `Requirements` ve sunucu denetimleri; ertelenen hatlar kapalı.
    - Deneyim kaynakları (yaratık ve oyuncu hasarı) ve "sayılmaz" kuralları.
-   - Yeni başlangıç seti, baştan başlama.
+   - Yeni başlangıç seti.
    - Arayüz: Yetenekler penceresi, mağaza ve hangarda kilitler, açılma yazısı.
 
    Sonunda yeni pilot zayıf, roketsiz ve dronsuz başlar, savaştıkça yeni modeller açar.
-3. **Parayla yükseltmenin kalkması ve model ustalığı.** Yükseltme penceresi ve Mühendislik gider, ustalık gelir.
-4. **Pasif bonuslar ve destek yetenekleri.** Seviye bonusları, 6 destek yeteneği ve deneyim yönleri; sunucu kaydına dengeleme ölçümleri.
-5. **Katalog genişletme.** Her hatta ~5 model, Muhafız dronu; boş seviyeler de bir şey açar.
-6. **Madencilik.** Asteroit alanları, cevherler, maden araçları, madencilik yetenekleri, madencilik gemileri, satış.
+5. **Parayla yükseltmenin kalkması ve model ustalığı.** Yükseltme penceresi ve Mühendislik gider, ustalık gelir.
+6. **Pasif bonuslar ve destek yetenekleri.** Seviye bonusları, 6 destek yeteneği ve deneyim yönleri; sunucu kaydına dengeleme ölçümleri.
+7. **Katalog genişletme.** Her hatta ~5 model, Muhafız dronu; boş seviyeler de bir şey açar.
+8. **Madencilik.** Asteroit alanları, cevherler, maden araçları, madencilik yetenekleri, madencilik gemileri, satış.
 
 Ertelenen hatların (roketatar, dron, pet, madencilik) açılış kuralları kullanıcı karar verince araya girer; `Requirements`'ta tek yerde değişir.
 
@@ -408,10 +407,11 @@ Verilen kararlar (2026-12-22):
 12. Gri yaratık kuralı şimdilik yok.
 13. Uzmanlık gelirse her hatta tek uzmanlık olur.
 14. Önceki listeden: dinlenmiş deneyim, uzmanlık tavanı, grup deneyimi, Liderlik ve Ticaret, yetenek sıfırlama ve tetiklenen özellikler olmayacak. Pilot seviyesine dokunulmaz.
+15. İki konfigürasyon, jeneratörler ve ekstra yuvaları kalkar; haritalar büyür. Bunlar sisteme geçince yapılacak ilk işlerdir (bölüm 22).
 
 Ayrıca kararlaştırılanlar: aktif beceri yok, parayla yükseltme yok, savunma gemi hattı şimdilik yok.
 
-**Bekleyen:** ertelenen hatların (Roketatar, Dronlar, Pet, Madencilik) ilk açılış kuralı.
+**Bekleyen:** ertelenen hatların (Roketatar, Dronlar, Pet, Madencilik) ilk açılış kuralı ve bölüm 22'nin sonundaki sorular.
 
 ## 21. Sonraya bırakılan fikirler
 
@@ -423,3 +423,47 @@ Kullanıcı "ileride düşünürüz" dedi; şimdilik yapılmayacak.
 - **Gri yaratık kuralı:** yeteneğin çok altındaki yaratıklar daha az deneyim verir (yumuşak bir hâliyle).
 - **Açılmaları yetenek seviyelerine bağlamak:** bazı açılmalar tek bir yeteneğe değil, yetenek seviyelerinin toplamına ya da birkaç yeteneğe bağlanabilir (Warframe'deki gibi).
 - **Eğitim görevleri:** yeni hat açılınca o hattı tanıtan kısa bir görev (ör. "Kıvılcımlarınla 10 yaratık yok et"), ödülü serbest deneyim.
+
+## 22. İlk işler: sadeleştirme ve yeni haritalar
+
+Yetenek sistemine geçilince önce bunlar yapılır (yol haritası, Adım 1 ve 2). "Öneri" yazanlar kullanıcının isteği değil, taslaktır.
+
+### 22.1 Konfigürasyonlar kalkar
+- Her geminin tek dizilimi olur; dronlar ve pet de o dizilimin parçasıdır.
+- Gidenler: C tuşu, hangardaki 1 ve 2 düğmeleri, Gemi penceresindeki numara, öbür konfigürasyonun mor çerçevesi, konfigürasyon başına ayrı kalkan (`ShipCarry`'deki karşılığıyla) ve değiştirme beklemesi.
+
+### 22.2 Jeneratörler kalkar
+- Her geminin EVE Online'daki gibi kendi **can, kalkan ve hız** değeri olur. EVE'deki üç savunma katmanı (kalkan, zırh, gövde) alınmaz: yalnızca can ve kalkan.
+- Gidenler: kalkan ve hız jeneratörleri (KJ-1..KJ-3, EK-1, HJ-1, HJ-2, EH-1), jeneratör yuvaları, mağazanın Jeneratörler menüsü. Dronlar ve pet de kalkan jeneratörü taşımaz.
+- Bugün oyuncu gemilerinin çıplak kalkanı 0'dır, hepsi jeneratörden gelir; bu yüzden bütün gemilere yeni kalkan ve hız değeri verilir. Öneri: bugünkü orta donanımlı hâllerine yakın değerler.
+- Kalkanın emme oranı da jeneratörden geliyordu. Öneri: bütün gemilerde %80 (bugün yaratıklarda olan).
+- Kalkan, Kalkan Yönetimi, Gövde Dayanımı ve Motor yetenekleri kalır; geminin kendi değerlerini artırırlar.
+
+### 22.3 Ekstra yuvaları kalkar
+- Gidenler: ekstra yuvaları, mağazanın Ekstralar menüsü, hızlı erişim çubuğunun Ekstralar kategorisi.
+- Oradaki tek eşya IŞ-1 Işınlayıcı'dır. Yuvası kalmadığı için o da kalkar sayıldı (soru 1). Test ışınlanması (`--dev`) kalır.
+
+### 22.4 Yeni haritalar
+- **Fraksiyon haritaları:** x-1..x-8'e ikişer harita eklenir, her fraksiyonun 10 haritası olur (x-1..x-10; toplam 30).
+  - x-1..x-5: başlangıç seviyesi.
+  - x-6..x-10: yüksek seviye.
+- **Kalan haritalar** ikiye ayrılır: tarafsız (bugünkü 4-x) ve korsan (bugünkü 5-x).
+- **Dallanma:** haritalar EVE Online'daki gibi dallanıp budaklanır. Şimdilik dal sayısı iki katına çıkar; ileride çok daha fazla harita gelecek. Öneri: "dal", haritalar arası bağlantı olarak alınır (bugün 42, hedef ~84).
+- **Tarafsız haritalar daha geniş olur.** Bugün bütün haritalar 2000 × 1200 m'dir. Öneri: tarafsızlar 4000 × 2400 m (aynı 5:3 oranı).
+- **Madencilik haritaları:** bazı haritalar madenciliğe ayrılır.
+- **Rastgele değerli madenler:** EVE Online'daki gibi, bazen bazı haritalarda rastgele değerli maden alanları çıkar; oyuncular oraya gidip kazar. Öneri: alan sınırlı miktarda maden taşır, tükenince ya da süresi dolunca kaybolur ve başka bir yerde yenisi çıkar.
+- Maden araçları ve madencilik yetenekleri sonra gelir (Adım 8). Öneri: o zamana kadar bu madenler bugünkü kristaller gibi, üstüne gidip beklenerek toplanır.
+
+**Teknik notlar:**
+- Harita kimliği bugün bölge × 10 + numaradır. x-10 bu düzende bir sonraki bölgenin numarasına taşar (1-10 = 20); kimlik düzeni değişmeli.
+- Harita boyutu bugün tek sabittir (`WorldConfig.MapWidth`, `MapHeight`); harita başına boyut gerekir (`MapDefinition`). Kapı yerleri, radyasyon sınırı, yaratık yerleşimi, küçük harita ve görüş ızgarası ona bağlanır.
+- Yıldız Sistemi penceresi yeni bağlantılara göre yeniden dizilir. Yaratıkların haritalara dağılımı 10 kademeye yayılır.
+- Panelin iki oyun sunucusuna haritalar yeniden paylaştırılır.
+
+### 22.5 Başlamadan cevaplanacak sorular
+1. **Işınlayıcı** tamamen mi kalksın, yuva istemeyen bir özellik olarak mı kalsın? Öneri: kalksın.
+2. **"Dal sayısı iki katı"** haritalar arası bağlantı sayısı mı, yoksa tarafsız ve korsan harita sayısı da mı iki katına çıksın? Öneri: bağlantılar; tarafsız harita sayısı da geçişleri taşıyacak kadar artar.
+3. **İkinci üs** x-8'de mi kalsın? Öneri: x-10'a taşınsın; x-5 → x-6 geçişi bugünkü gibi tarafsız haritalardan olsun.
+4. **Madencilik haritaları** hangileri olsun: ayrı yeni haritalar mı, var olanların bir kısmı mı? Öneri: her fraksiyonda bir başlangıç ve bir yüksek seviye harita, ayrıca bir tarafsız harita.
+
+Harita bağlantılarının tam çizimi bu cevaplardan sonra yapılır ve koda geçmeden onaya sunulur.
