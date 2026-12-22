@@ -40,7 +40,7 @@ public enum HangarActionType : byte
     UpgradeDrone = 18,
     /// <summary>
     /// Arg: material type (0: every one the station takes), Count: how many units (0: all). Only at a station;
-    /// pirate materials (for energy) only at the outpost's (5-2).
+    /// pirate materials (for energy) only at the outpost's (5-4).
     /// </summary>
     SellMaterials = 19,
     /// <summary>Arg: material type, Count: how many units to put in (at most all). Works anywhere.</summary>

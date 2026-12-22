@@ -453,7 +453,7 @@ public sealed class ZoneServer
 
         Vector2? position = mapId == pilot.MapId && pilot.Position is { } saved
                                                  && float.IsFinite(saved.X) && float.IsFinite(saved.Y)
-            ? WorldConfig.ClampToMap(saved)
+            ? host.Definition.Clamp(saved)
             : null;
 
         var now = NowMs;
@@ -607,7 +607,7 @@ public sealed class ZoneServer
         }
 
         var home = MapCatalog.RespawnMapFor(session.Faction, host.Definition.Id);
-        if (MoveToMap(session, home, WorldConfig.RandomSpawnPoint(_random), keepHealth: false)) return;
+        if (MoveToMap(session, home, MapCatalog.Get(home).RandomSpawnPoint(_random), keepHealth: false)) return;
         host.Map.Respawn(ship, NowMs);
         Send(session, new NoticePacket($"{MapCatalog.Get(home).Name} şu an kapalı; burada yeniden doğdun."));
     }
@@ -944,7 +944,7 @@ public sealed class ZoneServer
             : MapCatalog.Find(mapId) is null ? "Böyle bir harita yok."
             : session.Host!.Definition.Id == mapId ? "Zaten bu haritadasın."
             : null;
-        if (refusal is null && !MoveToMap(session, mapId, WorldConfig.RandomSpawnPoint(_random), keepHealth: true))
+        if (refusal is null && !MoveToMap(session, mapId, MapCatalog.Get(mapId).RandomSpawnPoint(_random), keepHealth: true))
             refusal = $"{MapCatalog.Get(mapId).Name} şu an kapalı.";
         if (refusal is not null) Send(session, new NoticePacket(refusal));
         else Log.Info($"Development teleport: '{session.PlayerName}' to {MapCatalog.Get(mapId).Name}.");
@@ -1061,7 +1061,7 @@ public sealed class ZoneServer
     private static bool CheckVisit(Session session)
     {
         if (session.Host is not { } host || host.Definition.Owner != session.Faction) return false;
-        return QuestRules.Progress(session.Hangar.Quests, QuestGoal.VisitMap, host.Definition.Id % 10, 1);
+        return QuestRules.Progress(session.Hangar.Quests, QuestGoal.VisitMap, MapCatalog.NumberOf(host.Definition.Id), 1);
     }
 
     /// <summary>Pays a finished quest: the XP is the pilot's, the rest goes into the hangar.</summary>

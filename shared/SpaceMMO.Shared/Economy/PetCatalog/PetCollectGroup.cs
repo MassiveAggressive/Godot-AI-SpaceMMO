@@ -10,7 +10,7 @@ public enum PetCollectGroup : byte
     None = 0,
     /// <summary>The loot boxes creatures leave (raw materials).</summary>
     CreatureMaterials = 1,
-    /// <summary>The crystals growing in ore fields (5-3), anyone's to take.</summary>
+    /// <summary>The crystals growing in ore fields, anyone's to take.</summary>
     Crystals = 2,
     All = CreatureMaterials | Crystals,
 }

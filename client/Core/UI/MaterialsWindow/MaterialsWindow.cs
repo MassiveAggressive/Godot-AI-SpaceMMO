@@ -166,6 +166,12 @@ public partial class MaterialsWindow : HudWindow
         MaterialType.Amethyst => new Color(0.75f, 0.45f, 1f),
         MaterialType.Iridium => new Color(1f, 0.35f, 0.55f),
         MaterialType.Helium3 => new Color(0.6f, 1f, 0.85f),
+        MaterialType.Iron => new Color(0.62f, 0.5f, 0.45f),
+        MaterialType.Copper => new Color(0.95f, 0.5f, 0.25f),
+        MaterialType.Nickel => new Color(0.65f, 0.75f, 0.6f),
+        MaterialType.Gold => new Color(1f, 0.82f, 0.2f),
+        MaterialType.Platinum => new Color(0.9f, 0.9f, 0.95f),
+        MaterialType.Rhodium => new Color(1f, 0.4f, 0.9f),
         _ => new Color(0.55f, 1f, 0.45f),
     };
 
@@ -179,7 +185,8 @@ public partial class MaterialsWindow : HudWindow
         MaterialUse.Rocket => "Tanesi bir roketi %10 güçlendirir.",
         MaterialUse.Shield => $"Tanesi kalkanı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
         MaterialUse.Speed => $"Tanesi hızı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
-        _ => "Korsan hammaddesi: hiçbir şeyi güçlendirmez, 5-2'deki karakolda Enerjiye çevrilir.",
+        _ when MaterialCatalog.Get(type).Ore => "Maden: hiçbir şeyi güçlendirmez, istasyonlarda satılır.",
+        _ => "Korsan hammaddesi: hiçbir şeyi güçlendirmez, 5-4'teki karakolda Enerjiye çevrilir.",
     };
 
     private void FitColumns()

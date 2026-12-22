@@ -4,14 +4,14 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.World;
 
 /// <summary>
-/// One map of the world, as both the client and the servers see it. All maps are
-/// <see cref="WorldConfig.MapWidth"/> x <see cref="WorldConfig.MapHeight"/> for now.
+/// One map of the world, as both the client and the servers see it. Sizes and places are in game
+/// units (meters).
 /// </summary>
 /// <param name="Id">Stored with the pilot and sent in <c>WelcomePacket</c>: never renumber one. It reads like the
-/// code: map "2-5" is 25.</param>
-/// <param name="Name">The map's code ("1-1" .. "3-8", "4-1" .. "4-3", "5-1" .. "5-3"), shown to players.</param>
+/// code: map "2-5" is 205, "2-10" 210.</param>
+/// <param name="Name">The map's code ("1-1" .. "3-10", "4-1" .. "4-6", "5-1" .. "5-6"), shown to players.</param>
 /// <param name="HomeOf">The faction whose home map (first base, where its new pilots start) this is.</param>
-/// <param name="HasStation">A base station (shop, hangar, safe zone, respawn point) at <see cref="WorldConfig.StationPosition"/>.</param>
+/// <param name="HasStation">A base station (shop, hangar, safe zone, respawn point) at <see cref="StationPosition"/>.</param>
 /// <param name="PvpAllowed">Players of different factions may fire at each other (outside safe zones).</param>
 public sealed record MapDefinition(
     int Id,
@@ -25,23 +25,48 @@ public sealed record MapDefinition(
     public Faction? Owner { get; init; }
 
     /// <summary>
-    /// How far out the map is, 1..8 (the second number of its code; 4-1 counts as 4, 4-2 and 4-3 as 7, the pirate maps as 8): sets how
+    /// How far out the map is, 1..10 (the second number of a faction map's code; 4-1 .. 4-6 count as 5 .. 10, the pirate maps as 10): sets how
     /// strong its NPCs are and where its pilots come back after death.
     /// From 5 on, kills also pay <c>Economy.Currency.Eter</c>.
     /// </summary>
     public int Tier { get; init; } = 1;
 
     /// <summary>
-    /// The station is an outpost (5-2): a safe zone with the shop and material sales that turn pirate materials into energy, but no
+    /// The station is an outpost (5-4): a safe zone with the shop and material sales that turn pirate materials into energy, but no
     /// hangar: nothing is fitted or taken off there, and nobody comes back there after death.
     /// </summary>
     public bool Outpost { get; init; }
 
-    /// <summary>A pirate map (5-1 .. 5-3): reached only through 4-3 and one way, never by teleporter.</summary>
+    /// <summary>A pirate map (5-1 .. 5-6): reached only through 4-6 and one way.</summary>
     public bool Pirate { get; init; }
 
+    public float Width { get; init; } = WorldConfig.DefaultMapWidth;
+    public float Height { get; init; } = WorldConfig.DefaultMapHeight;
+
+    public Vector2 Center => new(Width / 2f, Height / 2f);
+
+    /// <summary>Where the station is, if the map has one: in the middle.</summary>
+    public Vector2 StationPosition => Center;
+
+    /// <summary>The point at these shares (0..1) of the map's width and height.</summary>
+    public Vector2 At(Vector2 share) => new(share.X * Width, share.Y * Height);
+
+    /// <summary>The nearest point within the map's edges.</summary>
+    public Vector2 Clamp(Vector2 point) => new(Math.Clamp(point.X, 0f, Width), Math.Clamp(point.Y, 0f, Height));
+
+    /// <summary>Whether the point is within the map's edges (outside them is the radiation zone).</summary>
+    public bool Contains(Vector2 point) => point.X >= 0f && point.X <= Width && point.Y >= 0f && point.Y <= Height;
+
+    /// <summary>A uniformly random point within <see cref="WorldConfig.SpawnRadius"/> of the middle (the station).</summary>
+    public Vector2 RandomSpawnPoint(Random random)
+    {
+        var angle = random.NextSingle() * MathF.Tau;
+        var distance = MathF.Sqrt(random.NextSingle()) * WorldConfig.SpawnRadius;
+        return Clamp(Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
+    }
+
     public bool IsAtStation(Vector2 point) =>
-        HasStation && Vector2.Distance(point, WorldConfig.StationPosition) <= WorldConfig.StationRadius;
+        HasStation && Vector2.Distance(point, StationPosition) <= WorldConfig.StationRadius;
 
     /// <summary>At a station whose hangar takes changes (fitting, taking off, changing ships): not an outpost.</summary>
     public bool IsAtHangar(Vector2 point) => !Outpost && IsAtStation(point);

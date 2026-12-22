@@ -9,9 +9,13 @@ namespace SpaceMMO.Shared.Economy;
 /// rounds), hydrazine the rockets (one unit per rocket), titanium the shield and xenon the speed (one unit
 /// for <see cref="TimedBoostMs"/> of real time). Stations buy them for credits.
 /// <para>
-/// The pirate materials are found only on the pirate maps: quartz, amethyst and iridium crystals in 5-3's ore fields
+/// The pirate materials are found only on the pirate maps: quartz, amethyst and iridium crystals in 5-5's ore fields
 /// (<see cref="RollCrystal"/>), helium-3 and tritium left by pirates on top of the usual drop. They strengthen nothing
-/// and only the outpost on 5-2 takes them, for energy (<see cref="MaterialStats.Energy"/>).
+/// and only the outpost on 5-4 takes them, for energy (<see cref="MaterialStats.Energy"/>).
+/// </para>
+/// <para>
+/// Ore (iron, copper and nickel on the factions' maps; gold, platinum and, in rich fields, rhodium on the shared ones)
+/// strengthens nothing either: every station buys it.
 /// </para>
 /// </summary>
 public static class MaterialCatalog
@@ -34,6 +38,11 @@ public static class MaterialCatalog
         MaterialType.Quartz => (1, 10),
         MaterialType.Amethyst => (1, 8),
         MaterialType.Iridium => (1, 6),
+        MaterialType.Iron or MaterialType.Copper => (1, 10),
+        MaterialType.Nickel => (1, 8),
+        MaterialType.Gold => (1, 6),
+        MaterialType.Platinum => (1, 5),
+        MaterialType.Rhodium => (1, 4),
         _ => (1, 1),
     };
 
@@ -62,6 +71,12 @@ public static class MaterialCatalog
         [MaterialType.Iridium] = new("İridyum", 0, MaterialUse.None, Energy: 10),
         [MaterialType.Helium3] = new("Helyum-3", 0, MaterialUse.None, Energy: 4),
         [MaterialType.Tritium] = new("Trityum", 0, MaterialUse.None, Energy: 8),
+        [MaterialType.Iron] = new("Demir", 20, MaterialUse.None),
+        [MaterialType.Copper] = new("Bakır", 35, MaterialUse.None),
+        [MaterialType.Nickel] = new("Nikel", 60, MaterialUse.None),
+        [MaterialType.Gold] = new("Altın", 350, MaterialUse.None),
+        [MaterialType.Platinum] = new("Platin", 600, MaterialUse.None),
+        [MaterialType.Rhodium] = new("Rodyum", 2000, MaterialUse.None),
     };
 
     /// <summary>How often each crystal grows in an ore field (weights).</summary>
@@ -74,7 +89,7 @@ public static class MaterialCatalog
     /// <summary>The materials that strengthen something, in the order of what they strengthen.</summary>
     public static readonly IReadOnlyList<MaterialType> Boosting = All.Where(type => Get(type).Use != MaterialUse.None).ToList();
 
-    /// <summary>The crystals of 5-3's ore fields.</summary>
+    /// <summary>The crystals of 5-5's ore fields.</summary>
     public static readonly IReadOnlyList<MaterialType> CrystalTypes = Crystals.Select(c => c.Type).ToList();
 
     public static bool IsKnown(MaterialType type) => Materials.ContainsKey(type);
@@ -168,6 +183,6 @@ public static class MaterialCatalog
             if (roll < weight) return type;
             roll -= weight;
         }
-        return MaterialType.Quartz;
+        return crystals[0].Type;
     }
 }

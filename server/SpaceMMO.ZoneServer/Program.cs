@@ -2,7 +2,7 @@ using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
 
-// Usage: SpaceMMO.ZoneServer [--port 7777] [--maps 1,2,3,4] [--public-host 127.0.0.1] [--name zone]
+// Usage: SpaceMMO.ZoneServer [--port 7777] [--maps 101,102,401] [--public-host 127.0.0.1] [--name zone]
 //                            [--max-players 2000] [--log-file path] [--stop-file path] [--dev]
 // --maps: the maps this process hosts (default: all). Each map must be hosted by exactly one running server; they
 //   find each other through the map directory in the database.

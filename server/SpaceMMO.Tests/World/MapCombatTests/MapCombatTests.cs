@@ -137,7 +137,7 @@ public class MapCombatTests
         Assert.False(victim.IsDead);
         Assert.Equal(victim.Stats.MaxHull, victim.Hull);
         Assert.Equal(victim.Stats.MaxShield, victim.Shield);
-        Assert.True(Vector2.Distance(victim.PositionAt(diedAt), WorldConfig.SpawnCenter) <= WorldConfig.SpawnRadius + 0.001f);
+        Assert.True(Vector2.Distance(victim.PositionAt(diedAt), MapCatalog.Default.Center) <= WorldConfig.SpawnRadius + 0.001f);
         Assert.Equal(2, _events.Log.Count(e => e == $"spawned {victim.Id}"));
     }
 
@@ -252,7 +252,7 @@ public class MapCombatTests
     private (Map map, ShipEntity player, ShipEntity npc) PlayerAtGateNextTo(float distance)
     {
         var gate = MapCatalog.Default.Gates[0].Position;
-        var towardCentre = Vector2.Normalize(WorldConfig.StationPosition - gate);
+        var towardCentre = Vector2.Normalize(MapCatalog.Default.StationPosition - gate);
         var spawner = new SpawnerConfig(ShipType.Spartakus, gate + towardCentre * distance, Radius: 1, Count: 1, RespawnDelayMs: 8000);
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);

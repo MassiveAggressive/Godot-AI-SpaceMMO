@@ -78,7 +78,7 @@ public class MapEconomyTests
     [Fact]
     public void Nobody_fires_into_or_out_of_the_station()
     {
-        var station = WorldConfig.StationPosition;
+        var station = MapCatalog.Default.StationPosition;
         var (map, npc) = MapWithNpc(ShipType.Ikarus, station + new Vector2(200, 0), safeZone: true);
         var player = map.SpawnPlayerShip("Alpha", 0);
         Place(npc, station + new Vector2(WorldConfig.StationRadius + 20, 0), 0);
@@ -98,7 +98,7 @@ public class MapEconomyTests
     [Fact]
     public void Aggressive_npcs_leave_players_at_the_station_alone()
     {
-        var station = WorldConfig.StationPosition;
+        var station = MapCatalog.Default.StationPosition;
         var (map, npc) = MapWithNpc(ShipType.Spartakus, station + new Vector2(WorldConfig.StationRadius + 30, 0),
             safeZone: true);
         var player = map.SpawnPlayerShip("Alpha", 0);

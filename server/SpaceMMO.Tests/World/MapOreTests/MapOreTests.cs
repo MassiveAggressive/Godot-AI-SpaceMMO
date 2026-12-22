@@ -94,6 +94,46 @@ public class MapOreTests
     }
 
     [Fact]
+    public void A_rich_field_turns_up_somewhere_and_goes_when_its_time_is_over_or_it_is_empty()
+    {
+        var rich = new RichOre(1000, 1000, LifetimeMs: 5000, Radius: 60, Count: 4, [(MaterialType.Rhodium, 1)]);
+        var definition = MapCatalog.Get(MapCatalog.MiningMap);
+        var map = new Map(_events, new Random(3), [], definition, richOre: rich);
+        Run(map, 0, 950);
+        Assert.Empty(map.Ores);
+        Run(map, 1000, 1000);
+        Assert.Equal(4, map.Ores.Count);
+        var center = Assert.Single(_events.RichFields);
+        Assert.True(definition.Contains(center));
+        Assert.All(definition.Gates, gate => Assert.True(Vector2.Distance(gate.Position, center) > NpcBrain.GateKeepOut));
+        Assert.All(map.Ores, ore => Assert.Equal(MaterialType.Rhodium, ore.Type));
+
+        Run(map, 1050, 6050); // time is over: the rest goes, another comes later
+        Assert.Empty(map.Ores);
+        Assert.Equal(4, _events.OresVanished.Count);
+        Run(map, 6100, 7100);
+        Assert.Equal(2, _events.RichFields.Count);
+        Assert.Equal(4, map.Ores.Count);
+
+        // Emptied before its time: gone at once, none left to vanish.
+        var player = map.SpawnPlayerShip("Alpha", 7100, position: map.Ores[0].Position);
+        var t = 7100L;
+        while (_events.OresCollected.Count < 4 && t < 12_000)
+        {
+            if (player.CollectOreId == 0 && map.Ores.Count > 0)
+            {
+                player.Move = MoveState.Stationary(map.Ores[0].Position, t);
+                map.CollectOre(player, map.Ores[0].Id, t);
+            }
+            map.Update(t += TickMs);
+        }
+        Assert.Equal(4, _events.OresCollected.Count);
+        Assert.Equal(4, _events.OresVanished.Count);
+        Run(map, t + TickMs, t + 1500);
+        Assert.Equal(3, _events.RichFields.Count);
+    }
+
+    [Fact]
     public void An_unknown_crystal_is_ignored()
     {
         var map = FieldMap(count: 1);

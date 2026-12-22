@@ -29,6 +29,7 @@ public sealed class Bot
 
     private readonly string _ticket;
     private readonly bool _hunter;
+    private MapDefinition _map = MapCatalog.Default;
     private readonly Random _random;
     private readonly NetManager _net;
     private readonly NetDataWriter _writer = new();
@@ -106,8 +107,8 @@ public sealed class Bot
 
         if (nowMs < _nextWanderMs) return;
         _nextWanderMs = nowMs + 4000 + _random.NextDouble() * 6000;
-        MoveTo(new Vector2((float)_random.NextDouble() * WorldConfig.MapWidth,
-                           (float)_random.NextDouble() * WorldConfig.MapHeight));
+        MoveTo(new Vector2((float)_random.NextDouble() * _map.Width,
+                           (float)_random.NextDouble() * _map.Height));
     }
 
     /// <summary>Chases and fights a Ikarus. Returns false when there is nothing to hunt.</summary>
@@ -153,7 +154,7 @@ public sealed class Bot
 
     private void MoveTo(Vector2 target)
     {
-        target = WorldConfig.ClampToMap(target);
+        target = _map.Clamp(target);
         Send(new MoveToPacket(target.X, target.Y));
     }
 
@@ -195,6 +196,7 @@ public sealed class Bot
             case PacketType.Welcome:
                 var welcome = WelcomePacket.Read(reader);
                 PlayerId = welcome.PlayerEntityId;
+                _map = MapCatalog.Get(welcome.MapId);
                 _serverClockOffsetMs = welcome.ServerTimeMs - BotSwarm.NowMs;
                 CurrentState = State.InGame;
                 break;

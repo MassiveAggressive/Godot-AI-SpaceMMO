@@ -104,4 +104,11 @@ public sealed class RecordingMapEvents : IMapEvents
     public void OreSpawned(Ore ore) => OresSpawned.Add(ore);
 
     public void OreCollected(ShipEntity collector, Ore ore) => OresCollected.Add((collector.Id, ore));
+
+    public List<Ore> OresVanished { get; } = [];
+    public List<System.Numerics.Vector2> RichFields { get; } = [];
+
+    public void OreVanished(Ore ore) => OresVanished.Add(ore);
+
+    public void RichOreAppeared(System.Numerics.Vector2 center) => RichFields.Add(center);
 }

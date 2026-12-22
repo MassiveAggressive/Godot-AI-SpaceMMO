@@ -9,7 +9,7 @@ namespace SpaceMMO.Client.Space;
 /// out; clicking it sends the ship right onto it, where the server lets the player collect it. Built in code: a glowing cube in a faint halo,
 /// drawn in two batches shared by all boxes (<see cref="SpaceRenderer"/>).
 /// <para>
-/// An ore crystal (<see cref="Ore"/> set, on 5-3) is picked up the same way, by anyone: a tall crystal in its
+/// An ore crystal (<see cref="Ore"/> set) is picked up the same way, by anyone: a tall crystal in its
 /// material's colour (<c>MaterialsWindow.ColorOf</c>) instead of the cube.
 /// </para>
 /// </summary>

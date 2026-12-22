@@ -345,7 +345,7 @@ public static class HangarRules
             LoadoutChanged: wasInUse);
     }
 
-    /// <summary>Whether a station buys this material: pirate materials only the outpost's (5-2).</summary>
+    /// <summary>Whether a station buys this material: pirate materials only the outpost's (5-4).</summary>
     public static bool SellsHere(MaterialType type, bool atOutpost) =>
         MaterialCatalog.IsKnown(type) && (!MaterialCatalog.Get(type).Pirate || atOutpost);
 
@@ -728,7 +728,7 @@ public static class HangarRules
         HangarError.NoSuchMap => "Böyle bir harita yok.",
         HangarError.SameMap => "Zaten bu haritadasın.",
         HangarError.NoHangar => "Bu istasyonda hangar yok: donanım değiştirilemez.",
-        HangarError.NotAtOutpost => "Korsan hammaddeleri yalnızca 5-2'deki karakolda Enerjiye çevrilir.",
+        HangarError.NotAtOutpost => "Korsan hammaddeleri yalnızca 5-4'teki karakolda Enerjiye çevrilir.",
         HangarError.NotAtTradePost => "Hammaddeler istasyonda satılır.",
         HangarError.CannotBoost => "Bu hammadde hiçbir şeyi güçlendirmez.",
         HangarError.NotForSale => "Gemiler satılamaz.",

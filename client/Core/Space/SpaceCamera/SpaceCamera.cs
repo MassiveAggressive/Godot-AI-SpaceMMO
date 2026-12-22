@@ -35,7 +35,7 @@ public partial class SpaceCamera : Camera3D
 
     private Node3D? _target;
     private float _shownDistance = -1f;
-    private Vector3 _focus = new(WorldConfig.MapWidth / 2f, 0f, WorldConfig.MapHeight / 2f);
+    private Vector3 _focus = new(WorldConfig.DefaultMapWidth / 2f, 0f, WorldConfig.DefaultMapHeight / 2f);
 
     /// <summary>Debug builds with <c>--zoom=metres</c> start at that distance (screenshot tests).</summary>
     public override void _Ready()

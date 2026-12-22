@@ -43,6 +43,6 @@ public partial class MapView : Node3D
             gate.Setup(definition);
             _gates.Add(gate);
         }
-        Station.Visible = map.HasStation;
+        Station.Place(map);
     }
 }

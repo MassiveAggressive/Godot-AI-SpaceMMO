@@ -22,7 +22,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 2;
+    public const int CurrentSchemaVersion = 3;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -36,7 +36,7 @@ public sealed class HangarState
     public long Credits { get; set; }
     /// <summary>The second currency, from NPCs on maps of tier 5 and beyond; buys the special equipment.</summary>
     public long Eter { get; set; }
-    /// <summary>The pirates' currency: paid at the outpost (5-2) for ore picked up on 5-3. Nothing costs it yet.</summary>
+    /// <summary>The pirates' currency: paid at the outpost (5-4) for ore picked up on 5-5. Nothing costs it yet.</summary>
     public long Energy { get; set; }
     public ShipType ActiveShip { get; set; } = ShipType.Starter;
     public List<ShipType> Ships { get; set; } = [];

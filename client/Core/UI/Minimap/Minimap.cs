@@ -85,12 +85,14 @@ public partial class Minimap : Control
         _combat = combat;
     }
 
+    private static MapDefinition Shown => NetworkClient.Instance.CurrentMap ?? MapCatalog.Default;
+
     /// <summary>The map's name and the ship's coordinates.</summary>
     public string Caption
     {
         get
         {
-            var map = NetworkClient.Instance.CurrentMap ?? MapCatalog.Default;
+            var map = Shown;
             return _entities?.PlayerShip is { } me
                 ? $"{map.Name}   {me.GamePosition.X:F0}, {me.GamePosition.Y:F0}"
                 : map.Name;
@@ -118,49 +120,49 @@ public partial class Minimap : Control
         get
         {
             var available = new Vector2(Size.X - 2 * Padding, Size.Y - 2 * Padding);
-            var scale = Mathf.Min(available.X / WorldConfig.MapWidth, available.Y / WorldConfig.MapHeight);
-            var size = new Vector2(WorldConfig.MapWidth * scale, WorldConfig.MapHeight * scale);
+            var scale = Mathf.Min(available.X / Shown.Width, available.Y / Shown.Height);
+            var size = new Vector2(Shown.Width * scale, Shown.Height * scale);
             var origin = new Vector2((Size.X - size.X) / 2f, Padding + (available.Y - size.Y) / 2f);
             return new Rect2(origin, size);
         }
     }
 
-    private float MapScale => MapRect.Size.X / WorldConfig.MapWidth;
+    private float MapScale => MapRect.Size.X / Shown.Width;
 
     /// <summary>Where a point is drawn; one past the map's edges (ships may fly there) on the edge.</summary>
     private Vector2 ToMinimap(GameVector point)
     {
-        point = WorldConfig.ClampToMap(point);
+        point = Shown.Clamp(point);
         var rect = MapRect;
-        return rect.Position + new Vector2(point.X, point.Y) * (rect.Size.X / WorldConfig.MapWidth);
+        return rect.Position + new Vector2(point.X, point.Y) * (rect.Size.X / Shown.Width);
     }
 
     private GameVector ToGame(Vector2 point)
     {
         var rect = MapRect;
-        var game = (point - rect.Position) / (rect.Size.X / WorldConfig.MapWidth);
-        return WorldConfig.ClampToMap(new GameVector(game.X, game.Y));
+        var game = (point - rect.Position) / (rect.Size.X / Shown.Width);
+        return Shown.Clamp(new GameVector(game.X, game.Y));
     }
 
     public override void _Draw()
     {
         var font = GetThemeDefaultFont();
-        var map = NetworkClient.Instance.CurrentMap ?? MapCatalog.Default;
+        var map = Shown;
         var rect = MapRect;
         var scale = MapScale;
         var me = _entities?.PlayerShip;
 
         DrawRect(rect, BackgroundColor);
 
-        for (var x = GridStep; x < WorldConfig.MapWidth; x += GridStep)
-            DrawLine(ToMinimap(new GameVector(x, 0)), ToMinimap(new GameVector(x, WorldConfig.MapHeight)), GridColor);
-        for (var y = GridStep; y < WorldConfig.MapHeight; y += GridStep)
-            DrawLine(ToMinimap(new GameVector(0, y)), ToMinimap(new GameVector(WorldConfig.MapWidth, y)), GridColor);
+        for (var x = GridStep; x < Shown.Width; x += GridStep)
+            DrawLine(ToMinimap(new GameVector(x, 0)), ToMinimap(new GameVector(x, Shown.Height)), GridColor);
+        for (var y = GridStep; y < Shown.Height; y += GridStep)
+            DrawLine(ToMinimap(new GameVector(0, y)), ToMinimap(new GameVector(Shown.Width, y)), GridColor);
         DrawRect(rect, BorderColor, filled: false);
 
         if (map.HasStation)
         {
-            var station = ToMinimap(WorldConfig.StationPosition);
+            var station = ToMinimap(map.StationPosition);
             DrawArc(station, WorldConfig.StationRadius * scale, 0, Mathf.Tau, 32, StationColor with { A = 0.5f });
             DrawRect(new Rect2(station - new Vector2(3, 3), new Vector2(6, 6)), StationColor);
         }
@@ -179,6 +181,9 @@ public partial class Minimap : Control
         }
 
         if (_entities is null) return;
+
+        foreach (var ore in _entities.Ores)
+            DrawCircle(ToMinimap(ore.GamePosition), 1.4f, MaterialsWindow.ColorOf(ore.Ore) with { A = 0.7f });
 
         if (me is not null)
         {

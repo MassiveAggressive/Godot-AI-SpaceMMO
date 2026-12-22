@@ -77,7 +77,7 @@ public partial class NetworkClient : Node
     public event Action<LauncherPacket>? LaunchersChanged;
     public event Action<MinePacket>? MineLaid;
     public event Action<MineGonePacket>? MineGone;
-    /// <summary>An ore crystal lies on the map (5-3), for anyone to pick up.</summary>
+    /// <summary>An ore crystal lies on the map, for anyone to pick up.</summary>
     public event Action<OrePacket>? OreSpawned;
     public event Action<OreGonePacket>? OreGone;
     /// <summary>The share of its speed the player's own ship has now (a slowing mine).</summary>

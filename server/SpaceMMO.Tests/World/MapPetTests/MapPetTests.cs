@@ -380,7 +380,7 @@ public class MapPetTests
     {
         // A spartakus close to a gate goes for the pilot; the pet answers it; the pilot flies into the gate's shelter.
         var gate = MapCatalog.Default.Gates[0].Position;
-        var toward = Vector2.Normalize(WorldConfig.StationPosition - gate);
+        var toward = Vector2.Normalize(MapCatalog.Default.StationPosition - gate);
         var spawner = new SpawnerConfig(ShipType.Spartakus, gate + toward * 170, Radius: 1, Count: 1, RespawnDelayMs: 600_000);
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);

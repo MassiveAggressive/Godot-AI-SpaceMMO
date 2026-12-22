@@ -159,7 +159,7 @@ public sealed class NpcBrain(NpcSpawner home)
             _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
         }
         var place = targetPosition + new Vector2(MathF.Cos(_ringAngle), MathF.Sin(_ringAngle)) * range * PreferredRangeShare;
-        var to = provoked ? WorldConfig.ClampToMap(place) : OutsideGates(map, WorldConfig.ClampToMap(place));
+        var to = provoked ? map.Definition.Clamp(place) : OutsideGates(map, map.Definition.Clamp(place));
         var offPlace = Vector2.Distance(position, to) > Math.Max(3f, range * PlaceToleranceShare);
         var headingThere = npc.Move.IsMovingAt(nowMs) && Vector2.Distance(npc.Move.To, to) <= Math.Max(3f, range * PlaceToleranceShare);
         if ((offPlace || distance > range * ApproachRangeShare || trespassing) && !headingThere && nowMs >= _nextChaseMs)
@@ -213,7 +213,7 @@ public sealed class NpcBrain(NpcSpawner home)
         if (NearGate(map, point, GateKeepOut) is not { } gate) return point;
         var away = point - gate;
         var direction = away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.UnitX;
-        return WorldConfig.ClampToMap(gate + direction * (GateKeepOut + 1f));
+        return map.Definition.Clamp(gate + direction * (GateKeepOut + 1f));
     }
 
     /// <summary>Whether <paramref name="target"/> (or, for a pet, its pilot) fired at this NPC; a pet's own fire does not count.</summary>

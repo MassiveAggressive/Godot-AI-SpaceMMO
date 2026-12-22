@@ -21,8 +21,8 @@ namespace SpaceMMO.Client.Dev;
 /// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
 /// </para>
 /// <para>
-/// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first, on 5-3) and, at the outpost's
-/// station on 5-2, trades the ore it carries for energy.
+/// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first) and, at the outpost's
+/// station on 5-4, trades the ore it carries for energy.
 /// </para>
 /// <para>
 /// With <c>--pointer-test</c> (debug) it adds <see cref="PointerTest"/>, which plays a held mouse press near the ship.
@@ -147,7 +147,7 @@ public partial class Autopilot : Node
         {
             if (!map.IsAtStation(me.GamePosition))
             {
-                if (GameVector.Distance(me.Destination, WorldConfig.StationPosition) > 1f) FlyTo(WorldConfig.StationPosition);
+                if (GameVector.Distance(me.Destination, map.StationPosition) > 1f) FlyTo(map.StationPosition);
                 return;
             }
             if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;
@@ -222,7 +222,7 @@ public partial class Autopilot : Node
 
     private void FlyTo(GameVector target)
     {
-        target = WorldConfig.ClampToMap(target);
+        target = (NetworkClient.Instance.CurrentMap ?? MapCatalog.Default).Clamp(target);
         NetworkClient.Instance.Send(new MoveToPacket(target.X, target.Y));
         Entities.PredictPlayerMove(target);
     }

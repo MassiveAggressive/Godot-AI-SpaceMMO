@@ -50,11 +50,11 @@ public enum HangarError : byte
     NoExtra = 29,
     NoSuchMap = 30,
     SameMap = 31,
-    /// <summary>The station is an outpost (5-2): nothing is fitted, taken off or changed there.</summary>
+    /// <summary>The station is an outpost (5-4): nothing is fitted, taken off or changed there.</summary>
     NoHangar = 32,
     /// <summary>No longer sent (the teleporter is gone); never reused.</summary>
     NoTeleport = 33,
-    /// <summary>Pirate materials are traded (for energy) only at the outpost (5-2).</summary>
+    /// <summary>Pirate materials are traded (for energy) only at the outpost (5-4).</summary>
     NotAtOutpost = 34,
     /// <summary>No longer sent (the trade posts are gone: materials are sold anywhere at a station, <see cref="NotDocked"/>); never reused.</summary>
     NotAtTradePost = 35,

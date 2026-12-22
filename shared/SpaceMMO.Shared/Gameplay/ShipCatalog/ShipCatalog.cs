@@ -7,7 +7,7 @@ namespace SpaceMMO.Shared.Gameplay;
 /// speeds are about those of the ships half fitted when generators still gave them.
 /// <para>
 /// Every NPC kind also has a boss (<see cref="ShipRank.Boss"/>, a few on each map) and an uber
-/// (<see cref="ShipRank.Uber"/>, only on map 4-2): the same ship made stronger and paying more (<see cref="Ranked"/>).
+/// (<see cref="ShipRank.Uber"/>, only on map 4-5): the same ship made stronger and paying more (<see cref="Ranked"/>).
 /// </para>
 /// </summary>
 public static class ShipCatalog
@@ -122,7 +122,7 @@ public static class ShipCatalog
         LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 75f, XpReward: 8000, CreditReward: 35_000, EterReward: 150);
 
-    // Pirates, only on the pirate maps beyond 4-3: stronger than anything before them. Korsar is a fast raider,
+    // Pirates, only on the pirate maps beyond 4-6: stronger than anything before them. Korsar is a fast raider,
     // Turgut a gunship, Barbaros the flagship. They have no bosses or ubers.
     private static readonly ShipStats Korsar = new(
         Name: "Korsar", MaxHull: 40_000, MaxShield: 30_000, Speed: 38f,

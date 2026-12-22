@@ -5,29 +5,30 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
-/// NPC areas of each map (<see cref="MapCatalog"/>; what lives where is <see cref="MapContents"/>), by the map's tier: NPCs get stronger from f-1 to f-7, the
-/// strongest map (Fenrir and Ymir); f-6 has Kybele and the lone Korybant; f-8, a base map, holds only Maya, milder
-/// again; the shared 4-1 sits between f-4 and f-5.
-/// Every map has a few bosses of its kinds (<see cref="ShipRank.Boss"/>); 4-2 holds all the ubers and nothing else,
-/// 4-3 beyond it the strongest bosses. Packs are spread over areas around the middle of the map, clear of the
-/// station and of the gates on the edges. f-1 keeps passive Ikarus close to the station for new players.
-/// <para>
-/// The pirate maps hold only the pirates (Korsar, Turgut, Barbaros; no bosses), stronger from 5-1 to 5-3; 5-3
-/// also has the ore fields (<see cref="OreFieldsFor"/>), with pirates around them.
-/// </para>
+/// NPC areas of each map (<see cref="MapCatalog"/>; what lives where is <see cref="MapContents"/>): packs are spread over
+/// areas around the middle of the map (<see cref="Areas"/>, more of them on the wide shared maps), clear of the station and of
+/// the gates on the edges. f-1 keeps passive Ikarus close to the station for new players. Also where ore grows
+/// (<see cref="OreFieldsFor"/>), with NPCs around it.
 /// </summary>
 public static class MapLayout
 {
     private const float PackRadius = 170f;
     private const int PackSize = 6;
 
-    /// <summary>Areas for packs, clear of the station's safe zone and of the gates.</summary>
+    /// <summary>Areas for packs (shares of the map's size), clear of the station's safe zone and of the gates.</summary>
     private static readonly Vector2[] Areas =
     [
-        new(550, 330), new(1450, 870), new(1450, 330), new(550, 870), new(1000, 280), new(1000, 920),
+        new(0.275f, 0.275f), new(0.725f, 0.725f), new(0.725f, 0.275f), new(0.275f, 0.725f), new(0.5f, 0.235f), new(0.5f, 0.765f),
     ];
 
-    /// <summary>Where ore grows on a map (<see cref="MapContents.OreRegions"/>: only on 5-3).</summary>
+    /// <summary>The same for the wide shared maps.</summary>
+    private static readonly Vector2[] WideAreas =
+    [
+        new(0.22f, 0.28f), new(0.78f, 0.72f), new(0.78f, 0.28f), new(0.22f, 0.72f), new(0.5f, 0.3f), new(0.5f, 0.7f),
+        new(0.36f, 0.42f), new(0.64f, 0.58f), new(0.64f, 0.42f), new(0.36f, 0.58f), new(0.36f, 0.2f), new(0.64f, 0.8f),
+    ];
+
+    /// <summary>Where ore grows on a map (<see cref="MapContents.OreRegions"/>).</summary>
     public static IReadOnlyList<OreFieldConfig> OreFieldsFor(MapDefinition map) =>
         MapContents.OreRegions(map).Select(r => new OreFieldConfig(r.Center, r.Radius, r.Count, r.GrowMs, r.Crystals)).ToList();
 
@@ -45,15 +46,14 @@ public static class MapLayout
 
     public static IReadOnlyList<SpawnerConfig> For(MapDefinition map)
     {
-        var special = map.Id is MapCatalog.Crossing or MapCatalog.UberMap or MapCatalog.DeepMap || map.Pirate;
-        if (!special && map.Tier <= 1) return HomeSpawners;
-        var key = special ? map.Id : map.Tier;
-        if (Cache.TryGetValue(key, out var cached)) return cached;
-        return Cache[key] = Spread(MapContents.Creatures(map));
+        if (map.Tier <= 1) return HomeSpawners;
+        if (Cache.TryGetValue(map.Id, out var cached)) return cached;
+        var areas = (map.Width > WorldConfig.DefaultMapWidth ? WideAreas : Areas).Select(map.At).ToList();
+        return Cache[map.Id] = Spread(MapContents.Creatures(map), areas);
     }
 
     /// <summary>Splits each kind into packs of up to <see cref="PackSize"/>, filling the areas in turn.</summary>
-    private static IReadOnlyList<SpawnerConfig> Spread(IReadOnlyList<(ShipType Type, int Count)> kinds)
+    private static IReadOnlyList<SpawnerConfig> Spread(IReadOnlyList<(ShipType Type, int Count)> kinds, IReadOnlyList<Vector2> areas)
     {
         var spawners = new List<SpawnerConfig>();
         var area = 0;
@@ -63,7 +63,7 @@ public static class MapLayout
             for (var i = 0; i < packs; i++)
             {
                 var size = count / packs + (i < count % packs ? 1 : 0);
-                spawners.Add(new SpawnerConfig(type, Areas[area++ % Areas.Length], PackRadius, size, RespawnDelay(type)));
+                spawners.Add(new SpawnerConfig(type, areas[area++ % areas.Count], PackRadius, size, RespawnDelay(type)));
             }
         }
         return spawners;

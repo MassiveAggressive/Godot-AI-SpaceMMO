@@ -450,3 +450,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Ekstralar ve ışınlayıcı kalktı:** yalnızca debug derlemedeki "Test: Işınla" kaldı.
   - **Baştan başlama:** kayıt biçimi 2; daha eski hangarlar ilk girişte başlangıç setine döner (Çaylak, 2 LZ-1, 10.000 Standart, 0 kredi; XP kalır). Eski hâl kayıt geçmişine "baştan başlama öncesi" olarak kopyalanır, bakılabilir ama geri yüklenmez.
   - Protokol 37. Ayrı veritabanıyla uçtan uca denendi: eski kayıt sıfırlandı ve kopyalandı, avlanma ve kayıt çalıştı, pencereler görüntülendi. Testler: 293.
+- Yetenek sistemi, Adım 2: yeni haritalar (2026-12-22, dal `yetenek-sistemi`):
+  - **42 harita:** fraksiyon başına 10 (üsler x-1 ve x-10), 6 ortak, 6 korsan; bağlantılar plandaki gibi. Kimlikler bölge × 100 + numara; eski haritalarda kalan pilotlar ana haritalarına döner.
+  - **Harita başına boyut:** ortak haritalar 4000 × 2400 m. Yaratıklar 10 kademeye yayıldı.
+  - **Madenler:** Demir, Bakır, Nikel (fraksiyon), Altın, Platin (ortak, en çok 4-2 ve 4-3); rastgele beliren Rodyumlu değerli alanlar. Bugünkü kristaller gibi toplanır, istasyonda satılır. Madenler küçük haritada nokta olarak görünür.
+  - Yıldız Sistemi penceresi yeniden dizildi. Protokol 38, kayıt biçimi 3. Ayrı veritabanıyla denendi: atlama, 4-2'de maden toplama, pencereler, eski kimlikten dönüş; 982 varlıkla tick ~0,4 ms. Değerli alanlar yalnızca birim testiyle sınandı. Testler: 296.

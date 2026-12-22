@@ -89,6 +89,12 @@ public interface IMapEvents
     /// <summary><paramref name="collector"/> picked up an ore crystal: one unit of it is the pilot's.</summary>
     void OreCollected(ShipEntity collector, Ore ore);
 
+    /// <summary>What was left of a rich field went with it.</summary>
+    void OreVanished(Ore ore);
+
+    /// <summary>A rich ore field (<see cref="SpaceMMO.Shared.World.RichOre"/>) turned up around <paramref name="center"/>.</summary>
+    void RichOreAppeared(System.Numerics.Vector2 center);
+
     /// <summary>The player's pet was destroyed (or blew itself up): it is back in the hangar for a while.</summary>
     void PetLost(ShipEntity owner);
 }

@@ -4,80 +4,129 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.World;
 
 /// <summary>
-/// The maps of the world. Each faction (1 Helion, 2 Vanta, 3 Kestrel) has eight maps, "f-1" .. "f-8", with a base
-/// station on f-1 (its home, where new pilots start) and on f-8. f-1 leads to f-2; f-2, f-3 and f-4 are all linked
-/// to each other; f-4 leads to the shared 4-1 in the middle, which leads on to every faction's f-5; f-5 .. f-8 are
-/// all linked to each other. So the way from f-4 to f-5 goes through 4-1, where the factions meet. Beyond 4-1 lie
-/// 4-2 (<see cref="UberMap"/>, the only map with the uber NPCs) and, beyond it, 4-3 (<see cref="DeepMap"/>, the
-/// bosses' map). Players may fight players of other factions everywhere (stations' safe zones aside). Anyone may
-/// visit any map.
+/// The maps of the world: 42 of them. Each faction (1 Helion, 2 Vanta, 3 Kestrel) has ten, "f-1" .. "f-10", with a
+/// base station on f-1 (its home, where new pilots start) and on f-10. f-1 .. f-5 are the starting maps, f-6 .. f-10
+/// the high ones; the way from one to the other goes through the shared 4-1. The six shared maps (4-1 .. 4-6) are
+/// twice as wide: 4-1 is where the factions meet, 4-2 and 4-3 are the mining maps, 4-4 is the second crossing
+/// (every f-9 leads there too), 4-5 (<see cref="UberMap"/>) alone holds the uber NPCs and 4-6 (<see cref="DeepMap"/>)
+/// the strongest bosses. Players may fight players of other factions everywhere (stations' safe zones aside). Anyone
+/// may visit any map. The links are drawn in docs/YETENEK-SISTEMI.md, 22.4.
 /// <para>
-/// From 4-3 a one-way gate leads to the pirate maps (<see cref="Pirate"/>, region 5): 5-1, then 5-2 (an outpost
-/// station, <see cref="MapDefinition.Outpost"/>), then 5-3, whose gate leads back to 4-3. Every link of that ring goes
-/// one way only: the gate on the far side is <see cref="GateDefinition.ExitOnly"/>.
+/// From 4-6 a one-way gate leads to the pirate maps (<see cref="Pirate"/>, region 5): 5-1, then 5-2 or 5-3, both to
+/// 5-4 (an outpost station, <see cref="MapDefinition.Outpost"/>), then 5-5 (back out to 4-6) or 5-6 (out to 4-5).
+/// Every link there goes one way only: the gate on the far side is <see cref="GateDefinition.ExitOnly"/>.
 /// </para>
 /// </summary>
 public static class MapCatalog
 {
-    /// <summary>The shared map in the middle (4-1).</summary>
-    public const int Crossing = 41;
-    /// <summary>4-2, reached from 4-1: the only map with the uber NPCs.</summary>
-    public const int UberMap = 42;
-    /// <summary>4-3, reached from 4-2: the bosses' map.</summary>
-    public const int DeepMap = 43;
-    /// <summary>The pirates' region in map codes (5-1 .. 5-3).</summary>
-    public const int PirateRegion = 5;
-    /// <summary>5-1, reached one way from 4-3.</summary>
-    public const int PirateGate = 51;
-    /// <summary>5-2, the outpost: a station without hangar, where ore is traded for energy.</summary>
-    public const int PirateOutpost = 52;
-    /// <summary>5-3, the ore fields; its gate leads back to 4-3.</summary>
-    public const int PirateFields = 53;
+    /// <summary>How many maps a faction has.</summary>
+    public const int FactionMaps = 10;
+    /// <summary>The last of a faction's starting maps (f-1 .. f-5); pilots come back at f-1 up to here, at f-10 beyond.</summary>
+    public const int LastStartingTier = 5;
 
-    // Gate spots on a map, away from the station in the middle.
-    private static readonly Vector2 North = new(1000, 120);
-    private static readonly Vector2 South = new(1000, 1080);
-    private static readonly Vector2 East = new(1850, 600);
-    private static readonly Vector2 West = new(150, 600);
-    private static readonly Vector2 NorthEast = new(1800, 170);
-    private static readonly Vector2 NorthWest = new(200, 170);
-    private static readonly Vector2 SouthEast = new(1800, 1030);
-    private static readonly Vector2 SouthWest = new(200, 1030);
+    /// <summary>4-1, where the factions meet between their starting and their high maps.</summary>
+    public const int Crossing = 401;
+    /// <summary>4-2, a mining map.</summary>
+    public const int MiningMap = 402;
+    /// <summary>4-3, the richer and more dangerous mining map.</summary>
+    public const int RichMiningMap = 403;
+    /// <summary>4-4, the second crossing.</summary>
+    public const int OuterCrossing = 404;
+    /// <summary>4-5: the only map with the uber NPCs.</summary>
+    public const int UberMap = 405;
+    /// <summary>4-6: the bosses' map, and the way to the pirates.</summary>
+    public const int DeepMap = 406;
+    /// <summary>The pirates' region in map codes (5-1 .. 5-6).</summary>
+    public const int PirateRegion = 5;
+    /// <summary>5-1, reached one way from 4-6.</summary>
+    public const int PirateGate = 501;
+    /// <summary>5-2, one of the two ways on.</summary>
+    public const int PirateNorth = 502;
+    /// <summary>5-3, the other.</summary>
+    public const int PirateSouth = 503;
+    /// <summary>5-4, the outpost: a station without hangar, where ore is traded for energy.</summary>
+    public const int PirateOutpost = 504;
+    /// <summary>5-5, the crystal fields; its gate leads out to 4-6.</summary>
+    public const int PirateFields = 505;
+    /// <summary>5-6, the strongest pirates; its gate leads out to 4-5.</summary>
+    public const int PirateLair = 506;
+
+    // Gate spots, as shares of the map's width and height, away from the station in the middle.
+    private static readonly Vector2 North = new(0.5f, 0.1f);
+    private static readonly Vector2 South = new(0.5f, 0.9f);
+    private static readonly Vector2 East = new(0.925f, 0.5f);
+    private static readonly Vector2 West = new(0.075f, 0.5f);
+    private static readonly Vector2 NorthEast = new(0.9f, 0.14f);
+    private static readonly Vector2 NorthWest = new(0.1f, 0.14f);
+    private static readonly Vector2 SouthEast = new(0.9f, 0.86f);
+    private static readonly Vector2 SouthWest = new(0.1f, 0.86f);
 
     /// <summary>
-    /// Where each map of a faction has its gate to another (by map number; 0 is 4-1). The f-2/f-3/f-4 triangle and
-    /// the f-5..f-8 square are laid out so each gate sits on the side its map lies on.
+    /// Where each map of a faction has its gate to another (map numbers; above 100, a shared map): each on the side its
+    /// map lies on in the star system.
     /// </summary>
     private static readonly Dictionary<int, (int To, Vector2 At)[]> FactionGates = new()
     {
-        [1] = [(2, East)],
-        [2] = [(1, West), (3, NorthEast), (4, SouthEast)],
-        [3] = [(2, SouthWest), (4, South)],
-        [4] = [(2, NorthWest), (3, North), (0, East)],
-        [5] = [(0, West), (6, North), (7, NorthEast), (8, East)],
-        [6] = [(5, South), (7, East), (8, SouthEast)],
-        [7] = [(6, West), (5, SouthWest), (8, South)],
-        [8] = [(5, West), (6, NorthWest), (7, North)],
+        [1] = [(2, NorthEast), (3, SouthEast)],
+        [2] = [(1, West), (3, South), (4, East)],
+        [3] = [(1, West), (2, North), (5, East)],
+        [4] = [(2, West)],
+        [5] = [(3, West), (Crossing, East)],
+        [6] = [(Crossing, West), (7, NorthEast), (8, SouthEast)],
+        [7] = [(6, West), (8, South)],
+        [8] = [(6, West), (7, North), (9, NorthEast), (10, East)],
+        [9] = [(8, SouthWest), (10, South), (OuterCrossing, East)],
+        [10] = [(8, West), (9, North)],
     };
 
-    /// <summary>Where 4-1 has its gates to each faction's f-4 and f-5: Helion west, Vanta east, Kestrel north/south.</summary>
-    private static Vector2 CrossingGate(Faction faction, int number) => (faction, number) switch
+    /// <summary>The gates between the shared maps; those to the factions' maps are added by <see cref="SideOf"/>.</summary>
+    private static readonly Dictionary<int, (int To, Vector2 At)[]> SharedGates = new()
     {
-        (Faction.Helion, 4) => NorthWest,
-        (Faction.Helion, _) => SouthWest,
-        (Faction.Vanta, 4) => NorthEast,
-        (Faction.Vanta, _) => SouthEast,
-        (_, 4) => North,
-        _ => South,
+        [Crossing] = [(MiningMap, North), (RichMiningMap, South)],
+        [MiningMap] = [(Crossing, West), (OuterCrossing, East)],
+        [RichMiningMap] = [(Crossing, West), (OuterCrossing, East)],
+        [OuterCrossing] = [(MiningMap, North), (RichMiningMap, South), (UberMap, East)],
+        [UberMap] = [(OuterCrossing, West), (DeepMap, East)],
+        [DeepMap] = [(UberMap, West)],
+    };
+
+    /// <summary>The pirates' one-way links: from (its gate) to (where ships come out).</summary>
+    private static readonly (int From, Vector2 At, int To, Vector2 ExitAt)[] OneWayLinks =
+    [
+        (DeepMap, East, PirateGate, West),
+        (PirateGate, NorthEast, PirateNorth, West),
+        (PirateGate, SouthEast, PirateSouth, West),
+        (PirateNorth, East, PirateOutpost, NorthWest),
+        (PirateSouth, East, PirateOutpost, SouthWest),
+        (PirateOutpost, NorthEast, PirateFields, West),
+        (PirateOutpost, SouthEast, PirateLair, West),
+        (PirateFields, East, DeepMap, South),
+        (PirateLair, East, UberMap, South),
+    ];
+
+    /// <summary>On 4-1 and 4-4 Helion's gates lie in the north, Vanta's in the middle, Kestrel's in the south.</summary>
+    private static Vector2 SideOf(Faction faction, bool west) => faction switch
+    {
+        Faction.Helion => west ? NorthWest : NorthEast,
+        Faction.Vanta => west ? West : East,
+        _ => west ? SouthWest : SouthEast,
     };
 
     public static readonly IReadOnlyList<MapDefinition> All = Build();
 
+    private static readonly Dictionary<int, MapDefinition> ById = All.ToDictionary(map => map.Id);
+
     /// <summary>The map a new pilot starts on, and tests use by default.</summary>
     public static MapDefinition Default => All[0];
 
-    /// <summary>Map id of a code: faction number 1..3 (4 for the shared maps, 5 for the pirates') and map number.</summary>
-    public static int IdOf(int region, int number) => region * 10 + number;
+    /// <summary>
+    /// Map id of a code: region (faction number 1..3, 4 for the shared maps, 5 for the pirates') x 100 + map number, so
+    /// "2-10" is 210. (Until 2026-12-22 it was x 10; those ids, all below 100, no longer exist.)
+    /// </summary>
+    public static int IdOf(int region, int number) => region * 100 + number;
+
+    /// <summary>The map's number within its region (the second number of its code).</summary>
+    public static int NumberOf(int mapId) => mapId % 100;
 
     /// <summary>The faction's number in map codes (Helion 1, Vanta 2, Kestrel 3).</summary>
     public static int RegionOf(Faction faction) => faction switch
@@ -87,14 +136,9 @@ public static class MapCatalog
         _ => 3,
     };
 
-    public static bool Exists(int mapId) => Find(mapId) is not null;
+    public static bool Exists(int mapId) => ById.ContainsKey(mapId);
 
-    public static MapDefinition? Find(int mapId)
-    {
-        foreach (var map in All)
-            if (map.Id == mapId) return map;
-        return null;
-    }
+    public static MapDefinition? Find(int mapId) => ById.GetValueOrDefault(mapId);
 
     public static MapDefinition Get(int mapId) =>
         Find(mapId) ?? throw new ArgumentOutOfRangeException(nameof(mapId), mapId, "No such map.");
@@ -104,14 +148,14 @@ public static class MapCatalog
 
     /// <summary>
     /// Where a pilot of <paramref name="faction"/> destroyed on <paramref name="mapId"/> comes back: at the map's own
-    /// station if it is one of the faction's bases, otherwise at the nearer of its two bases (f-1 up to tier 4,
-    /// f-8 beyond).
+    /// station if it is one of the faction's bases, otherwise at the nearer of its two bases (f-1 up to tier
+    /// <see cref="LastStartingTier"/>, f-10 beyond).
     /// </summary>
     public static int RespawnMapFor(Faction faction, int mapId)
     {
         var map = Find(mapId);
         if (map is { HasStation: true } && map.Owner == faction) return map.Id;
-        return IdOf(RegionOf(faction), map is { Tier: >= 5 } ? 8 : 1);
+        return IdOf(RegionOf(faction), map is { Tier: > LastStartingTier } ? FactionMaps : 1);
     }
 
     /// <summary>
@@ -125,28 +169,12 @@ public static class MapCatalog
     /// </summary>
     public static (int MapId, Vector2 Position) Arrival(GateDefinition gate)
     {
-        var exit = Get(gate.TargetMapId).FindGate(gate.TargetGateId)?.Position ?? WorldConfig.SpawnCenter;
-        return (gate.TargetMapId, WorldConfig.ClampToMap(exit));
+        var target = Get(gate.TargetMapId);
+        return (target.Id, target.Clamp(target.FindGate(gate.TargetGateId)?.Position ?? target.Center));
     }
 
     /// <summary>A gate's id: its map's id and the id of the map it leads to (unique: two maps share one link).</summary>
-    private static int GateId(int from, int to) => from * 100 + to;
-
-    /// <summary>
-    /// A one-way link from <paramref name="from"/> (its gate at <paramref name="at"/>) to <paramref name="to"/>, coming
-    /// out of an exit-only gate at <paramref name="exitAt"/>.
-    /// </summary>
-    private static (GateDefinition Gate, GateDefinition Exit) OneWay(int from, Vector2 at, int to, Vector2 exitAt) =>
-        (new GateDefinition(GateId(from, to), at, to, GateId(to, from)),
-         new GateDefinition(GateId(to, from), exitAt, from, GateId(from, to)) { ExitOnly = true });
-
-    private static MapDefinition Pirate(int id, bool hasStation, IReadOnlyList<GateDefinition> gates) =>
-        new(id, $"{PirateRegion}-{id % 10}", HomeOf: null, hasStation, PvpAllowed: true, gates)
-        {
-            Tier = 8,
-            Pirate = true,
-            Outpost = hasStation,
-        };
+    private static int GateId(int from, int to) => from * 1000 + to;
 
     private static MapDefinition[] Build()
     {
@@ -154,57 +182,59 @@ public static class MapCatalog
         foreach (var faction in Factions.All)
         {
             var region = RegionOf(faction);
-            for (var number = 1; number <= 8; number++)
-            {
-                var id = IdOf(region, number);
-                var gates = FactionGates[number].Select(link =>
-                {
-                    var to = link.To == 0 ? Crossing : IdOf(region, link.To);
-                    return new GateDefinition(GateId(id, to), link.At, to, GateId(to, id));
-                }).ToList();
-                maps.Add(new MapDefinition(id, $"{region}-{number}", number == 1 ? faction : null,
-                    HasStation: number is 1 or 8, PvpAllowed: true, gates)
+            for (var number = 1; number <= FactionMaps; number++)
+                maps.Add(new MapDefinition(IdOf(region, number), $"{region}-{number}", number == 1 ? faction : null,
+                    HasStation: number is 1 or FactionMaps, PvpAllowed: true, [])
                 {
                     Owner = faction,
                     Tier = number,
                 });
-            }
         }
+        foreach (var (id, tier) in new[]
+                 {
+                     (Crossing, 5), (MiningMap, 6), (RichMiningMap, 7), (OuterCrossing, 8), (UberMap, 9), (DeepMap, 10),
+                 })
+            maps.Add(new MapDefinition(id, $"4-{NumberOf(id)}", HomeOf: null, HasStation: false, PvpAllowed: true, [])
+            {
+                Tier = tier,
+                Width = 2 * WorldConfig.DefaultMapWidth,
+                Height = 2 * WorldConfig.DefaultMapHeight,
+            });
+        for (var id = PirateGate; id <= PirateLair; id++)
+            maps.Add(new MapDefinition(id, $"{PirateRegion}-{NumberOf(id)}", HomeOf: null,
+                HasStation: id == PirateOutpost, PvpAllowed: true, [])
+            {
+                Tier = 10,
+                Pirate = true,
+                Outpost = id == PirateOutpost,
+            });
+        return maps.Select(map => map with { Gates = GatesOf(map) }).ToArray();
+    }
 
-        var crossingGates = new List<GateDefinition>();
-        foreach (var faction in Factions.All)
-        foreach (var number in new[] { 4, 5 })
+    /// <summary>The map's gates, from the tables above.</summary>
+    private static List<GateDefinition> GatesOf(MapDefinition map)
+    {
+        var gates = new List<GateDefinition>();
+        void Add(int to, Vector2 at, bool exitOnly = false) =>
+            gates.Add(new GateDefinition(GateId(map.Id, to), map.At(at), to, GateId(to, map.Id)) { ExitOnly = exitOnly });
+
+        if (map.Owner is { } owner)
+            foreach (var (to, at) in FactionGates[NumberOf(map.Id)])
+                Add(to > 100 ? to : IdOf(RegionOf(owner), to), at);
+        if (map.Id == Crossing)
+            foreach (var faction in Factions.All)
+            {
+                Add(IdOf(RegionOf(faction), 5), SideOf(faction, west: true));
+                Add(IdOf(RegionOf(faction), 6), SideOf(faction, west: false));
+            }
+        if (map.Id == OuterCrossing)
+            foreach (var faction in Factions.All) Add(IdOf(RegionOf(faction), 9), SideOf(faction, west: true));
+        foreach (var (to, at) in SharedGates.GetValueOrDefault(map.Id, [])) Add(to, at);
+        foreach (var link in OneWayLinks)
         {
-            var to = IdOf(RegionOf(faction), number);
-            crossingGates.Add(new GateDefinition(GateId(Crossing, to), CrossingGate(faction, number), to,
-                GateId(to, Crossing)));
+            if (link.From == map.Id) Add(link.To, link.At);
+            if (link.To == map.Id) Add(link.From, link.ExitAt, exitOnly: true);
         }
-        crossingGates.Add(new GateDefinition(GateId(Crossing, UberMap), East, UberMap, GateId(UberMap, Crossing)));
-        maps.Add(new MapDefinition(Crossing, "4-1", HomeOf: null, HasStation: false, PvpAllowed: true, crossingGates)
-        {
-            Tier = 4,
-        });
-        maps.Add(new MapDefinition(UberMap, "4-2", HomeOf: null, HasStation: false, PvpAllowed: true,
-            [
-                new GateDefinition(GateId(UberMap, Crossing), West, Crossing, GateId(Crossing, UberMap)),
-                new GateDefinition(GateId(UberMap, DeepMap), East, DeepMap, GateId(DeepMap, UberMap)),
-            ])
-        {
-            Tier = 7,
-        });
-        // The pirates' ring: 4-3 -> 5-1 -> 5-2 -> 5-3 -> 4-3, one way all round.
-        var (toPirates, intoPirates) = OneWay(DeepMap, East, PirateGate, West);
-        var (toOutpost, intoOutpost) = OneWay(PirateGate, East, PirateOutpost, West);
-        var (toFields, intoFields) = OneWay(PirateOutpost, East, PirateFields, West);
-        var (homeward, outOfPirates) = OneWay(PirateFields, East, DeepMap, South);
-        maps.Add(new MapDefinition(DeepMap, "4-3", HomeOf: null, HasStation: false, PvpAllowed: true,
-            [new GateDefinition(GateId(DeepMap, UberMap), West, UberMap, GateId(UberMap, DeepMap)), toPirates, outOfPirates])
-        {
-            Tier = 7,
-        });
-        maps.Add(Pirate(PirateGate, hasStation: false, [intoPirates, toOutpost]));
-        maps.Add(Pirate(PirateOutpost, hasStation: true, [intoOutpost, toFields]));
-        maps.Add(Pirate(PirateFields, hasStation: false, [intoFields, homeward]));
-        return maps.ToArray();
+        return gates;
     }
 }

@@ -18,11 +18,11 @@ public sealed class MapHost : IMapEvents, IInterestEvents
         _server = server;
         Definition = definition;
         Map = new Map(this, spawners: MapLayout.For(definition), definition: definition, ids: ids,
-            oreFields: MapLayout.OreFieldsFor(definition))
+            oreFields: MapLayout.OreFieldsFor(definition), richOre: MapContents.RichOre(definition))
         {
             StationSafeZone = true,
         };
-        Interest = new InterestManager(this, Map.Find);
+        Interest = new InterestManager(this, Map.Find, map: definition);
     }
 
     public MapDefinition Definition { get; }
@@ -155,6 +155,11 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     /// <summary>The crystal goes from everyone's view (its unit is already in the collector's hold).</summary>
     void IMapEvents.OreCollected(ShipEntity collector, Ore ore) => ToEveryone(new OreGonePacket(ore.Id, collector.Id));
+
+    void IMapEvents.OreVanished(Ore ore) => ToEveryone(new OreGonePacket(ore.Id, 0));
+
+    void IMapEvents.RichOreAppeared(System.Numerics.Vector2 center) =>
+        ToEveryone(new NoticePacket($"Haritada değerli bir maden alanı belirdi: {center.X:0}, {center.Y:0}"));
 
     /// <summary>The ore lying on the map, for a pilot who just arrived.</summary>
     public IEnumerable<OrePacket> OrePackets => Map.Ores.Select(OrePacketOf);

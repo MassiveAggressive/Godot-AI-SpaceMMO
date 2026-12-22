@@ -18,11 +18,17 @@ public partial class Station : Node3D
 
     public override void _Ready()
     {
-        Position = WorldCoords.ToGodot(WorldConfig.StationPosition, -Depth);
         if (SafeZoneRing.Mesh is TorusMesh ring)
         {
             ring.OuterRadius = WorldConfig.StationRadius + 0.6f;
             ring.InnerRadius = WorldConfig.StationRadius - 0.6f;
         }
+    }
+
+    /// <summary>Puts it where the map has its station, or hides it if the map has none.</summary>
+    public void Place(MapDefinition map)
+    {
+        Position = WorldCoords.ToGodot(map.StationPosition, -Depth);
+        Visible = map.HasStation;
     }
 }

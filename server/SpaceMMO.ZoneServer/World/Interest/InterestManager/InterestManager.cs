@@ -1,3 +1,4 @@
+using SpaceMMO.Shared.World;
 using System.Numerics;
 
 namespace SpaceMMO.ZoneServer;
@@ -16,7 +17,7 @@ public sealed class InterestManager
 {
     private readonly IInterestEvents _events;
     private readonly Func<int, ShipEntity?> _findShip;
-    private readonly SpatialGrid _grid = new();
+    private readonly SpatialGrid _grid;
     private readonly List<Observer> _observers = new();
     private readonly Dictionary<ShipEntity, Observer> _observerOfShip = new();
 
@@ -28,8 +29,10 @@ public sealed class InterestManager
     private float[] _scores = new float[256];
     private int _cursor;
 
-    public InterestManager(IInterestEvents events, Func<int, ShipEntity?> findShip, InterestSettings? settings = null)
+    public InterestManager(IInterestEvents events, Func<int, ShipEntity?> findShip, InterestSettings? settings = null, MapDefinition? map = null)
     {
+        map ??= MapCatalog.Default;
+        _grid = new SpatialGrid(map.Width, map.Height);
         _events = events;
         _findShip = findShip;
         Settings = settings ?? new InterestSettings();

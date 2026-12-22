@@ -38,6 +38,11 @@ public sealed class Map
     private readonly List<Ore> _ores = new();
     private readonly List<OreField> _oreFields;
     private int _nextOreId = 1;
+    private readonly RichOre? _richOre;
+    /// <summary>The rich field lying now (if any), until when, and when the next one turns up (-1: not set yet).</summary>
+    private OreField? _richField;
+    private long _richUntilMs;
+    private long _nextRichMs = -1;
 
     /// <summary>How close the owner must fly to a loot box to collect it.</summary>
     public const float LootPickupRange = 1.5f;
@@ -49,22 +54,24 @@ public sealed class Map
     /// <param name="definition">The map (default: <see cref="MapCatalog.Default"/>).</param>
     /// <param name="ids">Entity ids, shared by all maps of a server (default: this map's own).</param>
     /// <param name="oreFields">Where ore crystals grow (none by default).</param>
+    /// <param name="richOre">Rich fields that turn up at random (none by default).</param>
     public Map(IMapEvents events, Random? random = null, IEnumerable<SpawnerConfig>? spawners = null,
-        MapDefinition? definition = null, EntityIdSource? ids = null, IEnumerable<OreFieldConfig>? oreFields = null)
+        MapDefinition? definition = null, EntityIdSource? ids = null, IEnumerable<OreFieldConfig>? oreFields = null,
+        RichOre? richOre = null)
     {
-        _oreFields = (oreFields ?? []).Select(config => new OreField(config)).ToList();
         _events = events;
         Random = random ?? new Random();
         Definition = definition ?? MapCatalog.Default;
-        var gates = Definition.Gates.Select(gate => gate.Position).ToList();
-        _spawners = (spawners ?? []).Select(config => new NpcSpawner(config, gates)).ToList();
+        _oreFields = (oreFields ?? []).Select(config => new OreField(config, Definition)).ToList();
+        _richOre = richOre;
+        _spawners = (spawners ?? []).Select(config => new NpcSpawner(config, Definition)).ToList();
         _ids = ids ?? new EntityIdSource();
     }
 
     public MapDefinition Definition { get; }
     public Random Random { get; }
 
-    /// <summary>Whether the station (<see cref="WorldConfig.StationPosition"/>) is a safe zone. Off in most tests.</summary>
+    /// <summary>Whether the station (<see cref="MapDefinition.StationPosition"/>) is a safe zone. Off in most tests.</summary>
     public bool StationSafeZone { get; init; }
 
     /// <summary>True if <paramref name="ship"/> is protected by the safe zone right now.</summary>
@@ -110,7 +117,7 @@ public sealed class Map
     {
         hangar ??= HangarState.CreateStarter();
         var ship = new ShipEntity(_ids.Next(), EntityKind.PlayerShip, hangar.ActiveShip, name,
-            MoveState.Stationary(position is { } at ? WorldConfig.ClampToMap(at) : RandomSpawnPoint(), nowMs),
+            MoveState.Stationary(position is { } at ? Definition.Clamp(at) : RandomSpawnPoint(), nowMs),
             LoadoutMath.Compute(hangar))
         {
             Hangar = hangar,
@@ -178,7 +185,7 @@ public sealed class Map
         var hangar = owner.Hangar!;
         var from = owner.PositionAt(nowMs);
         var pet = new ShipEntity(_ids.Next(), EntityKind.Pet, ShipType.Pet, $"{owner.Name} · {PetCatalog.Name}",
-            MoveState.Stationary(WorldConfig.ClampToMap(from + PetBrain.FollowOffset(owner, nowMs)), nowMs),
+            MoveState.Stationary(Definition.Clamp(from + PetBrain.FollowOffset(owner, nowMs)), nowMs),
             PetCatalog.Stats(hangar, owner.Stats.Speed))
         {
             Faction = owner.Faction,
@@ -614,6 +621,7 @@ public sealed class Map
                 field.NextGrowMs = nowMs + field.Config.GrowMs;
             }
         }
+        UpdateRichOre(nowMs);
         if (_ores.Count == 0) return;
         foreach (var ship in _ships.Values)
         {
@@ -631,6 +639,46 @@ public sealed class Map
             ship.GatherSinceMs = 0;
             TakeOre(ship, ship, index);
         }
+    }
+
+    /// <summary>
+    /// The map's rich fields (<see cref="RichOre"/>), one at a time: turns one up when its time comes; takes it away once
+    /// it is empty or its time is over, and sets when the next one comes.
+    /// </summary>
+    private void UpdateRichOre(long nowMs)
+    {
+        if (_richOre is not { } rich) return;
+        if (_nextRichMs < 0) _nextRichMs = nowMs + Random.Next(rich.MinPauseMs, rich.MaxPauseMs + 1);
+        if (_richField is { } field)
+        {
+            if (field.Lying > 0 && nowMs < _richUntilMs) return;
+            foreach (var ore in _ores.Where(ore => ore.Field == field).ToList())
+            {
+                _ores.Remove(ore);
+                _events.OreVanished(ore);
+            }
+            _richField = null;
+            _nextRichMs = nowMs + Random.Next(rich.MinPauseMs, rich.MaxPauseMs + 1);
+            return;
+        }
+        if (nowMs < _nextRichMs) return;
+        var center = RichOrePlace(rich.Radius);
+        _richField = new OreField(new OreFieldConfig(center, rich.Radius, rich.Count, 0, rich.Crystals), Definition);
+        _richUntilMs = nowMs + rich.LifetimeMs;
+        for (var i = 0; i < rich.Count; i++) GrowOre(_richField);
+        _events.RichOreAppeared(center);
+    }
+
+    /// <summary>A random place for a rich field, inside the edges and clear of the gates (as far as a few tries find one).</summary>
+    private Vector2 RichOrePlace(float radius)
+    {
+        Vector2 place = default;
+        for (var i = 0; i < 30; i++)
+        {
+            place = Definition.At(new Vector2(0.1f + 0.8f * Random.NextSingle(), 0.1f + 0.8f * Random.NextSingle()));
+            if (Definition.Gates.All(gate => Vector2.Distance(gate.Position, place) > NpcBrain.GateKeepOut + radius)) break;
+        }
+        return place;
     }
 
     private void GrowOre(OreField field)
@@ -1058,7 +1106,7 @@ public sealed class Map
     /// </summary>
     private void HurtInRadiation(ShipEntity ship, long nowMs)
     {
-        if (!ship.IsPlayerSide || WorldConfig.IsOnMap(ship.PositionAt(nowMs)))
+        if (!ship.IsPlayerSide || Definition.Contains(ship.PositionAt(nowMs)))
         {
             ship.RadiationDamageAtMs = 0;
             return;
@@ -1099,5 +1147,5 @@ public sealed class Map
         }
     }
 
-    private Vector2 RandomSpawnPoint() => WorldConfig.RandomSpawnPoint(Random);
+    private Vector2 RandomSpawnPoint() => Definition.RandomSpawnPoint(Random);
 }

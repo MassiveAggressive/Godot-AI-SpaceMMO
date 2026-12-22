@@ -70,7 +70,7 @@ public class MaterialRulesTests
         Assert.Equal(HangarError.CannotBoost, HangarRules.UseMaterial(state, MaterialType.Helium3, 1).Error);
         Assert.Equal(3, state.MaterialCount(MaterialType.Helium3));
         Assert.All(MaterialCatalog.All, type =>
-            Assert.Equal(MaterialCatalog.Get(type).Pirate, !MaterialCatalog.Boosting.Contains(type)));
+            Assert.Equal(MaterialCatalog.Get(type).Pirate || MaterialCatalog.Get(type).Ore, !MaterialCatalog.Boosting.Contains(type)));
     }
 
     [Fact]

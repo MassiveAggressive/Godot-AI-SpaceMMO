@@ -20,7 +20,7 @@ public class MapContentsTests
     }
 
     [Fact]
-    public void Each_crystal_grows_in_its_own_regions_of_5_3_and_only_there()
+    public void Each_crystal_grows_in_its_own_regions_of_5_5_and_only_there()
     {
         var fields = MapCatalog.Get(MapCatalog.PirateFields);
         var regions = MapContents.OreRegions(fields);
@@ -28,7 +28,8 @@ public class MapContentsTests
         foreach (var crystal in MaterialCatalog.CrystalTypes)
             Assert.Contains(regions, r => r.Crystals.Any(c => c.Type == crystal));
         Assert.Contains(regions, r => r.Crystals.All(c => c.Type != MaterialType.Iridium)); // not everywhere
-        Assert.All(MapCatalog.All.Where(m => m.Id != MapCatalog.PirateFields), m => Assert.Empty(MapContents.OreRegions(m)));
+        foreach (var other in MapCatalog.All.Where(m => m.Id != MapCatalog.PirateFields))
+            Assert.DoesNotContain(MapContents.OreRegions(other), r => r.Crystals.Any(c => MaterialCatalog.Get(c.Type).Pirate));
 
         var events = new RecordingMapEvents();
         var map = new Map(events, new Random(5), [], fields, oreFields: MapLayout.OreFieldsFor(fields));
@@ -41,9 +42,24 @@ public class MapContentsTests
     }
 
     [Fact]
+    public void Shared_maps_grow_far_more_valuable_ore_than_the_factions_maps()
+    {
+        static long Best(MapDefinition map) =>
+            MapContents.OreRegions(map).SelectMany(r => r.Crystals).Max(c => MaterialCatalog.Get(c.Type).SellPrice);
+
+        var faction = MapCatalog.All.Where(m => m.Owner is not null).ToList();
+        var shared = MapCatalog.All.Where(m => m.Owner is null && !m.Pirate).ToList();
+        Assert.True(shared.Min(Best) >= 5 * faction.Max(Best));
+        Assert.All(faction, m => Assert.Null(MapContents.RichOre(m)));
+        Assert.All(shared, m => Assert.NotNull(MapContents.RichOre(m)));
+        var mining = MapCatalog.Get(MapCatalog.MiningMap);
+        Assert.True(MapContents.OreRegions(mining).Count > MapContents.OreRegions(MapCatalog.Get(MapCatalog.Crossing)).Count);
+    }
+
+    [Fact]
     public void Npcs_leave_the_boosting_materials_and_pirates_their_own()
     {
-        var home = MapContents.CreatureMaterials(MapCatalog.Get(11));
+        var home = MapContents.CreatureMaterials(MapCatalog.Default);
         Assert.Equal(MaterialCatalog.Boosting, home);
         var pirates = MapContents.CreatureMaterials(MapCatalog.Get(MapCatalog.PirateGate));
         Assert.Contains(MaterialType.Helium3, pirates);

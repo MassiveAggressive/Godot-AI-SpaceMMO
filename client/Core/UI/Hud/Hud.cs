@@ -308,7 +308,7 @@ public partial class Hud : Control
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
         UpdateDeath(inGame);
         UpdateWindows(inGame);
-        _radiation.Visible = inGame && !Combat.IsDead && Entities.PlayerShip is { } me && !WorldConfig.IsOnMap(me.GamePosition);
+        _radiation.Visible = inGame && !Combat.IsDead && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.Contains(me.GamePosition) == false;
         _fps.Visible = ClientSettings.ShowFps;
         if (_fps.Visible && (_untilFps -= delta) <= 0)
         {
@@ -407,7 +407,7 @@ public partial class Hud : Control
     }
 
     /// <summary>
-    /// At a station whose hangar takes changes (the server checks it too): not at the outpost on 5-2, which has no
+    /// At a station whose hangar takes changes (the server checks it too): not at the outpost on 5-4, which has no
     /// hangar.
     /// </summary>
     private bool IsDocked() =>
@@ -425,7 +425,7 @@ public partial class Hud : Control
         IsInGame() && Entities.PlayerShip is { } me && (_pet.Ship is not { } pet
             || System.Numerics.Vector2.Distance(pet.GamePosition, me.GamePosition) <= PetCatalog.TransferRange);
 
-    /// <summary>At the outpost's station (5-2), where pirate materials are turned into energy.</summary>
+    /// <summary>At the outpost's station (5-4), where pirate materials are turned into energy.</summary>
     private bool IsAtOutpost() =>
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtOutpost(me.GamePosition) == true;
 
