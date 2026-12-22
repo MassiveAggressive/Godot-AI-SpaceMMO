@@ -3,9 +3,9 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// The pet: a small ship of the pilot's that flies with it, bought once in the shop. It carries lasers and shield
-/// generators (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Upgrading
-/// it (levels 0..<see cref="MaxLevel"/>) raises its hull and opens more slots. It needs no fuel; destroyed (or after
+/// The pet: a small ship of the pilot's that flies with it, bought once in the shop. It carries lasers
+/// (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Upgrading
+/// it (levels 0..<see cref="MaxLevel"/>) raises its hull and shield and opens more slots. It needs no fuel; destroyed (or after
 /// a kamikaze run) it is repaired at once and can be launched again right away. Client and server read the same values.
 /// </summary>
 public static class PetCatalog
@@ -43,7 +43,7 @@ public static class PetCatalog
 
     public static int LaserSlots(int level) => 1 + level / 3;
 
-    public static int ShieldSlots(int level) => 1 + (level + 1) / 4;
+    public static int MaxShield(int level) => 2000 + 700 * level;
 
     public static int ModuleSlots(int level) => 1 + level / 4;
 
@@ -82,25 +82,24 @@ public static class PetCatalog
     };
 
     /// <summary>Whether an item of <paramref name="category"/> fits the pet, and which of its slots it takes.</summary>
-    public static bool Carries(ItemCategory category) => category is ItemCategory.Laser or ItemCategory.Shield;
+    public static bool Carries(ItemCategory category) => category == ItemCategory.Laser;
 
     /// <summary>The pet's slots for items of <paramref name="category"/> at <paramref name="level"/>.</summary>
     public static int SlotsFor(ItemCategory category, int level) => category switch
     {
         ItemCategory.Laser => LaserSlots(level),
-        ItemCategory.Shield => ShieldSlots(level),
         _ => 0,
     };
 
     /// <summary>
-    /// The pet's values: its hull, the damage of its lasers and the shield of its generators (in the active
-    /// configuration), flying <see cref="SpeedFactor"/> times <paramref name="speed"/> (its pilot's).
+    /// The pet's values: its own hull and shield and the damage of its lasers (on the active
+    /// ship's layout), flying <see cref="SpeedFactor"/> times <paramref name="speed"/> (its pilot's).
     /// </summary>
     public static ShipStats Stats(HangarState state, float speed)
     {
         var level = state.Pet?.Level ?? 0;
-        var items = state.ItemsOnPet(state.ActiveShip, state.ActiveConfig).ToList();
+        var items = state.ItemsOnPet(state.ActiveShip).ToList();
         var loadout = LoadoutMath.Compute(ShipType.Pet, items);
-        return loadout with { MaxHull = MaxHull(level), Speed = speed * SpeedFactor };
+        return loadout with { MaxHull = MaxHull(level), MaxShield = MaxShield(level), Speed = speed * SpeedFactor };
     }
 }

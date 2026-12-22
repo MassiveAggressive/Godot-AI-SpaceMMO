@@ -144,7 +144,7 @@ public partial class UpgradeWindow : HudWindow
     {
         var items = HangarWindow.Strongest(state.Items).ToList();
         if (_selectedItem is not { } id || state.FindItem(id) is null) _selectedItem = items.FirstOrDefault()?.Id;
-        foreach (var category in HangarWindow.InventoryCategories.Where(c => c != ItemCategory.Extra)) // extras have no levels
+        foreach (var category in HangarWindow.InventoryCategories)
         {
             var ofKind = items.Where(i => ItemCatalog.Get(i.Type).Category == category).ToList();
             if (ofKind.Count == 0) continue;
@@ -207,7 +207,7 @@ public partial class UpgradeWindow : HudWindow
         {
             var mark = level == pet.Level ? "  ◀" : "";
             UiKit.AddStat(grid, $"Seviye {level}{mark}",
-                $"{PetCatalog.MaxHull(level):N0} gövde · {PetCatalog.LaserSlots(level)} lazer · {PetCatalog.ShieldSlots(level)} kalkan · {PetCatalog.ModuleSlots(level)} modül");
+                $"{PetCatalog.MaxHull(level):N0} gövde · {PetCatalog.MaxShield(level):N0} kalkan · {PetCatalog.LaserSlots(level)} lazer slotu · {PetCatalog.ModuleSlots(level)} modül");
         }
         _sections.AddChild(grid);
     }
@@ -233,17 +233,18 @@ public partial class UpgradeWindow : HudWindow
         }
     }
 
-    /// <summary>A ship's hull and speed at upgrade <paramref name="level"/>.</summary>
+    /// <summary>A ship's hull, shield and speed at upgrade <paramref name="level"/>.</summary>
     private static string ShipLevel(ShipType ship, int level)
     {
         var stats = ShipCatalog.Get(ship);
         return $"Gövde {MathF.Round(stats.MaxHull * (1f + HangarRules.ShipHullBonus * level)):N0}, " +
+               $"kalkan {MathF.Round(stats.MaxShield * (1f + HangarRules.ShipHullBonus * level)):N0}, " +
                $"hız {stats.Speed * (1f + HangarRules.ShipSpeedBonus * level):0.#}";
     }
 
     /// <summary>What the pet has at <paramref name="level"/>.</summary>
     private static string PetLevel(int level) =>
-        $"Gövde {PetCatalog.MaxHull(level):N0}\nLazer slotu {PetCatalog.LaserSlots(level)}, kalkan slotu {PetCatalog.ShieldSlots(level)}, modül slotu {PetCatalog.ModuleSlots(level)}";
+        $"Gövde {PetCatalog.MaxHull(level):N0}\nKalkan {PetCatalog.MaxShield(level):N0}\nLazer slotu {PetCatalog.LaserSlots(level)}, modül slotu {PetCatalog.ModuleSlots(level)}";
 
     /// <summary>A foldable section (remembered folded in <paramref name="folded"/>) with a grid for its cells.</summary>
     private GridContainer Section<T>(string title, HashSet<T> folded, T key)

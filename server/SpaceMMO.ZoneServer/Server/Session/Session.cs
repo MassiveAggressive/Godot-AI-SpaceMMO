@@ -26,7 +26,6 @@ public sealed class Session : Observer, ICarrySession
     public string? PlayerName { get; set; }
     public bool IsAccepted => Ship is not null;
 
-    long ICarrySession.LastConfigSwitchMs { get => LastConfigSwitchMs; set => LastConfigSwitchMs = value; }
     bool ICarrySession.SellUnlocked { get => SellUnlocked; set => SellUnlocked = value; }
 
     /// <summary>Hello was accepted and the pilot is being loaded.</summary>
@@ -69,7 +68,6 @@ public sealed class Session : Observer, ICarrySession
 
     /// <summary>Server time of the last hangar action, for rate limiting.</summary>
     internal long LastHangarActionMs { get; set; } = long.MinValue / 2;
-    internal long LastConfigSwitchMs { get; set; } = long.MinValue / 2;
 
     /// <summary>Selling items and drones is unlocked for this session (password given once).</summary>
     internal bool SellUnlocked { get; set; }

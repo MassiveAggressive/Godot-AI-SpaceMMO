@@ -29,8 +29,6 @@ public sealed class QuickAction
     public int? BuyCount { get; private init; }
     /// <summary>Launches or calls back the pet.</summary>
     public bool PetLaunch { get; private init; }
-    /// <summary>The extra this action uses, if it is one.</summary>
-    public ItemType? Extra { get; private init; }
     /// <summary>The pet module this action chooses, if it is one.</summary>
     public PetModule? PetModule { get; private init; }
 
@@ -55,13 +53,12 @@ public sealed class QuickAction
         AmmoCatalog.Lasers.Select(AmmoAction).Concat(AmmoCatalog.Rockets.Select(RocketAction))
             .Concat(AmmoCatalog.Salvos.Select(SalvoAction)).Concat(AmmoCatalog.Mines.Select(MineAction))
             .Concat([AutomationAction(1), AutomationAction(2)])
-            .Concat(ItemCatalog.In(ItemCategory.Extra).Select(ExtraAction))
             .Concat([PetLaunchAction()]).Concat(PetCatalog.Modules.Select(PetModuleAction))
             .Concat(FormationCatalog.All.Select(FormationAction)).ToList();
 
     public static IReadOnlyList<QuickCategory> Categories { get; } =
         [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Salvos, QuickCategory.Mines,
-            QuickCategory.Automation, QuickCategory.Extras, QuickCategory.QuickBuy,
+            QuickCategory.Automation, QuickCategory.QuickBuy,
             QuickCategory.Pet, QuickCategory.Formations];
 
     /// <summary>The action with <paramref name="id"/>: a fixed one, or a purchase ("buy:Dense:500").</summary>
@@ -121,7 +118,6 @@ public sealed class QuickAction
         QuickCategory.Salvos => "Çoklu roketatar roketleri",
         QuickCategory.Mines => "Mayınlar",
         QuickCategory.Automation => "Otomasyon",
-        QuickCategory.Extras => "Ekstralar (gemiye takılı olanlar)",
         QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Hızlı cephane satın alma (mağazadan eklenir; sağ tıkla silinir)",
         QuickCategory.Formations => "Dron formasyonları",
@@ -135,7 +131,6 @@ public sealed class QuickAction
         QuickCategory.Salvos => "MultiLauncher",
         QuickCategory.Mines => "Mine",
         QuickCategory.Automation => "Settings",
-        QuickCategory.Extras => "Teleport",
         QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Shop",
         QuickCategory.Formations => "Drone",
@@ -158,14 +153,6 @@ public sealed class QuickAction
                 : "Çoklu roketatar otomatik atış (açıkken dolunca kendisi atar; kapalıyken yalnızca roket slotuyla)",
             launcher == 1 ? "RocketLauncher" : "MultiLauncher", new Color(1f, 0.85f, 0.5f), "OTO", null)
         { Launcher = launcher };
-
-    /// <summary>The action that uses an extra (its id: "extra:Teleporter").</summary>
-    public static QuickAction ExtraAction(ItemType type) =>
-        new($"extra:{type}", QuickCategory.Extras, type switch
-        {
-            ItemType.Teleporter => $"{ItemCatalog.Get(type).Name}: {HangarRules.TeleportDelayMs / 1000} sn sonra en yakın üssüne ışınlar",
-            _ => ItemCatalog.Get(type).Name,
-        }, "Teleport", new Color(0.6f, 0.8f, 1f), "", null) { Extra = type };
 
     private static QuickAction PetLaunchAction() =>
         new("pet:launch", QuickCategory.Pet, "Peti çıkar / geri çağır", "Pet", new Color(0.45f, 1f, 0.85f), "", null)

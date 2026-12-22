@@ -33,15 +33,21 @@ public class HangarGuardTests
     }
 
     [Fact]
-    public void Hangars_saved_before_versions_load_as_version_0()
+    public void Hangars_from_before_the_oldest_kept_format_start_over()
     {
         var node = JsonNode.Parse(HangarJson.Write(Equipped()))!.AsObject();
-        node.Remove(nameof(HangarState.SchemaVersion));
-        var load = HangarJson.Load(node.ToJsonString(), credits: 0);
+        node.Remove(nameof(HangarState.SchemaVersion)); // saved before versions were written
+        var load = HangarJson.Load(node.ToJsonString(), credits: 5000);
 
         Assert.Equal(0, load.SavedVersion);
-        Assert.NotNull(load.State);
-        Assert.Empty(load.Losses);
+        Assert.True(load.Reset);
+        Assert.Equal(0, load.State!.Credits);
+        Assert.Equal([ShipType.Starter], load.State.Ships);
+        Assert.Equal(2, load.State.Items.Count);
+        Assert.Null(load.State.Pet);
+
+        // Saved again it is a current hangar: it does not start over twice.
+        Assert.False(HangarJson.Load(HangarJson.Write(load.State), credits: 0).Reset);
     }
 
     [Fact]
@@ -96,7 +102,7 @@ public class HangarGuardTests
     {
         var state = Equipped();
         var before = HangarJson.Write(state);
-        HangarRules.BuyItem(state, ItemType.Shield1);
+        HangarRules.BuyItem(state, ItemType.Laser1);
         Assert.False(HangarJson.SameOwnership(before, HangarJson.Write(state)));
 
         before = HangarJson.Write(state);

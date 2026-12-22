@@ -24,10 +24,6 @@ namespace SpaceMMO.Client.UI;
 /// for the rocket launcher, one per rocket of a salvo for the multi rocket launcher), filling as they load and
 /// emptying when fired.</item>
 /// <item>A mine slot lays that mine where the ship is; its box fills while the mine layer reloads.</item>
-/// <item>An extra (the teleporter) is used from its slot (<see cref="ExtraRequested"/>: the HUD opens the star system
-/// chart to pick where to go); its box fills while it reloads. Fitting an extra to the ship
-/// puts it on the palette's Extras tab and in an empty slot (the one it had before, if free); taking it off takes it
-/// off both.</item>
 /// <item>An automation slot switches a launcher's firing on its own (lit while on).</item>
 /// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
 /// right press removes it.</item>
@@ -76,16 +72,9 @@ public partial class QuickBar : VBoxContainer
     private int _itemOffset;
     private int _categoryOffset;
     private string? _pilot;
-    /// <summary>The extras fitted when the hangar last changed (null until the first hangar after joining).</summary>
-    private HashSet<ItemType>? _fittedExtras;
-    /// <summary>The slot each extra had when it was taken off, to come back to.</summary>
-    private readonly Dictionary<ItemType, int> _extraSlots = new();
     private double _untilRefresh;
 
     public bool PaletteOpen => _palette.Visible;
-
-    /// <summary>An extra fitted to the ship was used from a slot: the HUD asks where to (the teleporter) and uses it.</summary>
-    public event Action<ItemType>? ExtraRequested;
 
     public override void _Ready()
     {
@@ -271,15 +260,6 @@ public partial class QuickBar : VBoxContainer
             slot.SetState("", petPilot.Pet?.ActiveModule == module, false);
             return;
         }
-        if (slot.Action?.Extra is not null && _hangar.State is not null)
-        {
-            var launchers = _combat.Launchers;
-            slot.SetState("", launchers.TeleportAtMs != 0, false); // lit while the teleport is under way
-            if (launchers.TeleportReloadMs > 0)
-                slot.SetCharge(1, LoadProgress(launchers.TeleportReadyMs, launchers.TeleportReloadMs, NetworkClient.Instance.ServerNowMs));
-            else slot.SetCharge(0, 0f);
-            return;
-        }
         if (slot.Action?.Launcher is { } launcher && _hangar.State is { } pilot)
         {
             slot.SetState("", launcher == 1 ? pilot.AutoRockets : pilot.AutoSalvo, false);
@@ -346,13 +326,6 @@ public partial class QuickBar : VBoxContainer
         if ((action.PetLaunch || action.PetModule is not null) && _hangar.State is { } owner)
         {
             UsePet(action, owner);
-            return;
-        }
-        if (action.Extra is { } extra && _hangar.State is { } user)
-        {
-            if (LoadoutMath.Extra(user, extra) is null)
-                _notify($"{ItemCatalog.Get(extra).Name} gemine takılı değil. Mağazanın Ekstralar bölümünden alıp istasyonda takabilirsin.");
-            else ExtraRequested?.Invoke(extra);
             return;
         }
         if (action.Launcher is { } launcher && _hangar.State is { } pilot)
@@ -437,13 +410,12 @@ public partial class QuickBar : VBoxContainer
         _untilRefresh = 0;
     }
 
-    /// <summary>The hangar changed: a bought formation may open (or fill) the formations tab, a fitted extra the extras tab.</summary>
+    /// <summary>The hangar changed: a bought formation may open (or fill) the formations tab.</summary>
     private void OnHangarChanged()
     {
-        UpdateExtras();
         var categories = Categories();
         if (!categories.Contains(_category)) ShowCategory(categories[0]);
-        else if (_category is QuickCategory.Formations or QuickCategory.Extras
+        else if (_category is QuickCategory.Formations
                  && !Actions(_category).Select(a => a.Id).SequenceEqual(_categoryActions.Select(a => a.Id)))
             ShowCategory(_category);
         else ShowCategories();
@@ -466,7 +438,6 @@ public partial class QuickBar : VBoxContainer
                 : QuickAction.InShopOrder(ClientSettings.QuickBuys(_pilot).Select(QuickAction.Find).OfType<QuickAction>()).ToList();
         return QuickAction.In(category)
             .Where(a => a.Formation is not { } formation || _hangar?.State?.OwnsFormation(formation) == true)
-            .Where(a => a.Extra is not { } extra || (_hangar?.State is { } state && LoadoutMath.Extra(state, extra) is not null))
             .ToList();
     }
 
@@ -610,49 +581,10 @@ public partial class QuickBar : VBoxContainer
         _untilRefresh = 0;
     }
 
-    /// <summary>
-    /// An extra newly fitted to the ship goes into an empty slot (the one it had before if that is free) unless the
-    /// bar has it; one taken off leaves the bar.
-    /// </summary>
-    private void UpdateExtras()
-    {
-        if (_hangar.State is not { } state || _pilot is null) return;
-        var fitted = LoadoutMath.Extras(state).Select(item => item.Type).ToHashSet();
-        if (_fittedExtras is null)
-        {
-            _fittedExtras = fitted;
-            return;
-        }
-        var changed = false;
-        foreach (var gone in _fittedExtras.Except(fitted))
-            for (var i = 0; i < _slots.Length; i++)
-                if (_slots[i].Action?.Extra == gone)
-                {
-                    _extraSlots[gone] = i;
-                    _slots[i].SetAction(null);
-                    changed = true;
-                }
-        foreach (var added in fitted.Except(_fittedExtras))
-        {
-            if (_slots.Any(slot => slot.Action?.Extra == added)) continue;
-            var place = _extraSlots.TryGetValue(added, out var before) && _slots[before].Action is null
-                ? _slots[before]
-                : _slots.FirstOrDefault(slot => slot.Action is null);
-            if (place is null) continue;
-            place.SetAction(QuickAction.ExtraAction(added));
-            changed = true;
-        }
-        _fittedExtras = fitted;
-        if (changed) Save();
-        _untilRefresh = 0;
-    }
-
     private void OnJoined(WelcomePacket welcome)
     {
         if (welcome.PilotName == _pilot) return;
         _pilot = welcome.PilotName;
-        _fittedExtras = null;
-        _extraSlots.Clear();
         if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
         Load(ClientSettings.QuickBar(_pilot) ?? QuickAction.DefaultBar(SlotCount));
     }

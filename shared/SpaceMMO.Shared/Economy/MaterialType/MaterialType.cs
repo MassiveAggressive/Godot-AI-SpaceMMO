@@ -10,9 +10,9 @@ public enum MaterialType : byte
     Lumen = 1,
     /// <summary>Hydrazine: strengthens rockets.</summary>
     Pyrox = 2,
-    /// <summary>Titanium: strengthens the shield generators for a while.</summary>
+    /// <summary>Titanium: strengthens the shield for a while.</summary>
     Aegit = 3,
-    /// <summary>Xenon: strengthens the speed generators for a while.</summary>
+    /// <summary>Xenon: strengthens the speed for a while.</summary>
     Velox = 4,
 
     // Pirate materials: only on the pirate maps, traded for energy at the outpost on 5-2.

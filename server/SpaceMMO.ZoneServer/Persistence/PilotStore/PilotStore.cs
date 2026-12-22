@@ -171,6 +171,12 @@ public sealed class PilotStore : IDisposable
                 return new PilotLoadResult(null, true, Refusal:
                     "Pilotun daha yeni bir sunucu sürümüyle kaydedilmiş. Kaydı korumak için bu sunucu onu açmıyor; sunucunun güncellenmesi gerekiyor.");
             }
+            if (load.Reset)
+            {
+                db.HangarHistory.Add(Copy(pilot.Id, pilot.Hangar!, pilot.Credits, HangarHistoryReasons.Reset, DateTimeOffset.UtcNow));
+                db.SaveChanges();
+                Log.Info($"Pilot {pilotId} starts over: its hangar was save format {load.SavedVersion}; a copy was kept in hangar_history.");
+            }
             if (load.Losses.Count > 0)
             {
                 // Keep the hangar as saved before anything is dropped for good by the next save.

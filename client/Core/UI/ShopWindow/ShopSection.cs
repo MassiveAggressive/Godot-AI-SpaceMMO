@@ -9,8 +9,6 @@ public enum ShopSection
     RocketLaunchers,
     MultiLaunchers,
     MineLayers,
-    Shields,
-    SpeedGenerators,
     LaserAmmo,
     Rockets,
     /// <summary>Rockets of the multi rocket launcher.</summary>
@@ -22,6 +20,4 @@ public enum ShopSection
     Pet,
     /// <summary>Modules for the pet.</summary>
     PetModules,
-    /// <summary>Extras for the ship's extra slots (the teleporter).</summary>
-    Extras,
 }

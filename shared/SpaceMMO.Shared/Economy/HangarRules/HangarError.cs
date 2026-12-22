@@ -22,9 +22,9 @@ public enum HangarError : byte
     NotAllowed = 14,
     /// <summary>Not while the ship is destroyed.</summary>
     ShipDestroyed = 15,
-    /// <summary>The configuration was changed a moment ago.</summary>
+    /// <summary>Asked again too soon.</summary>
     TooSoon = 16,
-    /// <summary>Drones carry only lasers and shield generators.</summary>
+    /// <summary>Drones and the pet carry only lasers.</summary>
     NotForDrone = 17,
     TooManyDrones = 18,
     /// <summary>No layout was saved to restore.</summary>
@@ -38,7 +38,7 @@ public enum HangarError : byte
     NoPet = 23,
     /// <summary>No longer sent: a destroyed pet is repaired at once (the value stays taken).</summary>
     PetNotReady = 24,
-    /// <summary>No mine layer on the ship in the configuration in use.</summary>
+    /// <summary>No mine layer fitted to the ship.</summary>
     NoMineLayer = 25,
     /// <summary>The mine layer has not reloaded yet.</summary>
     NotReady = 26,
@@ -46,12 +46,13 @@ public enum HangarError : byte
     NoRounds = 27,
     /// <summary>Not in the station's safe zone.</summary>
     InSafeZone = 28,
+    /// <summary>No longer sent (extras are gone); never reused.</summary>
     NoExtra = 29,
     NoSuchMap = 30,
     SameMap = 31,
     /// <summary>The station is an outpost (5-2): nothing is fitted, taken off or changed there.</summary>
     NoHangar = 32,
-    /// <summary>The teleporter does not go to the pirate maps, nor out of them.</summary>
+    /// <summary>No longer sent (the teleporter is gone); never reused.</summary>
     NoTeleport = 33,
     /// <summary>Pirate materials are traded (for energy) only at the outpost (5-2).</summary>
     NotAtOutpost = 34,

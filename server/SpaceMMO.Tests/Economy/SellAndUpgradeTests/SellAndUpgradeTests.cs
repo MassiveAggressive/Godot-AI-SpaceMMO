@@ -30,7 +30,7 @@ public class SellAndUpgradeTests
         Assert.Null(state.FindItem(laser.Id));
 
         state.Eter = 600;
-        HangarRules.BuyItem(state, ItemType.Shield4);
+        HangarRules.BuyItem(state, ItemType.Laser4);
         var sold = HangarRules.SellItem(state, state.Items.Last().Id);
         Assert.Equal(300, state.Eter);
         Assert.Equal(new Payment(Eter: -300), sold.Spent);
@@ -44,8 +44,8 @@ public class SellAndUpgradeTests
         HangarRules.BuyDrone(state, DroneType.Spark);
         var drone = state.Drones.Single();
         var laser = state.Items.First(item => item.Type == ItemType.Laser1);
-        Assert.True(HangarRules.Unequip(state, laser.Id, 1).Ok); // the starter ship has it
-        Assert.True(HangarRules.EquipDrone(state, laser.Id, drone.Id, 1).Ok);
+        Assert.True(HangarRules.Unequip(state, laser.Id).Ok); // the starter ship has it
+        Assert.True(HangarRules.EquipDrone(state, laser.Id, drone.Id).Ok);
         var before = LoadoutMath.Compute(state).LaserDamageMax;
 
         Assert.True(HangarRules.UpgradeDrone(state, drone.Id).Ok);

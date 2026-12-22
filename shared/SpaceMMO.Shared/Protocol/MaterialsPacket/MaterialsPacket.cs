@@ -5,7 +5,7 @@ namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
 /// Server -> client (owner only): the materials part of the hangar (<see cref="HangarState.SerializeMaterials"/>):
-/// counts, which are in use, the generator boosts' time left, the laser rounds still strengthened. Sent when it
+/// counts, which are in use, the shield and speed boosts' time left, the laser rounds still strengthened. Sent when it
 /// changes (a box collected, a unit used up, a boost started or ended). The pet's hold goes with it.
 /// </summary>
 public readonly record struct MaterialsPacket(HangarState State) : IPacket

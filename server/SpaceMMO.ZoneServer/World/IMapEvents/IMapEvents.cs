@@ -89,9 +89,6 @@ public interface IMapEvents
     /// <summary><paramref name="collector"/> picked up an ore crystal: one unit of it is the pilot's.</summary>
     void OreCollected(ShipEntity collector, Ore ore);
 
-    /// <summary>A teleport is due: the player's ship goes to its faction's nearer base (the server moves it).</summary>
-    void TeleportDue(ShipEntity ship, int mapId);
-
     /// <summary>The player's pet was destroyed (or blew itself up): it is back in the hangar for a while.</summary>
     void PetLost(ShipEntity owner);
 }

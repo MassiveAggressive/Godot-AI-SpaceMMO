@@ -71,8 +71,6 @@ public partial class PlayerCombat : Node
             RocketReadyMs = At(state.RocketReadyMs),
             SalvoNextMs = At(state.SalvoNextMs),
             MineReadyMs = At(state.MineReadyMs),
-            TeleportReadyMs = At(state.TeleportReadyMs),
-            TeleportAtMs = At(state.TeleportAtMs),
         };
     }
 
@@ -106,16 +104,6 @@ public partial class PlayerCombat : Node
     {
         if (!CanAct() || Target is null) return;
         NetworkClient.Instance.Send(new LaunchRocketsPacket(launcher));
-    }
-
-    /// <summary>
-    /// Uses the extra of <paramref name="type"/> fitted to the ship, the teleporter to go to <paramref name="mapId"/>
-    /// (the server checks it is fitted and ready).
-    /// </summary>
-    public void UseExtra(SpaceMMO.Shared.Economy.ItemType type, int mapId)
-    {
-        if (!CanAct()) return;
-        NetworkClient.Instance.Send(new UseExtraPacket(type, mapId));
     }
 
     /// <summary>Lays a mine of <paramref name="type"/> where the ship is (the server checks the mine layer and stock).</summary>

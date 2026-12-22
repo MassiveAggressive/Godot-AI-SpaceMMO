@@ -78,13 +78,12 @@ public partial class PlayerHangar : Node
         NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target, ship));
 
     /// <summary>One action on several items at once (fitting, taking off or selling them).</summary>
-    public void SendBulk(HangarActionType action, IReadOnlyList<int> itemIds, int config = 0, int target = 0,
-        ShipType? ship = null)
+    public void SendBulk(HangarActionType action, IReadOnlyList<int> itemIds, int target = 0, ShipType? ship = null)
     {
         if (itemIds.Count == 1 && action != HangarActionType.EquipDrone)
-            Send(action, itemIds[0], config, 0, ship);
+            Send(action, itemIds[0], 0, 0, ship);
         else if (itemIds.Count > 0)
-            NetworkClient.Instance.Send(new HangarBulkPacket(action, config, target, itemIds, ship));
+            NetworkClient.Instance.Send(new HangarBulkPacket(action, target, itemIds, ship));
     }
 
     /// <summary>
@@ -163,12 +162,6 @@ public partial class PlayerHangar : Node
     /// <summary>Tells the windows the hangar changed (after a change shown before the server answers).</summary>
     public void NotifyChanged() => Changed?.Invoke();
 
-    /// <summary>Asks the server to use the other configuration (anywhere; the server limits how often).</summary>
-    public void ToggleConfig()
-    {
-        if (State is null) return;
-        Send(HangarActionType.SwitchConfig, State.ActiveConfig == 1 ? 2 : 1);
-    }
 
     private void OnHangar(HangarPacket packet)
     {

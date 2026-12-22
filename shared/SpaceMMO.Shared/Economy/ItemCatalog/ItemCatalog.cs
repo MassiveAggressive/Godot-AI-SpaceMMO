@@ -20,14 +20,6 @@ public static class ItemCatalog
             Salvo: 8, Currency: Currency.Eter),
         [ItemType.MineLayer1] = new("MB-1 Mayın Bırakıcı", ItemCategory.MineLayer, 15_000, ReloadMs: 10_000),
         [ItemType.MineLayer2] = new("MB-2 Mayın Bırakıcı", ItemCategory.MineLayer, 45_000, ReloadMs: 6_000),
-        [ItemType.Teleporter] = new("IŞ-1 Işınlayıcı", ItemCategory.Extra, 20_000, ReloadMs: 0),
-        [ItemType.Shield1] = new("KJ-1 Kalkan Jeneratörü", ItemCategory.Shield, 2_000, Shield: 2000, Absorb: 0.6f),
-        [ItemType.Shield2] = new("KJ-2 Kalkan Jeneratörü", ItemCategory.Shield, 9_000, Shield: 3000, Absorb: 0.7f),
-        [ItemType.Shield3] = new("KJ-3 Kalkan Jeneratörü", ItemCategory.Shield, 30_000, Shield: 4000, Absorb: 0.8f),
-        [ItemType.Shield4] = new("EK-1 Eter Kalkanı", ItemCategory.Shield, 600, Shield: 6000, Currency: Currency.Eter, Absorb: 0.9f),
-        [ItemType.Engine1] = new("HJ-1 Hız Jeneratörü", ItemCategory.Engine, 3_000, Speed: 2f),
-        [ItemType.Engine2] = new("HJ-2 Hız Jeneratörü", ItemCategory.Engine, 12_000, Speed: 3f),
-        [ItemType.Engine3] = new("EH-1 Eter Hız Jeneratörü", ItemCategory.Engine, 500, Speed: 5f, Currency: Currency.Eter),
     };
 
     /// <summary>All items, in shop order.</summary>

@@ -371,7 +371,7 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapılır ve adım adım commit'lenir. Onaylanınca `main`'e birleştirilir.
 
 0. **Hazırlık.** ✅ (2026-12-21) `konfigurasyonlar` dalı `main`'e birleştirildi, envanter koruması yapıldı.
-1. **Sadeleştirme (bölüm 22).** Konfigürasyonlar, jeneratörler ve ekstra yuvaları kalkar; can, kalkan ve hız geminin kendi değeri olur. Baştan başlama (bölüm 16) burada yapılır.
+1. **Sadeleştirme (bölüm 22).** ✅ (2026-12-22) Konfigürasyonlar, jeneratörler ve ekstra yuvaları kalkar; can, kalkan ve hız geminin kendi değeri olur. Baştan başlama (bölüm 16) burada yapılır.
 2. **Yeni haritalar (bölüm 22).** 42 harita ve yeni bağlantılar, x-10'da ikinci üs, geniş tarafsız haritalar, madencilik haritaları, rastgele değerli madenler.
 3. **Silah düzeni.** Silah yuvaları (her gemide +1), birden çok roketatar (birlikte dolar, dolunca hepsi kendiliğinden atılır), Space'in boşa çıkması; çoklu roketatar ve mayınların kaldırılması.
 4. **Çekirdek: deneyim ve kilitler.**

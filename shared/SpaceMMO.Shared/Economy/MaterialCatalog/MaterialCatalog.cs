@@ -6,8 +6,8 @@ namespace SpaceMMO.Shared.Economy;
 /// Raw materials, all named after real elements and substances: what they strengthen when put in
 /// (<see cref="HangarRules.UseMaterial"/>), what NPCs leave behind and what they are worth. Each boosting material
 /// strengthens by <see cref="BoostFactor"/>: neon the laser ammunition (one unit for <see cref="LaserRoundsPerUnit"/>
-/// rounds), hydrazine the rockets (one unit per rocket), titanium the shield and xenon the speed generators (one unit
-/// for <see cref="GeneratorBoostMs"/> of real time). Stations buy them for credits.
+/// rounds), hydrazine the rockets (one unit per rocket), titanium the shield and xenon the speed (one unit
+/// for <see cref="TimedBoostMs"/> of real time). Stations buy them for credits.
 /// <para>
 /// The pirate materials are found only on the pirate maps: quartz, amethyst and iridium crystals in 5-3's ore fields
 /// (<see cref="RollCrystal"/>), helium-3 and tritium left by pirates on top of the usual drop. They strengthen nothing
@@ -18,7 +18,7 @@ public static class MaterialCatalog
 {
     public const float BoostFactor = 1.1f;
     public const int LaserRoundsPerUnit = 10;
-    public const int GeneratorBoostMs = 10 * 60 * 1000;
+    public const int TimedBoostMs = 10 * 60 * 1000;
     /// <summary>How long (ms) a ship or pet must stay on a creature's loot box to take it.</summary>
     public const int LootGatherMs = 300;
 
@@ -84,7 +84,7 @@ public static class MaterialCatalog
             ? stats
             : throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown material.");
 
-    /// <summary>Whether the material strengthens a generator for a time (rather than ammunition per use).</summary>
+    /// <summary>Whether the material strengthens the shield or the speed for a time (rather than ammunition per use).</summary>
     public static bool IsTimed(MaterialType type) => Get(type).Use is MaterialUse.Shield or MaterialUse.Speed;
 
     /// <summary>The materials that strengthen <paramref name="use"/>.</summary>
@@ -133,7 +133,7 @@ public static class MaterialCatalog
 
     /// <summary>
     /// What an NPC of this kind leaves behind: <see cref="DropAmount"/> units shared out at random, laser and rocket
-    /// materials more often than the generator ones; a pirate adds <see cref="PirateDropAmount"/> units of helium-3
+    /// materials more often than the shield and speed ones; a pirate adds <see cref="PirateDropAmount"/> units of helium-3
     /// and tritium.
     /// </summary>
     public static Dictionary<MaterialType, int> RollDrop(ShipType type, Random random)

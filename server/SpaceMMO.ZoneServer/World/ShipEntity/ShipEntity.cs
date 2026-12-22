@@ -65,12 +65,6 @@ public sealed class ShipEntity
     public MoveState Move { get; internal set; }
     public int Hull { get; internal set; }
     public int Shield { get; internal set; }
-    /// <summary>
-    /// The configuration <see cref="Shield"/> belongs to, and the shield each configuration had when it was left
-    /// (index config - 1; -1: full). Switching configurations brings back the other one's shield, not this one's.
-    /// </summary>
-    internal int ShieldConfig { get; set; }
-    internal int[] ConfigShield { get; } = [-1, -1];
 
     /// <summary>Destroyed: an NPC is then removed, a player ship waits for <see cref="RespawnAtMs"/>.</summary>
     public bool IsDead { get; internal set; }
@@ -113,11 +107,6 @@ public sealed class ShipEntity
     internal bool SalvoRequested { get; set; }
     /// <summary>When the mine layer may lay again.</summary>
     internal long NextMineMs { get; set; }
-    /// <summary>When the teleporter may be used again (kept by the session across maps).</summary>
-    internal long NextTeleportMs { get; set; }
-    /// <summary>The map a teleport under way takes the ship to (0: none), and when.</summary>
-    internal int TeleportMapId { get; set; }
-    internal long TeleportAtMs { get; set; }
     /// <summary>The launchers' state last reported to the pilot (<see cref="Map"/> reports it when it changes).</summary>
     internal LauncherPacket LauncherState { get; set; }
 

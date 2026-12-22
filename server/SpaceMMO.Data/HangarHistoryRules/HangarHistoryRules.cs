@@ -5,7 +5,7 @@ namespace SpaceMMO.Data;
 /// <summary>
 /// How long hangar copies (<see cref="HangarHistory"/>) are kept: a pilot's <see cref="KeepLatest"/> newest, the last
 /// copy of each day for <see cref="KeepDays"/> days, and copies taken because a load dropped data
-/// (<see cref="HangarHistoryReasons.LoadLoss"/>, the rare and precious ones) for <see cref="KeepLossDays"/> days, at
+/// (<see cref="HangarHistoryReasons.LoadLoss"/>) or the pilot started over (<see cref="HangarHistoryReasons.Reset"/>; the rare and precious ones) for <see cref="KeepLossDays"/> days, at
 /// most <see cref="KeepLatest"/> of them. Days are UTC days.
 /// </summary>
 public static class HangarHistoryRules
@@ -19,6 +19,7 @@ public static class HangarHistoryRules
     {
         if (pilotIds.Length == 0) return 0;
         var loss = HangarHistoryReasons.LoadLoss;
+        var reset = HangarHistoryReasons.Reset;
         return db.Database.ExecuteSql($"""
             DELETE FROM hangar_history WHERE id IN (
                 SELECT id FROM (
@@ -26,13 +27,13 @@ public static class HangarHistoryRules
                         row_number() OVER (PARTITION BY pilot_id ORDER BY created_at DESC, id DESC) AS newest,
                         row_number() OVER (PARTITION BY pilot_id, (created_at AT TIME ZONE 'UTC')::date
                                            ORDER BY created_at DESC, id DESC) AS of_day,
-                        row_number() OVER (PARTITION BY pilot_id, reason = {loss}
+                        row_number() OVER (PARTITION BY pilot_id, reason IN ({loss}, {reset})
                                            ORDER BY created_at DESC, id DESC) AS of_kind
                     FROM hangar_history WHERE pilot_id = ANY({pilotIds})
                 ) copies
                 WHERE NOT (newest <= {KeepLatest}
                     OR (of_day = 1 AND created_at > now() - make_interval(days => {KeepDays}))
-                    OR (reason = {loss} AND of_kind <= {KeepLatest}
+                    OR (reason IN ({loss}, {reset}) AND of_kind <= {KeepLatest}
                         AND created_at > now() - make_interval(days => {KeepLossDays}))))
             """);
     }

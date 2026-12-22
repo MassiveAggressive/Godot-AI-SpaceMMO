@@ -11,8 +11,8 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The shop (B). A menu bar on top: Gemiler, Dronlar, Silahlar (Lazer, Roketatar, Çoklu Roketatar), Jeneratörler
-/// (Kalkan, Hız), Cephane (Lazer, Roket) and Pet (Pet, Modüller); a menu with several lists opens a drop-down to choose one. The chosen
+/// The shop (B). A menu bar on top: Gemiler, Dronlar, Silahlar (Lazer, Roketatar, Çoklu Roketatar),
+/// Cephane (Lazer, Roket) and Pet (Pet, Modüller); a menu with several lists opens a drop-down to choose one. The chosen
 /// list's goods stand side by side along the bottom (icon, name, price); the one clicked fills the panel between
 /// the menu bar and the list with its values, a quantity box and the buy button. Buying works anywhere (fitting is
 /// the hangar's job, at the station). The shared <see cref="HangarRules"/> limits decide what the button allows;
@@ -25,9 +25,8 @@ public partial class ShopWindow : HudWindow
     public const int ShipsTab = 0;
     public const int DronesTab = 1;
     public const int WeaponsTab = 2;
-    public const int GeneratorsTab = 3;
-    public const int AmmoTab = 4;
-    public const int PetTab = 5;
+    public const int AmmoTab = 3;
+    public const int PetTab = 4;
 
     /// <summary>What the test buttons give (development servers only).</summary>
     private const int DevGrantCredits = 1_000_000;
@@ -40,10 +39,8 @@ public partial class ShopWindow : HudWindow
         ("Gemiler", "Ship", [ShopSection.Ships]),
         ("Dronlar", "Drone", [ShopSection.Drones, ShopSection.Formations]),
         ("Silahlar", "Weapon", [ShopSection.Lasers, ShopSection.RocketLaunchers, ShopSection.MultiLaunchers, ShopSection.MineLayers]),
-        ("Jeneratörler", "Generator", [ShopSection.Shields, ShopSection.SpeedGenerators]),
         ("Cephane", "Ammo", [ShopSection.LaserAmmo, ShopSection.Rockets, ShopSection.SalvoRockets, ShopSection.Mines]),
         ("Pet", "Pet", [ShopSection.Pet, ShopSection.PetModules]),
-        ("Ekstralar", "Teleport", [ShopSection.Extras]),
     ];
 
     private PlayerHangar _hangar = null!;
@@ -314,15 +311,12 @@ public partial class ShopWindow : HudWindow
         ShopSection.RocketLaunchers => "Roketatar",
         ShopSection.MultiLaunchers => "Çoklu Roketatar",
         ShopSection.MineLayers => "Mayın Bırakıcı",
-        ShopSection.Shields => "Kalkan",
-        ShopSection.SpeedGenerators => "Hız",
         ShopSection.LaserAmmo => "Lazer",
         ShopSection.Rockets => "Roket",
         ShopSection.SalvoRockets => "Çoklu Roket",
         ShopSection.Mines => "Mayın",
         ShopSection.Pet => "Pet",
         ShopSection.PetModules => "Modüller",
-        ShopSection.Extras => "Ekstralar",
         _ => section.ToString(),
     };
 
@@ -339,9 +333,6 @@ public partial class ShopWindow : HudWindow
             ShopSection.RocketLaunchers => ItemCatalog.In(ItemCategory.RocketLauncher).Select(t => (int)t),
             ShopSection.MultiLaunchers => ItemCatalog.In(ItemCategory.MultiLauncher).Select(t => (int)t),
             ShopSection.MineLayers => ItemCatalog.In(ItemCategory.MineLayer).Select(t => (int)t),
-            ShopSection.Extras => ItemCatalog.In(ItemCategory.Extra).Select(t => (int)t),
-            ShopSection.Shields => ItemCatalog.In(ItemCategory.Shield).Select(t => (int)t),
-            ShopSection.SpeedGenerators => ItemCatalog.In(ItemCategory.Engine).Select(t => (int)t),
             ShopSection.LaserAmmo => AmmoCatalog.Lasers.Select(t => (int)t),
             ShopSection.Rockets => AmmoCatalog.Rockets.Select(t => (int)t),
             ShopSection.SalvoRockets => AmmoCatalog.Salvos.Select(t => (int)t),
@@ -493,12 +484,9 @@ public partial class ShopWindow : HudWindow
                 var icon = ItemCatalog.Get(item).Category switch
                 {
                     ItemCategory.Laser => "Laser",
-                    ItemCategory.Shield => "Shield",
                     ItemCategory.RocketLauncher => "RocketLauncher",
                     ItemCategory.MultiLauncher => "MultiLauncher",
-                    ItemCategory.MineLayer => "MineLayer",
-                    ItemCategory.Extra => "Teleport",
-                    _ => "Engine",
+                    _ => "MineLayer",
                 };
                 return (ItemCatalog.Get(item).Name, icon, UiStyle.TierColor(item));
         }
@@ -553,27 +541,27 @@ public partial class ShopWindow : HudWindow
                 var type = (ShipType)entry.Type;
                 var ship = ShipCatalog.Get(type);
                 Stat("Gövde", ship.MaxHull.ToString("N0"));
+                Stat("Kalkan", ship.MaxShield.ToString("N0"));
                 Stat("Hız", $"{ship.Speed:F0} m/s");
                 Stat("Lazer slotu", ship.LaserSlots.ToString());
                 Stat("Roketatar slotu", ship.RocketLauncherSlots.ToString());
                 Stat("Çoklu roketatar slotu", ship.MultiLauncherSlots.ToString());
                 Stat("Mayın bırakıcı slotu", ship.MineLayerSlots.ToString());
-                Stat("Ekstra slotu", ship.ExtraSlots.ToString());
-                Stat("Jeneratör slotu", ship.GeneratorSlots.ToString());
                 return ("Gemi", state.Owns(type) ? 0 : 1, 1);
             }
             case ShopSection.Drones:
             {
                 var drone = DroneCatalog.Get((DroneType)entry.Type);
-                Stat("Slot", $"{drone.Slots} (lazer veya kalkan jeneratörü)");
+                Stat("Slot", $"{drone.Slots} (lazer)");
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
             }
             case ShopSection.Pet:
             {
                 Stat("Gövde", $"{PetCatalog.MaxHull(0):N0} (seviyeyle artar)");
-                Stat("Slotlar", $"{PetCatalog.LaserSlots(0)} lazer, {PetCatalog.ShieldSlots(0)} kalkan, {PetCatalog.ModuleSlots(0)} modül");
-                Stat("Yükseltme", $"{PetCatalog.MaxLevel} seviye; slot açar, gövdeyi artırır");
+                Stat("Kalkan", $"{PetCatalog.MaxShield(0):N0} (seviyeyle artar)");
+                Stat("Slotlar", $"{PetCatalog.LaserSlots(0)} lazer, {PetCatalog.ModuleSlots(0)} modül");
+                Stat("Yükseltme", $"{PetCatalog.MaxLevel} seviye; slot açar, gövdeyi ve kalkanı artırır");
                 Stat("Yakıt", "Gerekmez");
                 Stat("Kullanım", "Pet penceresi (L) ve hızlı erişim çubuğu");
                 return ("Seninle uçan yardımcı gemi", state.Pet is null ? 1 : 0, 1);
@@ -636,13 +624,6 @@ public partial class ShopWindow : HudWindow
                     case ItemCategory.Laser:
                         Stat("Hasar", $"{item.DamageMin}-{item.DamageMax}");
                         break;
-                    case ItemCategory.Shield:
-                        Stat("Kalkan", $"+{item.Shield:N0}");
-                        Stat("Emme", $"%{item.Absorb * 100:0}");
-                        break;
-                    case ItemCategory.Engine:
-                        Stat("Hız", $"+{item.Speed:0.#} m/s");
-                        break;
                     case ItemCategory.RocketLauncher:
                         Stat("Atış", $"{item.ReloadMs / 1000f:0.#} sn'de bir roket");
                         Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
@@ -651,11 +632,6 @@ public partial class ShopWindow : HudWindow
                         Stat("Salvo", $"{item.Salvo} roket");
                         Stat("Doldurma", $"{item.ReloadMs / 1000f:0.#} sn'de bir roket ({item.Salvo * item.ReloadMs / 1000f:0.#} sn'de dolar)");
                         Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
-                        break;
-                    case ItemCategory.Extra:
-                        Stat("Etkisi", $"Kullanınca {HangarRules.TeleportDelayMs / 1000} sn sonra en yakın üssüne ışınlar (beklerken ölürsen olmaz)");
-                        Stat("Bekleme", $"{item.ReloadMs / 1000} sn'de bir kullanılır");
-                        Stat("Kullanım", "Gemideki ekstra slotuna takılır; hızlı erişim çubuğunun Ekstralar sekmesinden kullanılır");
                         break;
                     case ItemCategory.MineLayer:
                         Stat("Bırakma", $"{item.ReloadMs / 1000f:0.#} sn'de bir mayın");
@@ -667,10 +643,7 @@ public partial class ShopWindow : HudWindow
                     ItemCategory.Laser => "Silah · Lazer",
                     ItemCategory.RocketLauncher => "Silah · Roketatar",
                     ItemCategory.MultiLauncher => "Silah · Çoklu Roketatar",
-                    ItemCategory.MineLayer => "Silah · Mayın Bırakıcı",
-                    ItemCategory.Extra => "Ekstra · Işınlanma",
-                    ItemCategory.Shield => "Jeneratör · Kalkan",
-                    _ => "Jeneratör · Hız",
+                    _ => "Silah · Mayın Bırakıcı",
                 };
                 return (kind, HangarRules.MaxItemsPerPurchase, 1);
             }

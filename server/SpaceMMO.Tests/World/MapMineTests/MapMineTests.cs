@@ -32,7 +32,7 @@ public class MapMineTests
         if (layer)
         {
             HangarRules.BuyItem(hangar, ItemType.MineLayer1);
-            Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id, 1).Ok);
+            Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id).Ok);
         }
         HangarRules.BuyAmmo(hangar, AmmoType.BlastMine, 3);
         HangarRules.BuyAmmo(hangar, AmmoType.SlowMine, 3);

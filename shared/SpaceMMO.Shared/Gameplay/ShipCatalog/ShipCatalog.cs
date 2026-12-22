@@ -2,10 +2,9 @@ namespace SpaceMMO.Shared.Gameplay;
 
 /// <summary>
 /// Values of every ship type. Client and server read the same table; the server's values are the ones that count.
-/// Player ships are listed bare (see <see cref="ShipStats"/>).
-/// Balance notes: the starter kit (2 LZ-1, 1 KJ-1) kills an Ikarus in about 10 s and a Spartakus in about 50 s.
-/// Generators add 2, 3 and 4 m/s (HJ-1, HJ-2, EH-1). Fully fitted with HJ-2 no ship goes much past 60 m/s: the
-/// big ships with many generator slots have low bare speeds (Şahin 36 + 7·3, Titan 28 + 10·3, Amiral 22 + 12·3).
+/// Player ships are listed with their own hull, shield and speed and without weapons (see <see cref="ShipStats"/>).
+/// Balance notes: the starter ship with 2 LZ-1 kills an Ikarus in about 10 s and a Spartakus in about 50 s. Shields and
+/// speeds are about those of the ships half fitted when generators still gave them.
 /// <para>
 /// Every NPC kind also has a boss (<see cref="ShipRank.Boss"/>, a few on each map) and an uber
 /// (<see cref="ShipRank.Uber"/>, only on map 4-2): the same ship made stronger and paying more (<see cref="Ranked"/>).
@@ -14,40 +13,40 @@ namespace SpaceMMO.Shared.Gameplay;
 public static class ShipCatalog
 {
     private static readonly ShipStats Starter = new(
-        Name: "Çaylak", MaxHull: 4000, MaxShield: 0, Speed: 36f,
+        Name: "Çaylak", MaxHull: 4000, MaxShield: 3000, Speed: 38f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 2, GeneratorSlots: 2, Price: 0, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 1, Cargo: 1000);
+        LaserSlots: 2, Price: 0, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, Cargo: 1000);
 
     private static readonly ShipStats Lancer = new(
-        Name: "Mızrak", MaxHull: 8000, MaxShield: 0, Speed: 38f,
+        Name: "Mızrak", MaxHull: 8000, MaxShield: 6000, Speed: 43f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 4, GeneratorSlots: 3, Price: 10_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 2, Cargo: 2500);
+        LaserSlots: 4, Price: 10_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, Cargo: 2500);
 
     private static readonly ShipStats Bastion = new(
-        Name: "Kale", MaxHull: 16_000, MaxShield: 0, Speed: 34f,
+        Name: "Kale", MaxHull: 16_000, MaxShield: 10_000, Speed: 39f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 6, GeneratorSlots: 5, Price: 50_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 3, Cargo: 5000);
+        LaserSlots: 6, Price: 50_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, Cargo: 5000);
 
     private static readonly ShipStats Falcon = new(
-        Name: "Şahin", MaxHull: 24_000, MaxShield: 0, Speed: 36f,
+        Name: "Şahin", MaxHull: 24_000, MaxShield: 16_000, Speed: 46f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 8, GeneratorSlots: 7, Price: 150_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 3, Cargo: 6000);
+        LaserSlots: 8, Price: 150_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, Cargo: 6000);
 
     private static readonly ShipStats Titan = new(
-        Name: "Titan", MaxHull: 40_000, MaxShield: 0, Speed: 28f,
+        Name: "Titan", MaxHull: 40_000, MaxShield: 28_000, Speed: 40f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 10, GeneratorSlots: 10, Price: 400_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 4, Cargo: 8000);
+        LaserSlots: 10, Price: 400_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, Cargo: 8000);
 
     private static readonly ShipStats Admiral = new(
-        Name: "Amiral", MaxHull: 60_000, MaxShield: 0, Speed: 22f,
+        Name: "Amiral", MaxHull: 60_000, MaxShield: 40_000, Speed: 36f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 12, GeneratorSlots: 12, Price: 1_000_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 5, Cargo: 12_000);
+        LaserSlots: 12, Price: 1_000_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
+        MineLayerSlots: 1, Cargo: 12_000);
 
     /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
     private static readonly ShipStats Pet = new(

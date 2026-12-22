@@ -40,7 +40,7 @@ public class MapRocketTests
     {
         var hangar = HangarState.CreateStarter(credits: 1_000_000);
         HangarRules.BuyItem(hangar, launcher);
-        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id);
         var salvo = ItemCatalog.Get(launcher).Category == ItemCategory.MultiLauncher;
         if (rockets > 0) HangarRules.BuyAmmo(hangar, salvo ? AmmoType.Salvo1 : AmmoType.Rocket1, rockets);
         return hangar;
@@ -49,7 +49,7 @@ public class MapRocketTests
     private static void AddMultiLauncher(HangarState hangar, int salvoRockets)
     {
         HangarRules.BuyItem(hangar, ItemType.MultiLauncher1);
-        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id);
         if (salvoRockets > 0) HangarRules.BuyAmmo(hangar, AmmoType.Salvo1, salvoRockets);
     }
 

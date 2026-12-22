@@ -156,13 +156,13 @@ public class ProtocolTests
     {
         var action = new HangarActionPacket(HangarActionType.BuyAmmo, (int)AmmoType.Plasma, 500);
         Assert.Equal(action, HangarActionPacket.Read(RoundTrip(action, PacketType.HangarAction)));
-        var switchConfig = new HangarActionPacket(HangarActionType.EquipDrone, 12, 2, 40);
-        Assert.Equal(switchConfig, HangarActionPacket.Read(RoundTrip(switchConfig, PacketType.HangarAction)));
+        var equipDrone = new HangarActionPacket(HangarActionType.EquipDrone, 12, 2, 40);
+        Assert.Equal(equipDrone, HangarActionPacket.Read(RoundTrip(equipDrone, PacketType.HangarAction)));
         var eter = new HangarActionPacket(HangarActionType.DevGrantEter, 1_000_000);
         Assert.Equal(eter, HangarActionPacket.Read(RoundTrip(eter, PacketType.HangarAction)));
         var formation = new HangarActionPacket(HangarActionType.SelectFormation, (int)FormationType.Heart);
         Assert.Equal(formation, HangarActionPacket.Read(RoundTrip(formation, PacketType.HangarAction)));
-        var unequipAll = new HangarActionPacket(HangarActionType.UnequipAll, 0, 2);
+        var unequipAll = new HangarActionPacket(HangarActionType.UnequipAll, 0, 0, 0, ShipType.Falcon);
         Assert.Equal(unequipAll, HangarActionPacket.Read(RoundTrip(unequipAll, PacketType.HangarAction)));
         var edited = new HangarActionPacket(HangarActionType.EquipDrone, 7, 2, 3, ShipType.Admiral);
         Assert.Equal(edited, HangarActionPacket.Read(RoundTrip(edited, PacketType.HangarAction)));
@@ -170,13 +170,12 @@ public class ProtocolTests
         var state = HangarState.CreateStarter(123_456_789_012L);
         HangarRules.BuyShip(state, ShipType.Lancer);
         state.Items[1].Level = 4;
-        state.Items[2].TakeOff(1, ShipType.Starter);
+        HangarRules.BuyItem(state, ItemType.Laser1);
         state.Ammo[AmmoType.Dense] = 777;
         state.SelectedAmmo = AmmoType.Dense;
         state.SelectedRocket = AmmoType.Rocket3;
         state.SelectedSalvo = AmmoType.Salvo3;
         state.Ammo[AmmoType.Rocket3] = 55;
-        state.ActiveConfig = 2;
         state.AutoSalvo = false;
         HangarRules.BuyPet(state);
         HangarRules.UpgradePet(state);
@@ -185,16 +184,15 @@ public class ProtocolTests
         HangarRules.SetPetModule(state, PetModule.Collect);
         state.Pet!.Out = true;
         state.Pet.Materials[MaterialType.Quartz] = 12;
-        HangarRules.EquipPet(state, state.Items[2].Id, 2);
-        state.Items[0].Place(2, ShipType.Starter);
-        state.Items[0].Place(2, ShipType.Lancer);
+        HangarRules.EquipPet(state, state.Items[2].Id);
+        state.Items[0].Place(ShipType.Starter);
+        state.Items[0].Place(ShipType.Lancer);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
-        state.Items[1].Place(1, ShipType.Starter, state.Drones[0].Id);
+        state.Items[1].Place(ShipType.Starter, state.Drones[0].Id);
         HangarRules.SaveLayout(state);
         var sent = new HangarPacket(HangarError.NoFreeSlot, state);
         var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
-        Assert.Equal(2, read.State.ActiveConfig);
         Assert.Equal(AmmoType.Rocket3, read.State.SelectedRocket);
         Assert.Equal(AmmoType.Salvo3, read.State.SelectedSalvo);
         Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
@@ -206,15 +204,15 @@ public class ProtocolTests
         Assert.Equal(PetModule.Collect, read.State.Pet.ActiveModule);
         Assert.True(read.State.Pet.Out);
         Assert.Equal(12, read.State.PetMaterialCount(MaterialType.Quartz));
-        Assert.True(read.State.Items[2].IsOnPet(ShipType.Starter, 2));
+        Assert.True(read.State.Items[2].IsOnPet(ShipType.Starter));
         Assert.Null(HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, HangarState.CreateStarter()), PacketType.Hangar)).State.Pet);
-        Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.Items[0].ShipsOn(2));
-        Assert.Empty(read.State.Items[1].ShipsOn(1));
-        Assert.Equal(state.Drones[0].Id, read.State.Items[1].DroneIn(ShipType.Starter, 1));
+        Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.Items[0].ShipsOn());
+        Assert.Empty(read.State.Items[1].ShipsOn());
+        Assert.Equal(state.Drones[0].Id, read.State.Items[1].DroneIn(ShipType.Starter));
         Assert.Equal(DroneType.Sentinel, read.State.Drones[0].Type);
         Assert.Equal(state.Items.Count, read.State.SavedLayout!.Count);
-        Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.SavedLayout[0].Fits2.Select(fit => fit.Ship));
-        Assert.Equal(state.Drones[0].Id, read.State.SavedLayout[1].Fits1.Single().Drone);
+        Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.SavedLayout[0].Fits.Select(fit => fit.Ship));
+        Assert.Equal(state.Drones[0].Id, read.State.SavedLayout[1].Fits.Single().Drone);
         var unsaved = new HangarPacket(HangarError.None, HangarState.CreateStarter());
         Assert.Null(HangarPacket.Read(RoundTrip(unsaved, PacketType.Hangar)).State.SavedLayout);
         Assert.Equal(Bytes(sent), Bytes(read));
@@ -334,11 +332,8 @@ public class ProtocolTests
         Assert.Equal(launch, LaunchRocketsPacket.Read(RoundTrip(launch, PacketType.LaunchRockets)));
         var salvo = new LaunchRocketsPacket(LaunchRocketsPacket.MultiLauncher);
         Assert.Equal(salvo, LaunchRocketsPacket.Read(RoundTrip(salvo, PacketType.LaunchRockets)));
-        var launchers = new LauncherPacket(123_456_789_012, 3000, 3, 6, 123_456_790_000, 1200, 99_000, 10_000,
-            123_456_800_000, 120_000, 123_456_795_000);
+        var launchers = new LauncherPacket(123_456_789_012, 3000, 3, 6, 123_456_790_000, 1200, 99_000, 10_000);
         Assert.Equal(launchers, LauncherPacket.Read(RoundTrip(launchers, PacketType.Launcher)));
-        var extra = new UseExtraPacket(ItemType.Teleporter, 25);
-        Assert.Equal(extra, UseExtraPacket.Read(RoundTrip(extra, PacketType.UseExtra)));
         var lay = new LayMinePacket(AmmoType.SlowMine);
         Assert.Equal(lay, LayMinePacket.Read(RoundTrip(lay, PacketType.LayMine)));
         var mine = new MinePacket(41, AmmoType.BlastMine, 120.5f, -30f, 987_654_321_000, 7);
@@ -351,7 +346,7 @@ public class ProtocolTests
         Assert.Equal(automation, HangarActionPacket.Read(RoundTrip(automation, PacketType.HangarAction)));
         var sellLock = new SellLockPacket(true);
         Assert.Equal(sellLock, SellLockPacket.Read(RoundTrip(sellLock, PacketType.SellLock)));
-        var bulk = new HangarBulkPacket(HangarActionType.Equip, 2, 0, [3, 4, 9], ShipType.Falcon);
+        var bulk = new HangarBulkPacket(HangarActionType.Equip, 0, [3, 4, 9], ShipType.Falcon);
         Assert.Equal(bulk, HangarBulkPacket.Read(RoundTrip(bulk, PacketType.HangarBulk)));
 
         var state = HangarState.CreateStarter();

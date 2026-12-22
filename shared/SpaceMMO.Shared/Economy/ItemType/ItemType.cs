@@ -10,16 +10,7 @@ public enum ItemType : byte
     /// <summary>Special (Eter).</summary>
     Laser4 = 4,
 
-    // Shield generators: 20..39
-    Shield1 = 20,
-    Shield2 = 21,
-    Shield3 = 22,
-    Shield4 = 23,
-
-    // Engines (speed generators): 40..59
-    Engine1 = 40,
-    Engine2 = 41,
-    Engine3 = 42,
+    // 20..59 were the shield and speed generators: gone, never reused.
 
     // Rocket launchers: 60..79
     RocketLauncher1 = 60,
@@ -35,7 +26,5 @@ public enum ItemType : byte
     MineLayer1 = 100,
     MineLayer2 = 101,
 
-    // Extras
-    /// <summary>Takes the ship to its faction's nearer base (<see cref="HangarRules.TeleportDelayMs"/> after use).</summary>
-    Teleporter = 120,
+    // 120 was the teleporter: gone, never reused.
 }

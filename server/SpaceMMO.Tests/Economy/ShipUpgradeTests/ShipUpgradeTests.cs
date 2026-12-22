@@ -16,13 +16,13 @@ public class ShipUpgradeTests
             Assert.True(ships[i].MaxHull > ships[i - 1].MaxHull);
             Assert.True(ships[i].Price > ships[i - 1].Price);
             Assert.True(ships[i].LaserSlots >= ships[i - 1].LaserSlots);
-            Assert.True(ships[i].GeneratorSlots >= ships[i - 1].GeneratorSlots);
+            Assert.True(ships[i].MaxShield > ships[i - 1].MaxShield);
         }
         Assert.All(ShipCatalog.PlayerShips, ship => Assert.True(ShipCatalog.IsPlayerShip(ship)));
     }
 
     [Fact]
-    public void Ships_owned_are_upgraded_to_more_hull_and_speed()
+    public void Ships_owned_are_upgraded_to_more_hull_shield_and_speed()
     {
         var state = HangarState.CreateStarter(credits: 10_000_000);
         Assert.Equal(HangarError.NotOwned, HangarRules.UpgradeShip(state, ShipType.Titan).Error);
@@ -37,6 +37,7 @@ public class ShipUpgradeTests
         Assert.Equal(1, state.ShipLevel(ShipType.Starter));
         var upgraded = LoadoutMath.Compute(state);
         Assert.Equal((int)MathF.Round(bare.MaxHull * 1.1f), upgraded.MaxHull);
+        Assert.Equal((int)MathF.Round(bare.MaxShield * 1.1f), upgraded.MaxShield);
         Assert.True(upgraded.Speed > bare.Speed);
 
         for (var level = 1; level < HangarRules.MaxLevel; level++) Assert.True(HangarRules.UpgradeShip(state, ShipType.Starter).Ok);

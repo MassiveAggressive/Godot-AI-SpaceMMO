@@ -5,7 +5,7 @@ public static class CombatMath
 {
     /// <summary>
     /// Share of each hit the shield takes while it has points left (the rest goes to the hull) for NPCs; a player's
-    /// comes from its shield generators (<see cref="Economy.ItemStats.Absorb"/>).
+    /// is the same.
     /// </summary>
     public const float DefaultShieldAbsorb = 0.8f;
 

@@ -15,9 +15,8 @@ namespace SpaceMMO.Client.UI;
 /// hovering a map tells what it is.
 /// <para>The wheel zooms around the pointer, dragging (any button) moves the chart, and the buttons in the corner
 /// do the same for touch. The chart may be moved past the maps on every side, where later maps will go.</para>
-/// <para>While <see cref="Picking"/> (a teleporter is fitted), a press on a map other than the current one (released
-/// without dragging) selects it (<see cref="Selected"/>, ringed in amber; <see cref="SelectionChanged"/>). The pirate
-/// maps cannot be picked: the teleporter does not go there.</para>
+/// <para>While <see cref="Picking"/> (the test jump of debug builds), a press on a map other than the current one (released
+/// without dragging) selects it (<see cref="Selected"/>, ringed in amber; <see cref="SelectionChanged"/>).</para>
 /// </summary>
 [GlobalClass]
 public partial class StarSystemMap : Control
@@ -76,11 +75,6 @@ public partial class StarSystemMap : Control
         }
     }
     private bool _picking;
-
-    /// <summary>The pirate maps may be picked too (the test teleport of debug builds goes anywhere).</summary>
-    public bool AnyMap { get; set; }
-
-    private bool Pickable(int mapId) => AnyMap || !MapCatalog.Get(mapId).Pirate;
 
     public void Select(int mapId)
     {
@@ -157,8 +151,7 @@ public partial class StarSystemMap : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle or MouseButton.Right } button:
                 if (button.Pressed) _dragged = 0f;
                 else if (_picking && button.ButtonIndex == MouseButton.Left && _dragged < 6f
-                         && MapAt(button.Position) is var picked and not 0 && picked != _shownMap
-                         && Pickable(picked))
+                         && MapAt(button.Position) is var picked and not 0 && picked != _shownMap)
                     Select(picked);
                 _dragging = button.Pressed;
                 UpdateCursor();
@@ -198,7 +191,7 @@ public partial class StarSystemMap : Control
     /// <summary>Dragging shows the hand that grabs; picking, the pointing hand over a map that can be picked.</summary>
     private void UpdateCursor() =>
         MouseDefaultCursorShape = _dragging ? CursorShape.Drag
-            : _picking && _hovered != 0 && _hovered != _shownMap && Pickable(_hovered) ? CursorShape.PointingHand
+            : _picking && _hovered != 0 && _hovered != _shownMap ? CursorShape.PointingHand
             : CursorShape.Arrow;
 
     /// <summary>Zooms by <paramref name="factor"/>, keeping the layout point under <paramref name="at"/> in place.</summary>
@@ -344,7 +337,6 @@ public partial class StarSystemMap : Control
         else if (map.Outpost) lines.Add("Karakol: güvenli bölge ve mağaza, hangar yok; kristaller burada Enerjiye çevrilir");
         else if (map.HasStation) lines.Add("Üs: istasyon, hangar ve güvenli bölge");
         if (map.Id == MapCatalog.PirateFields) lines.Add("Kristal alanları; çıkış kapısı 4-3'e");
-        if (map.Pirate) lines.Add("Işınlayıcı buraya götürmez");
         if (map.Id == MapCatalog.UberMap) lines.Add("Bütün uber yaratıklar yalnızca burada");
         else if (map.Id == MapCatalog.DeepMap) lines.Add("En güçlü bosslar");
         lines.Add($"Kademe {map.Tier}");

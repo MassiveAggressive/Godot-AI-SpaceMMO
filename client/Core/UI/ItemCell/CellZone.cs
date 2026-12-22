@@ -5,11 +5,9 @@ public enum CellZone
 {
     Inventory,
     Lasers,
-    Generators,
     Drone,
     RocketLauncher,
     MultiLauncher,
     MineLayer,
-    Extra,
     Pet,
 }

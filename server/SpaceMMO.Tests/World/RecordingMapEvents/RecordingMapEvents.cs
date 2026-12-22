@@ -104,15 +104,4 @@ public sealed class RecordingMapEvents : IMapEvents
     public void OreSpawned(Ore ore) => OresSpawned.Add(ore);
 
     public void OreCollected(ShipEntity collector, Ore ore) => OresCollected.Add((collector.Id, ore));
-
-    public List<int> Teleports { get; } = [];
-
-    public List<int> TeleportMaps { get; } = [];
-
-    public void TeleportDue(ShipEntity ship, int mapId)
-    {
-        Teleports.Add(ship.Id);
-        TeleportMaps.Add(mapId);
-        Log.Add($"teleport {ship.Id}");
-    }
 }

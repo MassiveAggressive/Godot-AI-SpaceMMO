@@ -9,9 +9,9 @@ public enum HangarActionType : byte
     ActivateShip = 2,
     /// <summary>Arg: item type, Count: how many (0 means one).</summary>
     BuyItem = 3,
-    /// <summary>Arg: item id, Count: configuration (1 or 2); fits it to the active ship in that configuration.</summary>
+    /// <summary>Arg: item id; fits it to the ship (the packet's, else the active one).</summary>
     Equip = 4,
-    /// <summary>Arg: item id, Count: configuration (1 or 2); takes it off the active ship or off its drone there.</summary>
+    /// <summary>Arg: item id; takes it off the ship or off one of its drones.</summary>
     Unequip = 5,
     /// <summary>Arg: item id. Works anywhere.</summary>
     Upgrade = 6,
@@ -21,17 +21,16 @@ public enum HangarActionType : byte
     SelectAmmo = 8,
     /// <summary>Development servers only: free credits for testing. Arg: how many.</summary>
     DevGrantCredits = 9,
-    /// <summary>Arg: configuration (1 or 2) to use. Works anywhere, not only at the station.</summary>
-    SwitchConfig = 10,
+    // 10 was SwitchConfig (configurations were removed); not to be used again.
     /// <summary>Arg: drone type, Count: how many (0 means one).</summary>
     BuyDrone = 11,
-    /// <summary>Arg: item id, Count: configuration (1 or 2), Target: drone id.</summary>
+    /// <summary>Arg: item id, Target: drone id.</summary>
     EquipDrone = 12,
-    /// <summary>Count: configuration (1 or 2); takes every item off the active ship and the drones in that configuration.</summary>
+    /// <summary>Takes every item off the ship, its drones and its pet, and the pet's modules out.</summary>
     UnequipAll = 13,
     /// <summary>Arg: drone id. Its items go to the inventory; needs selling unlocked; works anywhere.</summary>
     SellDrone = 14,
-    /// <summary>Keeps where every item is fitted (all ships and drones, both configurations). Works anywhere.</summary>
+    /// <summary>Keeps where every item is fitted (all ships, drones and pets). Works anywhere.</summary>
     SaveLayout = 15,
     /// <summary>Puts every item back where <see cref="SaveLayout"/> kept it.</summary>
     RestoreLayout = 16,
@@ -65,9 +64,9 @@ public enum HangarActionType : byte
     BuyPetModule = 27,
     /// <summary>Puts pet module Arg into a slot (Count 1) or takes it out (Count 0); only at a station.</summary>
     FitPetModule = 28,
-    /// <summary>Arg: item id, Count: configuration. Fits a laser or shield generator to the pet; only at a station.</summary>
+    /// <summary>Arg: item id. Fits a laser to the pet; only at a station.</summary>
     EquipPet = 29,
-    /// <summary>Arg: item id, Count: configuration. Takes it off the pet; only at a station.</summary>
+    /// <summary>Arg: item id. Takes it off the pet; only at a station.</summary>
     UnequipPet = 30,
     /// <summary>The pet does module Arg from now on (0: it only follows); allowed anywhere.</summary>
     SetPetModule = 31,

@@ -177,8 +177,8 @@ public partial class MaterialsWindow : HudWindow
     {
         MaterialUse.LaserAmmo => $"Tanesi {MaterialCatalog.LaserRoundsPerUnit} lazer atışını %10 güçlendirir.",
         MaterialUse.Rocket => "Tanesi bir roketi %10 güçlendirir.",
-        MaterialUse.Shield => $"Tanesi kalkanı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
-        MaterialUse.Speed => $"Tanesi hızı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
+        MaterialUse.Shield => $"Tanesi kalkanı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
+        MaterialUse.Speed => $"Tanesi hızı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
         _ => "Korsan hammaddesi: hiçbir şeyi güçlendirmez, 5-2'deki karakolda Enerjiye çevrilir.",
     };
 

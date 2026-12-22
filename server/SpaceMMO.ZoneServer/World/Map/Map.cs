@@ -116,7 +116,6 @@ public sealed class Map
             Hangar = hangar,
             Faction = faction,
             ClanTag = clanTag,
-            ShieldConfig = hangar.ActiveConfig,
             ArrivedMs = nowMs,
         };
         if (health is var (hull, shield))
@@ -354,25 +353,16 @@ public sealed class Map
 
     /// <summary>
     /// The player's hangar changed its active ship or equipment: takes over the new values. Another ship comes fully
-    /// repaired (it was waiting in the hangar); other equipment keeps the damage taken, within the new maximums. The
-    /// other configuration brings back the shield it had when it was left (full if it has not been used yet).
+    /// repaired (it was waiting in the hangar); other equipment keeps the damage taken, within the new maximums.
     /// </summary>
     public void ApplyLoadout(ShipEntity ship, long nowMs)
     {
         if (ship.Hangar is not { } hangar) return;
         var newShip = hangar.ActiveShip != ship.Type;
-        var shield = ship.Shield;
-        if (hangar.ActiveConfig != ship.ShieldConfig && hangar.ActiveConfig is 1 or 2)
-        {
-            if (ship.ShieldConfig is 1 or 2) ship.ConfigShield[ship.ShieldConfig - 1] = ship.Shield;
-            shield = ship.ConfigShield[hangar.ActiveConfig - 1] is >= 0 and var kept ? kept : int.MaxValue;
-            ship.ShieldConfig = hangar.ActiveConfig;
-        }
         ship.Type = hangar.ActiveShip;
         ship.Stats = LoadoutMath.Compute(hangar);
         ship.Hull = newShip ? ship.Stats.MaxHull : Math.Min(ship.Hull, ship.Stats.MaxHull);
-        ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(shield, ship.Stats.MaxShield);
-        if (newShip) ship.ConfigShield[0] = ship.ConfigShield[1] = -1; // the other ship's configurations are full
+        ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(ship.Shield, ship.Stats.MaxShield);
         var moving = ship.Move.IsMovingAt(nowMs);
         if (moving) // keep going where it was going, at the new speed
             ship.Move = Continued(ship, nowMs);
@@ -473,14 +463,6 @@ public sealed class Map
                     else _events.RespawnDue(ship);
                 }
                 continue;
-            }
-            if (ship.TeleportMapId != 0 && nowMs >= ship.TeleportAtMs)
-            {
-                var to = ship.TeleportMapId;
-                ship.TeleportMapId = 0;
-                ship.TeleportAtMs = 0;
-                _events.TeleportDue(ship, to);
-                continue; // the server moves it off this map
             }
             if (ship.SlowUntilMs != 0 && nowMs >= ship.SlowUntilMs)
             {
@@ -746,7 +728,7 @@ public sealed class Map
                 Launch(ship, target, multi!, count, hangar.SelectedSalvo, nowMs);
             }
         }
-        ReportLaunchers(ship, single, salvo, LoadoutMath.MineLayer(hangar), LoadoutMath.Extra(hangar, ItemType.Teleporter));
+        ReportLaunchers(ship, single, salvo, LoadoutMath.MineLayer(hangar));
     }
 
     /// <summary>
@@ -775,15 +757,12 @@ public sealed class Map
     }
 
     /// <summary>Tells the pilot about its launchers and mine layer when anything about them changed.</summary>
-    private void ReportLaunchers(ShipEntity ship, OwnedItem? single, ItemStats? salvo, OwnedItem? mineLayer,
-        OwnedItem? teleporter)
+    private void ReportLaunchers(ShipEntity ship, OwnedItem? single, ItemStats? salvo, OwnedItem? mineLayer)
     {
         var state = new LauncherPacket(
             single is null ? 0 : ship.NextRocketMs, single is null ? 0 : ItemCatalog.Get(single.Type).ReloadMs,
             (byte)ship.RocketsLoaded, (byte)(salvo?.Salvo ?? 0), ship.NextLoadMs, salvo?.ReloadMs ?? 0,
-            mineLayer is null ? 0 : ship.NextMineMs, mineLayer is null ? 0 : ItemCatalog.Get(mineLayer.Type).ReloadMs,
-            teleporter is null ? 0 : ship.NextTeleportMs, teleporter is null ? 0 : ItemCatalog.Get(teleporter.Type).ReloadMs,
-            ship.TeleportMapId != 0 ? Math.Max(1, ship.TeleportAtMs) : 0);
+            mineLayer is null ? 0 : ship.NextMineMs, mineLayer is null ? 0 : ItemCatalog.Get(mineLayer.Type).ReloadMs);
         if (state == ship.LauncherState) return;
         ship.LauncherState = state;
         _events.LaunchersChanged(ship);
@@ -838,7 +817,7 @@ public sealed class Map
     public IReadOnlyList<Mine> Mines => _mines;
 
     /// <summary>
-    /// Lays a mine of <paramref name="type"/> where the ship is, with the mine layer of its configuration in use, once
+    /// Lays a mine of <paramref name="type"/> where the ship is, with the mine layer it has fitted, once
     /// it has reloaded (<see cref="ItemStats.ReloadMs"/>); not in the station's safe zone. Uses one of its rounds.
     /// </summary>
     public HangarError LayMine(ShipEntity ship, AmmoType type, long nowMs)
@@ -864,29 +843,6 @@ public sealed class Map
         _mines.Add(mine);
         _events.MineLaid(ship, mine);
         _events.AmmoChanged(ship, type);
-        return HangarError.None;
-    }
-
-    // ---- Extras ----
-
-    /// <summary>
-    /// Uses the extra of <paramref name="type"/> fitted to the ship. The teleporter sets the ship off to
-    /// <paramref name="mapId"/> <see cref="HangarRules.TeleportDelayMs"/> later (<see cref="IMapEvents.TeleportDue"/>;
-    /// dying meanwhile cancels it) and is ready again after its reload time.
-    /// </summary>
-    public HangarError UseExtra(ShipEntity ship, ItemType type, int mapId, long nowMs)
-    {
-        if (ship.Hangar is not { } hangar) return HangarError.NotOwned;
-        if (ship.IsDead) return HangarError.ShipDestroyed;
-        if (LoadoutMath.Extra(hangar, type) is not { } extra) return HangarError.NoExtra;
-        if (type != ItemType.Teleporter) return HangarError.UnknownItem;
-        if (MapCatalog.Find(mapId) is not { } destination) return HangarError.NoSuchMap;
-        if (mapId == Definition.Id) return HangarError.SameMap;
-        if (destination.Pirate || Definition.Pirate) return HangarError.NoTeleport; // only the gates lead in and out
-        if (ship.TeleportMapId != 0 || nowMs < ship.NextTeleportMs) return HangarError.NotReady;
-        ship.TeleportMapId = mapId;
-        ship.TeleportAtMs = nowMs + HangarRules.TeleportDelayMs;
-        ship.NextTeleportMs = nowMs + ItemCatalog.Get(extra.Type).ReloadMs;
         return HangarError.None;
     }
 
@@ -1033,8 +989,6 @@ public sealed class Map
         ship.SlowFactor = 1f;
         ship.SlowUntilMs = 0;
         if (wasSlow) _events.SpeedChanged(ship);
-        ship.TeleportAtMs = 0; // a teleport under way is lost
-        ship.TeleportMapId = 0;
         ship.TargetId = 0;
         ship.CollectOreId = 0;
         ship.GatherSinceMs = 0;
@@ -1090,7 +1044,6 @@ public sealed class Map
         ship.IsDead = false;
         ship.Hull = ship.Stats.MaxHull;
         ship.Shield = ship.Stats.MaxShield;
-        ship.ConfigShield[0] = ship.ConfigShield[1] = -1;
         ship.Move = MoveState.Stationary(RandomSpawnPoint(), nowMs);
         ship.LastDamagedMs = long.MinValue / 2;
         _events.ShipSpawned(ship);

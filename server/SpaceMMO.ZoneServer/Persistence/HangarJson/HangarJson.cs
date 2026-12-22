@@ -30,8 +30,8 @@ public static class HangarJson
     [
         nameof(HangarState.Credits), nameof(HangarState.Eter), nameof(HangarState.Energy),
         nameof(HangarState.ActiveShip), nameof(HangarState.Ammo), nameof(HangarState.SelectedAmmo),
-        nameof(HangarState.SelectedRocket), nameof(HangarState.SelectedSalvo), nameof(HangarState.ActiveConfig),
-        nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs), nameof(HangarState.BoostLeftMs),
+        nameof(HangarState.SelectedRocket), nameof(HangarState.SelectedSalvo),
+        nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs),
         nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
         nameof(HangarState.ActiveFormation), nameof(HangarState.AutoRockets), nameof(HangarState.AutoSalvo),
         nameof(HangarState.SalvoLoaded), nameof(HangarState.SalvoLoadedType),
@@ -62,7 +62,8 @@ public static class HangarJson
     /// <summary>
     /// Reads a saved hangar (or gives a new pilot's starter kit) and tells what this server could not keep: a newer
     /// save format refuses it (<see cref="HangarLoad.TooNew"/>); unknown fields and entries that normalizing drops
-    /// are listed in <see cref="HangarLoad.Losses"/>. A hangar that cannot be read at all throws.
+    /// are listed in <see cref="HangarLoad.Losses"/>. One older than <see cref="HangarState.OldestKeptVersion"/> starts over
+    /// (<see cref="HangarLoad.Reset"/>). A hangar that cannot be read at all throws.
     /// </summary>
     public static HangarLoad Load(string? json, long credits)
     {
@@ -76,6 +77,8 @@ public static class HangarJson
 
         var savedVersion = VersionOf(json);
         if (savedVersion > HangarState.CurrentSchemaVersion) return new HangarLoad(null, savedVersion, []);
+        if (savedVersion < HangarState.OldestKeptVersion)
+            return new HangarLoad(HangarState.CreateStarter(), savedVersion, [], Reset: true); // credits start over too
 
         var losses = new List<string>();
         try

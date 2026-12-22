@@ -9,8 +9,8 @@ public enum MaterialUse : byte
     LaserAmmo = 1,
     /// <summary>One unit makes one rocket stronger.</summary>
     Rocket = 2,
-    /// <summary>One unit makes the shield generators stronger for <see cref="MaterialCatalog.GeneratorBoostMs"/>.</summary>
+    /// <summary>One unit makes the shield stronger for <see cref="MaterialCatalog.TimedBoostMs"/>.</summary>
     Shield = 3,
-    /// <summary>One unit makes the speed generators stronger for <see cref="MaterialCatalog.GeneratorBoostMs"/>.</summary>
+    /// <summary>One unit makes the ship faster for <see cref="MaterialCatalog.TimedBoostMs"/>.</summary>
     Speed = 4,
 }

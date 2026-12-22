@@ -21,9 +21,6 @@ namespace SpaceMMO.Client.Dev;
 /// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
 /// </para>
 /// <para>
-/// With <c>--autopilot=teleport</c> it hunts as above and uses the teleporter (if fitted) whenever it is ready.
-/// </para>
-/// <para>
 /// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first, on 5-3) and, at the outpost's
 /// station on 5-2, trades the ore it carries for energy.
 /// </para>
@@ -54,7 +51,6 @@ public partial class Autopilot : Node
     private double _nextThinkLocalMs;
     private double _nextRoamLocalMs;
     private bool _travel;
-    private bool _teleport;
     private bool _ore;
     private int _collectingOre;
     private double _nextTradeLocalMs;
@@ -69,9 +65,8 @@ public partial class Autopilot : Node
                 HitchMs = int.TryParse(CommandLine.Value("hitch"), out var hitch) ? hitch : 0,
                 ClickPixels = int.TryParse(CommandLine.Value("click"), out var click) ? click : 0 });
         _travel = CommandLine.Value("autopilot") == "jump";
-        _teleport = CommandLine.Value("autopilot") == "teleport";
         _ore = CommandLine.Value("autopilot") == "ore";
-        var enabled = CommandLine.Has("autopilot") || _travel || _teleport || _ore;
+        var enabled = CommandLine.Has("autopilot") || _travel || _ore;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -118,7 +113,6 @@ public partial class Autopilot : Node
         }
 
         LayMine();
-        if (_teleport) Teleport();
         var target = Combat.Target ?? PickPrey(me);
         if (target is null)
         {
@@ -170,28 +164,6 @@ public partial class Autopilot : Node
         Space.LootBox.Claim(nearest);
         GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
     }
-
-    private double _nextTeleportMs;
-
-    /// <summary>
-    /// Every <see cref="TeleportEveryMs"/>, once the teleporter is ready and not under way, uses it to go to another
-    /// map of the pilot's faction (the server says so if it is not fitted).
-    /// </summary>
-    private void Teleport()
-    {
-        var launchers = Combat.Launchers;
-        var now = NetworkClient.Instance.ServerNowMs;
-        if (now < _nextTeleportMs || launchers.TeleportAtMs != 0 || now < launchers.TeleportReadyMs + 200) return;
-        if (NetworkClient.Instance.CurrentMap is not { } here) return;
-        _nextTeleportMs = now + TeleportEveryMs;
-        var maps = MapCatalog.All.Where(m => m.Id / 10 == here.Id / 10 && m.Id != here.Id).ToList();
-        if (maps.Count == 0) return;
-        var to = maps[(int)(GD.Randi() % (uint)maps.Count)];
-        GD.Print($"[Autopilot] Teleporting to {to.Name}");
-        Combat.UseExtra(SpaceMMO.Shared.Economy.ItemType.Teleporter, to.Id);
-    }
-
-    private const double TeleportEveryMs = 15_000;
 
     private int _minesLaid;
 

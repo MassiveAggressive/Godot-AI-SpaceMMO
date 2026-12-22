@@ -444,3 +444,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Bilinmeyen veriyi atmama:** yüklemede tanınmayan alanlar ya da `Normalize`'ın attığı şeyler (eksilen gemi, eşya, seviye, dron, formasyon, pet, Eter…) varsa kaydın o hâli önce geçmişe kopyalanır ve sunucu kaydına uyarı yazılır.
   - **Geri yükleme:** paneldeki "Kayıt geçmişi" satırı (pilot adı → Geçmişi Göster; kopya no → Geri Yükle). API'nin geliştirme uçlarını (`/dev/hangar-history`, `/dev/hangar-restore`) kullanır; oyundaki pilota yapılmaz, değiştirilen hâli de geçmişe kopyalar.
   - Ayrı veritabanıyla uçtan uca denendi: bilinmeyen alan ve formasyon kopyalandı, sürüm 99 reddedildi (kayıt değişmedi), 43 kopyadan budama sonrası 33 kaldı, geri yükleme çalıştı. Kayıtlar ortalama ~0,9 KB, en büyüğü ~2,3 KB. Testler: 305.
+- Yetenek sistemi, Adım 1: sadeleştirme (2026-12-22, dal `yetenek-sistemi`, plan `docs/YETENEK-SISTEMI.md`):
+  - **Konfigürasyonlar kalktı:** her geminin dronları ve peti dahil tek dizilimi var. C tuşu, hangardaki 1/2 düğmeleri ve Gemi penceresindeki numara yok.
+  - **Jeneratörler kalktı:** gövde, kalkan ve hız geminin kendi değeri (Çaylak 3000 kalkan, 38 m/s … Amiral 40.000 kalkan, 36 m/s). Kalkan bütün gemilerde vuruşun %80'ini alır. Gemi yükseltmesi kalkanı da artırır. Petin kalkanı seviyesinden gelir; dronlar yalnızca lazer taşır.
+  - **Ekstralar ve ışınlayıcı kalktı:** yalnızca debug derlemedeki "Test: Işınla" kaldı.
+  - **Baştan başlama:** kayıt biçimi 2; daha eski hangarlar ilk girişte başlangıç setine döner (Çaylak, 2 LZ-1, 10.000 Standart, 0 kredi; XP kalır). Eski hâl kayıt geçmişine "baştan başlama öncesi" olarak kopyalanır, bakılabilir ama geri yüklenmez.
+  - Protokol 37. Ayrı veritabanıyla uçtan uca denendi: eski kayıt sıfırlandı ve kopyalandı, avlanma ve kayıt çalıştı, pencereler görüntülendi. Testler: 293.

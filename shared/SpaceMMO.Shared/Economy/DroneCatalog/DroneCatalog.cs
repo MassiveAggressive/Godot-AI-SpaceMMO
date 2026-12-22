@@ -2,7 +2,7 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// Every drone the shop sells. Drones belong to the pilot, not to a ship: they fly in formation around whichever ship
-/// is active, and what is fitted to them (lasers, shield generators; no engines) counts for that ship. Client and
+/// is active, and what is fitted to them (lasers) counts for that ship. Client and
 /// server read the same table.
 /// </summary>
 public static class DroneCatalog
@@ -22,6 +22,6 @@ public static class DroneCatalog
         _ => throw new ArgumentOutOfRangeException(nameof(type), type, "Unknown drone type."),
     };
 
-    /// <summary>Whether an item of <paramref name="category"/> can be fitted to a drone (lasers and shields).</summary>
-    public static bool Carries(ItemCategory category) => category is ItemCategory.Laser or ItemCategory.Shield;
+    /// <summary>Whether an item of <paramref name="category"/> can be fitted to a drone (only lasers).</summary>
+    public static bool Carries(ItemCategory category) => category == ItemCategory.Laser;
 }

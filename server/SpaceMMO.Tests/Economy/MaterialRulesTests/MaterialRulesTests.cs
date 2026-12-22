@@ -49,29 +49,18 @@ public class MaterialRulesTests
         Assert.True(HangarRules.UseMaterial(state, MaterialType.Aegit, 2).LoadoutChanged);
         Assert.Equal(1, state.MaterialCount(MaterialType.Aegit));
         Assert.Equal((int)MathF.Round(bare * MaterialCatalog.BoostFactor), LoadoutMath.Compute(state).MaxShield);
-        Assert.InRange(state.BoostEndsMs[MaterialType.Aegit] - before, 2L * MaterialCatalog.GeneratorBoostMs,
-            2L * MaterialCatalog.GeneratorBoostMs + 5000);
+        Assert.InRange(state.BoostEndsMs[MaterialType.Aegit] - before, 2L * MaterialCatalog.TimedBoostMs,
+            2L * MaterialCatalog.TimedBoostMs + 5000);
         Assert.False(HangarRules.UseMaterial(state, MaterialType.Aegit, 1).LoadoutChanged); // only longer
-        Assert.InRange(state.BoostLeft(MaterialType.Aegit), 3L * MaterialCatalog.GeneratorBoostMs - 5000,
-            3L * MaterialCatalog.GeneratorBoostMs);
+        Assert.InRange(state.BoostLeft(MaterialType.Aegit), 3L * MaterialCatalog.TimedBoostMs - 5000,
+            3L * MaterialCatalog.TimedBoostMs);
 
         Assert.False(HangarRules.ExpireBoosts(state));
-        state.BoostEndsMs[MaterialType.Aegit] -= 3L * MaterialCatalog.GeneratorBoostMs; // the real time went by
+        state.BoostEndsMs[MaterialType.Aegit] -= 3L * MaterialCatalog.TimedBoostMs; // the real time went by
         Assert.False(state.IsBoosted(MaterialType.Aegit));
         Assert.True(HangarRules.ExpireBoosts(state));
         Assert.Empty(state.BoostEndsMs);
         Assert.Equal(bare, LoadoutMath.Compute(state).MaxShield);
-    }
-
-    [Fact]
-    public void A_boost_from_an_old_save_runs_on_in_real_time()
-    {
-        var state = HangarState.CreateStarter();
-        state.BoostLeftMs = new() { [MaterialType.Velox] = 60_000, [MaterialType.Lumen] = 5 };
-        state.Normalize();
-        Assert.Null(state.BoostLeftMs);
-        Assert.InRange(state.BoostLeft(MaterialType.Velox), 55_000, 60_000);
-        Assert.False(state.BoostEndsMs.ContainsKey(MaterialType.Lumen)); // not a timed boost
     }
 
     [Fact]

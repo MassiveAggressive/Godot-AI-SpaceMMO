@@ -13,10 +13,10 @@ public class LauncherRulesTests
         HangarRules.BuyItem(state, ItemType.MultiLauncher1);
         var launchers = state.Items.Where(i => ItemCatalog.Get(i.Type).IsLauncher).ToList();
 
-        Assert.True(HangarRules.Equip(state, launchers[0].Id, 1).Ok);
-        Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, launchers[1].Id, 1).Error);
-        Assert.True(HangarRules.Equip(state, launchers[2].Id, 1).Ok); // its own slot, not a laser's
-        Assert.Equal(2, state.ItemsIn(ShipType.Starter, 1).Count(i => ItemCatalog.Get(i.Type).UsesLaserSlot));
+        Assert.True(HangarRules.Equip(state, launchers[0].Id).Ok);
+        Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, launchers[1].Id).Error);
+        Assert.True(HangarRules.Equip(state, launchers[2].Id).Ok); // its own slot, not a laser's
+        Assert.Equal(2, state.ItemsOn(ShipType.Starter).Count(i => ItemCatalog.Get(i.Type).UsesLaserSlot));
         Assert.Equal(2, LoadoutMath.Launchers(state).Count());
     }
 
@@ -27,7 +27,7 @@ public class LauncherRulesTests
         HangarRules.BuyDrone(state, DroneType.Spark);
         HangarRules.BuyItem(state, ItemType.RocketLauncher1);
         var launcher = state.Items.Last();
-        Assert.Equal(HangarError.NotForDrone, HangarRules.EquipDrone(state, launcher.Id, state.Drones[0].Id, 1).Error);
+        Assert.Equal(HangarError.NotForDrone, HangarRules.EquipDrone(state, launcher.Id, state.Drones[0].Id).Error);
     }
 
     [Fact]
@@ -35,7 +35,7 @@ public class LauncherRulesTests
     {
         var state = HangarState.CreateStarter(credits: 100_000);
         var items = state.Items.Count;
-        var result = HangarRules.BuyItem(state, ItemType.Shield1, 3);
+        var result = HangarRules.BuyItem(state, ItemType.Laser1, 3);
         Assert.True(result.Ok);
         Assert.Equal(6000, result.Spent.Credits);
         Assert.Equal(items + 3, state.Items.Count);
@@ -44,9 +44,9 @@ public class LauncherRulesTests
         Assert.True(HangarRules.BuyDrone(state, DroneType.Spark, 4).Ok);
         Assert.Equal(4, state.Drones.Count);
         Assert.Equal(HangarError.TooManyDrones, HangarRules.BuyDrone(state, DroneType.Spark, HangarRules.MaxDrones).Error);
-        Assert.Equal(HangarError.InvalidCount, HangarRules.BuyItem(state, ItemType.Shield1, -1).Error);
+        Assert.Equal(HangarError.InvalidCount, HangarRules.BuyItem(state, ItemType.Laser1, -1).Error);
         Assert.Equal(HangarError.InvalidCount,
-            HangarRules.BuyItem(state, ItemType.Shield1, HangarRules.MaxItemsPerPurchase + 1).Error);
+            HangarRules.BuyItem(state, ItemType.Laser1, HangarRules.MaxItemsPerPurchase + 1).Error);
     }
 
     [Fact]

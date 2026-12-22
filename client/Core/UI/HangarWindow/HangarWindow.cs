@@ -17,16 +17,14 @@ namespace SpaceMMO.Client.UI;
 /// own equipment, "Aktif Et" (fly it; greyed on the ship flown) and under it "Düzenle", which opens its equipment
 /// page (the ship need not be the one flown). The buttons never move.</item>
 /// <item><b>Equipment</b> of the ship being edited, with a back button in the top left corner to the ships. Every
-/// ship has its own layout in each configuration, its drones and pet included. The configuration buttons (1, 2) in
-/// the top right choose which configuration is shown and changed (C or the ship window switches the one in use). On the left the equipment in three tabs: "Gemi", one
+/// ship has one layout of its own, its drones and pet included. On the left the equipment in three tabs: "Gemi", one
 /// foldable section per slot kind (lasers, generators…), "Dronlar", one foldable section per drone with its slots
 /// (lasers and shield generators) and a button to sell it, and "Pet", the pet's laser and shield slots and its module
 /// slots, which look like any other slot but take only pet modules (modules move like items: dragged, double pressed
 /// or picked and the button). Above them "Tümünü Çıkar" empties the ship
 /// (ship, drones, pet and the pet's modules), "Kaydet" keeps where every item is and "Geri Yükle" puts them back. On
 /// the right the inventory, the same on every tab: a foldable section per item kind with the items this ship does not
-/// use in the shown configuration (not on it, its drones or its pet; those it uses in the other configuration have a
-/// thin frame), strongest first, and one with the pet modules not fitted. Items are a shared pool: what other ships do with an item does not show here,
+/// use (not on it, its drones or its pet), strongest first, and one with the pet modules not fitted. Items are a shared pool: what other ships do with an item does not show here,
 /// it can be fitted to this one too. Drag items between the sides, double press them, or pick them and use the
 /// buttons below the inventory. A press picks one item (and drops what was picked), Ctrl one more, Shift every item
 /// like it (same kind and level, on its side; picked when the button comes up); Shift and a drag draws a box that picks
@@ -67,10 +65,6 @@ public partial class HangarWindow : HudWindow
     private ShipType? _editShip;
     /// <summary>The ship the equipment tab was last filled for (the commands' ship).</summary>
     private ShipType _shownShip;
-    /// <summary>The configuration shown and changed on the equipment page (not necessarily the one in use; 0: that one).</summary>
-    private int _editConfig;
-    private readonly Button[] _configButtons = new Button[HangarState.ConfigCount];
-    private Label _configNote = null!;
 
     /// <summary>Columns of the slot and inventory grids, fitted to the window's width (see <see cref="FitColumns"/>).</summary>
     private int _slotColumns = 6;
@@ -81,8 +75,7 @@ public partial class HangarWindow : HudWindow
     private VBoxContainer _inventorySections = null!;
     private readonly HashSet<ItemCategory> _foldedInventory = new();
     public static readonly ItemCategory[] InventoryCategories =
-        [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MultiLauncher, ItemCategory.MineLayer, ItemCategory.Shield,
-            ItemCategory.Engine, ItemCategory.Extra];
+        [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MultiLauncher, ItemCategory.MineLayer];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
     private readonly HashSet<int> _foldedDrones = new();
@@ -199,7 +192,6 @@ public partial class HangarWindow : HudWindow
     {
         _message.Text = "";
         _editShip = null; // the ship flown first
-        _editConfig = 0; // in the configuration in use
         ShowPage(_pendingPage ?? ShipsTab);
         _pendingPage = null;
     }
@@ -433,8 +425,8 @@ public partial class HangarWindow : HudWindow
 
         var shown = ShipCatalog.Get(selected);
         // Each ship has its own drone layout: the values are those it would fly with.
-        var equipped = state.ItemsIn(selected, state.ActiveConfig).ToList();
-        var droneItems = state.Items.Where(i => i.DroneIn(selected, state.ActiveConfig) is { } d && state.FindDrone(d) is not null);
+        var equipped = state.ItemsOn(selected).ToList();
+        var droneItems = state.Items.Where(i => i.DroneIn(selected) is { } d && state.FindDrone(d) is not null);
         var stats = LoadoutMath.Compute(selected, equipped.Concat(droneItems));
         int Fitted(SlotKind kind) => equipped.Count(i => ItemCatalog.Get(i.Type).Slot == kind);
         _shipName.Text = shown.Name;
@@ -448,10 +440,7 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Roketatar slotu", $"{Fitted(SlotKind.RocketLauncher)} / {shown.RocketLauncherSlots}");
         UiKit.AddStat(_shipStats, "Çoklu roketatar slotu", $"{Fitted(SlotKind.MultiLauncher)} / {shown.MultiLauncherSlots}");
         UiKit.AddStat(_shipStats, "Mayın bırakıcı slotu", $"{Fitted(SlotKind.MineLayer)} / {shown.MineLayerSlots}");
-        UiKit.AddStat(_shipStats, "Ekstra slotu", $"{Fitted(SlotKind.Extra)} / {shown.ExtraSlots}");
-        UiKit.AddStat(_shipStats, "Jeneratör slotu", $"{Fitted(SlotKind.Generator)} / {shown.GeneratorSlots}");
         UiKit.AddStat(_shipStats, "Dron", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
-        UiKit.AddStat(_shipStats, "Konfigürasyon", state.ActiveConfig.ToString());
 
         var isActive = state.ActiveShip == selected;
         _useShip.Text = isActive ? "✔ Etkin" : "Aktif Et";
@@ -512,24 +501,11 @@ public partial class HangarWindow : HudWindow
         _equipmentTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _equipmentTitle.VerticalAlignment = VerticalAlignment.Center;
         top.AddChild(_equipmentTitle);
-        _configNote = UiKit.Label("", 13, UiStyle.TextDim);
-        _configNote.VerticalAlignment = VerticalAlignment.Center;
-        top.AddChild(_configNote);
-        for (var i = 0; i < HangarState.ConfigCount; i++)
-        {
-            var config = i + 1;
-            var button = UiKit.Button(config.ToString(), () => ShowConfig(config), 30);
-            button.ToggleMode = true;
-            button.CustomMinimumSize = new Vector2(38, 30);
-            button.TooltipText = $"Konfigürasyon {config}: göstermek ve düzenlemek için bas (kullanımdakini değiştirmez)";
-            top.AddChild(button);
-            _configButtons[i] = button;
-        }
         left.AddChild(top);
         var actions = UiKit.Row(6);
         _clearButton = UiKit.Button("Tümünü Çıkar", OnUnequipAllPressed);
         _saveButton = UiKit.Button("Kaydet", OnSaveLayoutPressed);
-        _saveButton.TooltipText = "İki konfigürasyonda da her eşyanın nerede takılı olduğunu (bütün gemiler, dronları ve petleri) kaydeder.";
+        _saveButton.TooltipText = "Her eşyanın nerede takılı olduğunu (bütün gemiler, dronları ve petleri) kaydeder.";
         _restoreButton = UiKit.Button("Geri Yükle", OnRestoreLayoutPressed);
         actions.AddChild(_clearButton);
         actions.AddChild(_saveButton);
@@ -586,25 +562,22 @@ public partial class HangarWindow : HudWindow
     {
         if (_editShip is { } wanted && !state.Owns(wanted)) _editShip = null;
         var edited = _shownShip = _editShip ?? state.ActiveShip;
-        if (!HangarState.IsValidConfig(_editConfig)) _editConfig = state.ActiveConfig;
-        for (var i = 0; i < _configButtons.Length; i++) _configButtons[i].SetPressedNoSignal(i + 1 == _editConfig);
-        _configNote.Text = $"Kullanımda: {state.ActiveConfig}";
         var ship = ShipCatalog.Get(edited);
         _equipmentTitle.Text = edited == state.ActiveShip ? $"Ekipman: {ship.Name}" : $"Ekipman: {ship.Name} (etkin değil)";
 
-        var onShip = Strongest(state.ItemsIn(edited, _editConfig)).ToList();
+        var onShip = Strongest(state.ItemsOn(edited)).ToList();
         _picked.RemoveAll(key => key > 0 ? state.FindItem(key) is null
             : state.Pet is not { } owner || !owner.Modules.Contains((PetModule)(-key)));
 
-        var anyFitted = state.Items.Any(i => i.IsTakenIn(edited, _editConfig)) || state.Pet is { Fitted.Count: > 0 };
+        var anyFitted = state.Items.Any(i => i.IsTakenIn(edited)) || state.Pet is { Fitted.Count: > 0 };
         var showsPet = ShowsPet;
         _clearButton.Disabled = !_shownDocked || !anyFitted;
         _clearButton.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda."
-            : $"{ship.Name} için konfigürasyon {_editConfig}'deki her şeyi çıkarır: gemi, dronlar, pet ve petin modülleri (öbür gemiler kalır).";
+            : $"{ship.Name} üstündeki her şeyi çıkarır: gemi, dronlar, pet ve petin modülleri (öbür gemiler kalır).";
         _restoreButton.Disabled = !_shownDocked || state.SavedLayout is null;
         _restoreButton.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda."
             : state.SavedLayout is null ? "Henüz kayıt yok; önce Kaydet'e bas."
-            : "Eşyaları kaydedilen yerlerine geri takar (iki konfigürasyonda da bütün gemiler, dronları ve petleri).";
+            : "Eşyaları kaydedilen yerlerine geri takar (bütün gemiler, dronları ve petleri).";
 
         UiKit.Clear(_sections);
         _equipmentTabs.SetTabTitle(0, $"Gemi: {ship.Name}");
@@ -619,8 +592,6 @@ public partial class HangarWindow : HudWindow
             AddSection("Silahlar: Roketatar", CellZone.RocketLauncher, ship.RocketLauncherSlots, In(SlotKind.RocketLauncher));
             AddSection("Silahlar: Çoklu Roketatar", CellZone.MultiLauncher, ship.MultiLauncherSlots, In(SlotKind.MultiLauncher));
             AddSection("Silahlar: Mayın Bırakıcı", CellZone.MineLayer, ship.MineLayerSlots, In(SlotKind.MineLayer));
-            AddSection("Jeneratörler: Kalkan ve Hız", CellZone.Generators, ship.GeneratorSlots, In(SlotKind.Generator));
-            AddSection("Ekstralar", CellZone.Extra, ship.ExtraSlots, In(SlotKind.Extra));
         }
         else
             AddDroneSections(state);
@@ -702,15 +673,15 @@ public partial class HangarWindow : HudWindow
 
     /// <summary>Whether the shown tab uses the item: on the pet tab the pet, otherwise the ship shown or one of its drones.</summary>
     private bool InUse(HangarState state, OwnedItem item) =>
-        ShowsPet ? item.IsOnPet(_shownShip, _editConfig) : OnShipOrDrone(item);
+        ShowsPet ? item.IsOnPet(_shownShip) : OnShipOrDrone(item);
 
-    /// <summary>On the ship shown or one of its drones (not its pet), in the shown configuration.</summary>
-    private bool OnShipOrDrone(OwnedItem item) => item.FitOn(_shownShip, _editConfig) is { Pet: false };
+    /// <summary>On the ship shown or one of its drones (not its pet).</summary>
+    private bool OnShipOrDrone(OwnedItem item) => item.FitOn(_shownShip) is { Pet: false };
 
-    /// <summary>Whether the ship shown does not use the item in the shown configuration (it is in the inventory and can be fitted).</summary>
-    private bool IsFree(HangarState state, OwnedItem item) => !item.IsTakenIn(_shownShip, _editConfig);
+    /// <summary>Whether the ship shown does not use the item (it is in the inventory and can be fitted).</summary>
+    private bool IsFree(HangarState state, OwnedItem item) => !item.IsTakenIn(_shownShip);
 
-    /// <summary>The pet's laser and shield slots and its module slots.</summary>
+    /// <summary>The pet's laser slots and its module slots.</summary>
     private void AddPetSections(HangarState state)
     {
         if (state.Pet is not { } pet)
@@ -718,10 +689,9 @@ public partial class HangarWindow : HudWindow
             _sections.AddChild(UiKit.Label("Petin yok. Mağazanın Pet bölümünden alabilirsin (B).", 13, UiStyle.TextDim));
             return;
         }
-        var onPet = Strongest(state.ItemsOnPet(_shownShip, _editConfig)).ToList();
+        var onPet = Strongest(state.ItemsOnPet(_shownShip)).ToList();
         List<OwnedItem> Of(ItemCategory category) => onPet.Where(i => ItemCatalog.Get(i.Type).Category == category).ToList();
         AddSection("Pet: Lazerler", CellZone.Pet, PetCatalog.LaserSlots(pet.Level), Of(ItemCategory.Laser), PetLasersFold);
-        AddSection("Pet: Kalkan Jeneratörleri", CellZone.Pet, PetCatalog.ShieldSlots(pet.Level), Of(ItemCategory.Shield), PetShieldsFold);
 
         var slots = PetCatalog.ModuleSlots(pet.Level);
         var section = Foldable($"Pet: Modüller   ({pet.Fitted.Count}/{slots})", _foldedDrones.Contains(PetModulesFold),
@@ -742,7 +712,6 @@ public partial class HangarWindow : HudWindow
 
     // Keys of the pet's foldable sections (kept with the drones', which are positive drone ids).
     private const int PetLasersFold = -1;
-    private const int PetShieldsFold = -2;
     private const int PetModulesFold = -3;
     private const int PetModulesInventoryFold = -4;
 
@@ -771,7 +740,7 @@ public partial class HangarWindow : HudWindow
             var drone = state.Drones[n];
             var index = n;
             var kind = DroneCatalog.Get(drone.Type);
-            var items = Strongest(state.ItemsOnDrone(drone.Id, _shownShip, _editConfig)).ToList();
+            var items = Strongest(state.ItemsOnDrone(drone.Id, _shownShip)).ToList();
             var id = drone.Id;
             var section = Foldable($"{n + 1}. {kind.Name}   ({items.Count}/{kind.Slots})", _foldedDrones.Contains(id),
                 folded => Remember(_foldedDrones, id, folded));
@@ -782,7 +751,7 @@ public partial class HangarWindow : HudWindow
             {
                 var cell = MakeCell(CellZone.Drone, i < items.Count ? items[i] : null);
                 cell.DroneId = drone.Id;
-                if (cell.Item is null) cell.TooltipText = $"{kind.Name}: boş slot (lazer veya kalkan jeneratörü)";
+                if (cell.Item is null) cell.TooltipText = $"{kind.Name}: boş slot (lazer)";
                 grid.AddChild(cell);
             }
             var content = UiKit.Column(4);
@@ -886,10 +855,7 @@ public partial class HangarWindow : HudWindow
         for (var i = 0; i < cells; i++)
         {
             var item = i < items.Count ? items[i] : null;
-            var cell = MakeCell(CellZone.Inventory, item);
-            // Only what this ship uses in the other configuration (on it, its drones or its pet) is framed.
-            if (item is not null) cell.InOtherConfig = item.IsTakenIn(_shownShip, 3 - _editConfig);
-            grid.AddChild(cell);
+            grid.AddChild(MakeCell(CellZone.Inventory, item));
         }
         section.AddChild(grid);
         _inventorySections.AddChild(section);
@@ -917,27 +883,15 @@ public partial class HangarWindow : HudWindow
         var stats = ItemCatalog.Get(item.Type);
         var factor = LoadoutMath.LevelFactor(item.Level);
         var rocketsPerMinute = stats.ReloadMs > 0 ? Math.Max(stats.Salvo, 1) * 60_000f / stats.ReloadMs : 0f;
-        return (stats.DamageMin + stats.DamageMax + stats.Shield + stats.Speed + rocketsPerMinute) * factor;
-    }
-
-    /// <summary>Shows configuration <paramref name="config"/> (to change it; the one in use stays).</summary>
-    private void ShowConfig(int config)
-    {
-        _editConfig = config;
-        _message.Text = "";
-        _picked.Clear();
-        Refresh();
+        return (stats.DamageMin + stats.DamageMax + rocketsPerMinute) * factor;
     }
 
     public static string CategoryName(ItemCategory category) => category switch
     {
         ItemCategory.Laser => "Lazerler",
-        ItemCategory.Shield => "Kalkanlar",
-        ItemCategory.Engine => "Hız Jeneratörleri",
         ItemCategory.RocketLauncher => "Roketatarlar",
         ItemCategory.MultiLauncher => "Çoklu Roketatarlar",
         ItemCategory.MineLayer => "Mayın Bırakıcılar",
-        ItemCategory.Extra => "Ekstralar",
         _ => category.ToString(),
     };
 
@@ -1101,7 +1055,7 @@ public partial class HangarWindow : HudWindow
         _message.Text = "";
         var modules = ModulesTaken(state, zone, keys);
         if (zone == CellZone.Inventory)
-            _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, Takes(state, zone, keys), _editConfig, 0, _shownShip);
+            _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, Takes(state, zone, keys), 0, _shownShip);
         else
             FitItems(state, ItemsIn(state, keys).Where(i => IsFree(state, i)).ToList(), droneId);
         FitModules(modules, zone != CellZone.Inventory);
@@ -1158,7 +1112,7 @@ public partial class HangarWindow : HudWindow
     {
         foreach (var (action, ids) in FitPlan(state, free))
             if (ids.Count > 0)
-                _hangar.SendBulk(action, ids, _editConfig, action == HangarActionType.EquipDrone ? droneId : 0, _shownShip);
+                _hangar.SendBulk(action, ids, action == HangarActionType.EquipDrone ? droneId : 0, _shownShip);
     }
 
     /// <summary>The lasers and shield generators that fit into the pet's free slots.</summary>
@@ -1173,7 +1127,7 @@ public partial class HangarWindow : HudWindow
             if (!PetCatalog.Carries(category)) continue;
             if (!room.TryGetValue(category, out var free))
                 free = PetCatalog.SlotsFor(category, pet.Level)
-                       - state.ItemsOnPet(_shownShip, _editConfig).Count(i => ItemCatalog.Get(i.Type).Category == category);
+                       - state.ItemsOnPet(_shownShip).Count(i => ItemCatalog.Get(i.Type).Category == category);
             if (free <= 0) continue;
             room[category] = free - 1;
             fits.Add(item.Id);
@@ -1184,7 +1138,7 @@ public partial class HangarWindow : HudWindow
     /// <summary>The items drones carry, as many as the drones have free slots in all.</summary>
     private List<int> FitsOnDrones(HangarState state, IEnumerable<OwnedItem> items)
     {
-        var room = state.Drones.Sum(d => DroneCatalog.Get(d.Type).Slots - state.ItemsOnDrone(d.Id, _shownShip, _editConfig).Count());
+        var room = state.Drones.Sum(d => DroneCatalog.Get(d.Type).Slots - state.ItemsOnDrone(d.Id, _shownShip).Count());
         return items.Where(i => DroneCatalog.Carries(ItemCatalog.Get(i.Type).Category))
             .Take(Math.Max(room, 0)).Select(i => i.Id).ToList();
     }
@@ -1198,7 +1152,7 @@ public partial class HangarWindow : HudWindow
         {
             var stats = ItemCatalog.Get(item.Type);
             if (!room.TryGetValue(stats.Slot, out var free))
-                free = HangarRules.SlotsFor(_shownShip, stats) - HangarRules.UsedSlots(state, _shownShip, _editConfig, stats);
+                free = HangarRules.SlotsFor(_shownShip, stats) - HangarRules.UsedSlots(state, _shownShip, stats);
             if (free <= 0) continue;
             room[stats.Slot] = free - 1;
             fits.Add(item.Id);
@@ -1277,7 +1231,7 @@ public partial class HangarWindow : HudWindow
         _message.Text = "";
         var used = ItemsIn(state, _picked).Where(i => InUse(state, i)).Select(i => i.Id).ToList();
         if (used.Count > 0)
-            _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, used, _editConfig, 0, _shownShip);
+            _hangar.SendBulk(ShowsPet ? HangarActionType.UnequipPet : HangarActionType.Unequip, used, 0, _shownShip);
         FitModules(ModulesTaken(state, CellZone.Inventory, _picked), false);
     }
 
@@ -1302,7 +1256,7 @@ public partial class HangarWindow : HudWindow
     private void OnUnequipAllPressed()
     {
         _message.Text = "";
-        _hangar.Send(HangarActionType.UnequipAll, 0, _editConfig, 0, _shownShip);
+        _hangar.Send(HangarActionType.UnequipAll, 0, 0, 0, _shownShip);
     }
 
     private void OnSaveLayoutPressed()
@@ -1329,30 +1283,30 @@ public partial class HangarWindow : HudWindow
         var stats = ItemCatalog.Get(item.Type);
         if (ShowsPet)
         {
-            if (item.IsOnPet(_shownShip, _editConfig))
+            if (item.IsOnPet(_shownShip))
             {
-                _hangar.Send(HangarActionType.UnequipPet, item.Id, _editConfig, 0, _shownShip);
+                _hangar.Send(HangarActionType.UnequipPet, item.Id, 0, 0, _shownShip);
                 return;
             }
             // What the pet does not carry stays where it is.
             if (IsFree(state, item) && FitsOnPet(state, [item]).Count > 0)
-                _hangar.Send(HangarActionType.EquipPet, item.Id, _editConfig, 0, _shownShip);
+                _hangar.Send(HangarActionType.EquipPet, item.Id, 0, 0, _shownShip);
             return;
         }
         if (OnShipOrDrone(item))
-            _hangar.Send(HangarActionType.Unequip, item.Id, _editConfig, 0, _shownShip);
+            _hangar.Send(HangarActionType.Unequip, item.Id, 0, 0, _shownShip);
         else if (!IsFree(state, item))
             return; // on the pet: it comes off there
         else if (ShowsDrones)
         {
             // Only to a drone; what drones do not carry stays where it is.
             if (FreeDroneFor(state, stats) is { } carrier)
-                _hangar.Send(HangarActionType.EquipDrone, item.Id, _editConfig, carrier.Id, _shownShip);
+                _hangar.Send(HangarActionType.EquipDrone, item.Id, 0, carrier.Id, _shownShip);
         }
         else if (HasFreeSlot(state, stats))
-            _hangar.Send(HangarActionType.Equip, item.Id, _editConfig, 0, _shownShip);
+            _hangar.Send(HangarActionType.Equip, item.Id, 0, 0, _shownShip);
         else if (FreeDroneFor(state, stats) is { } drone)
-            _hangar.Send(HangarActionType.EquipDrone, item.Id, _editConfig, drone.Id, _shownShip);
+            _hangar.Send(HangarActionType.EquipDrone, item.Id, 0, drone.Id, _shownShip);
         // no free slot: nothing happens
     }
 
@@ -1363,7 +1317,7 @@ public partial class HangarWindow : HudWindow
 
     private bool DroneHasFreeSlot(HangarState state, int droneId) =>
         state.FindDrone(droneId) is { } drone
-        && state.ItemsOnDrone(droneId, _shownShip, _editConfig).Count() < DroneCatalog.Get(drone.Type).Slots;
+        && state.ItemsOnDrone(droneId, _shownShip).Count() < DroneCatalog.Get(drone.Type).Slots;
 
     /// <summary>The first drone with a free slot for an item of this kind, if drones carry it.</summary>
     private OwnedDrone? FreeDroneFor(HangarState state, ItemStats item) =>
@@ -1374,13 +1328,11 @@ public partial class HangarWindow : HudWindow
         SlotKind.Laser => CellZone.Lasers,
         SlotKind.RocketLauncher => CellZone.RocketLauncher,
         SlotKind.MultiLauncher => CellZone.MultiLauncher,
-        SlotKind.MineLayer => CellZone.MineLayer,
-        SlotKind.Extra => CellZone.Extra,
-        _ => CellZone.Generators,
+        _ => CellZone.MineLayer,
     };
 
     private bool HasFreeSlot(HangarState state, ItemStats item) =>
-        HangarRules.UsedSlots(state, _shownShip, _editConfig, item) < HangarRules.SlotsFor(_shownShip, item);
+        HangarRules.UsedSlots(state, _shownShip, item) < HangarRules.SlotsFor(_shownShip, item);
 
     private static string Bonus(int level) =>
         level > 0 ? $"; roket hasarı +%{(LoadoutMath.LevelFactor(level) - 1f) * 100:0}" : "";
@@ -1392,13 +1344,9 @@ public partial class HangarWindow : HudWindow
         return item.Category switch
         {
             ItemCategory.Laser => $"{Math.Round(item.DamageMin * factor)}-{Math.Round(item.DamageMax * factor)} hasar",
-            ItemCategory.Shield => $"+{Math.Round(item.Shield * factor):N0} kalkan, hasarın %{item.Absorb * 100:0}'ini emer",
-            ItemCategory.Engine => $"+{item.Speed * factor:F1} m/s hız",
             ItemCategory.RocketLauncher => $"{item.ReloadMs / 1000f:0.#} sn'de bir güdümlü roket{Bonus(level)}",
             ItemCategory.MultiLauncher =>
                 $"{item.Salvo} roketlik salvo, {item.ReloadMs / 1000f:0.#} sn'de bir roket doldurur{Bonus(level)}",
-            ItemCategory.Extra => $"Kullanınca {HangarRules.TeleportDelayMs / 1000} sn sonra en yakın üssüne ışınlar; " +
-                                  $"{item.ReloadMs / 1000} sn'de bir",
             ItemCategory.MineLayer => $"{item.ReloadMs / 1000f:0.#} sn'de bir mayın" +
                                       (level > 0 ? $"; mayın hasarı +%{(factor - 1f) * 100:0}" : ""),
             _ => "",
