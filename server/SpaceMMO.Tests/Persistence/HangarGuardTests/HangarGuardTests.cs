@@ -108,6 +108,7 @@ public class HangarGuardTests
         state.Materials[MaterialType.Lumen] = 9;
         state.Eter += 40;
         state.Pet!.Out = true;
+        state.Pet.Materials[MaterialType.Iron] = 12;
         state.Skills.FreeXp += 7;
         state.Skills.Xp[SkillType.Shield] = 1600; // within level 2, as before
 

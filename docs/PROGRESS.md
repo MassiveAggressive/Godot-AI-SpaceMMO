@@ -488,3 +488,12 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Yetenekler:** Madencilik (döngü hızı), Asteroit Kazısı ve Kristal Kesimi (verim), araçların model ustalığı. Hat kapalı başlar (`SkillLine.Mining`), `--dev` sunucusunda açıktır.
   - **Gemiler** (adlar taslak): Köstebek, Katır, Mamut; az silah, büyük depo. Kendi modelleri yok.
   - Gaz toplama ertelendi. Protokol 44, kayıt biçimi 9. Ayrı veritabanıyla kazma, mağaza, hangar ve yetenekler denendi. Testler: 339.
+- Yetenek sistemi: baştan sona gözden geçirme (2026-12-22, dal `yetenek-sistemi`). Bulunup düzeltilenler:
+  - **Madencilik:** asteroidin yanından geçerken basınca gemi durmuyor, menzilden çıkıp kazmayı sessizce bırakıyordu; artık olduğu yerde durup kazıyor.
+  - **Atlarken yükselen yetenek:** Navigasyon kapıda seviye atlayınca "Ustalaşma" görevi ilerlemiyordu.
+  - **Dron lazerleri:** boş yer ararken artık önce uçan dronlar dolar; eskiden lazer hangarda bekleyen drona gidebiliyordu.
+  - **Oyuncuyla savaş:** alınan vuruşların saatlik deneyim sınırı verilen hasarınkinden ayrıldı; eskiden biri öbürünü tüketiyordu.
+  - **Serbest deneyim:** Yetenekler penceresi açıkken deneyim gelince "Ver" düğmesi kapalı kalıyordu.
+  - **Kayıt geçmişi:** petin deposu değiştikçe gereksiz kopya alınıyordu (dalın öncesinden kalma).
+  - **Hız:** roketatar listesi her tick yeniden kurulmuyor, maden araçlarına yalnızca döngü başında ve sonunda bakılıyor.
+  - Eskimiş görev yazısı ve kod yorumları düzeltildi. Ayrı veritabanıyla 60 yük botu, avlanan, kazan ve kapıdan atlayan istemcilerle denendi. Testler: 344.

@@ -35,6 +35,8 @@ public static class HangarJson
         nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs),
         nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
         nameof(HangarState.ActiveFormation), nameof(HangarState.AutoRockets),
+        // Worked out from the rest, but written too.
+        nameof(HangarState.PetCargoCapacity), nameof(HangarState.PetMaterialsHeld), nameof(HangarState.PetCargoRoom),
     ];
 
     private static readonly string[] VolatilePet =

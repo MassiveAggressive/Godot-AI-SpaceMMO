@@ -314,7 +314,11 @@ public sealed class Map
     }
 
     /// <summary>The player jumps through a gate of this map (it leaves right after).</summary>
-    public void Jumped(ShipEntity ship, int gateId, long nowMs) => _skillXp.Jumped(ship, gateId, nowMs);
+    public void Jumped(ShipEntity ship, int gateId, long nowMs)
+    {
+        _skillXp.Jumped(ship, gateId, nowMs);
+        ReportProgress(ship, nowMs); // now: this ship has no next tick here
+    }
 
     /// <summary>
     /// Tells a pilot that its skills or quests moved on, once a second at most, but at once when a skill rose or a quest
@@ -416,6 +420,7 @@ public sealed class Map
         var newShip = hangar.ActiveShip != ship.Type;
         ship.Type = hangar.ActiveShip;
         ship.Stats = LoadoutMath.Compute(hangar);
+        ship.Launchers = null;
         ship.Hull = newShip ? ship.Stats.MaxHull : Math.Min(ship.Hull, ship.Stats.MaxHull);
         ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(ship.Shield, ship.Stats.MaxShield);
         var moving = ship.Move.IsMovingAt(nowMs);
@@ -489,7 +494,9 @@ public sealed class Map
             _events.NoMiningTool(ship);
             return;
         }
-        if (MiningMath.StandPoint(ship.PositionAt(nowMs), ore.Position) is { } stand) MoveTo(ship, stand, nowMs);
+        var at = ship.PositionAt(nowMs);
+        if (MiningMath.StandPoint(at, ship.Move.IsMovingAt(nowMs) ? ship.Move.To : at, ore.Position) is { } stand)
+            MoveTo(ship, stand, nowMs);
         if (ship.MineOreId == ore.Id) return; // asked again: the cycle goes on
         StopMining(ship);
         ship.MineOreId = ore.Id;
@@ -497,9 +504,9 @@ public sealed class Map
 
     private void StopMining(ShipEntity ship)
     {
-        var worked = ship.MineSinceMs != 0;
+        var worked = ship.MineCycleEndMs != 0;
         ship.MineOreId = 0;
-        ship.MineSinceMs = 0;
+        ship.MineCycleEndMs = 0;
         if (worked) _events.Mining(ship, null, 0);
     }
 
@@ -511,7 +518,7 @@ public sealed class Map
     {
         if (ship.MineOreId == 0) return;
         var index = _ores.FindIndex(ore => ore.Id == ship.MineOreId);
-        if (ship.IsDead || index < 0 || ship.Hangar is not { } hangar || !MiningMath.Tools(hangar).Any())
+        if (ship.IsDead || index < 0 || ship.Hangar is not { } hangar)
         {
             StopMining(ship);
             return;
@@ -520,14 +527,18 @@ public sealed class Map
         if (Vector2.Distance(ship.PositionAt(nowMs), ore.Position) > MiningMath.Range)
         {
             // On its way there it waits; once it worked, or going somewhere else, it gave the asteroid up.
-            var coming = ship.MineSinceMs == 0 && ship.Move.IsMovingAt(nowMs) && Vector2.Distance(ship.Move.To, ore.Position) <= MiningMath.Range;
+            var coming = ship.MineCycleEndMs == 0 && ship.Move.IsMovingAt(nowMs) && Vector2.Distance(ship.Move.To, ore.Position) <= MiningMath.Range;
             if (!coming) StopMining(ship);
             return;
         }
-        var cycleMs = MiningMath.CycleMs(hangar);
-        if (ship.MineSinceMs != 0)
+        if (nowMs < ship.MineCycleEndMs) return;
+        if (!MiningMath.Tools(hangar).Any()) // looked at only between cycles
         {
-            if (nowMs - ship.MineSinceMs < cycleMs) return;
+            StopMining(ship);
+            return;
+        }
+        if (ship.MineCycleEndMs != 0)
+        {
             var broken = MiningMath.Yield(hangar, ore.Type);
             // A part of a unit is a chance for a whole one.
             var units = Math.Max(1, (int)broken + (Random.NextDouble() < broken - (int)broken ? 1 : 0));
@@ -556,7 +567,8 @@ public sealed class Map
             _events.CargoFull(ship);
             return;
         }
-        ship.MineSinceMs = nowMs;
+        var cycleMs = MiningMath.CycleMs(hangar);
+        ship.MineCycleEndMs = nowMs + cycleMs;
         _events.Mining(ship, ore, cycleMs);
     }
 
@@ -849,8 +861,7 @@ public sealed class Map
     private void FireRockets(ShipEntity ship, long nowMs)
     {
         if (ship.Hangar is not { } hangar) return;
-        var launchers = LoadoutMath.Launchers(hangar).ToList();
-        var reloadMs = LoadoutMath.LauncherReloadMs(hangar);
+        var (launchers, reloadMs) = ship.Launchers ??= (LoadoutMath.Launchers(hangar).ToList(), LoadoutMath.LauncherReloadMs(hangar));
         if (launchers.Count > 0)
         {
             if (hangar.PickRocketInStock()) _events.AmmoChanged(ship, hangar.SelectedRocket);

@@ -90,7 +90,7 @@ internal sealed class SkillXp
     {
         var damage = result.ShieldDamage + result.HullDamage;
         if (!target.IsPlayer || PilotOf(attacker) == target || damage <= 0) return;
-        var xp = Limited(target, attacker, attacker.Stats.XpReward * SkillCatalog.ShieldShare, nowMs);
+        var xp = Limited(target, attacker, attacker.Stats.XpReward * SkillCatalog.ShieldShare, nowMs, "hits");
         var toShield = xp * result.ShieldDamage / damage;
         Learn(target, SkillType.Shield, toShield);
         target.ShieldRepairXp += toShield;
@@ -150,7 +150,10 @@ internal sealed class SkillXp
     /// <summary>The player whose ship or pet this is (null for NPCs, and for a pet whose pilot is gone).</summary>
     private ShipEntity? PilotOf(ShipEntity ship) => ship.IsPlayer ? ship : ship.IsPet ? _map.Find(ship.OwnerId) : null;
 
-    /// <summary>XP from another player (or its pet) counts only up to a few of its kills an hour; from NPCs all of it.</summary>
+    /// <summary>
+    /// XP from another player (or its pet) counts only up to a few of its kills an hour, for each
+    /// <paramref name="source"/> (damage done to it, rockets fired at it, hits taken from it) on its own; from NPCs all of it.
+    /// </summary>
     private double Limited(ShipEntity pilot, ShipEntity other, double xp, long nowMs, string source = "pilot") =>
         PilotOf(other) is { } player
             ? pilot.XpLimits.Take($"{source}:{player.Name}", xp,

@@ -180,6 +180,35 @@ public class MapSkillXpTests
     }
 
     [Fact]
+    public void A_level_reached_by_jumping_counts_before_the_ship_leaves()
+    {
+        var map = NewMap();
+        var player = Player(map, "Alpha", new Vector2(200, 200), Fresh());
+        QuestRules.Accept(player.Hangar!.Quests, 6);
+        player.Hangar.Skills.Xp[SkillType.Navigation] = SkillCatalog.XpFor(SkillType.Navigation, 2) - 1;
+        map.Jumped(player, 1, 0); // no tick follows on this map
+        Assert.Contains($"raised {player.Id} Navigation", _events.Log);
+        Assert.True(player.Hangar.Quests.IsComplete(6));
+    }
+
+    [Fact]
+    public void Hits_taken_from_a_player_count_apart_from_the_damage_done_to_it()
+    {
+        var map = NewMap();
+        var alpha = Player(map, "Alpha", new Vector2(100, 100), Fresh());
+        for (var life = 0; life < 4; life++) // all that Beta's ships are worth to lasers this hour
+        {
+            var beta = Player(map, "Beta", new Vector2(130, 100), Fresh(), Faction.Vanta);
+            map.Damage(beta, 1_000_000, alpha, 1000 * life);
+            map.RemovePlayerShip(beta);
+        }
+        var last = Player(map, "Beta", new Vector2(130, 100), Fresh(), Faction.Vanta);
+        var before = Xp(alpha, SkillType.Shield);
+        map.Damage(alpha, 100, last, 5000);
+        Assert.True(Xp(alpha, SkillType.Shield) > before);
+    }
+
+    [Fact]
     public void Progress_is_told_once_a_second_but_a_level_at_once()
     {
         var map = NewMap(ShipType.Korybant);

@@ -60,7 +60,7 @@ public partial class StarSystemMap : Control
     /// <summary>The selected map changed (only while <see cref="Picking"/>).</summary>
     public event System.Action? SelectionChanged;
 
-    /// <summary>The map selected to teleport to (0 none).</summary>
+    /// <summary>The map selected for the test jump (0 none).</summary>
     public int Selected { get; private set; }
 
     /// <summary>Whether a press on a map selects it; turning it off clears the selection.</summary>

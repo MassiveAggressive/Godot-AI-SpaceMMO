@@ -105,13 +105,18 @@ public sealed class ShipEntity
     /// (<see cref="MaterialCatalog.LootGatherMs"/>, <see cref="MaterialCatalog.GatherMs"/>); 0 while not on it.
     /// </summary>
     internal long GatherSinceMs { get; set; }
-    /// <summary>The asteroid the player's ship mines or flies to (0 none), and since when its cycle runs (0: not in range yet).</summary>
+    /// <summary>The asteroid the player's ship mines or flies to (0 none), and when its cycle ends (0: not in range yet).</summary>
     public int MineOreId { get; internal set; }
-    internal long MineSinceMs { get; set; }
+    internal long MineCycleEndMs { get; set; }
     internal long NextFireMs { get; set; }
     /// <summary>When the rocket launchers are all loaded, and with which rockets (null: not known yet).</summary>
     internal long NextRocketMs { get; set; }
     internal AmmoType? LoadedRocket { get; set; }
+    /// <summary>
+    /// The rocket launchers in use and how long they load, worked out once: <see cref="Map.ApplyLoadout"/> clears it
+    /// (null) whenever the equipment, the ship or the skills change.
+    /// </summary>
+    internal (List<OwnedItem> Items, int ReloadMs)? Launchers { get; set; }
     /// <summary>The launchers' state last reported to the pilot (<see cref="Map"/> reports it when it changes).</summary>
     internal LauncherPacket LauncherState { get; set; }
 

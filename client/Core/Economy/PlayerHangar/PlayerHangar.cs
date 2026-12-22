@@ -101,7 +101,7 @@ public partial class PlayerHangar : Node
         return null;
     }
 
-    /// <summary>How long a generator boost has left now (it runs in real time; the packet gave its end on this clock).</summary>
+    /// <summary>How long a timed boost (shield, speed) has left now (it runs in real time; the packet gave its end on this clock).</summary>
     public long BoostLeftMs(MaterialType type) => State?.BoostLeft(type) ?? 0;
 
     /// <summary>

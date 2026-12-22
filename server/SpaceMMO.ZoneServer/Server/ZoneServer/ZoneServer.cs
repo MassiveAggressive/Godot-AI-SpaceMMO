@@ -489,7 +489,8 @@ public sealed class ZoneServer
 
         Send(session, new WelcomePacket(ship.Id, host.Definition.Id, NetConfig.TickRate, now, session.PlayerName!,
             session.Faction, session.Xp, session.Credits));
-        if (CheckVisit(session)) session.HangarDirty = true;
+        // Also a skill that rose in the last moments on the old map.
+        if (CheckVisit(session) | QuestRules.CheckSkills(session.Hangar)) session.HangarDirty = true;
         Send(session, new HangarPacket(HangarError.None, session.Hangar));
         Send(session, new SellLockPacket(session.SellUnlocked));
         host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
@@ -713,7 +714,7 @@ public sealed class ZoneServer
 
     /// <summary>
     /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), selling items and drones
-    /// (once selling is unlocked for the session), upgrading, choosing ammunition and materials, saving the layout
+    /// (once selling is unlocked for the session), putting free XP into skills, choosing ammunition and materials, saving the layout
     /// work anywhere; fitting (also emptying a ship and restoring the saved layout), changing ships and selling
     /// materials need the ship at a station.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
@@ -900,7 +901,6 @@ public sealed class ZoneServer
         Send(session, new HangarPacket(error, hangar, missing));
     }
 
-    /// <summary>A sell unlock token from the account API (for this account): selling is unlocked for the session.</summary>
     /// <summary>
     /// Puts what a hangar action paid or received, in whatever currency, into the pilot's transaction log: a
     /// purchase is a purchase whether it was paid with credits, Eter or Energy.
@@ -1121,7 +1121,7 @@ public sealed class ZoneServer
     private long _nextBoostCheckMs;
 
     /// <summary>
-    /// About once a second, ends the generator boosts whose real time is up (they run out whether the pilot plays or
+    /// About once a second, ends the shield and speed boosts whose real time is up (they run out whether the pilot plays or
     /// not); one that ends changes the ship's values.
     /// </summary>
     private void ExpireBoosts(long now)

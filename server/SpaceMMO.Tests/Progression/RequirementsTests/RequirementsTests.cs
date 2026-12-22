@@ -143,6 +143,23 @@ public class RequirementsTests
     }
 
     [Fact]
+    public void Lasers_go_to_the_drones_that_fly_first()
+    {
+        var state = Hangars.Veteran(100_000_000);
+        HangarRules.BuyDrone(state, DroneType.Spark, 3);
+        HangarRules.BuyDrone(state, DroneType.Sentinel, 1);
+        state.Skills.Set(SkillType.DroneControl, 0); // two fly: the Sentinel and the first Spark
+        var flying = state.FlyingDrones.Select(drone => drone.Id).ToList();
+        for (var i = 0; i < 4; i++)
+        {
+            HangarRules.BuyItem(state, ItemType.Laser1);
+            var to = HangarRules.DroneWithRoom(state);
+            Assert.Equal(i < 3, flying.Contains(to)); // two on the Sentinel, one on the Spark, then one that waits
+            Assert.True(HangarRules.EquipDrone(state, state.Items[^1].Id, to).Ok);
+        }
+    }
+
+    [Fact]
     public void What_a_level_opens_can_be_looked_up()
     {
         Assert.Equal(["LZ-3 Lazer", "Yoğun cephane", "Keskin Nişancı yeteneği"], Requirements.Unlocks(SkillType.Laser, 2));

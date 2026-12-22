@@ -303,7 +303,9 @@ public partial class SkillWindow : HudWindow
         }
 
         var needed = SkillCatalog.XpFor(_selected, SkillCatalog.MaxLevel) - skills.XpIn(_selected);
+        var had = _amount.Max > 0;
         _amount.Max = locked is null ? (int)Math.Min(Math.Floor(skills.FreeXp), Math.Ceiling(needed)) : 0;
+        if (!had && _amount.Max > 0) SuggestAmount(); // free XP came in, or the skill opened, while it was shown
         UpdateInvest();
     }
 

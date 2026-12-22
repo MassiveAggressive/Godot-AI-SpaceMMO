@@ -425,7 +425,7 @@ public partial class EntityManager : Node3D
     {
         NetworkClient.Instance.Send(new CollectOrePacket(rock.OreId));
         if (PlayerShip is not { } me || Hangar.State is not { } hangar || hangar.CargoRoom <= 0 || !System.Linq.Enumerable.Any(MiningMath.Tools(hangar))
-            || MiningMath.StandPoint(me.GamePosition, rock.GamePosition) is not { } stand) return null;
+            || MiningMath.StandPoint(me.GamePosition, me.Destination, rock.GamePosition) is not { } stand) return null;
         PredictPlayerMove(stand);
         return stand;
     }

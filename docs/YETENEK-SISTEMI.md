@@ -295,7 +295,7 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
   - Kilitler: ML Madencilik 0, 1, 3, 5; KK-1 ve KK-2 Madencilik 2 ve 4, KK-3 Kristal Kesimi 4.
   - Gemiler (adlar taslak): Köstebek (Çaylak 2 + Madencilik 1), Katır (Köstebek 3 + Madencilik 2), Mamut (Katır 4 + Madencilik 4).
   - Gaz toplama (GT) ve belli cevherlere özel üst modeller yapılmadı.
-- **Her kademede maden alanları:** f-1'den itibaren asteroit alanları; her kademenin kendi cevherleri. Madencilik haritaları ve rastgele çıkan değerli madenler bölüm 22'de. 5-3'teki korsan kristalleri kalır.
+- **Her kademede maden alanları:** f-1'den itibaren asteroit alanları; her kademenin kendi cevherleri. Madencilik haritaları ve rastgele çıkan değerli madenler bölüm 22'de. 5-5'teki korsan kristalleri kalır.
 - **Türler ve araçlar:** cevher kazısı (ML Maden Lazeri), kristal kesimi (KK Kristal Kesici), sonra gaz toplama (GT Gaz Toplayıcı). Her araç kendi türünde tam, öbürlerinde yarım verimle çalışır ya da hiç çalışmaz. Üst modeller belli cevherlere özeldir.
 - **Araçlar silah yuvasına takılır:** madencilik için dizilen gemi daha az silah taşır. Konfigürasyon olmadığı için savaş ve maden dizilimi arasında istasyonda geçilir; madencilik gemisi kendi dizilimiyle durur.
 - **Kazma, savaşa benzer:** asteroide basılır, gemi menzile girer, araçlar döngü döngü çalışır, birimler depoya gider. Sunucuda asteroit, canı miktarı kadar olan bir hedef gibi işler.

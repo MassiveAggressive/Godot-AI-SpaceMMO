@@ -45,11 +45,16 @@ public static class MiningMath
     /// <summary>Units all the ship's tools break off in a cycle.</summary>
     public static float Yield(HangarState state, MaterialType material) => Tools(state).Sum(tool => YieldOf(state, tool.Type, material));
 
-    /// <summary>Where a ship at <paramref name="from"/> goes to mine an asteroid at <paramref name="rock"/> (null: it is close enough).</summary>
-    public static Vector2? StandPoint(Vector2 from, Vector2 rock)
+    /// <summary>
+    /// Where a ship at <paramref name="from"/>, on its way to <paramref name="to"/> (the same point: it stands still),
+    /// goes to mine an asteroid at <paramref name="rock"/>. Null: its course is fine, it is close enough and stays so;
+    /// one that only flies past stops where it is.
+    /// </summary>
+    public static Vector2? StandPoint(Vector2 from, Vector2 to, Vector2 rock)
     {
         var away = from - rock;
         var distance = away.Length();
-        return distance <= Range * 0.95f ? null : rock + away / distance * Range * StopAt;
+        if (distance > Range * 0.95f) return rock + away / distance * Range * StopAt;
+        return Vector2.Distance(to, rock) <= Range ? null : from;
     }
 }

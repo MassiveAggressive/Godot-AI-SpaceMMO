@@ -18,17 +18,16 @@ namespace SpaceMMO.Client.UI;
 /// own equipment, "Aktif Et" (fly it; greyed on the ship flown) and under it "Düzenle", which opens its equipment
 /// page (the ship need not be the one flown). The buttons never move.</item>
 /// <item><b>Equipment</b> of the ship being edited, with a back button in the top left corner to the ships. Every
-/// ship has one layout of its own, its drones and pet included. On the left the equipment in three tabs: "Gemi", one
-/// foldable section per slot kind (lasers, generators…), "Dronlar", one foldable section per drone with its slots
-/// (lasers and shield generators) and a button to sell it, and "Pet", the pet's laser and shield slots and its module
-/// slots, which look like any other slot but take only pet modules (modules move like items: dragged, double pressed
+/// ship has one layout of its own, its drones and pet included. On the left the equipment in three tabs: "Gemi", the
+/// ship's weapon slots, "Dronlar", one foldable section per drone with its slots (lasers) and a button to sell it (those
+/// drone control does not let fly are marked), and "Pet", the pet's laser slots and its module slots, which look like any other slot but take only pet modules (modules move like items: dragged, double pressed
 /// or picked and the button). Above them "Tümünü Çıkar" empties the ship
 /// (ship, drones, pet and the pet's modules), "Kaydet" keeps where every item is and "Geri Yükle" puts them back. On
 /// the right the inventory, the same on every tab: a foldable section per item kind with the items this ship does not
 /// use (not on it, its drones or its pet), strongest first, and one with the pet modules not fitted. Items are a shared pool: what other ships do with an item does not show here,
 /// it can be fitted to this one too. Drag items between the sides, double press them, or pick them and use the
 /// buttons below the inventory. A press picks one item (and drops what was picked), Ctrl one more, Shift every item
-/// like it (same kind and level, on its side; picked when the button comes up); Shift and a drag draws a box that picks
+/// like it (same model, on its side; picked when the button comes up); Shift and a drag draws a box that picks
 /// everything it touches, items and pet modules alike (with Ctrl too, in addition to those picked). Picked items move
 /// together, a double press on one of them fits or takes off all of them, each into a slot of its own kind, and they
 /// can be sold, once the password has unlocked selling for the session (ships are never sold).
@@ -727,7 +726,7 @@ public partial class HangarWindow : HudWindow
         return cell;
     }
 
-    /// <summary>A foldable section per drone with its slots (lasers and shield generators).</summary>
+    /// <summary>A foldable section per drone with its slots (lasers).</summary>
     private void AddDroneSections(HangarState state)
     {
         if (state.Drones.Count == 0)
@@ -1124,7 +1123,7 @@ public partial class HangarWindow : HudWindow
                 _hangar.SendBulk(action, ids, action == HangarActionType.EquipDrone ? droneId : 0, _shownShip);
     }
 
-    /// <summary>The lasers and shield generators that fit into the pet's free slots.</summary>
+    /// <summary>The lasers that fit into the pet's free slots.</summary>
     private List<int> FitsOnPet(HangarState state, IEnumerable<OwnedItem> items)
     {
         if (state.Pet is not { } pet) return [];
@@ -1322,13 +1321,9 @@ public partial class HangarWindow : HudWindow
     private static IEnumerable<ItemCell> Cells(Node node) =>
         node.GetChildren().SelectMany(child => child is ItemCell cell ? [cell] : Cells(child));
 
-    private bool DroneHasFreeSlot(HangarState state, int droneId) =>
-        state.FindDrone(droneId) is { } drone
-        && state.ItemsOnDrone(droneId, _shownShip).Count() < DroneCatalog.Get(drone.Type).Slots;
-
-    /// <summary>The first drone with a free slot for an item of this kind, if drones carry it.</summary>
+    /// <summary>The drone with a free slot an item of this kind goes to, if drones carry it (those that fly first).</summary>
     private OwnedDrone? FreeDroneFor(HangarState state, ItemStats item) =>
-        DroneCatalog.Carries(item.Category) ? state.Drones.FirstOrDefault(d => DroneHasFreeSlot(state, d.Id)) : null;
+        DroneCatalog.Carries(item.Category) ? state.FindDrone(HangarRules.DroneWithRoom(state, ship: _shownShip)) : null;
 
     private bool HasFreeSlot(HangarState state, ItemStats item) =>
         HangarRules.UsedSlots(state, _shownShip, item) < HangarRules.SlotsFor(_shownShip, item);

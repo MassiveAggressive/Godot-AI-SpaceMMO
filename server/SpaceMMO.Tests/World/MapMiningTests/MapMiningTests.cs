@@ -122,6 +122,44 @@ public class MapMiningTests
     }
 
     [Fact]
+    public void A_ship_that_only_flies_past_an_asteroid_stops_to_mine_it()
+    {
+        var map = RockMap(out var rock);
+        var player = map.SpawnPlayerShip("Alpha", 0, position: rock.Position + new Vector2(20, 0), hangar: Miner(ItemType.MiningLaser1));
+        map.MoveTo(player, rock.Position + new Vector2(500, 0), 0);
+        map.CollectOre(player, rock.Id, 100);
+        Assert.False(player.Move.IsMovingAt(100));
+        Run(map, 100, 100 + MiningMath.BaseCycleMs + 2 * TickMs);
+        Assert.Equal(3, player.Hangar!.MaterialCount(MaterialType.Iron));
+
+        // Also when it was leaving in the middle of a cycle; a course that stays in range is kept.
+        map.MoveTo(player, rock.Position + new Vector2(500, 0), 4300);
+        map.CollectOre(player, rock.Id, 4350);
+        Assert.False(player.Move.IsMovingAt(4350));
+        var near = rock.Position + new Vector2(0, 30);
+        map.MoveTo(player, near, 4400);
+        map.CollectOre(player, rock.Id, 4450);
+        Assert.Equal(near, player.Move.To);
+        Run(map, 4450, 100 + 2 * (MiningMath.BaseCycleMs + TickMs));
+        Assert.Equal(6, player.Hangar.MaterialCount(MaterialType.Iron));
+    }
+
+    [Fact]
+    public void Tools_taken_off_during_a_cycle_bring_nothing()
+    {
+        var map = RockMap(out var rock);
+        var hangar = Miner(ItemType.MiningLaser1);
+        var player = map.SpawnPlayerShip("Alpha", 0, position: rock.Position + new Vector2(20, 0), hangar: hangar);
+        map.CollectOre(player, rock.Id, 0);
+        Run(map, 0, 1000);
+        Assert.True(HangarRules.UnequipAll(hangar).Ok);
+        Run(map, 1000, 6000);
+        Assert.Equal(0, hangar.MaterialCount(MaterialType.Iron));
+        Assert.Equal(0, player.MineOreId);
+        Assert.Equal((player.Id, 0, 0), _events.MiningCycles[^1]);
+    }
+
+    [Fact]
     public void Each_kind_of_tool_works_fully_on_its_own_asteroids_and_skills_raise_it()
     {
         var pilot = Miner(ItemType.MiningLaser1);
