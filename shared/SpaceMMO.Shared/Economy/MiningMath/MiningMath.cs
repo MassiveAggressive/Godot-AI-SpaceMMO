@@ -4,7 +4,7 @@ using SpaceMMO.Shared.Progression;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Mining asteroids: a ship within <see cref="Range"/> of the one it was sent to works on it with all its mining tools
+/// Mining ore, small pieces and asteroids: a ship within <see cref="Range"/> of the one it was sent to works on it with all its mining tools
 /// (<see cref="ItemStats.IsMiningTool"/>, in weapon slots) in cycles, and what they break off goes into its hold at the
 /// end of each. A tool does its whole yield on its own kind, half of it on the other: mining lasers are for ore, crystal
 /// cutters for the pirates' crystals. Client and server compute with the same.

@@ -497,3 +497,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Kayıt geçmişi:** petin deposu değiştikçe gereksiz kopya alınıyordu (dalın öncesinden kalma).
   - **Hız:** roketatar listesi her tick yeniden kurulmuyor, maden araçlarına yalnızca döngü başında ve sonunda bakılıyor.
   - Eskimiş görev yazısı ve kod yorumları düzeltildi. Ayrı veritabanıyla 60 yük botu, avlanan, kazan ve kapıdan atlayan istemcilerle denendi. Testler: 344.
+- Madenler yalnızca araçla, yaratıklar 10 sn sonra bırakır (2026-12-22, dal `yetenek-sistemi`).
+  - **Madenler:** küçük, büyük bütün madenler ve kristaller yalnızca maden araçlarıyla kazılır; üstüne gidip beklemek yalnızca yaratıkların bıraktığı kutularda kaldı. Petin Toplama modülü de artık maden toplamaz ("Kristaller" grubu kalktı).
+  - **Yaratıklar:** son 10 sn'de ne biz (ya da petimiz) ona ne o bize ateş edebildiyse peşimizi bırakıp evine döner; ateş edebildikçe sürdürür, yeniden saldırırsak yeniden döner.
+  - Paketler ve kayıt biçimi değişmedi. Testler: 343.

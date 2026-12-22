@@ -9,12 +9,11 @@ namespace SpaceMMO.Client.Space;
 /// out; clicking it sends the ship right onto it, where the server lets the player collect it. Built in code: a glowing cube in a faint halo,
 /// drawn in two batches shared by all boxes (<see cref="SpaceRenderer"/>).
 /// <para>
-/// An ore crystal (<see cref="Ore"/> set) is picked up the same way, by anyone: a tall crystal in its
-/// material's colour (<c>MaterialsWindow.ColorOf</c>) instead of the cube.
+/// Ore (<see cref="Ore"/> set) is not picked up but mined from a distance, by anyone (<see cref="MiningBeam"/>): a small
+/// piece is a tall crystal in its material's colour (<c>MaterialsWindow.ColorOf</c>) instead of the cube.
 /// </para>
 /// <para>
-/// An asteroid (<see cref="Rock"/>) is not picked up but mined from a distance (<see cref="MiningBeam"/>): a slowly
-/// tumbling rock in its material's colour, shrinking as it is mined.
+/// An asteroid (<see cref="Rock"/>) is a slowly tumbling rock in its material's colour, shrinking as it is mined.
 /// </para>
 /// </summary>
 [GlobalClass]
@@ -47,7 +46,7 @@ public partial class LootBox : Node3D
     public int OreId { get; set; }
     /// <summary>What the crystal is (only with <see cref="OreId"/>).</summary>
     public MaterialType Ore { get; set; }
-    /// <summary>How many units the crystal holds: a bigger one is drawn bigger and takes longer to gather.</summary>
+    /// <summary>How many units the crystal holds: a bigger one is drawn bigger and takes longer to mine.</summary>
     public int OreAmount { get; set; } = 1;
 
     /// <summary>An asteroid, for mining tools.</summary>
@@ -59,18 +58,15 @@ public partial class LootBox : Node3D
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
 
-    /// <summary>The box or crystal the player's ship was sent to collect (null: none).</summary>
+    /// <summary>The box the player's ship was sent to collect (null: none).</summary>
     public static LootBox? Claimed { get; private set; }
 
     /// <summary>
     /// How far the gathering of the claimed box has come (0..1) while the ship sits on it, or −1. Only a picture of
-    /// the server's wait (<see cref="MaterialCatalog.LootGatherMs"/>, <see cref="MaterialCatalog.GatherMs"/>): the
+    /// the server's wait (<see cref="MaterialCatalog.LootGatherMs"/>): the
     /// server takes it when its own timer runs out.
     /// </summary>
     public float GatherProgress { get; private set; } = -1f;
-
-    /// <summary>How long the server makes the ship wait on it.</summary>
-    public int GatherMs => OreId != 0 ? MaterialCatalog.GatherMs(OreAmount) : MaterialCatalog.LootGatherMs;
 
     /// <summary>Within this of it the ship gathers (the server's <c>Map.LootPickupRange</c>).</summary>
     private const float PickupRange = 1.5f;
@@ -108,7 +104,7 @@ public partial class LootBox : Node3D
             return;
         }
         _gathered += delta;
-        GatherProgress = Mathf.Min(1f, (float)(_gathered * 1000.0 / GatherMs));
+        GatherProgress = Mathf.Min(1f, (float)(_gathered * 1000.0 / MaterialCatalog.LootGatherMs));
     }
 
     public override void _Ready()

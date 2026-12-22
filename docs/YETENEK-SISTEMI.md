@@ -290,7 +290,7 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 
 - **Açılma:** ertelendi (bölüm 8).
 - **Yapılan hâli (Adım 8, bütün sayılar taslak):**
-  - Asteroitler, elle toplanan küçük madenlerin ve 5-5'teki kristallerin yanında durur; küçükler eskisi gibi araçsız toplanır. Bir asteroitte 15–200 birim var, biten asteroidin yerine 45 sn sonra yenisi çıkar.
+  - Asteroitler, küçük madenlerin ve 5-5'teki kristallerin yanında durur. Hepsi, küçükler de, yalnızca maden araçlarıyla kazılır (2026-12-22 kararı; elle toplanan tek şey yaratıkların bıraktığı kutular). Pet maden toplamaz. Bir asteroitte 15–200 birim var, biten asteroidin yerine 45 sn sonra yenisi çıkar.
   - Araçlar 40 m'den, 4 sn'lik döngülerle kazar. Öbür türde yarı verimle çalışırlar. Verimleri: ML-1–4 için 3, 4, 5, 7; KK-1–3 için 2, 3, 4.
   - Kilitler: ML Madencilik 0, 1, 3, 5; KK-1 ve KK-2 Madencilik 2 ve 4, KK-3 Kristal Kesimi 4.
   - Gemiler (adlar taslak): Köstebek (Çaylak 2 + Madencilik 1), Katır (Köstebek 3 + Madencilik 2), Mamut (Katır 4 + Madencilik 4).

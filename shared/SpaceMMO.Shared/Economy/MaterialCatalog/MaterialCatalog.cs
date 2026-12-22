@@ -26,12 +26,6 @@ public static class MaterialCatalog
     /// <summary>How long (ms) a ship or pet must stay on a creature's loot box to take it.</summary>
     public const int LootGatherMs = 300;
 
-    /// <summary>A ship or pet takes a crystal of this many units by staying on it this long (ms) per unit.</summary>
-    public const int GatherMsPerUnit = 250;
-
-    /// <summary>How long (ms) a ship or pet must stay on a crystal of <paramref name="units"/> units to take it.</summary>
-    public static int GatherMs(int units) => Math.Max(1, units) * GatherMsPerUnit;
-
     /// <summary>How many units a crystal of this kind holds (at random in between, big ones rarer: <see cref="RollOreAmount"/>).</summary>
     public static (int Min, int Max) OreAmountRange(MaterialType crystal) => crystal switch
     {
@@ -47,7 +41,7 @@ public static class MaterialCatalog
     };
 
     /// <summary>
-    /// How many units an asteroid of this material holds. Asteroids lie in the same fields as the loose pieces and are
+    /// How many units an asteroid of this material holds. Asteroids lie in the same fields as the small pieces; both are
     /// mined with tools (<see cref="MiningMath"/>).
     /// </summary>
     public static (int Min, int Max) RockAmountRange(MaterialType material) => material switch

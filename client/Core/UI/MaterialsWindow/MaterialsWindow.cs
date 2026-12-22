@@ -67,7 +67,7 @@ public partial class MaterialsWindow : HudWindow
         var holds = UiKit.Row(6);
         holds.SizeFlagsVertical = SizeFlags.ExpandFill;
         _ship = BuildHold(false, "Gemi", new Color(0.35f, 0.75f, 0.9f), "Depo: geminin taşıyabileceği hammadde",
-            "Depo boş. Yaratıkların bıraktığı kutuları ve kristalleri topla.");
+            "Depo boş. Yaratıkların bıraktığı kutuları topla ya da maden kaz.");
         _pet = BuildHold(true, "Pet", new Color(0.55f, 0.85f, 0.5f),
             "Petin kendi deposu: topladıkları buraya girer; dolunca toplamayı bırakır", "Pet deposu boş.");
         holds.AddChild(_ship.Panel);

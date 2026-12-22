@@ -81,7 +81,7 @@ public interface IMapEvents
     /// <summary>An ore crystal grew in a field (everyone on the map sees it).</summary>
     void OreSpawned(Ore ore);
 
-    /// <summary><paramref name="collector"/> picked up an ore crystal: one unit of it is the pilot's.</summary>
+    /// <summary><paramref name="collector"/> mined the last of some ore.</summary>
     void OreCollected(ShipEntity collector, Ore ore);
 
     /// <summary>

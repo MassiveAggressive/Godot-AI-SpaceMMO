@@ -28,7 +28,7 @@ public static class MapLayout
         new(0.36f, 0.42f), new(0.64f, 0.58f), new(0.64f, 0.42f), new(0.36f, 0.58f), new(0.36f, 0.2f), new(0.64f, 0.8f),
     ];
 
-    /// <summary>Where ore grows on a map (<see cref="MapContents.OreRegions"/>): per region its loose pieces and its asteroids.</summary>
+    /// <summary>Where ore grows on a map (<see cref="MapContents.OreRegions"/>): per region its small pieces and its asteroids.</summary>
     public static IReadOnlyList<OreFieldConfig> OreFieldsFor(MapDefinition map) =>
         MapContents.OreRegions(map).SelectMany(r => new[]
         {

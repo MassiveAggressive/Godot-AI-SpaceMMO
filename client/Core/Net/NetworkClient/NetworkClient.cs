@@ -75,7 +75,7 @@ public partial class NetworkClient : Node
     public event Action<SellLockPacket>? SellLockChanged;
     /// <summary>The player's rocket launchers: how many and when they are loaded.</summary>
     public event Action<LauncherPacket>? LaunchersChanged;
-    /// <summary>An ore crystal lies on the map, for anyone to pick up.</summary>
+    /// <summary>Ore lies on the map, for anyone to mine.</summary>
     public event Action<OrePacket>? OreSpawned;
     public event Action<OreGonePacket>? OreGone;
     /// <summary>A ship starts a mining cycle on an asteroid, or stopped.</summary>

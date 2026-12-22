@@ -137,7 +137,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     /// <summary>Everyone on the map sees ore (those who come later get it on arrival, <see cref="OrePackets"/>).</summary>
     void IMapEvents.OreSpawned(Ore ore) => ToEveryone(OrePacketOf(ore));
 
-    /// <summary>The crystal goes from everyone's view (its unit is already in the collector's hold).</summary>
+    /// <summary>The ore goes from everyone's view (its units are already in the hold of whoever mined it).</summary>
     void IMapEvents.OreCollected(ShipEntity collector, Ore ore) => ToEveryone(new OreGonePacket(ore.Id, collector.Id));
 
     void IMapEvents.Mining(ShipEntity ship, Ore? ore, int cycleMs) =>
@@ -146,7 +146,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     void IMapEvents.NoMiningTool(ShipEntity ship)
     {
         if (_server.SessionOf(ship) is { } session)
-            _server.Enqueue(session, new NoticePacket("Asteroit kazmak için gemiye maden aracı takmalısın."));
+            _server.Enqueue(session, new NoticePacket("Maden kazmak için gemiye maden aracı takmalısın."));
     }
 
     void IMapEvents.OreVanished(Ore ore) => ToEveryone(new OreGonePacket(ore.Id, 0));

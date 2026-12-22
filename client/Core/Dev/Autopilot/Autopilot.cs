@@ -21,7 +21,7 @@ namespace SpaceMMO.Client.Dev;
 /// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
 /// </para>
 /// <para>
-/// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first) and, at the outpost's
+/// With <c>--autopilot=ore</c> it mines (as <c>--autopilot=mine</c>; the ship needs a tool) and, at the outpost's
 /// station on 5-4, trades the ore it carries for energy.
 /// </para>
 /// <para>
@@ -53,7 +53,6 @@ public partial class Autopilot : Node
     private bool _travel;
     private bool _ore;
     private bool _mine;
-    private int _collectingOre;
     private double _nextTradeLocalMs;
     private int _jumps;
     private double _travelFromLocalMs;
@@ -101,7 +100,7 @@ public partial class Autopilot : Node
         }
         if (_mine)
         {
-            MineRocks(me);
+            MineOre(me);
             return;
         }
 
@@ -143,7 +142,7 @@ public partial class Autopilot : Node
     }
 
     /// <summary>
-    /// Picks up the nearest crystal; on the outpost's map, once it carries crystals, flies to the outpost and
+    /// Mines the nearest crystal; on the outpost's map, once it carries crystals, flies to the outpost and
     /// trades them for energy there.
     /// </summary>
     private void GatherOre(ShipView me)
@@ -162,22 +161,16 @@ public partial class Autopilot : Node
             Hangar.Send(SpaceMMO.Shared.Protocol.HangarActionType.SellMaterials, 0);
             return;
         }
-        var nearest = Entities.Ores.Where(ore => !ore.Rock).OrderBy(ore => (ore.GamePosition - me.GamePosition).LengthSquared()).FirstOrDefault();
-        if (nearest is null || (_collectingOre == nearest.OreId && GameVector.Distance(me.Destination, nearest.GamePosition) < 0.5f)) return;
-        _collectingOre = nearest.OreId;
-        NetworkClient.Instance.Send(new CollectOrePacket(nearest.OreId));
-        Entities.PredictPlayerMove(nearest.GamePosition);
-        Space.LootBox.Claim(nearest);
-        GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
+        MineOre(me);
     }
 
-    /// <summary>Mines the nearest asteroid until it is gone, then the next (<c>--autopilot=mine</c>; the ship needs a tool).</summary>
-    private void MineRocks(ShipView me)
+    /// <summary>Mines the nearest ore, small or large, until it is gone, then the next (<c>--autopilot=mine</c>; the ship needs a tool).</summary>
+    private void MineOre(ShipView me)
     {
         if (Space.MiningBeam.Own is not null || me.Destination != me.GamePosition && GameVector.Distance(me.Destination, me.GamePosition) > 0.5f) return;
         if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;
         _nextTradeLocalMs = NetworkClient.LocalNowMs + 2000;
-        if (Entities.Ores.Where(ore => ore.Rock).MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } rock) return;
+        if (Entities.Ores.MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } rock) return;
         GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.MaterialsHeld}");
         Entities.Mine(rock);
     }

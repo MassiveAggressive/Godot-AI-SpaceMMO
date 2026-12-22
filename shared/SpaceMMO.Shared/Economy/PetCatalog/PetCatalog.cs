@@ -29,7 +29,7 @@ public static class PetCatalog
     public static readonly IReadOnlyList<PetModule> Modules = [PetModule.Defense, PetModule.Collect, PetModule.Kamikaze];
 
     /// <summary>Collect groups the pilot can choose from, in list order.</summary>
-    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials, PetCollectGroup.Crystals];
+    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials];
 
     /// <summary>The tabs the collect groups are sorted into, in order.</summary>
     public static readonly IReadOnlyList<string> CollectTabs = ["Hammaddeler"];
@@ -73,7 +73,7 @@ public static class PetCatalog
     public static string ModuleText(PetModule module) => module switch
     {
         PetModule.Defense => "Seninle birlikte saldırır; sana saldırılınca seni korur. Önce senin hedefine ateş eder.",
-        PetModule.Collect => "Seçtiğin gruptaki toplanabilirleri senin için toplar (şimdilik yaratıkların bıraktığı hammaddeler).",
+        PetModule.Collect => "Yaratıkların bıraktığı hammaddeleri senin için toplar (madenleri kazmaz).",
         PetModule.Kamikaze => $"Hedefine uçar ve patlar: gövdesinin {KamikazeHullFactor} katı hasar verir. Sonra hemen yeniden çıkarılabilir.",
         _ => "Pet yalnızca seni izler.",
     };
@@ -81,7 +81,6 @@ public static class PetCatalog
     public static string GroupName(PetCollectGroup group) => group switch
     {
         PetCollectGroup.CreatureMaterials => "Yaratık hammaddeleri",
-        PetCollectGroup.Crystals => "Kristaller",
         _ => group.ToString(),
     };
 

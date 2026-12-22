@@ -632,7 +632,7 @@ public partial class ShopWindow : HudWindow
                         Stat("Verim", $"Döngüde {item.Yield} birim");
                         Stat("Döngü", $"{MiningMath.BaseCycleMs / 1000f:0.#} sn");
                         Stat("Menzil", $"{MiningMath.Range:F0} m");
-                        Stat("Kullanım", $"Bir asteroide basınca gemi menzile girip kazar; {(ore ? "kristal" : "maden")} asteroitlerinde yarı verimle çalışır");
+                        Stat("Kullanım", $"Bir madene ya da asteroide basınca gemi menzile girip kazar; {(ore ? "kristallerde" : "madenlerde")} yarı verimle çalışır");
                         break;
                 }
                 Stat("Ustalığın", UiKit.MasteryText(state.Skills, type));

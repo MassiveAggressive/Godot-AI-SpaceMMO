@@ -251,13 +251,6 @@ public sealed class Map
         if (index >= 0) TakeLoot(owner, index, intoPet: true);
     }
 
-    /// <summary>The collecting pet took a crystal: what fits goes into the pet's own hold.</summary>
-    internal void CollectOreForOwner(ShipEntity owner, ShipEntity pet, int oreId)
-    {
-        var index = _ores.FindIndex(ore => ore.Id == oreId);
-        if (index >= 0) TakeOre(pet, owner, index, intoPet: true);
-    }
-
     /// <summary>
     /// Moves what fits of a loot box into its owner's hold (or, <paramref name="intoPet"/>, its pet's); the box goes
     /// once empty. Returns whether it went (a full ship's hold says so and leaves the box).
@@ -299,7 +292,7 @@ public sealed class Map
         return true;
     }
 
-    /// <summary>A pilot (or its pet) collected units of material, from a creature's box or a crystal: skills and quests.</summary>
+    /// <summary>A pilot (or its pet) collected units of material, from a creature's box or mined: skills and quests.</summary>
     private void Collected(ShipEntity owner, HangarState hangar, int units, bool loot, bool byPet)
     {
         _skillXp.Collected(owner, units, loot, byPet);
@@ -339,40 +332,6 @@ public sealed class Map
             ApplyLoadout(ship, nowMs);
         }
         _events.ProgressChanged(ship, raised, mastered);
-    }
-
-    /// <summary>
-    /// <paramref name="collector"/> (the pilot's ship or its pet) took a crystal: what fits of its units goes into the
-    /// pilot's hold (or, <paramref name="intoPet"/>, the pet's); the rest stays where it was. A full hold takes nothing.
-    /// </summary>
-    private void TakeOre(ShipEntity collector, ShipEntity owner, int index, bool intoPet = false)
-    {
-        var ore = _ores[index];
-        if (owner.CollectOreId == ore.Id) owner.CollectOreId = 0;
-        if (owner.Hangar is { } hangar)
-        {
-            var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
-            var room = intoPet ? hangar.PetCargoRoom : hangar.CargoRoom;
-            if (hold is null || room <= 0)
-            {
-                if (!intoPet) _events.CargoFull(owner);
-                return;
-            }
-            var units = Math.Min(ore.Amount, room);
-            hold[ore.Type] = hold.GetValueOrDefault(ore.Type) + units;
-            _events.MaterialsChanged(owner);
-            Collected(owner, hangar, units, loot: false, intoPet);
-            if (units < ore.Amount)
-            {
-                ore.Amount -= units; // the rest stays for later (or for someone else)
-                _events.OreSpawned(ore);
-                if (!intoPet) _events.CargoFull(owner);
-                return;
-            }
-        }
-        _ores.RemoveAt(index);
-        ore.Field.Lying--;
-        _events.OreCollected(collector, ore);
     }
 
     /// <summary>The pilot's loot boxes on the map.</summary>
@@ -443,7 +402,6 @@ public sealed class Map
     {
         if (ship.IsDead || !float.IsFinite(target.X) || !float.IsFinite(target.Y)) return;
         ship.CollectLootId = 0;
-        ship.CollectOreId = 0;
         ship.GatherSinceMs = 0;
         var pace = speed is { } slower ? Math.Min(slower, ship.Stats.Speed) : ship.Stats.Speed;
         ship.Move = new MoveState(ship.PositionAt(nowMs), target, pace, nowMs,
@@ -461,8 +419,8 @@ public sealed class Map
     }
 
     /// <summary>
-    /// Sends a player's ship right onto an ore crystal, to pick it up there if nobody gets there first (pets and NPCs
-    /// do not collect ore).
+    /// Sends a player's ship to mine some ore, small or large (<see cref="Mine"/>). Nothing of it is picked up by hand:
+    /// only what creatures drop is (<see cref="CollectLoot"/>).
     /// </summary>
     public void CollectOre(ShipEntity ship, int oreId, long nowMs)
     {
@@ -472,19 +430,13 @@ public sealed class Map
             _events.CargoFull(ship);
             return;
         }
-        if (ore.Rock)
-        {
-            Mine(ship, ore, nowMs);
-            return;
-        }
-        MoveTo(ship, ore.Position, nowMs);
-        ship.CollectOreId = oreId;
-        ship.GatherSinceMs = 0;
+        Mine(ship, ore, nowMs);
     }
 
     /// <summary>
-    /// Sets the ship's mining tools on an asteroid: it flies into <see cref="MiningMath.Range"/> if it is farther and
-    /// mines from there (<see cref="UpdateMining"/>) until it leaves the range, its hold is full or the asteroid gone.
+    /// Sets the ship's mining tools on an asteroid or a small piece of ore: it flies into <see cref="MiningMath.Range"/>
+    /// if it is farther and mines from there (<see cref="UpdateMining"/>) until it leaves the range, its hold is full or
+    /// the ore gone.
     /// It may move and fight meanwhile.
     /// </summary>
     private void Mine(ShipEntity ship, Ore ore, long nowMs)
@@ -664,6 +616,7 @@ public sealed class Map
 
         ship.NextFireMs = nowMs + stats.FireIntervalMs;
         if (target.OwnerId != ship.Id) ship.LastAttackMs = nowMs; // firing at its own pet is no fight
+        target.Brain?.OnFiredAt(target, ship, nowMs);
         var multiplier = 1f;
         if (ship.Hangar is { } hangar)
         {
@@ -752,9 +705,8 @@ public sealed class Map
     public IReadOnlyList<Ore> Ores => _ores;
 
     /// <summary>
-    /// Fields grow their crystals (all at once the first time, then one every <see cref="OreFieldConfig.GrowMs"/>);
-    /// a player's ship sent to a crystal (<see cref="CollectOre"/>) picks it up once it has stayed on it for the
-    /// crystal's <see cref="MaterialCatalog.GatherMs"/>; flying over it does not, and the first to finish gets it.
+    /// Fields grow their ore (all at once the first time, then one every <see cref="OreFieldConfig.GrowMs"/>), and the
+    /// ships sent to some (<see cref="CollectOre"/>) mine it.
     /// </summary>
     private void UpdateOres(long nowMs)
     {
@@ -773,23 +725,7 @@ public sealed class Map
             }
         }
         UpdateRichOre(nowMs);
-        foreach (var ship in _ships.Values)
-        {
-            UpdateMining(ship, nowMs);
-            if (ship.CollectOreId == 0 || ship.IsDead) continue;
-            var index = _ores.FindIndex(ore => ore.Id == ship.CollectOreId);
-            if (index < 0)
-            {
-                ship.CollectOreId = 0; // someone else got it
-                ship.GatherSinceMs = 0;
-                continue;
-            }
-            if (Vector2.Distance(ship.PositionAt(nowMs), _ores[index].Position) > LootPickupRange) continue;
-            if (ship.GatherSinceMs == 0) ship.GatherSinceMs = nowMs;
-            if (nowMs - ship.GatherSinceMs < MaterialCatalog.GatherMs(_ores[index].Amount)) continue;
-            ship.GatherSinceMs = 0;
-            TakeOre(ship, ship, index);
-        }
+        foreach (var ship in _ships.Values) UpdateMining(ship, nowMs);
     }
 
     /// <summary>
@@ -927,6 +863,7 @@ public sealed class Map
         ship.LastRocketTargetId = target.Id;
         ship.LastRocketMs = nowMs;
         if (target.OwnerId != ship.Id) ship.LastAttackMs = nowMs;
+        target.Brain?.OnFiredAt(target, ship, nowMs);
         _events.RocketsFired(ship, target, count, seed);
     }
 
@@ -1009,7 +946,6 @@ public sealed class Map
         ship.IsDead = true;
         ship.Attacking = false;
         ship.TargetId = 0;
-        ship.CollectOreId = 0;
         ship.GatherSinceMs = 0;
         ship.HealthDirty = false;
         ship.Move = MoveState.Stationary(ship.PositionAt(nowMs), nowMs);

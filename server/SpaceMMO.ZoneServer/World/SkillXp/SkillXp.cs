@@ -127,7 +127,7 @@ internal sealed class SkillXp
         Learn(ship, SkillType.Navigation, ship.XpLimits.Take($"gate:{_map.Definition.Id}:{gateId}", SkillCatalog.JumpXp,
             SkillCatalog.JumpXp * SkillCatalog.JumpsPerHour, nowMs));
 
-    /// <summary>The pilot collected <paramref name="units"/> from creatures' boxes or crystals, itself or with its pet.</summary>
+    /// <summary>The pilot collected <paramref name="units"/> from creatures' boxes, itself or with its pet.</summary>
     public void Collected(ShipEntity pilot, int units, bool loot, bool byPet)
     {
         if (loot) Add(pilot, SkillType.Looting, units);
@@ -135,7 +135,7 @@ internal sealed class SkillXp
         if (loot || byPet) AddToShip(pilot, units);
     }
 
-    /// <summary>The pilot's tools broke <paramref name="units"/> off an asteroid: each model learns by its share.</summary>
+    /// <summary>The pilot's tools broke <paramref name="units"/> off some ore: each model learns by its share.</summary>
     public void Mined(ShipEntity pilot, MaterialType material, int units)
     {
         if (pilot.Hangar is not { } hangar) return;

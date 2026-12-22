@@ -17,9 +17,9 @@ namespace SpaceMMO.ZoneServer;
 /// random place of its own on a ring around the target (at about 70% of its laser range, not across the target,
 /// drifting slowly round), so a pack spreads around its prey instead of piling up, and keeps that place as the
 /// target moves. If the target gets away it closes in straight again. It does not fire the moment it is in range: it opens fire only after a moment's reaction
-/// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked). It gives up when the target is far away, it
-/// strays too far from home, or the target is within <see cref="GateShelter"/> of a jump gate and never fired at it,
-/// and flies back. A target it left because of the distance is not picked again for <see cref="ForgetMs"/> unless it
+/// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked). It gives up when neither has fired at
+/// the other for <see cref="GiveUpMs"/> (it goes on as long as it can fire), the target is far away, it strays too far from home, or the target is within <see cref="GateShelter"/> of a jump gate and never fired at it,
+/// and flies back. A target it left because of the time or the distance is not picked again for <see cref="ForgetMs"/> unless it
 /// attacks. Only a pilot that fired at it (or the pet of one) may draw it to a jump gate: chasing anyone else it stays
 /// <see cref="GateKeepOut"/> away from the gates (and leaves that ring if it is in it), so it cannot reach a pilot
 /// close to a gate with its lasers either.</item>
@@ -58,7 +58,12 @@ public sealed class NpcBrain(NpcSpawner home)
     private const int MinRoamPauseMs = 1500;
     private const int MaxRoamPauseMs = 5000;
 
-    /// <summary>A target given up for distance is not picked again on its own for this long.</summary>
+    /// <summary>
+    /// It leaves its target once neither has fired at the other for this long (ms; shots that miss and the pet's count).
+    /// </summary>
+    public const int GiveUpMs = 10_000;
+
+    /// <summary>A target given up for time or distance is not picked again on its own for this long.</summary>
     private const int ForgetMs = 10_000;
 
     /// <summary>How close to a gate an NPC goes chasing a target that did not fire at it...</summary>
@@ -73,6 +78,8 @@ public sealed class NpcBrain(NpcSpawner home)
     private long _roamPauseUntilMs;
     /// <summary>The ships that fired at this NPC since it last gave up a target; pets do not count.</summary>
     private readonly HashSet<int> _provokedBy = [];
+    /// <summary>When it picked its target, or that one (or its pet) last fired at it.</summary>
+    private long _lastFightMs;
     private int _ignoredId;
     private long _ignoredUntilMs;
     /// <summary>Its side of the ring around the target (radians), and when it drifts next.</summary>
@@ -87,8 +94,15 @@ public sealed class NpcBrain(NpcSpawner home)
 
     public NpcSpawner Home { get; } = home;
 
+    /// <summary><paramref name="attacker"/> fired at this NPC, hit or not.</summary>
+    public void OnFiredAt(ShipEntity npc, ShipEntity attacker, long nowMs)
+    {
+        if ((attacker.IsPet ? attacker.OwnerId : attacker.Id) == npc.TargetId) _lastFightMs = nowMs;
+    }
+
     public void OnDamaged(Map map, ShipEntity npc, ShipEntity attacker, long nowMs)
     {
+        OnFiredAt(npc, attacker, nowMs); // a rocket lands later than it was fired
         if (!attacker.IsPet) _provokedBy.Add(attacker.Id);
         if (attacker.Id == _ignoredId || attacker.OwnerId == _ignoredId) _ignoredUntilMs = 0;
         // NPCs never fight pets: a pet's attack turns it on the pet's pilot.
@@ -121,9 +135,10 @@ public sealed class NpcBrain(NpcSpawner home)
         var tooFar = distance > GiveUpDistance || awayFromHome > LeashDistance;
         var sheltered = target.IsPlayerSide
                         && (map.IsInSafeZone(target, nowMs) || (NearGate(map, targetPosition, GateShelter) is not null && !Provoked(target)));
-        if (tooFar || sheltered)
+        var over = nowMs - Math.Max(_lastFightMs, npc.LastAttackMs) >= GiveUpMs;
+        if (tooFar || over || sheltered)
         {
-            if (tooFar)
+            if (tooFar || over)
             {
                 // Without this it would come straight back for a target sitting at the edge of its reach.
                 _ignoredId = target.IsPet ? target.OwnerId : target.Id;
@@ -226,6 +241,7 @@ public sealed class NpcBrain(NpcSpawner home)
     private void Engage(Map map, ShipEntity npc, ShipEntity target, long nowMs, (int Min, int Max) reactionMs)
     {
         map.SelectTarget(npc, target.Id, nowMs);
+        _lastFightMs = nowMs;
         _settled = false;
         var side = npc.PositionAt(nowMs) - target.PositionAt(nowMs);
         _ringAngle = side.LengthSquared() > 0.01f ? MathF.Atan2(side.Y, side.X) : (float)(map.Random.NextDouble() * Math.Tau);

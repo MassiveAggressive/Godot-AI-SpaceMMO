@@ -1,3 +1,3 @@
 madenler eski usül üzerlerine git, biraz bekle toplansın mantığıyla toplanmayacak artık. bütün madenler büyük küçük hepsi madencilik silahları kullanılarak toplanabilir. maden ve hammadde her ne dersen sadece yaratıklardan düşerse normal toplanabilir.
 
-yaratıklar onlara bir kere saldırıp bıraksak bile
+yaratıklar onlara bir kere saldırıp bıraktıktan sonra 10-20 saniye sonra bile bizi takip ediyorlar, hatta portala bile giriyorlar. yaratıkla birbirimize saldırmamızdan itibaren 10 saniye geçtiyse yaratık bizi kovalamayı bırakacak. mesela biz ona saldırmayı bıraktık ama yaratığın hala yakınındaysak ve bize saldırabiliyorsa saldırmaya devam edecek. ama son 10 saniyede ne biz ona ne de o bize saldırdı veya saldırabildi, o zaman yaratık peşimizi bırakacak.

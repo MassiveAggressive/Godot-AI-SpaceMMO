@@ -223,6 +223,7 @@ public sealed class HangarState
         Skills.Normalize(); // the pet and the rockets need them
         if (Pet is { } pet)
         {
+            pet.CollectGroups &= PetCollectGroup.All;
             pet.Modules = pet.Modules.Where(PetCatalog.IsKnown).Distinct().ToList();
             pet.Fitted = pet.Fitted.Where(pet.Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(PetLevel)).ToList();
             if (pet.ActiveModule != PetModule.None && !pet.Fitted.Contains(pet.ActiveModule)) pet.ActiveModule = PetModule.None;

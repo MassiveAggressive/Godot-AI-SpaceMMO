@@ -28,7 +28,7 @@ public partial class PlayerHangar : Node
     /// <summary>Selling items and drones is unlocked for this session.</summary>
     public bool SellUnlocked { get; private set; }
 
-    /// <summary>Materials just collected (a loot box or a crystal; for a short note on screen).</summary>
+    /// <summary>Materials just collected (a loot box or mined; for a short note on screen).</summary>
     public event Action<MaterialType, int>? MaterialsGained;
 
     /// <summary>Energy just paid for pirate materials at the outpost.</summary>

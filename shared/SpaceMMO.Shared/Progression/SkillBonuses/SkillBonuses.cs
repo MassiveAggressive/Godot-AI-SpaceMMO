@@ -92,9 +92,9 @@ public static class SkillBonuses
         BonusKind.Loot => $"kutularda %{percent} fazla hammadde",
         BonusKind.DroneDamage => $"bu dronlardaki lazerlere +%{percent} hasar",
         BonusKind.MiningSpeed => $"maden araçları %{percent} hızlı çalışır",
-        BonusKind.MiningYield => $"asteroitlerden +%{percent} birim",
-        BonusKind.RockYield => $"maden asteroitlerinden +%{percent} birim",
-        BonusKind.CrystalYield => $"kristal asteroitlerinden +%{percent} birim",
+        BonusKind.MiningYield => $"madenlerden ve kristallerden +%{percent} birim",
+        BonusKind.RockYield => $"madenlerden +%{percent} birim",
+        BonusKind.CrystalYield => $"kristallerden +%{percent} birim",
         _ => "",
     };
 }

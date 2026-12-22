@@ -16,7 +16,7 @@ public static class QuestCatalog
         new(1, "İlk Av", "Ana haritanın çevresindeki Ikarusları avla: 10 Ikarus yok et.",
             QuestGoal.KillNpcs, (int)ShipType.Ikarus, 10,
             new QuestReward(Credits: 2_000, Xp: 1_000, FreeXp: 100)),
-        new(2, "Toplayıcı", "Yaratıkların bıraktığı kutulardan, kristallerden ya da asteroitlerden 50 birim hammadde topla (petin topladıkları da sayılır).",
+        new(2, "Toplayıcı", "Yaratıkların bıraktığı kutulardan ya da maden kazarak 50 birim hammadde topla (petin topladıkları da sayılır).",
             QuestGoal.CollectMaterials, 0, 50,
             new QuestReward(Credits: 3_000, Xp: 500, FreeXp: 100)),
         // 3 was "Usta Eller" (two upgrades).

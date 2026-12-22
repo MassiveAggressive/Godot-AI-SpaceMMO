@@ -263,6 +263,54 @@ public class MapCombatTests
         return (map, player, npc);
     }
 
+    /// <summary>An Ikarus that <paramref name="map"/>'s only player hit once, at time 0.</summary>
+    private (Map Map, ShipEntity Npc, ShipEntity Player, Vector2 Home) HitOnce()
+    {
+        var home = new Vector2(1000, 300);
+        var map = new Map(_events, new Random(4), [new SpawnerConfig(ShipType.Ikarus, home, Radius: 1, Count: 1, RespawnDelayMs: 600_000)], MapCatalog.Default);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: Hangars.Veteran());
+        Place(player, home + new Vector2(100, 0), 0);
+        map.Damage(npc, 1, player, 0);
+        Assert.Equal(player.Id, npc.TargetId);
+        return (map, npc, player, home);
+    }
+
+    [Fact]
+    public void Npc_gives_up_ten_seconds_after_the_last_shot_either_way()
+    {
+        var (map, npc, player, home) = HitOnce();
+        // The player keeps out of its reach: always across its home from it.
+        void Flee(long from, long to)
+        {
+            for (var t = from; t <= to; t += 50)
+            {
+                var side = home - npc.PositionAt(t);
+                Place(player, home + (side.Length() < 1f ? Vector2.UnitX : Vector2.Normalize(side)) * 100, t);
+                map.Update(t);
+            }
+        }
+        Flee(50, 8000);
+        Assert.Equal(player.Id, npc.TargetId);
+        map.Damage(npc, 1, player, 8000); // the ten seconds start again
+        Flee(8050, 17_500);
+        Assert.Equal(player.Id, npc.TargetId);
+        Flee(17_550, 18_600);
+        Assert.Equal(0, npc.TargetId);
+        Assert.False(npc.Attacking);
+    }
+
+    [Fact]
+    public void Npc_goes_on_as_long_as_it_can_fire()
+    {
+        var (map, npc, player, _) = HitOnce();
+        for (long t = 50; t <= 40_000; t += 50) map.Update(t); // the player stays where it is and does nothing
+        Assert.False(player.IsDead);
+        Assert.Equal(player.Id, npc.TargetId);
+        Assert.True(npc.Attacking);
+    }
+
     [Fact]
     public void Npcs_appear_and_roam_away_from_the_gates()
     {

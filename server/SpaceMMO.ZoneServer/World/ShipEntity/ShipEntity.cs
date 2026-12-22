@@ -98,14 +98,12 @@ public sealed class ShipEntity
     public bool Attacking { get; internal set; }
     /// <summary>The loot box the player sent the ship to (0 none): collected once the ship is on it.</summary>
     public int CollectLootId { get; internal set; }
-    /// <summary>The ore crystal the player sent the ship to (0 none): picked up once the ship is on it, if still there.</summary>
-    public int CollectOreId { get; internal set; }
     /// <summary>
     /// Since when (server ms) the ship has been on what it was sent to collect, taking it
-    /// (<see cref="MaterialCatalog.LootGatherMs"/>, <see cref="MaterialCatalog.GatherMs"/>); 0 while not on it.
+    /// (<see cref="MaterialCatalog.LootGatherMs"/>); 0 while not on it.
     /// </summary>
     internal long GatherSinceMs { get; set; }
-    /// <summary>The asteroid the player's ship mines or flies to (0 none), and when its cycle ends (0: not in range yet).</summary>
+    /// <summary>The ore the player's ship mines or flies to (0 none), and when its cycle ends (0: not in range yet).</summary>
     public int MineOreId { get; internal set; }
     internal long MineCycleEndMs { get; set; }
     internal long NextFireMs { get; set; }

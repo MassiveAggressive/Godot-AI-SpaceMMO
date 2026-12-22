@@ -418,7 +418,7 @@ public partial class EntityManager : Node3D
     }
 
     /// <summary>
-    /// Sends the ship to mine an asteroid. It is moved ahead of the server's answer only when it has a tool for it
+    /// Sends the ship to mine some ore. It is moved ahead of the server's answer only when it has a tool for it
     /// (without one the server only says so); returns where it goes, if anywhere.
     /// </summary>
     public GameVector? Mine(LootBox rock)
