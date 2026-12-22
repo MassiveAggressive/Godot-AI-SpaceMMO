@@ -12,7 +12,7 @@ Durum: taslak, dördüncü tur (2026-12-22). Sisteme geçince **ilk yapılacak i
 - **Eşyayı parayla yükseltme kalkar.** Eşyalar kullanıldıkça güçlenir (model ustalığı).
 - **Silah düzeni değişir.** Roketatarın ayrı yuvası olmaz: lazer gibi silah yuvalarına istenildiği kadar takılır. Dolan roketler hepsi birden, kendiliğinden atılır. Çoklu roketatar ve mayın bırakıcı kalkar. Space boşa çıkar.
 - **Sadeleşen donanım:** iki konfigürasyon, jeneratörler ve ekstra yuvaları kalkar. Can, kalkan ve hız geminin kendi değeridir (bölüm 22).
-- **Daha büyük dünya:** fraksiyon başına 10 harita, daha çok dallanma, madencilik haritaları (bölüm 22).
+- **Daha büyük dünya:** 42 harita (fraksiyon başına 10, 6 tarafsız, 6 korsan), dallanan bağlantılar, tarafsız madencilik haritaları (bölüm 22).
 - **Dronlar gemiler gibi:** kullandıkça gelişir, yeni modelleri açılır. Kullanılabilen dron sayısı ve modellerin yuva sayısı da artar.
 - **Başta kapalı olanlar:** Roketatar, dronlar, pet ve madencilik oyunda durur ama şimdilik açılmaz. İlk açılışlarının nasıl olacağına kullanıcı sonra karar verecek (bölüm 8).
 - **Gemilerde şimdilik savunma hattı yok.** Tek savaş zinciri var.
@@ -372,7 +372,7 @@ Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapı
 
 0. **Hazırlık.** ✅ (2026-12-21) `konfigurasyonlar` dalı `main`'e birleştirildi, envanter koruması yapıldı.
 1. **Sadeleştirme (bölüm 22).** Konfigürasyonlar, jeneratörler ve ekstra yuvaları kalkar; can, kalkan ve hız geminin kendi değeri olur. Baştan başlama (bölüm 16) burada yapılır.
-2. **Yeni haritalar (bölüm 22).** Fraksiyon başına 10 harita, iki kat dallanma, geniş tarafsız haritalar, madencilik haritaları, rastgele değerli madenler.
+2. **Yeni haritalar (bölüm 22).** 42 harita ve yeni bağlantılar, x-10'da ikinci üs, geniş tarafsız haritalar, madencilik haritaları, rastgele değerli madenler.
 3. **Silah düzeni.** Silah yuvaları (her gemide +1), birden çok roketatar (birlikte dolar, dolunca hepsi kendiliğinden atılır), Space'in boşa çıkması; çoklu roketatar ve mayınların kaldırılması.
 4. **Çekirdek: deneyim ve kilitler.**
    - Ana yetenekler, gemi ve dron modeli yetenekleri.
@@ -407,11 +407,11 @@ Verilen kararlar (2026-12-22):
 12. Gri yaratık kuralı şimdilik yok.
 13. Uzmanlık gelirse her hatta tek uzmanlık olur.
 14. Önceki listeden: dinlenmiş deneyim, uzmanlık tavanı, grup deneyimi, Liderlik ve Ticaret, yetenek sıfırlama ve tetiklenen özellikler olmayacak. Pilot seviyesine dokunulmaz.
-15. İki konfigürasyon, jeneratörler ve ekstra yuvaları kalkar; haritalar büyür. Bunlar sisteme geçince yapılacak ilk işlerdir (bölüm 22).
+15. İki konfigürasyon, jeneratörler ve ekstralar (ışınlayıcı dahil) kalkar. Fraksiyonlar 10'ar haritaya çıkar, tarafsız ve korsan harita sayısı iki katına çıkar; ikinci üs x-10'dadır; madencilik haritaları tarafsızdır. Bunlar sisteme geçince yapılacak ilk işlerdir (bölüm 22).
 
 Ayrıca kararlaştırılanlar: aktif beceri yok, parayla yükseltme yok, savunma gemi hattı şimdilik yok.
 
-**Bekleyen:** ertelenen hatların (Roketatar, Dronlar, Pet, Madencilik) ilk açılış kuralı ve bölüm 22'nin sonundaki sorular.
+**Bekleyen:** ertelenen hatların (Roketatar, Dronlar, Pet, Madencilik) ilk açılış kuralı.
 
 ## 21. Sonraya bırakılan fikirler
 
@@ -439,31 +439,92 @@ Yetenek sistemine geçilince önce bunlar yapılır (yol haritası, Adım 1 ve 2
 - Kalkanın emme oranı da jeneratörden geliyordu. Öneri: bütün gemilerde %80 (bugün yaratıklarda olan).
 - Kalkan, Kalkan Yönetimi, Gövde Dayanımı ve Motor yetenekleri kalır; geminin kendi değerlerini artırırlar.
 
-### 22.3 Ekstra yuvaları kalkar
-- Gidenler: ekstra yuvaları, mağazanın Ekstralar menüsü, hızlı erişim çubuğunun Ekstralar kategorisi.
-- Oradaki tek eşya IŞ-1 Işınlayıcı'dır. Yuvası kalmadığı için o da kalkar sayıldı (soru 1). Test ışınlanması (`--dev`) kalır.
+### 22.3 Ekstralar kalkar
+- Ekstra yuvaları ve IŞ-1 Işınlayıcı tamamen kalkar.
+- Gidenler: mağazanın Ekstralar menüsü, hızlı erişim çubuğunun Ekstralar kategorisi, Yıldız Sistemi penceresindeki hedef seçme ve "Atla" düğmesi. Test ışınlanması (`--dev`) kalır.
 
 ### 22.4 Yeni haritalar
-- **Fraksiyon haritaları:** x-1..x-8'e ikişer harita eklenir, her fraksiyonun 10 haritası olur (x-1..x-10; toplam 30).
-  - x-1..x-5: başlangıç seviyesi.
-  - x-6..x-10: yüksek seviye.
-- **Kalan haritalar** ikiye ayrılır: tarafsız (bugünkü 4-x) ve korsan (bugünkü 5-x).
-- **Dallanma:** haritalar EVE Online'daki gibi dallanıp budaklanır. Şimdilik dal sayısı iki katına çıkar; ileride çok daha fazla harita gelecek. Öneri: "dal", haritalar arası bağlantı olarak alınır (bugün 42, hedef ~84).
-- **Tarafsız haritalar daha geniş olur.** Bugün bütün haritalar 2000 × 1200 m'dir. Öneri: tarafsızlar 4000 × 2400 m (aynı 5:3 oranı).
-- **Madencilik haritaları:** bazı haritalar madenciliğe ayrılır.
-- **Rastgele değerli madenler:** EVE Online'daki gibi, bazen bazı haritalarda rastgele değerli maden alanları çıkar; oyuncular oraya gidip kazar. Öneri: alan sınırlı miktarda maden taşır, tükenince ya da süresi dolunca kaybolur ve başka bir yerde yenisi çıkar.
-- Maden araçları ve madencilik yetenekleri sonra gelir (Adım 8). Öneri: o zamana kadar bu madenler bugünkü kristaller gibi, üstüne gidip beklenerek toplanır.
+
+Bugün 30 harita var, yeni dünyada **42** olur:
+
+| Bölge | Bugün | Yeni |
+|---|---|---|
+| Fraksiyon haritaları (x = 1, 2, 3) | 3 × 8 | 3 × 10: x-1..x-5 başlangıç, x-6..x-10 yüksek seviye |
+| Tarafsız (4-x) | 3 | 6 |
+| Korsan (5-x) | 3 | 6 |
+
+Üsler x-1 ve x-10'dadır (x-8'deki üs taşınır). x-5'e kadar ölen pilot x-1'de, ötesinde x-10'da yeniden doğar; tarafsız ve korsan haritalarda kademeye bakılır (bugünkü kural).
+
+**Bağlantılar** (kullanıcı Claude'a bıraktı; toplam 57, bugün 42):
+
+```
+Fraksiyon, başlangıç                 Fraksiyon, yüksek seviye
+
+x-1 (üs) ── x-2 ── x-4 (çıkmaz)      4-1 ── x-6 ── x-7
+   │         │                               │      │
+   └── x-3 ──┘                               └─ x-8 ┘
+        │                                      │   │
+       x-5 ── 4-1                    (üs) x-10 ─┴─ x-9 ── 4-4
+
+Tarafsız                             Korsan (hepsi tek yönlü)
+
+4-1 ── 4-2 ── 4-4 ── 4-5 ── 4-6      4-6 → 5-1 → 5-2 ─┐      ┌→ 5-5 → 4-6
+  └─── 4-3 ────┘                            └→ 5-3 ─┴→ 5-4 ┴→ 5-6 → 4-5
+```
+
+| Harita | Bağlandığı haritalar |
+|---|---|
+| x-1 | x-2, x-3 |
+| x-2 | x-1, x-3, x-4 |
+| x-3 | x-1, x-2, x-5 |
+| x-4 | x-2 |
+| x-5 | x-3, 4-1 |
+| x-6 | 4-1, x-7, x-8 |
+| x-7 | x-6, x-8 |
+| x-8 | x-6, x-7, x-9, x-10 |
+| x-9 | x-8, x-10, 4-4 |
+| x-10 | x-8, x-9 |
+| 4-1 | her fraksiyonun x-5'i ve x-6'sı, 4-2, 4-3 |
+| 4-2 | 4-1, 4-4 |
+| 4-3 | 4-1, 4-4 |
+| 4-4 | her fraksiyonun x-9'u, 4-2, 4-3, 4-5 |
+| 4-5 | 4-4, 4-6 |
+| 4-6 | 4-5, 5-1'e (tek yön) |
+| 5-1..5-6 | tek yön: 5-1 → 5-2 ya da 5-3; ikisi de → 5-4; 5-4 → 5-5 ya da 5-6; 5-5 → 4-6, 5-6 → 4-5 |
+
+**Düşünce:**
+- Başlangıçtan yüksek seviyeye yol tarafsız 4-1'den geçer (bugünkü gibi); x-1'den x-10'a en kısa yol 6 atlayıştır.
+- 4-4 → x-9, yüksek seviye haritalara ikinci ve daha tehlikeli bir yoldur; fraksiyonlar birbirine oradan da saldırabilir.
+- x-4 çıkmaz bir yan daldır: yolu geçen olmadığı için sakin avlanma ve madencilik yeri.
+- Korsan bölgesinde pilot iki kez yol seçer; geri dönüş yoktur, yalnızca ileri.
+
+**Haritaların işi (taslak):**
+
+| Harita | İşi | Kademe |
+|---|---|---|
+| x-1..x-10 | numarası kadar güçlü yaratıklar, sıradan madenler | 1–10 |
+| 4-1 | kavşak, bütün fraksiyonlar burada karşılaşır | 5 |
+| 4-2 | **madencilik haritası** | 6 |
+| 4-3 | **madencilik haritası**, daha değerli ve tehlikeli | 7 |
+| 4-4 | ikinci kavşak | 8 |
+| 4-5 | uber yaratıklar (bugünkü 4-2) | 9 |
+| 4-6 | en güçlü boss'lar (bugünkü 4-3), korsanlara kapı | 10 |
+| 5-1, 5-2, 5-3 | korsan avı | 10 |
+| 5-4 | karakol (bugünkü 5-2) | 10 |
+| 5-5 | kristal alanları (bugünkü 5-3) | 10 |
+| 5-6 | en güçlü korsanlar | 10 |
+
+**Boyut:** tarafsız haritalar daha geniş olur. Bugün bütün haritalar 2000 × 1200 m'dir. Öneri: tarafsızlar 4000 × 2400 m (aynı 5:3 oranı).
+
+**Madenler:**
+- Fraksiyon haritalarında da madencilik yapılır, ama oradakiler sıradan madenlerdir.
+- Tarafsız haritalarda çok daha değerli madenler vardır. Madencilik haritaları (4-2, 4-3) tarafsızdır.
+- EVE Online'daki gibi, bazen rastgele değerli maden alanları çıkar; oyuncular oraya gidip kazar. Öneri: tarafsız haritaların herhangi birinde çıkar, en sık 4-2 ve 4-3'te. Alan sınırlı miktarda maden taşır; tükenince ya da süresi dolunca kaybolur, sonra başka bir yerde yenisi çıkar.
+- Maden araçları ve madencilik yetenekleri sonra gelir (Adım 8). Öneri: o zamana kadar madenler bugünkü kristaller gibi, üstüne gidip beklenerek toplanır ve istasyonda satılır.
 
 **Teknik notlar:**
-- Harita kimliği bugün bölge × 10 + numaradır. x-10 bu düzende bir sonraki bölgenin numarasına taşar (1-10 = 20); kimlik düzeni değişmeli.
+- Harita kimliği bugün bölge × 10 + numaradır. x-10 bu düzende bir sonraki bölgenin numarasına taşar (1-10 = 20); kimlik düzeni değişmeli. Baştan başlandığı için eski kimlikleri taşımak gerekmez.
 - Harita boyutu bugün tek sabittir (`WorldConfig.MapWidth`, `MapHeight`); harita başına boyut gerekir (`MapDefinition`). Kapı yerleri, radyasyon sınırı, yaratık yerleşimi, küçük harita ve görüş ızgarası ona bağlanır.
+- 4-1'in 8 kapısı olur; kapılar geniş haritanın kenarlarına yayılır.
 - Yıldız Sistemi penceresi yeni bağlantılara göre yeniden dizilir. Yaratıkların haritalara dağılımı 10 kademeye yayılır.
 - Panelin iki oyun sunucusuna haritalar yeniden paylaştırılır.
-
-### 22.5 Başlamadan cevaplanacak sorular
-1. **Işınlayıcı** tamamen mi kalksın, yuva istemeyen bir özellik olarak mı kalsın? Öneri: kalksın.
-2. **"Dal sayısı iki katı"** haritalar arası bağlantı sayısı mı, yoksa tarafsız ve korsan harita sayısı da mı iki katına çıksın? Öneri: bağlantılar; tarafsız harita sayısı da geçişleri taşıyacak kadar artar.
-3. **İkinci üs** x-8'de mi kalsın? Öneri: x-10'a taşınsın; x-5 → x-6 geçişi bugünkü gibi tarafsız haritalardan olsun.
-4. **Madencilik haritaları** hangileri olsun: ayrı yeni haritalar mı, var olanların bir kısmı mı? Öneri: her fraksiyonda bir başlangıç ve bir yüksek seviye harita, ayrıca bir tarafsız harita.
-
-Harita bağlantılarının tam çizimi bu cevaplardan sonra yapılır ve koda geçmeden onaya sunulur.
