@@ -21,6 +21,7 @@ namespace SpaceMMO.Client.UI;
 /// while firing with it ceases fire. Without a target it only loads it.</item>
 /// <item>A rocket slot works the same with the launchers: it chooses its rockets and, with a target locked, attacks with
 /// them, the lasers firing or not; pressing it again stops them. The chosen one shows the launchers' boxes in the middle, one each, full once they are loaded and empty after firing.</item>
+/// <item>The mining slot turns the ship's mining tools on the locked ore, and off again; it shows how many there are.</item>
 /// <item>The automation slot turns the launchers joining in a laser attack on or off (lit while on).</item>
 /// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
 /// right press removes it.</item>
@@ -257,6 +258,11 @@ public partial class QuickBar : VBoxContainer
             slot.SetState("", petPilot.Pet?.ActiveModule == module, false);
             return;
         }
+        if (slot.Action is { Mining: true } && _hangar.State is { } miner)
+        {
+            slot.SetState(MiningMath.Tools(miner).Count().ToString(), _combat.Mining, _combat.Mining);
+            return;
+        }
         if (slot.Action is { RocketSwitch: true } && _hangar.State is { } pilot)
         {
             slot.SetState("", pilot.AutoRockets, false);
@@ -292,6 +298,11 @@ public partial class QuickBar : VBoxContainer
         if ((action.PetLaunch || action.PetModule is not null) && _hangar.State is { } owner)
         {
             UsePet(action, owner);
+            return;
+        }
+        if (action.Mining && _hangar.State is { } miner)
+        {
+            UseMining(miner);
             return;
         }
         if (action.RocketSwitch && _hangar.State is { } pilot)
@@ -354,6 +365,16 @@ public partial class QuickBar : VBoxContainer
             return;
         }
         _combat.SetRocketAttack(true);
+    }
+
+    /// <summary>Turns the mining tools on the locked ore; again while they work turns them off.</summary>
+    private void UseMining(HangarState state)
+    {
+        _untilRefresh = 0;
+        if (_combat.Mining) _combat.SetMining(false);
+        else if (!MiningMath.Tools(state).Any()) _notify("Gemide çalışan maden silahı yok. Hangarın Donanım sayfasından takabilirsin.");
+        else if (_combat.Ore is null) _notify("Önce bir madene basıp onu hedef al.");
+        else _combat.SetMining(true);
     }
 
     private void UsePet(QuickAction action, HangarState state)

@@ -33,14 +33,37 @@ public partial class MiningBeam : Node3D
     private float _cycle = 1f;
     private float _elapsed;
     private float _phase;
+    /// <summary>Where on the ore the beam points this cycle, from its middle and in shares of its radius.</summary>
+    private Vector3 _spot;
+    /// <summary>How far from the middle it points at most (the stones are uneven: farther out it could miss them)...</summary>
+    private const float SpotReach = 0.55f;
+    /// <summary>...and how far from the last cycle's place at least, so that the change shows.</summary>
+    private const float SpotStep = 0.35f;
     private InstanceBatch? _batch;
 
-    /// <summary>A new cycle starts.</summary>
+    /// <summary>A new cycle starts: the beam settles on another place of the ore, at random.</summary>
     public void Renew(LootBox rock, int cycleMs)
     {
         Rock = rock;
         _cycle = Mathf.Max(0.1f, cycleMs / 1000f);
         _elapsed = 0f;
+        _spot = NewSpot();
+    }
+
+    /// <summary>A place on a disc through the ore's middle that faces the ship, so the beam meets the side it is seen from.</summary>
+    private Vector3 NewSpot()
+    {
+        var way = Rock.GlobalPosition - Ship.GlobalPosition;
+        if (way.LengthSquared() < 0.01f) return Vector3.Zero;
+        var facing = Basis.LookingAt(way.Normalized(), Mathf.Abs(way.Normalized().Y) > 0.99f ? Vector3.Right : Vector3.Up);
+        Vector3 spot;
+        do
+        {
+            var angle = GD.Randf() * Mathf.Tau;
+            var reach = SpotReach * Mathf.Sqrt(GD.Randf());
+            spot = (facing.X * Mathf.Cos(angle) + facing.Y * Mathf.Sin(angle)) * reach;
+        } while (spot.DistanceTo(_spot) < SpotStep);
+        return spot;
     }
 
     public override void _Ready()
@@ -78,9 +101,9 @@ public partial class MiningBeam : Node3D
         var way = Rock.GlobalPosition - from;
         var length = way.Length();
         if (length < 0.1f) return;
-        // It flickers a little, and works its way about on the rock.
+        // It flickers a little but stays on its place for the whole cycle.
         var width = Width * (0.8f + 0.3f * Mathf.Sin(_phase * 23f));
-        var end = Rock.GlobalPosition + new Vector3(Mathf.Sin(_phase * 1.9f), 0f, Mathf.Cos(_phase * 2.7f)) * Rock.OreRadius * 0.4f;
+        var end = Rock.GlobalPosition + _spot * Rock.OreRadius;
         var basis = Basis.LookingAt((end - from).Normalized(), Vector3.Up);
         _batch?.Add(new Transform3D(basis.ScaledLocal(new Vector3(width, width, from.DistanceTo(end))), (from + end) / 2f),
             UI.MaterialsWindow.ColorOf(Rock.Ore).Lerp(Colors.White, 0.25f));

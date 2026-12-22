@@ -6,8 +6,8 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Something a slot of the <see cref="QuickBar"/> can hold: the laser ammunition types, the rockets, the switch
-/// for firing rockets, ammunition purchases added from the shop, the pet and the drone formations. <see cref="Id"/> is
+/// Something a slot of the <see cref="QuickBar"/> can hold: the laser ammunition types, the rockets, the mining
+/// tools, the switch for firing rockets, ammunition purchases added from the shop, the pet and the drone formations. <see cref="Id"/> is
 /// what the player's bar is saved with, so it never changes for an action.
 /// </summary>
 public sealed class QuickAction
@@ -25,6 +25,8 @@ public sealed class QuickAction
     public FormationType? Formation { get; }
     /// <summary>Turns firing rockets on or off.</summary>
     public bool RocketSwitch { get; private init; }
+    /// <summary>Turns the mining tools on the locked ore, or off.</summary>
+    public bool Mining { get; private init; }
     /// <summary>How many rounds this action buys (of <see cref="Ammo"/>), if it is a purchase.</summary>
     public int? BuyCount { get; private init; }
     /// <summary>Launches or calls back the pet.</summary>
@@ -51,11 +53,11 @@ public sealed class QuickAction
     /// <summary>Every fixed action, by category in palette order (purchases are made from their ids, <see cref="Find"/>).</summary>
     public static readonly IReadOnlyList<QuickAction> All =
         AmmoCatalog.Lasers.Select(AmmoAction).Concat(AmmoCatalog.Rockets.Select(RocketAction))
-            .Concat([RocketSwitchAction(), PetLaunchAction()]).Concat(PetCatalog.Modules.Select(PetModuleAction))
+            .Concat([MiningAction(), RocketSwitchAction(), PetLaunchAction()]).Concat(PetCatalog.Modules.Select(PetModuleAction))
             .Concat(FormationCatalog.All.Select(FormationAction)).ToList();
 
     public static IReadOnlyList<QuickCategory> Categories { get; } =
-        [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Automation, QuickCategory.QuickBuy,
+        [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Mining, QuickCategory.Automation, QuickCategory.QuickBuy,
             QuickCategory.Pet, QuickCategory.Formations];
 
     /// <summary>The action with <paramref name="id"/>: a fixed one, or a purchase ("buy:Dense:500").</summary>
@@ -106,6 +108,7 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Lazer cephanesi",
         QuickCategory.Rockets => "Roketler",
+        QuickCategory.Mining => "Maden silahları",
         QuickCategory.Automation => "Otomasyon",
         QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Hızlı cephane satın alma (mağazadan eklenir; sağ tıkla silinir)",
@@ -117,6 +120,7 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Ammo",
         QuickCategory.Rockets => "RocketLauncher",
+        QuickCategory.Mining => "MiningLaser",
         QuickCategory.Automation => "Settings",
         QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Shop",
@@ -132,6 +136,10 @@ public sealed class QuickAction
         for (var i = 0; i < slots; i++) bar[i] = i < ammo.Count ? ammo[i].Id : "";
         return bar;
     }
+
+    private static QuickAction MiningAction() =>
+        new("mine:all", QuickCategory.Mining, "Maden silahları: hedefteki madeni kazar, yeniden basınca durur",
+            "MiningLaser", new Color(1f, 0.8f, 0.4f), "", null) { Mining = true };
 
     private static QuickAction RocketSwitchAction() =>
         new("auto:1", QuickCategory.Automation,

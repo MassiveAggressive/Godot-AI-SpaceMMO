@@ -514,3 +514,4 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Yetenekler:** Motor ve Navigasyon kaldırıldı; eski kayıtlardaki deneyimleri silinir.
   - **Arayüz:** hangarda geminin deposu, avantajları ve yeteneklerden gelen güçlendirmeler; showroom paneli küçük bir düğmeyle gizlenir.
   - Protokol 46. Ayrı veritabanıyla kazma, hangar ve yetenek penceresi denendi. Testler: 345.
+- Maden ışını ve hızlı erişim (2026-12-22, dal `yetenek-sistemi`): ışın artık madenin üstünde gezinmiyor, her döngüde rastgele başka bir noktaya odaklanıyor. Hızlı erişim çubuğuna "Maden silahları" sekmesi geldi; slotu hedefteki madeni kazmaya başlar, yeniden basınca durdurur.
