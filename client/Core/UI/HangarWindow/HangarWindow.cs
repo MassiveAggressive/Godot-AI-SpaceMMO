@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 
@@ -415,6 +416,14 @@ public partial class HangarWindow : HudWindow
             card.AddThemeColorOverride("icon_pressed_color", ShipTint(type).Lightened(0.2f));
             card.AddThemeColorOverride("icon_hover_pressed_color", ShipTint(type).Lightened(0.2f));
             if (active) card.AddThemeColorOverride("font_color", UiStyle.Amber);
+            if (UiKit.LockText(state.Skills, Requirements.For(type)) is { } locked)
+            {
+                card.TooltipText = locked;
+                card.Modulate = new Color(1, 1, 1, 0.55f);
+                var padlock = UiKit.Lock(18);
+                padlock.Position = new Vector2(6, 6);
+                card.AddChild(padlock);
+            }
             card.Pressed += () =>
             {
                 _selectedShip = type;
@@ -426,8 +435,7 @@ public partial class HangarWindow : HudWindow
         var shown = ShipCatalog.Get(selected);
         // Each ship has its own drone layout: the values are those it would fly with.
         var equipped = state.ItemsOn(selected).ToList();
-        var droneItems = state.Items.Where(i => i.DroneIn(selected) is { } d && state.FindDrone(d) is not null);
-        var stats = LoadoutMath.Compute(selected, equipped.Concat(droneItems));
+        var stats = LoadoutMath.Compute(selected, state.WorkingItems(selected), state);
         _shipName.Text = shown.Name;
         UiKit.Clear(_shipStats);
         UiKit.AddStat(_shipStats, "Gövde", stats.MaxHull.ToString("N0"));
@@ -436,13 +444,14 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Lazer hasarı", $"{stats.LaserDamageMin}-{stats.LaserDamageMax}");
         UiKit.AddStat(_shipStats, "Menzil", $"{stats.LaserRange:F0} m");
         UiKit.AddStat(_shipStats, "Silah slotu", $"{equipped.Count} / {shown.WeaponSlots}");
-        UiKit.AddStat(_shipStats, "Dron", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
+        UiKit.AddStat(_shipStats, "Uçan dron", $"{state.FlyingDrones.Count()} / {Requirements.DroneLimit(state.Skills)}");
 
         var isActive = state.ActiveShip == selected;
         _useShip.Text = isActive ? "✔ Etkin" : "Aktif Et";
-        _useShip.Disabled = isActive || !_shownDocked;
+        var shipLock = UiKit.LockText(state.Skills, Requirements.For(selected));
+        _useShip.Disabled = isActive || !_shownDocked || shipLock is not null;
         _useShip.TooltipText = isActive ? "Şu an bu gemiyle uçuyorsun."
-            : _shownDocked ? "" : "Gemi yalnızca üs istasyonunda değiştirilir.";
+            : shipLock ?? (_shownDocked ? "" : "Gemi yalnızca üs istasyonunda değiştirilir.");
     }
 
     /// <summary>Opens the selected ship's equipment page (it need not be the one flown).</summary>
@@ -577,7 +586,7 @@ public partial class HangarWindow : HudWindow
 
         UiKit.Clear(_sections);
         _equipmentTabs.SetTabTitle(0, $"Gemi: {ship.Name}");
-        _equipmentTabs.SetTabTitle(1, $"Dronlar ({state.Drones.Count}/{HangarRules.MaxDrones})");
+        _equipmentTabs.SetTabTitle(1, $"Dronlar ({state.FlyingDrones.Count()}/{state.Drones.Count} uçuyor)");
         _equipmentTabs.SetTabTitle(2, state.Pet is { } owned ? $"Pet (Seviye {owned.Level})" : "Pet");
         if (showsPet)
             AddPetSections(state);
@@ -725,6 +734,10 @@ public partial class HangarWindow : HudWindow
             _sections.AddChild(UiKit.Label("Dronun yok.", 13, UiStyle.TextDim));
             return;
         }
+        var flying = state.FlyingDrones.Select(d => d.Id).ToHashSet();
+        if (flying.Count < state.Drones.Count)
+            _sections.AddChild(UiKit.Label($"Dron Kontrolü yeteneğinle en fazla {Requirements.DroneLimit(state.Skills)} dron birlikte uçar; " +
+                                           "öbürleri hangarda bekler.", 12, UiStyle.TextDim, wrap: true));
         for (var n = 0; n < state.Drones.Count; n++)
         {
             var drone = state.Drones[n];
@@ -732,7 +745,7 @@ public partial class HangarWindow : HudWindow
             var kind = DroneCatalog.Get(drone.Type);
             var items = Strongest(state.ItemsOnDrone(drone.Id, _shownShip)).ToList();
             var id = drone.Id;
-            var section = Foldable($"{n + 1}. {kind.Name}   ({items.Count}/{kind.Slots})", _foldedDrones.Contains(id),
+            var section = Foldable($"{n + 1}. {kind.Name}   ({items.Count}/{kind.Slots}){(flying.Contains(id) ? "" : "   · uçmuyor")}", _foldedDrones.Contains(id),
                 folded => Remember(_foldedDrones, id, folded));
             var grid = new GridContainer { Columns = _slotColumns };
             grid.AddThemeConstantOverride("h_separation", 4);
@@ -901,6 +914,8 @@ public partial class HangarWindow : HudWindow
     {
         var cell = module is { } m ? ItemCell.CreateModule(zone, m) : ItemCell.Create(zone, item);
         cell.DragEnabled = _shownDocked;
+        if (_hangar.State is { } state && (item is not null || module is not null))
+            cell.LockText = UiKit.LockText(state.Skills, item is not null ? Requirements.For(item.Type) : Requirements.For(module!.Value));
         cell.Selected = IsPicked(cell);
         cell.Pressed += OnCellPressed;
         cell.Released += OnCellReleased;
@@ -1060,7 +1075,7 @@ public partial class HangarWindow : HudWindow
         if (zone == CellZone.Inventory) return modules.Where(pet.Fitted.Contains).ToList();
         if (ShowsDrones) return []; // drones take no modules
         var room = PetCatalog.ModuleSlots(pet.Level) - pet.Fitted.Count;
-        return modules.Where(m => !pet.Fitted.Contains(m)).Take(Math.Max(room, 0)).ToList();
+        return modules.Where(m => !pet.Fitted.Contains(m) && Requirements.Meets(state.Skills, Requirements.For(m))).Take(Math.Max(room, 0)).ToList();
     }
 
     private bool ShowsDrones => _equipmentTabs.CurrentTab == DroneEquipmentTab;
@@ -1085,6 +1100,7 @@ public partial class HangarWindow : HudWindow
     /// </summary>
     private List<(HangarActionType Action, List<int> Ids)> FitPlan(HangarState state, List<OwnedItem> free)
     {
+        free = free.Where(item => state.CanUse(item.Type)).ToList(); // what the skills do not allow stays too
         if (ShowsPet) return [(HangarActionType.EquipPet, FitsOnPet(state, free))];
         if (ShowsDrones) return [(HangarActionType.EquipDrone, FitsOnDrones(state, free))];
         return [(HangarActionType.Equip, FitsOnShip(state, free))];
@@ -1157,7 +1173,9 @@ public partial class HangarWindow : HudWindow
             var item = picked[0];
             var stats = ItemCatalog.Get(item.Type);
             _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
-            _itemInfo.Text = ItemEffect(stats, item.Level);
+            _itemInfo.Text = UiKit.LockText(state.Skills, Requirements.For(item.Type)) is { } locked
+                ? $"{ItemEffect(stats, item.Level)}\n{locked}"
+                : ItemEffect(stats, item.Level);
         }
         else if (count == 1)
         {
@@ -1171,8 +1189,8 @@ public partial class HangarWindow : HudWindow
         }
 
         var used = picked.Count(i => InUse(state, i)) + modules.Count(m => pet!.Fitted.Contains(m));
-        var free = picked.Count(i => IsFree(state, i) && TabTakes(i))
-                   + (ShowsDrones ? 0 : modules.Count(m => !pet!.Fitted.Contains(m)));
+        var free = picked.Count(i => IsFree(state, i) && TabTakes(i) && state.CanUse(i.Type))
+                   + (ShowsDrones ? 0 : modules.Count(m => !pet!.Fitted.Contains(m) && Requirements.Meets(state.Skills, Requirements.For(m))));
         var why = _shownDocked ? "" : "Yalnızca üs istasyonunda.";
         _fitButton.Visible = free > 0;
         _fitButton.Text = count > 1 ? $"Tak ({free})" : "Tak";
@@ -1259,6 +1277,11 @@ public partial class HangarWindow : HudWindow
         }
         _message.Text = "";
         var stats = ItemCatalog.Get(item.Type);
+        if (IsFree(state, item) && UiKit.LockText(state.Skills, Requirements.For(item.Type)) is { } locked)
+        {
+            _message.Text = $"{locked}.";
+            return;
+        }
         if (ShowsPet)
         {
             if (item.IsOnPet(_shownShip))

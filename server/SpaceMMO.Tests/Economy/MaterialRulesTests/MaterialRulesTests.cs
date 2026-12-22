@@ -6,7 +6,7 @@ public class MaterialRulesTests
 {
     private static HangarState WithMaterials(params (MaterialType Type, int Count)[] materials)
     {
-        var state = HangarState.CreateStarter();
+        var state = Hangars.Veteran();
         foreach (var (type, count) in materials) state.Materials[type] = count;
         return state;
     }
@@ -166,7 +166,7 @@ public class MaterialRulesTests
 
     private static HangarState WithPet()
     {
-        var state = HangarState.CreateStarter(credits: 10_000_000);
+        var state = Hangars.Veteran(credits: 10_000_000);
         Assert.True(HangarRules.BuyPet(state).Ok);
         return state;
     }
@@ -190,7 +190,7 @@ public class MaterialRulesTests
         Assert.Equal(10, state.PetMaterialCount(MaterialType.Lumen));
         Assert.Equal(40, state.MaterialCount(MaterialType.Lumen));
         Assert.Equal(HangarError.HoldFull, HangarRules.TransferMaterial(state, MaterialType.Lumen, 1, toPet: true).Error);
-        Assert.Equal(HangarError.NoPet, HangarRules.TransferMaterial(HangarState.CreateStarter(), MaterialType.Lumen, 1, true).Error);
+        Assert.Equal(HangarError.NoPet, HangarRules.TransferMaterial(Hangars.Veteran(), MaterialType.Lumen, 1, true).Error);
     }
 
     [Fact]

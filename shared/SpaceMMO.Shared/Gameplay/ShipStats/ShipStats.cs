@@ -4,8 +4,9 @@ namespace SpaceMMO.Shared.Gameplay;
 /// Values of a ship. Distances in meters, speed in m/s, times in milliseconds.
 /// <para>
 /// For player ships the catalog holds the bare hull (its own hull, shield and speed; no laser damage) with its slots and price;
-/// <see cref="Economy.LoadoutMath"/> adds what is equipped. NPC-only values (aggression, rewards) are zero for
-/// player ships. <see cref="EterReward"/> is paid only on maps of tier 5 and beyond. <see cref="ShieldAbsorb"/>: the
+/// <see cref="Economy.LoadoutMath"/> adds what is equipped. NPC-only values (aggression, credits) are zero for
+/// player ships. <see cref="XpReward"/>: XP for killing an NPC, and for every ship what fighting it is worth to skills
+/// (<see cref="Progression.SkillCatalog.DamageShare"/>; a player's ship about as much as the NPCs of its class). <see cref="EterReward"/> is paid only on maps of tier 5 and beyond. <see cref="ShieldAbsorb"/>: the
 /// share of each hit the shield takes while it has points left.
 /// <see cref="Cargo"/>: how many units of raw materials a player ship holds.
 /// </para>

@@ -4,7 +4,8 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// A player ship's values with its equipment and its drones' (the active ship's layout): hull, shield and speed are the
-/// ship's own (<see cref="ShipCatalog"/>, raised by its upgrade level), laser damage is the sum of the lasers. Upgrade
+/// ship's own (<see cref="ShipCatalog"/>, raised by its upgrade level), laser damage is the sum of the lasers the pilot's
+/// skills allow (<see cref="HangarState.WorkingItems"/>). Upgrade
 /// levels raise each item's values, and a drone's level raises what it carries. While Aegit or Velox is put in
 /// (<see cref="HangarState.BoostEndsMs"/>), the shield or the speed grows by <see cref="MaterialCatalog.BoostFactor"/>.
 /// </summary>
@@ -59,7 +60,25 @@ public static class LoadoutMath
 
     /// <summary>The rocket launchers in use (on the active ship).</summary>
     public static IEnumerable<OwnedItem> Launchers(HangarState state) =>
-        state.ItemsOn(state.ActiveShip).Where(item => ItemCatalog.Get(item.Type).IsLauncher);
+        state.ItemsOn(state.ActiveShip).Where(item => ItemCatalog.Get(item.Type).IsLauncher && state.CanUse(item.Type));
+
+    /// <summary>The share of the laser damage of the active ship that each kind of its drones does (empty without any).</summary>
+    public static IReadOnlyDictionary<DroneType, float> DroneShares(HangarState state)
+    {
+        var shares = new Dictionary<DroneType, float>();
+        if (state.Drones.Count == 0) return shares;
+        var total = 0f;
+        foreach (var item in state.ActiveItems)
+        {
+            var stats = ItemCatalog.Get(item.Type);
+            var damage = (stats.DamageMin + stats.DamageMax) * LevelFactor(item.Level) * DroneFactor(state, item);
+            total += damage;
+            if (item.DroneIn(state.ActiveShip) is { } id && state.FindDrone(id) is { } drone && damage > 0)
+                shares[drone.Type] = shares.GetValueOrDefault(drone.Type) + damage;
+        }
+        foreach (var type in shares.Keys.ToList()) shares[type] /= total;
+        return shares;
+    }
 
     /// <summary>How long the launchers of a ship take to load, together: as long as the slowest of them (0 without any).</summary>
     public static int LauncherReloadMs(IEnumerable<OwnedItem> launchers) =>

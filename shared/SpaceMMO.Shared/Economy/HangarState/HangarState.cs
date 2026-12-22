@@ -22,13 +22,14 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
-    /// the history): format 2 did away with configurations, generators and extras.
+    /// the history): format 2 did away with configurations, generators and extras, format 5 brought
+    /// skills that rise by use and what they open.
     /// </summary>
-    public const int OldestKeptVersion = 2;
+    public const int OldestKeptVersion = 5;
 
     /// <summary>The save format the hangar was written in (0: before versions were written); stamped on every save.</summary>
     public int SchemaVersion { get; set; }
@@ -73,7 +74,7 @@ public sealed class HangarState
     public FormationType ActiveFormation { get; set; } = FormationType.Default;
     /// <summary>Whether the rocket launchers fire (on their own, while the ship attacks) or keep their rockets.</summary>
     public bool AutoRockets { get; set; } = true;
-    /// <summary>Skill levels, points to spend and progress towards the next point (<see cref="SkillRules"/>).</summary>
+    /// <summary>The XP of each skill, free XP and the lines opened (<see cref="SkillRules"/>).</summary>
     public SkillState Skills { get; set; } = new();
     /// <summary>Quests taken and finished (<see cref="QuestRules"/>).</summary>
     public QuestState Quests { get; set; } = new();
@@ -85,8 +86,14 @@ public sealed class HangarState
     /// <summary>Standard rounds a new pilot starts with.</summary>
     public const int StarterAmmo = 10_000;
 
+    /// <summary>Credits a new pilot starts with.</summary>
+    public const long StarterCredits = 5_000;
+
+    /// <summary>LZ-1 lasers a new pilot starts with (all the starter ship's weapon slots).</summary>
+    public const int StarterLasers = 3;
+
     /// <summary>
-    /// A new pilot's hangar: the starter ship with two LZ-1 lasers and
+    /// A new pilot's hangar: the starter ship with <see cref="StarterLasers"/> LZ-1 lasers and
     /// <see cref="StarterAmmo"/> standard rounds.
     /// </summary>
     public static HangarState CreateStarter(long credits = 0)
@@ -97,8 +104,7 @@ public sealed class HangarState
             Ships = [ShipType.Starter],
             Ammo = { [AmmoType.Standard] = StarterAmmo },
         };
-        state.AddItem(ItemType.Laser1).Place(ShipType.Starter);
-        state.AddItem(ItemType.Laser1).Place(ShipType.Starter);
+        for (var i = 0; i < StarterLasers; i++) state.AddItem(ItemType.Laser1).Place(ShipType.Starter);
         return state;
     }
 
@@ -117,10 +123,38 @@ public sealed class HangarState
     /// <summary>Items on the pet while <paramref name="ship"/> flies.</summary>
     public IEnumerable<OwnedItem> ItemsOnPet(ShipType ship) => Items.Where(item => item.IsOnPet(ship));
 
-    /// <summary>The items in use: on the active ship and on its drones.</summary>
+    /// <summary>
+    /// The items that work while <paramref name="ship"/> flies: on it and on the drones that fly
+    /// (<see cref="FlyingDrones"/>), as far as the pilot's skills allow them; the others do nothing.
+    /// </summary>
+    public IEnumerable<OwnedItem> WorkingItems(ShipType ship)
+    {
+        var flying = FlyingDrones.Select(drone => drone.Id).ToHashSet();
+        return Items.Where(item => (item.IsIn(ship) || (item.DroneIn(ship) is { } drone && flying.Contains(drone)))
+                                   && CanUse(item.Type));
+    }
+
+    /// <summary>The items in use: those that work on the active ship and its drones.</summary>
     [JsonIgnore]
-    public IEnumerable<OwnedItem> ActiveItems =>
-        Items.Where(item => item.IsIn(ActiveShip) || (item.DroneIn(ActiveShip) is { } drone && FindDrone(drone) is not null));
+    public IEnumerable<OwnedItem> ActiveItems => WorkingItems(ActiveShip);
+
+    /// <summary>
+    /// The drones that fly: as many as drone control allows (<see cref="Requirements.DroneLimit"/>), those with the most
+    /// slots first.
+    /// </summary>
+    [JsonIgnore]
+    public IEnumerable<OwnedDrone> FlyingDrones =>
+        Drones.Where(drone => Requirements.Meets(Skills, Requirements.For(drone.Type)))
+            .OrderByDescending(drone => DroneCatalog.Get(drone.Type).Slots)
+            .Take(Requirements.DroneLimit(Skills));
+
+    /// <summary>Whether the pilot's skills allow an item, or a kind of ammunition.</summary>
+    public bool CanUse(ItemType type) => Requirements.Meets(Skills, Requirements.For(type));
+    public bool CanUse(AmmoType type) => Requirements.Meets(Skills, Requirements.For(type));
+
+    /// <summary>Whether the pilot has a pet and may use it.</summary>
+    [JsonIgnore]
+    public bool CanUsePet => Pet is not null && Requirements.Meets(Skills, Requirements.Pet);
 
     /// <summary>Whether the pilot can fly <paramref name="type"/> (the default always).</summary>
     public bool OwnsFormation(FormationType type) => type == FormationType.Default || Formations.Contains(type);
@@ -182,7 +216,6 @@ public sealed class HangarState
         foreach (var type in BoostEndsMs.Keys.Where(type => !MaterialCatalog.IsKnown(type) || !MaterialCatalog.IsTimed(type)).ToList())
             BoostEndsMs.Remove(type);
         foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
-        PickRocketInStock();
         Formations = Formations.Where(type => type != FormationType.Default && FormationCatalog.IsKnown(type)).Distinct().ToList();
         if (!OwnsFormation(ActiveFormation)) ActiveFormation = FormationType.Default;
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
@@ -197,6 +230,7 @@ public sealed class HangarState
         }
         Skills ??= new SkillState();
         Skills.Normalize();
+        PickRocketInStock(); // needs the skills
         Quests ??= new QuestState();
         Quests.Normalize();
         ShipLevels ??= new Dictionary<ShipType, int>();
@@ -218,9 +252,9 @@ public sealed class HangarState
 
     private AmmoType PickInStock(AmmoType selected, IReadOnlyList<AmmoType> kinds)
     {
-        if (AmmoCount(selected) > 0) return selected;
+        if (AmmoCount(selected) > 0 && CanUse(selected)) return selected;
         foreach (var type in kinds)
-            if (AmmoCount(type) > 0) return type;
+            if (AmmoCount(type) > 0 && CanUse(type)) return type;
         return selected;
     }
 

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -69,7 +70,7 @@ public static class HangarJson
         if (string.IsNullOrEmpty(json))
         {
             var starter = HangarState.CreateStarter();
-            starter.Credits = credits;
+            starter.Credits = credits + HangarState.StarterCredits;
             starter.Normalize();
             return new HangarLoad(starter, HangarState.CurrentSchemaVersion, []);
         }
@@ -77,7 +78,7 @@ public static class HangarJson
         var savedVersion = VersionOf(json);
         if (savedVersion > HangarState.CurrentSchemaVersion) return new HangarLoad(null, savedVersion, []);
         if (savedVersion < HangarState.OldestKeptVersion)
-            return new HangarLoad(HangarState.CreateStarter(), savedVersion, [], Reset: true); // credits start over too
+            return new HangarLoad(HangarState.CreateStarter(HangarState.StarterCredits), savedVersion, [], Reset: true); // credits start over too
 
         var losses = new List<string>();
         try
@@ -123,7 +124,21 @@ public static class HangarJson
         foreach (var name in Volatile) hangar.Remove(name);
         if (hangar[nameof(HangarState.Pet)] is JsonObject pet)
             foreach (var name in VolatilePet) pet.Remove(name);
-        if (hangar[nameof(HangarState.Skills)] is JsonObject skills) skills.Remove("Progress");
+        if (hangar[nameof(HangarState.Skills)] is JsonObject skills)
+        {
+            // XP comes in all the time: only a level gained (or lost) counts as a change.
+            skills.Remove(nameof(SkillState.FreeXp));
+            if (skills[nameof(SkillState.Xp)] is JsonObject xp)
+                foreach (var name in xp.Select(pair => pair.Key).ToList())
+                {
+                    var level = Enum.TryParse<SkillType>(name, out var skill) && SkillCatalog.IsKnown(skill) && xp[name] is JsonValue value
+                                && value.TryGetValue<double>(out var amount)
+                        ? SkillCatalog.LevelAt(skill, amount)
+                        : -1;
+                    if (level == 0) xp.Remove(name);
+                    else if (level > 0) xp[name] = level;
+                }
+        }
         if (hangar[nameof(HangarState.Quests)] is JsonObject quests) quests.Remove("Active");
         return hangar;
     }
@@ -167,7 +182,9 @@ public static class HangarJson
         ["pet"] = state.Pet is null ? 0 : 1,
         ["pet seviyesi"] = state.Pet?.Level ?? 0,
         ["pet modülü"] = state.Pet?.Modules.Distinct().Count() ?? 0,
-        ["yetenek seviyeleri"] = state.Skills?.Levels.Values.Where(level => level > 0).Sum() ?? 0,
+        ["yetenek seviyeleri"] = state.Skills?.Xp.Keys.Where(SkillCatalog.IsKnown).Sum(state.Skills.Level) ?? 0,
+        ["açılmış hat"] = state.Skills?.Lines.Distinct().Count() ?? 0,
+        ["serbest deneyim"] = (long)(state.Skills?.FreeXp ?? 0),
         ["biten görev"] = state.Quests?.Done.Distinct().Count() ?? 0,
         ["gemi seviyeleri"] = state.ShipLevels?.Where(pair => state.Ships.Contains(pair.Key) && pair.Value > 0)
             .Sum(pair => pair.Value) ?? 0,

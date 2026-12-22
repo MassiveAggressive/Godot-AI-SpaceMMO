@@ -86,8 +86,7 @@ public partial class QuestWindow : HudWindow
         if (reward.Credits > 0) parts.Add(UiKit.Money(reward.Credits, Currency.Credits));
         if (reward.Xp > 0) parts.Add($"{reward.Xp:N0} XP");
         if (reward.Eter > 0) parts.Add(UiKit.Money(reward.Eter, Currency.Eter));
-        if (reward is { Tree: { } tree, SkillPoints: > 0 })
-            parts.Add($"{reward.SkillPoints} {SkillCatalog.TreeName(tree)} puanı");
+        if (reward.FreeXp > 0) parts.Add($"{reward.FreeXp:N0} serbest deneyim");
         return string.Join(" · ", parts);
     }
 

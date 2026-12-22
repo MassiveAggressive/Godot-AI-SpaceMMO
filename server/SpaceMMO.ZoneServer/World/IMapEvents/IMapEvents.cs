@@ -49,8 +49,11 @@ public interface IMapEvents
     /// <summary>Shots used up a unit of a material (Lumen, Pyrox) that strengthened them.</summary>
     void MaterialsChanged(ShipEntity ship);
 
-    /// <summary>A pilot's skills or quests moved on (a kill, materials collected).</summary>
-    void ProgressChanged(ShipEntity ship);
+    /// <summary>
+    /// A pilot's skills or quests moved on: at most once a second, at once when a skill rose
+    /// (<paramref name="raised"/>) or a quest moved.
+    /// </summary>
+    void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised);
 
     /// <summary>The ship's hold is full: what it went to collect stays where it is.</summary>
     void CargoFull(ShipEntity ship);

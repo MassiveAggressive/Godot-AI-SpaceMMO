@@ -260,10 +260,10 @@ offset_bottom = 610.0
 
 [node name="SkillWindow" parent="Windows" instance=ExtResource("22_skills")]
 layout_mode = 1
-offset_left = 280.0
-offset_top = 110.0
-offset_right = 1000.0
-offset_bottom = 570.0
+offset_left = 210.0
+offset_top = 80.0
+offset_right = 1070.0
+offset_bottom = 620.0
 
 [node name="UpgradeWindow" parent="Windows" instance=ExtResource("14_upgrade")]
 layout_mode = 1

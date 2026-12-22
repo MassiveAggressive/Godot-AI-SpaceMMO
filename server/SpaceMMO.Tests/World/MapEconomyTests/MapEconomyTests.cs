@@ -39,7 +39,7 @@ public class MapEconomyTests
     public void Paid_ammunition_multiplies_damage_and_is_used_up()
     {
         var (map, npc) = MapWithNpc(ShipType.Spartakus, new Vector2(1500, 300));
-        var hangar = HangarState.CreateStarter(credits: 1000);
+        var hangar = Hangars.Veteran(credits: 1000);
         HangarRules.BuyAmmo(hangar, AmmoType.Plasma, 4); // two shots with two lasers
         HangarRules.SelectAmmo(hangar, AmmoType.Plasma);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
@@ -61,7 +61,7 @@ public class MapEconomyTests
     public void A_player_out_of_laser_ammunition_stops_firing()
     {
         var (map, npc) = MapWithNpc(ShipType.Spartakus, new Vector2(1500, 300));
-        var hangar = HangarState.CreateStarter();
+        var hangar = Hangars.Veteran();
         hangar.Ammo.Clear();
         hangar.Ammo[AmmoType.Standard] = 2; // one shot with two lasers
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
@@ -112,7 +112,7 @@ public class MapEconomyTests
     public void Changing_ship_or_equipment_changes_the_values_on_the_map()
     {
         var map = new Map(_events, new Random(1));
-        var hangar = HangarState.CreateStarter(credits: 100_000);
+        var hangar = Hangars.Veteran(credits: 100_000);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
         player.Hull = 1000;
 

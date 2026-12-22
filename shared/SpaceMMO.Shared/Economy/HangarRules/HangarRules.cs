@@ -24,26 +24,19 @@ public static class HangarRules
     public const float DroneSellShare = 0.5f;
 
     /// <summary>
-    /// Cost of raising <paramref name="item"/> to the next level, in the item's currency (cheaper with item
-    /// engineering in <paramref name="state"/>).
+    /// Cost of raising <paramref name="item"/> to the next level, in the item's currency.
     /// </summary>
-    public static long UpgradeCost(OwnedItem item, HangarState? state = null) =>
-        ItemDiscount(ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1), state);
+    public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
 
     /// <summary>Cost in credits of raising <paramref name="drone"/> to the next level.</summary>
-    public static long UpgradeCost(OwnedDrone drone, HangarState? state = null) =>
-        ItemDiscount(DroneCatalog.Get(drone.Type).Price / 4 * (drone.Level + 1), state);
-
-    /// <summary>Cost in credits of raising the pet from <paramref name="level"/>.</summary>
-    public static long PetUpgradeCost(int level, HangarState? state = null) => ItemDiscount(PetCatalog.UpgradeCost(level), state);
+    public static long UpgradeCost(OwnedDrone drone) => DroneCatalog.Get(drone.Type).Price / 4 * (drone.Level + 1);
 
     /// <summary>
     /// Cost in credits of raising <paramref name="ship"/> from <paramref name="level"/>: a quarter of its price (at
-    /// least of <see cref="MinShipUpgradeBase"/>) times the next level, cheaper with ship engineering.
+    /// least of <see cref="MinShipUpgradeBase"/>) times the next level.
     /// </summary>
-    public static long ShipUpgradeCost(ShipType ship, int level, HangarState? state = null) =>
-        SkillCatalog.Discounted(Math.Max(ShipCatalog.Get(ship).Price, MinShipUpgradeBase) / 4 * (level + 1),
-            state?.Skills.Level(SkillType.ShipEngineering) ?? 0);
+    public static long ShipUpgradeCost(ShipType ship, int level) =>
+        Math.Max(ShipCatalog.Get(ship).Price, MinShipUpgradeBase) / 4 * (level + 1);
 
     /// <summary>The free starter ship is upgraded as though it cost this much.</summary>
     public const long MinShipUpgradeBase = 20_000;
@@ -51,15 +44,11 @@ public static class HangarRules
     public const float ShipHullBonus = 0.1f;
     public const float ShipSpeedBonus = 0.02f;
 
-    /// <summary>Anything upgraded: engineering progress and the quests that ask for upgrades.</summary>
-    private static void Upgraded(HangarState state)
-    {
-        SkillRules.AddProgress(state.Skills, SkillTree.Engineering, 1);
-        QuestRules.Progress(state.Quests, QuestGoal.Upgrade, 0, 1);
-    }
-
-    private static long ItemDiscount(long cost, HangarState? state) =>
-        SkillCatalog.Discounted(cost, state?.Skills.Level(SkillType.ItemEngineering) ?? 0);
+    /// <summary>The refusal when the pilot's skills do not meet <paramref name="needs"/> (null: they do).</summary>
+    private static HangarResult? Locked(HangarState state, IReadOnlyList<Requirement> needs) =>
+        Requirements.Missing(state.Skills, needs) is { } missing
+            ? new HangarResult(HangarError.SkillTooLow, Missing: missing)
+            : null;
 
     /// <summary>The error for too little of <paramref name="currency"/>.</summary>
     public static HangarError NotEnough(Currency currency) =>
@@ -84,6 +73,7 @@ public static class HangarRules
     {
         if (!ShipCatalog.IsPlayerShip(ship)) return HangarError.UnknownShip;
         if (state.Owns(ship)) return HangarError.AlreadyOwned;
+        if (Locked(state, Requirements.For(ship)) is { } locked) return locked;
         var price = ShipCatalog.Get(ship).Price;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
@@ -96,6 +86,7 @@ public static class HangarRules
         if (!ShipCatalog.IsPlayerShip(ship)) return HangarError.UnknownShip;
         if (!state.Owns(ship)) return HangarError.NotOwned;
         if (state.ActiveShip == ship) return HangarError.None;
+        if (Locked(state, Requirements.For(ship)) is { } locked) return locked;
         state.ActiveShip = ship;
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
@@ -106,6 +97,7 @@ public static class HangarRules
         if (!ItemCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
+        if (Locked(state, Requirements.For(type)) is { } locked) return locked;
         var stats = ItemCatalog.Get(type);
         var price = stats.Price * count;
         if (state.Balance(stats.Currency) < price) return NotEnough(stats.Currency);
@@ -131,6 +123,7 @@ public static class HangarRules
         if (!state.Owns(on)) return HangarError.NotOwned;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (item.IsTakenIn(on)) return HangarError.AlreadyEquipped;
+        if (Locked(state, Requirements.For(item.Type)) is { } locked) return locked;
         var stats = ItemCatalog.Get(item.Type);
         if (UsedSlots(state, on, stats) >= SlotsFor(on, stats)) return HangarError.NoFreeSlot;
         item.Place(on);
@@ -151,6 +144,7 @@ public static class HangarRules
         if (!DroneCatalog.Carries(ItemCatalog.Get(item.Type).Category)) return HangarError.NotForDrone;
         if (item.IsOnDrone(droneId, on) || item.IsIn(on) || item.IsOnPet(on))
             return HangarError.AlreadyEquipped;
+        if (Locked(state, [.. Requirements.For(drone.Type), .. Requirements.For(item.Type)]) is { } locked) return locked;
         if (state.ItemsOnDrone(droneId, on).Count() >= DroneCatalog.Get(drone.Type).Slots)
             return HangarError.NoFreeSlot;
         item.Place(on, droneId);
@@ -254,6 +248,7 @@ public static class HangarRules
         if (!DroneCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxDrones) return HangarError.InvalidCount;
+        if (Locked(state, Requirements.For(type)) is { } locked) return locked;
         if (state.Drones.Count + count > MaxDrones) return HangarError.TooManyDrones;
         var price = DroneCatalog.Get(type).Price * count;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
@@ -268,6 +263,7 @@ public static class HangarRules
     {
         if (type == FormationType.Default || !FormationCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (state.OwnsFormation(type)) return HangarError.AlreadyOwned;
+        if (Locked(state, Requirements.For(type)) is { } locked) return locked;
         var stats = FormationCatalog.Get(type);
         if (state.Balance(stats.Currency) < stats.Price) return NotEnough(stats.Currency);
         var paid = Pay(state, stats.Currency, stats.Price);
@@ -281,6 +277,7 @@ public static class HangarRules
         if (!FormationCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (!state.OwnsFormation(type)) return HangarError.NotOwned;
         if (state.ActiveFormation == type) return HangarError.None;
+        if (Locked(state, Requirements.For(type)) is { } locked) return locked;
         state.ActiveFormation = type;
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
@@ -289,12 +286,11 @@ public static class HangarRules
     {
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (item.Level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = UpgradeCost(item, state);
+        var cost = UpgradeCost(item);
         var currency = ItemCatalog.Get(item.Type).Currency;
         if (state.Balance(currency) < cost) return NotEnough(currency);
         var paid = Pay(state, currency, cost);
         item.Level++;
-        Upgraded(state);
         return new HangarResult(HangarError.None, paid, $"upgrade:{item.Type}:{item.Level}",
             LoadoutChanged: state.ActiveItems.Contains(item));
     }
@@ -306,11 +302,10 @@ public static class HangarRules
         if (!state.Owns(ship)) return HangarError.NotOwned;
         var level = state.ShipLevel(ship);
         if (level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = ShipUpgradeCost(ship, level, state);
+        var cost = ShipUpgradeCost(ship, level);
         if (state.Credits < cost) return HangarError.NotEnoughCredits;
         state.Credits -= cost;
         state.ShipLevels[ship] = level + 1;
-        Upgraded(state);
         return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-ship:{ship}:{level + 1}",
             LoadoutChanged: ship == state.ActiveShip);
     }
@@ -320,11 +315,10 @@ public static class HangarRules
     {
         if (state.FindDrone(droneId) is not { } drone) return HangarError.NotOwned;
         if (drone.Level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = UpgradeCost(drone, state);
+        var cost = UpgradeCost(drone);
         if (state.Credits < cost) return HangarError.NotEnoughCredits;
         state.Credits -= cost;
         drone.Level++;
-        Upgraded(state);
         return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-drone:{drone.Type}:{drone.Level}", LoadoutChanged: true);
     }
 
@@ -508,6 +502,7 @@ public static class HangarRules
     public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
     {
         if (!AmmoCatalog.IsKnown(type)) return HangarError.UnknownAmmo;
+        if (Locked(state, Requirements.For(type)) is { } locked) return locked;
         if (count < 1 || count > MaxAmmoPerPurchase || state.AmmoCount(type) + (long)count > MaxAmmo)
             return HangarError.InvalidCount;
         var price = AmmoCatalog.Get(type).PricePerRound * count;
@@ -523,6 +518,7 @@ public static class HangarRules
     /// </summary>
     public static HangarResult SelectAmmo(HangarState state, AmmoType type)
     {
+        if (Locked(state, Requirements.For(type)) is { } locked) return locked;
         switch (AmmoCatalog.KindOf(type))
         {
             case AmmoKind.Laser:
@@ -557,9 +553,9 @@ public static class HangarRules
     {
         if (!AmmoCatalog.IsLaser(state.SelectedAmmo)) state.SelectedAmmo = AmmoType.Standard; // only from a tampered save
         if (rounds <= 0) return AmmoCatalog.Get(state.SelectedAmmo).DamageMultiplier;
-        if (state.AmmoCount(state.SelectedAmmo) < rounds)
+        if (state.AmmoCount(state.SelectedAmmo) < rounds || !state.CanUse(state.SelectedAmmo))
         {
-            var other = AmmoCatalog.Lasers.FirstOrDefault(type => state.AmmoCount(type) >= rounds);
+            var other = AmmoCatalog.Lasers.FirstOrDefault(type => state.AmmoCount(type) >= rounds && state.CanUse(type));
             if (other == default) return 0f;
             state.SelectedAmmo = other;
         }
@@ -587,6 +583,7 @@ public static class HangarRules
     public static HangarResult BuyPet(HangarState state)
     {
         if (state.Pet is not null) return HangarError.AlreadyOwned;
+        if (Locked(state, Requirements.Pet) is { } locked) return locked;
         if (state.Credits < PetCatalog.Price) return HangarError.NotEnoughCredits;
         state.Credits -= PetCatalog.Price;
         state.Pet = new OwnedPet();
@@ -598,11 +595,10 @@ public static class HangarRules
     {
         if (state.Pet is not { } pet) return HangarError.NoPet;
         if (pet.Level >= PetCatalog.MaxLevel) return HangarError.MaxLevel;
-        var cost = PetUpgradeCost(pet.Level, state);
+        var cost = PetCatalog.UpgradeCost(pet.Level);
         if (state.Credits < cost) return HangarError.NotEnoughCredits;
         state.Credits -= cost;
         pet.Level++;
-        Upgraded(state);
         return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-pet:{pet.Level}");
     }
 
@@ -612,6 +608,7 @@ public static class HangarRules
         if (state.Pet is not { } pet) return HangarError.NoPet;
         if (!PetCatalog.IsKnown(module)) return HangarError.UnknownItem;
         if (pet.Modules.Contains(module)) return HangarError.AlreadyOwned;
+        if (Locked(state, Requirements.For(module)) is { } locked) return locked;
         var price = PetCatalog.ModulePrice(module);
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
@@ -632,6 +629,7 @@ public static class HangarRules
             return HangarError.None;
         }
         if (pet.Fitted.Contains(module)) return HangarError.AlreadyEquipped;
+        if (Locked(state, Requirements.For(module)) is { } locked) return locked;
         if (pet.Fitted.Count >= PetCatalog.ModuleSlots(pet.Level)) return HangarError.NoFreeSlot;
         pet.Fitted.Add(module);
         return HangarError.None;
@@ -642,6 +640,7 @@ public static class HangarRules
     {
         if (state.Pet is not { } pet) return HangarError.NoPet;
         if (module != PetModule.None && !pet.Fitted.Contains(module)) return HangarError.NotEquipped;
+        if (Locked(state, Requirements.For(module)) is { } locked) return locked;
         pet.ActiveModule = module;
         return HangarError.None;
     }
@@ -668,6 +667,7 @@ public static class HangarRules
         var category = ItemCatalog.Get(item.Type).Category;
         if (!PetCatalog.Carries(category)) return HangarError.NotForDrone;
         if (item.IsTakenIn(on)) return HangarError.AlreadyEquipped;
+        if (Locked(state, [.. Requirements.Pet, .. Requirements.For(item.Type)]) is { } locked) return locked;
         var used = state.ItemsOnPet(on).Count(other => ItemCatalog.Get(other.Type).Category == category);
         if (used >= PetCatalog.SlotsFor(category, pet.Level)) return HangarError.NoFreeSlot;
         item.Place(on, pet: true);
@@ -684,9 +684,13 @@ public static class HangarRules
         return HangarError.None;
     }
 
-    /// <summary>Text for the player, in Turkish.</summary>
-    public static string Message(HangarError error) => error switch
+    /// <summary>A refusal in words, for the player (Turkish); <paramref name="missing"/> is the skill <see cref="HangarError.SkillTooLow"/> asks for.</summary>
+    public static string Message(HangarError error, Requirement missing = default, SkillState? skills = null) => error switch
     {
+        HangarError.SkillTooLow when SkillCatalog.IsKnown(missing.Skill) => $"{Requirements.Text(skills ?? new SkillState(), missing)}.",
+        HangarError.SkillTooLow => "Yeteneğin buna yetmiyor.",
+        HangarError.SkillClosed => "Bu yetenek henüz açık değil.",
+        HangarError.NotEnoughFreeXp => "Serbest deneyimin yetmiyor.",
         HangarError.None => "",
         HangarError.NotEnoughCredits => "Yeterli kredin yok.",
         HangarError.UnknownShip => "Böyle bir gemi yok.",
@@ -719,7 +723,6 @@ public static class HangarRules
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetTooFar => $"Hammadde aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.",
         HangarError.HoldFull => "Aktarılacak depoda yer yok.",
-        HangarError.NotEnoughSkillPoints => "Yeterli yetenek puanın yok.",
         HangarError.QuestUnavailable => $"Bu görev alınamaz (en fazla {Progression.QuestCatalog.MaxActive} görev birden alınır, biten görev yeniden alınmaz).",
         HangarError.QuestNotActive => "Bu görevi almamışsın.",
         HangarError.QuestNotDone => "Görev henüz tamamlanmadı.",

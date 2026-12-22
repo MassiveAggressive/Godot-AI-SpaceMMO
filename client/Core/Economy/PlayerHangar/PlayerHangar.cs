@@ -37,8 +37,8 @@ public partial class PlayerHangar : Node
     /// <summary>A quest taken reached its target (its reward waits in the quest window).</summary>
     public event Action<QuestDefinition>? QuestCompleted;
 
-    /// <summary>Skill points of a branch were earned.</summary>
-    public event Action<SkillTree, int>? SkillPointsGained;
+    /// <summary>A skill reached a level (every level passed, one by one).</summary>
+    public event Action<SkillType, int>? SkillRaised;
 
     /// <summary>The hangar changed (any field).</summary>
     public event Action? Changed;
@@ -119,6 +119,11 @@ public partial class PlayerHangar : Node
     public void SelectAmmo(AmmoType type)
     {
         if (State is null) return;
+        if (Requirements.Missing(State.Skills, Requirements.For(type)) is { } missing)
+        {
+            Refused?.Invoke(HangarRules.Message(HangarError.SkillTooLow, missing, State.Skills));
+            return;
+        }
         switch (AmmoCatalog.KindOf(type))
         {
             case AmmoKind.Laser when State.SelectedAmmo != type:
@@ -163,7 +168,7 @@ public partial class PlayerHangar : Node
         State = packet.State;
         if (previous is not null) TellProgress(previous.Skills, previous.Quests, State.Skills, State.Quests);
         if (energy > 0) EnergyGained?.Invoke(energy);
-        if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error));
+        if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error, packet.Missing, State.Skills));
         Changed?.Invoke();
     }
 
@@ -215,22 +220,21 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
-    /// <summary>Notes on screen for skill points earned and quests that just reached their target.</summary>
+    /// <summary>Notes on screen for skills that rose and quests that just reached their target.</summary>
     private void TellProgress(SkillState oldSkills, QuestState oldQuests, SkillState skills, QuestState quests)
     {
-        foreach (var tree in SkillCatalog.Trees)
+        foreach (var skill in skills.Xp.Keys)
         {
-            // Points spent lower the count; only progress turned into points counts as gained.
-            var gained = skills.PointsIn(tree) - oldSkills.PointsIn(tree);
-            if (gained > 0 && skills.Levels.Values.Sum() == oldSkills.Levels.Values.Sum()) SkillPointsGained?.Invoke(tree, gained);
+            var now = skills.Level(skill);
+            for (var level = oldSkills.Level(skill) + 1; level <= now; level++) SkillRaised?.Invoke(skill, level);
         }
         foreach (var id in quests.Active.Keys)
             if (quests.IsComplete(id) && oldQuests.IsActive(id) && !oldQuests.IsComplete(id))
                 QuestCompleted?.Invoke(QuestCatalog.Find(id)!);
     }
 
-    /// <summary>Raises a skill a level with the points of its branch.</summary>
-    public void LearnSkill(SkillType skill) => Send(HangarActionType.LearnSkill, (int)skill);
+    /// <summary>Puts free XP into a skill.</summary>
+    public void Invest(SkillType skill, int xp) => Send(HangarActionType.InvestXp, (int)skill, xp);
 
     public void AcceptQuest(int id) => Send(HangarActionType.AcceptQuest, id);
     public void AbandonQuest(int id) => Send(HangarActionType.AbandonQuest, id);

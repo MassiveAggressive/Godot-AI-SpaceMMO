@@ -7,60 +7,92 @@ namespace SpaceMMO.Tests;
 public class SkillRulesTests
 {
     [Fact]
-    public void Progress_turns_into_points_of_its_branch_and_points_buy_levels()
+    public void Levels_come_on_their_own_at_the_thresholds_and_stop_at_five()
     {
         var skills = new SkillState();
-        var per = SkillCatalog.ProgressPerPoint(SkillTree.Combat);
-        Assert.Equal(0, SkillRules.AddProgress(skills, SkillTree.Combat, per - 1));
-        Assert.Equal(2, SkillRules.AddProgress(skills, SkillTree.Combat, per + 1));
-        Assert.Equal(2, skills.PointsIn(SkillTree.Combat));
-        Assert.Equal(0, skills.ProgressIn(SkillTree.Combat));
-        Assert.Equal(0, skills.PointsIn(SkillTree.Mining));
-
-        // Level n costs n points: two points buy levels 1 (1) and then not 2 (2).
-        Assert.True(SkillRules.Learn(skills, SkillType.LaserAccuracy).Ok);
-        Assert.Equal(HangarError.NotEnoughSkillPoints, SkillRules.Learn(skills, SkillType.LaserAccuracy).Error);
-        Assert.Equal(HangarError.NotEnoughSkillPoints, SkillRules.Learn(skills, SkillType.CrystalYield).Error); // other branch
-        SkillRules.GivePoints(skills, SkillTree.Combat, 100);
-        for (var level = 2; level <= SkillCatalog.MaxLevel; level++) Assert.True(SkillRules.Learn(skills, SkillType.LaserAccuracy).Ok);
-        Assert.Equal(HangarError.MaxLevel, SkillRules.Learn(skills, SkillType.LaserAccuracy).Error);
-        Assert.Equal(SkillCatalog.MaxLevel, skills.Level(SkillType.LaserAccuracy));
+        Assert.Equal(0, SkillRules.AddXp(skills, SkillType.Laser, 249.5));
+        Assert.Equal(0, skills.Level(SkillType.Laser));
+        Assert.Equal(1, SkillRules.AddXp(skills, SkillType.Laser, 0.5));
+        Assert.Equal(1, skills.Level(SkillType.Laser));
+        Assert.Equal(2, SkillRules.AddXp(skills, SkillType.Laser, 12_000)); // two levels at once
+        Assert.Equal(3, skills.Level(SkillType.Laser));
+        Assert.Equal(2, SkillRules.AddXp(skills, SkillType.Laser, 9_999_999));
+        Assert.Equal(400_000, skills.XpIn(SkillType.Laser)); // no more than the last level needs
+        Assert.Equal(0, SkillRules.AddXp(skills, SkillType.Laser, 100));
+        Assert.Equal(0, SkillRules.AddXp(skills, SkillType.Laser, -5));
+        Assert.Equal(400_000, skills.XpIn(SkillType.Laser));
     }
 
     [Fact]
-    public void Accuracy_takes_misses_away_until_none_are_left_at_the_top()
+    public void Difficulty_stretches_the_thresholds()
     {
-        Assert.Equal(0.85f, SkillCatalog.HitChance(0.85f, 0), 4);
-        Assert.Equal(0.88f, SkillCatalog.HitChance(0.85f, 1), 4);
-        Assert.Equal(1f, SkillCatalog.HitChance(0.85f, SkillCatalog.MaxLevel), 4);
-        Assert.Equal(1f, SkillCatalog.HitChance(SkillCatalog.RocketHitChance, SkillCatalog.MaxLevel), 4);
+        Assert.Equal(125, SkillCatalog.XpFor(SkillType.ShipStarter, 1));
+        Assert.Equal(750, SkillCatalog.XpFor(SkillType.ShipStarter, 2));
+        Assert.Equal(8 * 400_000, SkillCatalog.XpFor(SkillType.ShipAdmiral, 5));
+        Assert.Equal(0, SkillCatalog.XpFor(SkillType.Laser, 0));
     }
 
     [Fact]
-    public void Yield_adds_ten_percent_a_level_and_engineering_makes_upgrades_cheaper()
+    public void Closed_lines_and_ships_not_opened_yet_learn_nothing()
     {
-        var random = new Random(1);
-        Assert.Equal(10, SkillCatalog.Yield(10, 0, random));
-        Assert.Equal(15, SkillCatalog.Yield(10, 5, random));
-        var total = Enumerable.Range(0, 1000).Sum(_ => SkillCatalog.Yield(1, 3, random));
-        Assert.InRange(total, 1250, 1350); // 1.3 on average
+        var skills = new SkillState();
+        SkillRules.AddXp(skills, SkillType.Launcher, 5000);
+        SkillRules.AddXp(skills, SkillType.DroneControl, 5000);
+        SkillRules.AddXp(skills, SkillType.ShipLancer, 5000);
+        Assert.Empty(skills.Xp);
 
-        var state = HangarState.CreateStarter(credits: 1_000_000);
-        var item = state.Items[0];
-        var full = HangarRules.UpgradeCost(item, state);
-        state.Skills.Levels[SkillType.ItemEngineering] = 5;
-        Assert.Equal((long)Math.Round(full * 0.6), HangarRules.UpgradeCost(item, state));
-        var before = state.Credits;
-        Assert.True(HangarRules.Upgrade(state, item.Id).Ok);
-        Assert.Equal((long)Math.Round(full * 0.6), before - state.Credits);
-        Assert.Equal(1, state.Skills.ProgressIn(SkillTree.Engineering)); // every upgrade counts
+        skills.Lines.Add(SkillLine.Launchers);
+        Assert.Equal(2, SkillRules.AddXp(skills, SkillType.Launcher, 1500));
+        skills.Set(SkillType.ShipStarter, 2);
+        Assert.Equal(1, SkillRules.AddXp(skills, SkillType.ShipLancer, 250));
     }
 
     [Fact]
-    public void Npc_worth_grows_with_rank()
+    public void Free_xp_goes_into_open_skills_only_and_never_too_much()
     {
-        Assert.Equal(1, SkillRules.CombatWorth(ShipType.Ikarus));
-        Assert.Equal(4, SkillRules.CombatWorth(ShipCatalog.Of(ShipType.Ikarus, ShipRank.Boss)));
-        Assert.Equal(8, SkillRules.CombatWorth(ShipCatalog.Of(ShipType.Ikarus, ShipRank.Uber)));
+        var state = HangarState.CreateStarter();
+        state.Skills.FreeXp = 500;
+        Assert.Equal(HangarError.SkillClosed, SkillRules.Invest(state, SkillType.Launcher, 100).Error);
+        Assert.Equal(HangarError.SkillClosed, SkillRules.Invest(state, SkillType.ShipTitan, 100).Error);
+        Assert.Equal(HangarError.NotEnoughFreeXp, SkillRules.Invest(state, SkillType.Laser, 501).Error);
+        Assert.Equal(HangarError.InvalidCount, SkillRules.Invest(state, SkillType.Laser, 0).Error);
+        Assert.Equal(HangarError.InvalidCount, SkillRules.Invest(state, SkillType.Laser, -10).Error);
+        Assert.Equal(HangarError.UnknownItem, SkillRules.Invest(state, (SkillType)1, 10).Error);
+
+        Assert.False(SkillRules.Invest(state, SkillType.Laser, 100).LoadoutChanged);
+        Assert.True(SkillRules.Invest(state, SkillType.Laser, 150).LoadoutChanged); // a level: more may work now
+        Assert.Equal(1, state.Skills.Level(SkillType.Laser));
+        Assert.Equal(250, state.Skills.FreeXp);
+        Assert.Equal(0, state.Skills.XpIn(SkillType.ShipStarter)); // the ship flown gets no share
+
+        state.Skills.Xp[SkillType.Laser] = 399_900;
+        Assert.True(SkillRules.Invest(state, SkillType.Laser, 250).Ok);
+        Assert.Equal(150, state.Skills.FreeXp); // only what was still needed
+        Assert.Equal(HangarError.MaxLevel, SkillRules.Invest(state, SkillType.Laser, 10).Error);
+    }
+
+    [Fact]
+    public void Broken_saves_are_brought_into_range()
+    {
+        var skills = new SkillState { FreeXp = double.NaN, Lines = [SkillLine.Pet, SkillLine.Pet, SkillLine.Open, (SkillLine)99] };
+        skills.Xp[SkillType.Laser] = 1e12;
+        skills.Xp[SkillType.Shield] = -5;
+        skills.Xp[SkillType.Engine] = double.NaN;
+        skills.Xp[(SkillType)3] = 50;
+        skills.Normalize();
+        Assert.Equal([SkillType.Laser], skills.Xp.Keys);
+        Assert.Equal(400_000, skills.XpIn(SkillType.Laser));
+        Assert.Equal(0, skills.FreeXp);
+        Assert.Equal([SkillLine.Pet], skills.Lines);
+    }
+
+    [Fact]
+    public void Every_player_ship_and_drone_has_its_skill()
+    {
+        foreach (var ship in ShipCatalog.PlayerShips) Assert.Equal(ship, SkillCatalog.ShipOf(SkillCatalog.Of(ship)));
+        foreach (var drone in DroneCatalog.All) Assert.Equal(drone, SkillCatalog.DroneOf(SkillCatalog.Of(drone)));
+        Assert.Null(SkillCatalog.ShipOf(SkillType.Laser));
+        Assert.Null(SkillCatalog.DroneOf(SkillType.ShipStarter));
+        Assert.All(ShipCatalog.PlayerShips, ship => Assert.True(ShipCatalog.Get(ship).XpReward > 0));
     }
 }

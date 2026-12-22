@@ -14,7 +14,7 @@ internal sealed class Rocket
     public required int Damage { get; init; }
     public required long ExpiresMs { get; init; }
     public required long LaunchedMs { get; init; }
-    /// <summary>Its chance to hit when it gets there (a pilot's rockets: <c>SkillCatalog.RocketHitChance</c> raised by skill).</summary>
+    /// <summary>Its chance to hit when it gets there (<see cref="Map.RocketHitChance"/>).</summary>
     public float HitChance { get; init; } = 1f;
     public Vector2 Position { get; set; }
     public Vector2 Heading { get; set; }

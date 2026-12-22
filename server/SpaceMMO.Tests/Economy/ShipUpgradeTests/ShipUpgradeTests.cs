@@ -24,10 +24,10 @@ public class ShipUpgradeTests
     [Fact]
     public void Ships_owned_are_upgraded_to_more_hull_shield_and_speed()
     {
-        var state = HangarState.CreateStarter(credits: 10_000_000);
+        var state = Hangars.Veteran(credits: 10_000_000);
         Assert.Equal(HangarError.NotOwned, HangarRules.UpgradeShip(state, ShipType.Titan).Error);
         var bare = LoadoutMath.Compute(state);
-        var cost = HangarRules.ShipUpgradeCost(ShipType.Starter, 0, state);
+        var cost = HangarRules.ShipUpgradeCost(ShipType.Starter, 0);
         Assert.Equal(HangarRules.MinShipUpgradeBase / 4, cost);
         var before = state.Credits;
         var result = HangarRules.UpgradeShip(state, ShipType.Starter);
@@ -42,11 +42,5 @@ public class ShipUpgradeTests
 
         for (var level = 1; level < HangarRules.MaxLevel; level++) Assert.True(HangarRules.UpgradeShip(state, ShipType.Starter).Ok);
         Assert.Equal(HangarError.MaxLevel, HangarRules.UpgradeShip(state, ShipType.Starter).Error);
-
-        // Ship engineering makes it cheaper.
-        HangarRules.BuyShip(state, ShipType.Falcon);
-        var full = HangarRules.ShipUpgradeCost(ShipType.Falcon, 0, state);
-        state.Skills.Levels[SkillType.ShipEngineering] = 2;
-        Assert.True(HangarRules.ShipUpgradeCost(ShipType.Falcon, 0, state) < full);
     }
 }

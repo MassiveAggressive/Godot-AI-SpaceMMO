@@ -21,7 +21,7 @@ public class QuestRulesTests
         Assert.False(QuestRules.OnKill(quests, ShipType.Ikarus)); // not taken yet
         Assert.True(QuestRules.Accept(quests, 1).Ok);
         Assert.True(QuestRules.Accept(quests, 2).Ok);
-        Assert.True(QuestRules.Accept(quests, 3).Ok);
+        Assert.True(QuestRules.Accept(quests, 6).Ok);
         Assert.Equal(HangarError.QuestUnavailable, QuestRules.Accept(quests, 4).Error);
         Assert.Equal(HangarError.QuestUnavailable, QuestRules.Accept(quests, 1).Error);
         Assert.Equal(HangarError.UnknownItem, QuestRules.Accept(quests, 99).Error);
@@ -33,15 +33,15 @@ public class QuestRulesTests
         Assert.Equal(50, quests.ProgressOf(2)); // capped at the target
         Assert.True(quests.IsComplete(2));
 
-        Assert.True(QuestRules.Abandon(quests, 3).Ok);
-        Assert.Equal(HangarError.QuestNotActive, QuestRules.Abandon(quests, 3).Error);
+        Assert.True(QuestRules.Abandon(quests, 6).Ok);
+        Assert.Equal(HangarError.QuestNotActive, QuestRules.Abandon(quests, 6).Error);
         Assert.True(QuestRules.Accept(quests, 4).Ok);
     }
 
     [Fact]
     public void A_finished_quest_pays_once()
     {
-        var state = HangarState.CreateStarter(credits: 0);
+        var state = Hangars.Veteran(credits: 0);
         var quest = QuestCatalog.Find(1)!;
         QuestRules.Accept(state.Quests, 1);
         Assert.Equal(HangarError.QuestNotDone, QuestRules.Claim(state, 1, out _).Error);
@@ -51,23 +51,26 @@ public class QuestRulesTests
         Assert.True(result.Ok);
         Assert.Equal(quest.Reward.Credits, state.Credits);
         Assert.Equal(quest.Reward.Xp, xp);
-        Assert.Equal(quest.Reward.SkillPoints, state.Skills.PointsIn(SkillTree.Combat));
+        Assert.Equal(quest.Reward.FreeXp, state.Skills.FreeXp);
         Assert.True(state.Quests.IsDone(1));
         Assert.Equal(HangarError.QuestNotActive, QuestRules.Claim(state, 1, out _).Error);
         Assert.Equal(HangarError.QuestUnavailable, QuestRules.Accept(state.Quests, 1).Error);
     }
 
     [Fact]
-    public void Selling_and_upgrading_move_their_quests_on()
+    public void Selling_and_raising_a_skill_move_their_quests_on()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
-        QuestRules.Accept(state.Quests, 3);
+        var state = Hangars.Veteran(credits: 1_000_000);
+        state.Skills.Xp.Clear();
+        QuestRules.Accept(state.Quests, 6);
         QuestRules.Accept(state.Quests, 4);
         state.Materials[MaterialType.Lumen] = 40;
         Assert.True(HangarRules.SellMaterials(state, MaterialType.Lumen, 12, atOutpost: false).Ok);
         Assert.Equal(12, state.Quests.ProgressOf(4));
-        Assert.True(HangarRules.Upgrade(state, state.Items[0].Id).Ok);
-        Assert.True(HangarRules.UpgradeShip(state, ShipType.Starter).Ok);
-        Assert.True(state.Quests.IsComplete(3));
+        state.Skills.Set(SkillType.Shield, 1);
+        Assert.False(QuestRules.CheckSkills(state));
+        state.Skills.Set(SkillType.Shield, 3); // past level 2 counts too
+        Assert.True(QuestRules.CheckSkills(state));
+        Assert.True(state.Quests.IsComplete(6));
     }
 }

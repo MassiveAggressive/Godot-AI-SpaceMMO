@@ -17,6 +17,9 @@ public static class CombatMath
     public const float ShieldRegenPerSecond = 0.10f;
     public const float HullRegenPerSecond = 0.02f;
 
+    /// <summary>A pilot's rocket's chance to hit.</summary>
+    public const float RocketHitChance = 0.85f;
+
     /// <summary>Rocket launchers fire at targets this close (m).</summary>
     public const float RocketRange = 60f;
     /// <summary>Rockets fly at this speed (m/s), turning towards the target where it is now (guided, <see cref="RocketFlight"/>).</summary>

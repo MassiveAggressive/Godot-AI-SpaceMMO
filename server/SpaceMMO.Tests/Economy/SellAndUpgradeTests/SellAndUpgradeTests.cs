@@ -7,7 +7,7 @@ public class SellAndUpgradeTests
     [Fact]
     public void Special_items_cost_eter()
     {
-        var state = HangarState.CreateStarter(credits: 10_000_000);
+        var state = Hangars.Veteran(credits: 10_000_000);
         Assert.Equal(HangarError.NotEnoughEter, HangarRules.BuyItem(state, ItemType.Laser4).Error);
         state.Eter = 700;
         var result = HangarRules.BuyItem(state, ItemType.Laser4);
@@ -21,7 +21,7 @@ public class SellAndUpgradeTests
     [Fact]
     public void Selling_an_item_takes_it_off_and_pays_half_in_its_currency()
     {
-        var state = HangarState.CreateStarter(credits: 0);
+        var state = Hangars.Veteran(credits: 0);
         var laser = state.Items.First(item => item.Type == ItemType.Laser1);
         var result = HangarRules.SellItem(state, laser.Id);
         Assert.True(result.Ok);
@@ -40,7 +40,7 @@ public class SellAndUpgradeTests
     [Fact]
     public void Upgraded_drones_strengthen_what_they_carry()
     {
-        var state = HangarState.CreateStarter(credits: 10_000_000);
+        var state = Hangars.Veteran(credits: 10_000_000);
         HangarRules.BuyDrone(state, DroneType.Spark);
         var drone = state.Drones.Single();
         var laser = state.Items.First(item => item.Type == ItemType.Laser1);

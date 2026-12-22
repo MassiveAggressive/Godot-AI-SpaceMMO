@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.Tests;
@@ -10,7 +11,7 @@ public class HangarGuardTests
 {
     private static HangarState Equipped()
     {
-        var state = HangarState.CreateStarter(credits: 2_000_000);
+        var state = Hangars.Veteran(credits: 2_000_000);
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.BuyItem(state, ItemType.Laser2, 3);
         HangarRules.BuyDrone(state, DroneType.Spark);
@@ -41,9 +42,9 @@ public class HangarGuardTests
 
         Assert.Equal(0, load.SavedVersion);
         Assert.True(load.Reset);
-        Assert.Equal(0, load.State!.Credits);
+        Assert.Equal(HangarState.StarterCredits, load.State!.Credits);
         Assert.Equal([ShipType.Starter], load.State.Ships);
-        Assert.Equal(2, load.State.Items.Count);
+        Assert.Equal(3, load.State.Items.Count);
         Assert.Null(load.State.Pet);
 
         // Saved again it is a current hangar: it does not start over twice.
@@ -101,12 +102,14 @@ public class HangarGuardTests
     public void Play_alone_does_not_change_ownership()
     {
         var state = Equipped();
+        state.Skills.Xp[SkillType.Shield] = 1500;
         var before = HangarJson.Write(state);
         HangarRules.BuyAmmo(state, AmmoType.Standard, 500);
         state.Materials[MaterialType.Lumen] = 9;
         state.Eter += 40;
         state.Pet!.Out = true;
-        state.Skills.Progress[SpaceMMO.Shared.Progression.SkillTree.Combat] = 7;
+        state.Skills.FreeXp += 7;
+        state.Skills.Xp[SkillType.Shield] = 1600; // within level 2, as before
 
         Assert.True(HangarJson.SameOwnership(before, HangarJson.Write(state)));
     }
@@ -121,6 +124,11 @@ public class HangarGuardTests
 
         before = HangarJson.Write(state);
         state.Items[0].Level++;
+        Assert.False(HangarJson.SameOwnership(before, HangarJson.Write(state)));
+
+        state.Skills.Set(SkillType.Engine, 1);
+        before = HangarJson.Write(state);
+        state.Skills.Set(SkillType.Engine, 2); // a skill level
         Assert.False(HangarJson.SameOwnership(before, HangarJson.Write(state)));
     }
 

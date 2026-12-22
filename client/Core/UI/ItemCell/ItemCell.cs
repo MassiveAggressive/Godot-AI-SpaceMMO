@@ -49,6 +49,17 @@ public partial class ItemCell : Control
             QueueRedraw();
         }
     }
+    /// <summary>What the pilot's skills lack for it (null: it may be used); drawn dim with a padlock.</summary>
+    public string? LockText
+    {
+        get => _lockText;
+        set
+        {
+            _lockText = value;
+            if (value is not null) TooltipText += $"\n{value}";
+            QueueRedraw();
+        }
+    }
     /// <summary>Whether the item may be dragged out (the hangar works only at the station).</summary>
     public bool DragEnabled { get; set; }
 
@@ -67,6 +78,7 @@ public partial class ItemCell : Control
 
     private bool _hovered;
     private bool _selected;
+    private string? _lockText;
 
     public static ItemCell Create(CellZone zone, OwnedItem? item)
     {
@@ -124,6 +136,14 @@ public partial class ItemCell : Control
         var border = Selected ? UiStyle.Amber : _hovered && IsFilled ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f };
         DrawStyleBox(UiStyle.Box(IsFilled ? Back : EmptyBack, border, Selected ? 2 : 1, 3), rect);
         var font = GetThemeDefaultFont();
+        DrawContent(font);
+        if (LockText is null) return;
+        DrawRect(rect.Grow(-1), EmptyBack with { A = 0.6f });
+        if (UiStyle.Icon("Lock") is { } padlock) DrawTextureRect(padlock, new Rect2(4, 4, 14, 14), false, UiStyle.Text);
+    }
+
+    private void DrawContent(Font font)
+    {
         if (Module is { } module)
         {
             if (UiStyle.Icon("Pet") is { } petIcon)

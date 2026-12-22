@@ -7,10 +7,11 @@ public enum QuestGoal : byte
     KillNpcs = 1,
     /// <summary>Collect units of material (boxes, crystals; the pet's too).</summary>
     CollectMaterials = 2,
-    /// <summary>Upgrade anything (items, drones, ships, the pet).</summary>
-    Upgrade = 3,
+    // 3 was upgrading: gone, never reused.
     /// <summary>Sell units of material at a station.</summary>
     SellMaterials = 4,
     /// <summary>Reach map number Arg of one's own faction (f-Arg).</summary>
     VisitMap = 5,
+    /// <summary>Raise any skill to level Arg.</summary>
+    RaiseSkill = 6,
 }

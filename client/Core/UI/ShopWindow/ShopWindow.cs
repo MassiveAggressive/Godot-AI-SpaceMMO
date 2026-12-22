@@ -6,6 +6,7 @@ using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Combat;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Client.UI;
@@ -57,6 +58,8 @@ public partial class ShopWindow : HudWindow
     private TextureRect _infoIcon = null!;
     private Label _infoName = null!;
     private Label _infoKind = null!;
+    /// <summary>What the chosen thing still asks of the skills.</summary>
+    private Label _infoLock = null!;
     private GridContainer _infoStats = null!;
     /// <summary>Long values, wrapped under the grid: in the grid they would make the window wider.</summary>
     private VBoxContainer _infoNotes = null!;
@@ -212,6 +215,8 @@ public partial class ShopWindow : HudWindow
         _infoKind = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
         titles.AddChild(_infoName);
         titles.AddChild(_infoKind);
+        _infoLock = UiKit.Label("", 14, UiStyle.Bad, wrap: true);
+        titles.AddChild(_infoLock);
         top.AddChild(titles);
         left.AddChild(top);
         // Name and value pairs, two to a row, so they fit a small window.
@@ -397,8 +402,28 @@ public partial class ShopWindow : HudWindow
         price.MouseFilter = MouseFilterEnum.Ignore;
         column.AddChild(price);
         button.AddChild(column);
+        if (LockOf(state, entry) is { } locked)
+        {
+            column.Modulate = new Color(1, 1, 1, 0.4f);
+            button.TooltipText = $"{look.Name}\n{locked}";
+            var padlock = UiKit.Lock(18);
+            padlock.Position = new Vector2(6, 6);
+            button.AddChild(padlock);
+        }
         return button;
     }
+
+    /// <summary>What the pilot's skills lack for an entry (null: nothing).</summary>
+    private static string? LockOf(HangarState state, ShopEntry entry) => UiKit.LockText(state.Skills, entry.Section switch
+    {
+        ShopSection.Ships => Requirements.For((ShipType)entry.Type),
+        ShopSection.Drones => Requirements.For((DroneType)entry.Type),
+        ShopSection.Formations => Requirements.For((FormationType)entry.Type),
+        ShopSection.LaserAmmo or ShopSection.Rockets => Requirements.For((AmmoType)entry.Type),
+        ShopSection.Pet => Requirements.Pet,
+        ShopSection.PetModules => Requirements.For((PetModule)entry.Type),
+        _ => Requirements.For((ItemType)entry.Type),
+    });
 
     private static string PriceText(HangarState state, ShopEntry entry) => entry.Section switch
     {
@@ -486,6 +511,7 @@ public partial class ShopWindow : HudWindow
             _infoIcon.Texture = null;
             _infoName.Text = "";
             _infoKind.Text = "";
+            _infoLock.Text = "";
             _buyColumn.Visible = false;
             return;
         }
@@ -495,6 +521,8 @@ public partial class ShopWindow : HudWindow
         _infoName.Text = look.Name;
         var (kind, maxCount, defaultCount) = Describe(state, entry);
         _infoKind.Text = kind;
+        _infoLock.Text = LockOf(state, entry) ?? "";
+        _infoLock.Visible = _infoLock.Text.Length > 0;
 
         // Quantity: how many can still be bought (ships one at a time; free ammunition not at all).
         var unit = UnitPrice(entry);
@@ -534,6 +562,7 @@ public partial class ShopWindow : HudWindow
                 var drone = DroneCatalog.Get((DroneType)entry.Type);
                 Stat("Slot", $"{drone.Slots} (lazer)");
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
+                Stat("Birlikte uçan", $"en fazla {Requirements.DroneLimit(state.Skills)}");
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
             }
             case ShopSection.Pet:
@@ -650,6 +679,7 @@ public partial class ShopWindow : HudWindow
                 ShopSection.LaserAmmo or ShopSection.Rockets => "Daha fazla taşıyamazsın.",
                 _ => "Envanter dolu.",
             };
+        else if (LockOf(state, entry) is { } locked) why = locked;
         else if (state.Balance(currency) < total) why = currency == Currency.Eter ? "Eterin yetmiyor." : "Kredin yetmiyor.";
         _buyButton.Disabled = why is not null;
         _buyButton.TooltipText = why ?? "";

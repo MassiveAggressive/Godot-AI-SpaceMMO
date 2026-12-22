@@ -88,12 +88,17 @@ public enum HangarActionType : byte
     PetTransfer = 36,
     /// <summary>Raises ship Arg (owned) a level; allowed anywhere.</summary>
     UpgradeShip = 37,
-    /// <summary>Raises skill Arg (<see cref="Progression.SkillType"/>) a level with its branch's points; allowed anywhere.</summary>
-    LearnSkill = 38,
+    // 38 was LearnSkill (skill points were removed); not to be used again.
     /// <summary>Takes quest Arg; allowed anywhere.</summary>
     AcceptQuest = 39,
     /// <summary>Gives up quest Arg (its progress is lost; it may be taken again); allowed anywhere.</summary>
     AbandonQuest = 40,
     /// <summary>Collects the reward of quest Arg once it reached its target; allowed anywhere.</summary>
     ClaimQuest = 41,
+    /// <summary>Puts Count of the free XP into skill Arg (<see cref="Progression.SkillType"/>); allowed anywhere.</summary>
+    InvestXp = 42,
+    /// <summary>Development servers only (testing): Arg free XP.</summary>
+    DevGrantXp = 43,
+    /// <summary>Development servers only (testing): opens every closed line (Count 1) or closes them again (Count 0).</summary>
+    DevOpenLines = 44,
 }

@@ -43,8 +43,17 @@ public static class QuestRules
     public static bool OnKill(QuestState quests, ShipType npc) =>
         Progress(quests, QuestGoal.KillNpcs, (int)ShipCatalog.KindOf(npc), 1);
 
+    /// <summary>The quests that ask for a skill level: moved on by every level the pilot's skills are at (also when one is taken).</summary>
+    public static bool CheckSkills(HangarState state)
+    {
+        var moved = false;
+        for (var level = state.Skills.Xp.Keys.Select(state.Skills.Level).DefaultIfEmpty(0).Max(); level > 0; level--)
+            moved |= Progress(state.Quests, QuestGoal.RaiseSkill, level, 1);
+        return moved;
+    }
+
     /// <summary>
-    /// Pays a quest that reached its target: credits, Eter and skill points into the hangar; the XP goes back to the
+    /// Pays a quest that reached its target: credits, Eter and free skill XP into the hangar; the XP goes back to the
     /// caller (it is the pilot's, not the hangar's).
     /// </summary>
     public static HangarResult Claim(HangarState state, int id, out int xp)
@@ -58,7 +67,7 @@ public static class QuestRules
         quests.Done.Add(id);
         state.Credits += reward.Credits;
         state.Eter += reward.Eter;
-        if (reward.Tree is { } tree) SkillRules.GivePoints(state.Skills, tree, reward.SkillPoints);
+        state.Skills.FreeXp += reward.FreeXp;
         xp = reward.Xp;
         return new HangarResult(HangarError.None, new Payment(Credits: -reward.Credits, Eter: -reward.Eter), $"quest:{id}");
     }

@@ -3,14 +3,14 @@
 [ext_resource type="Script" uid="uid://bu6l088dwmxe0" path="res://Core/UI/SkillWindow/SkillWindow.cs" id="1_window"]
 
 [node name="SkillWindow" type="PanelContainer"]
-offset_right = 720.0
-offset_bottom = 460.0
+offset_right = 860.0
+offset_bottom = 540.0
 script = ExtResource("1_window")
 Title = "Yetenekler"
 IconName = "Skill"
 ShortcutText = "V"
 BackgroundAlpha = 0.9
-Resizable = false
+Resizable = true
 metadata/_custom_type_script = "uid://bu6l088dwmxe0"
 
 [node name="Frame" type="VBoxContainer" parent="."]

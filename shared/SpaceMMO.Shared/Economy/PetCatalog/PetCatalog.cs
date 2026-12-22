@@ -98,7 +98,7 @@ public static class PetCatalog
     public static ShipStats Stats(HangarState state, float speed)
     {
         var level = state.Pet?.Level ?? 0;
-        var items = state.ItemsOnPet(state.ActiveShip).ToList();
+        var items = state.ItemsOnPet(state.ActiveShip).Where(item => state.CanUse(item.Type)).ToList();
         var loadout = LoadoutMath.Compute(ShipType.Pet, items);
         return loadout with { MaxHull = MaxHull(level), MaxShield = MaxShield(level), Speed = speed * SpeedFactor };
     }

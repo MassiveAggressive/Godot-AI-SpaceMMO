@@ -19,7 +19,7 @@ public class MapLootTests
         var map = new Map(_events, new Random(4), [spawner], MapCatalog.Get(mapId));
         map.Update(0);
         var npc = map.AliveShips.Single();
-        var hangar = HangarState.CreateStarter(credits: 100_000_000);
+        var hangar = Hangars.Veteran(credits: 100_000_000);
         for (var i = 0; i < 4; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
         HangarRules.BuyShip(hangar, ShipType.Bastion);
         HangarRules.ActivateShip(hangar, ShipType.Bastion);

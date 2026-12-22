@@ -1,12 +1,28 @@
 namespace SpaceMMO.Shared.Progression;
 
-/// <summary>A skill (<see cref="SkillCatalog"/>). Stored by name in saved hangars: never rename.</summary>
+/// <summary>A skill (<see cref="SkillCatalog"/>). Stored by name in saved hangars: never rename or reuse a value.</summary>
 public enum SkillType : byte
 {
-    LaserAccuracy = 1,
-    RocketAccuracy = 2,
-    CrystalYield = 3,
-    LootYield = 4,
-    ItemEngineering = 5,
-    ShipEngineering = 6,
+    // 1..6 were the skills bought with points (accuracy, yield, engineering): gone, never reused.
+
+    Laser = 10,
+    Launcher = 11,
+    Shield = 12,
+    Engine = 13,
+    Navigation = 14,
+    DroneControl = 15,
+    PetControl = 16,
+    Looting = 17,
+
+    // Flying a ship model: 30..49
+    ShipStarter = 30,
+    ShipLancer = 31,
+    ShipBastion = 32,
+    ShipFalcon = 33,
+    ShipTitan = 34,
+    ShipAdmiral = 35,
+
+    // Drone models: 50..59
+    DroneSpark = 50,
+    DroneSentinel = 51,
 }

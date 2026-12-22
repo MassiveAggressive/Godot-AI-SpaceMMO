@@ -21,6 +21,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
             oreFields: MapLayout.OreFieldsFor(definition), richOre: MapContents.RichOre(definition))
         {
             StationSafeZone = true,
+            XpFactor = server.XpFactor,
         };
         Interest = new InterestManager(this, Map.Find, map: definition);
     }
@@ -111,7 +112,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.MaterialsChanged(ShipEntity ship) => _server.OnMaterialsChanged(ship);
 
-    void IMapEvents.ProgressChanged(ShipEntity ship) => _server.OnProgressChanged(ship);
+    void IMapEvents.ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised) =>
+        _server.OnProgressChanged(ship, raised);
 
     void IMapEvents.CargoFull(ShipEntity ship) => _server.OnCargoFull(ship);
 

@@ -140,8 +140,7 @@ public partial class Hud : Control
             ShowNotice($"Görev tamamlandı: {quest.Title}. Ödülünü Görevler penceresinden ({KeyBindings.Label(KeyAction.Quests)}) al.");
             LogBookWindow.Add($"Görev tamamlandı: {quest.Title}", UiStyle.Good);
         };
-        Hangar.SkillPointsGained += (tree, points) =>
-            Gain($"+{points} {SkillCatalog.TreeName(tree)} puanı", UiStyle.Good);
+        Hangar.SkillRaised += OnSkillRaised;
         Hangar.MaterialsGained += OnMaterialsGained;
         Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
@@ -471,6 +470,17 @@ public partial class Hud : Control
         NoticeLabel.Text = text;
         NoticeLabel.Visible = true;
         _noticeTimeLeft = NoticeShowSeconds;
+    }
+
+    /// <summary>A skill rose: a line among the gains, and what it opened as a notice.</summary>
+    private void OnSkillRaised(SkillType skill, int level)
+    {
+        Gain($"{SkillCatalog.Get(skill).Name} yeteneği {level}. seviyeye çıktı", UiStyle.Good);
+        var opened = Requirements.Unlocks(skill, level);
+        if (opened.Count == 0) return;
+        var text = $"Yeni açıldı: {string.Join(", ", opened)}";
+        ShowNotice(text);
+        LogBookWindow.Add(text, UiStyle.Good);
     }
 
     private void OnMaterialsGained(MaterialType type, int count) =>

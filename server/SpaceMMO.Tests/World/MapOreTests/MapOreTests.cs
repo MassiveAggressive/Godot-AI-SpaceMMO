@@ -150,7 +150,7 @@ public class MapOreTests
         var map = FieldMap(count: 1);
         map.Update(0);
         var ore = map.Ores[0];
-        var hangar = HangarState.CreateStarter();
+        var hangar = Hangars.Veteran();
         hangar.Materials[MaterialType.Lumen] = hangar.CargoCapacity;
         var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(10, 0), hangar: hangar);
 
@@ -173,7 +173,7 @@ public class MapOreTests
         var map = FieldMap(count: 1, growMs: 600_000);
         map.Update(0);
         var ore = map.Ores[0];
-        var hangar = HangarState.CreateStarter(credits: 10_000_000);
+        var hangar = Hangars.Veteran(credits: 10_000_000);
         Assert.True(HangarRules.BuyPet(hangar).Ok);
         Assert.True(HangarRules.BuyPetModule(hangar, PetModule.Collect).Ok);
         Assert.True(HangarRules.SetPetModule(hangar, PetModule.Collect).Ok);
@@ -200,7 +200,7 @@ public class MapOreTests
         });
         var ore = map.Ores.First(o => o.Amount >= 2);
         var amount = ore.Amount;
-        var hangar = HangarState.CreateStarter();
+        var hangar = Hangars.Veteran();
         hangar.Materials[MaterialType.Lumen] = hangar.CargoCapacity - 1; // room for one
         var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(5, 0), hangar: hangar);
         map.CollectOre(player, ore.Id, 0);

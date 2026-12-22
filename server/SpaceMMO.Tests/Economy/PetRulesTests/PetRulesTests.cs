@@ -8,7 +8,7 @@ public class PetRulesTests
     [Fact]
     public void A_pet_is_bought_once_and_its_modules_fill_its_slots()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000);
         Assert.Equal(HangarError.NoPet, HangarRules.BuyPetModule(state, PetModule.Defense).Error);
         Assert.True(HangarRules.BuyPet(state).Ok);
         Assert.Equal(HangarError.AlreadyOwned, HangarRules.BuyPet(state).Error);
@@ -28,7 +28,7 @@ public class PetRulesTests
     [Fact]
     public void Upgrades_raise_the_hull_and_shield_and_open_slots()
     {
-        var state = HangarState.CreateStarter(credits: 100_000_000);
+        var state = Hangars.Veteran(credits: 100_000_000);
         HangarRules.BuyPet(state);
         Assert.Equal((1, 1), (PetCatalog.LaserSlots(0), PetCatalog.ModuleSlots(0)));
         for (var level = 1; level <= PetCatalog.MaxLevel; level++)
@@ -45,7 +45,7 @@ public class PetRulesTests
     [Fact]
     public void Items_go_onto_the_pet_once_free_and_count_for_it_not_the_ship()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyPet(state);
         var laser = state.Items[0]; // fitted to the starter ship
         var shipDamage = LoadoutMath.Compute(state).LaserDamageMax;
@@ -72,7 +72,7 @@ public class PetRulesTests
     [Fact]
     public void Taking_everything_off_empties_the_pet_too()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyPet(state);
         HangarRules.BuyItem(state, ItemType.Laser1);
         var laser = state.Items[^1];
@@ -87,7 +87,7 @@ public class PetRulesTests
     [Fact]
     public void Taking_everything_off_also_takes_the_pet_modules_out()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyPet(state);
         Assert.True(HangarRules.BuyPetModule(state, PetModule.Defense).Ok);
         Assert.True(HangarRules.SetPetModule(state, PetModule.Defense).Ok);

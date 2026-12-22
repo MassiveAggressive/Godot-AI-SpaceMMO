@@ -1,5 +1,6 @@
 using System.Numerics;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
 
@@ -27,7 +28,7 @@ public class ShipCarryTests
     private (Map map, ShipEntity ship, FakeSession session) Pilot(bool pet)
     {
         var map = new Map(_events, new Random(1), definition: MapCatalog.Get(MapCatalog.IdOf(1, 2)));
-        var hangar = HangarState.CreateStarter(credits: 10_000_000);
+        var hangar = Hangars.Veteran(credits: 10_000_000);
         if (pet)
         {
             HangarRules.BuyPet(hangar);
@@ -53,6 +54,8 @@ public class ShipCarryTests
         ship.LastDamagedMs = OldNow - 1000;
         oldMap.PetOf(ship)!.Hull = 999;
         session.SellUnlocked = true;
+        ship.XpLimits.Take("pilot:Beta", 5, 30, OldNow - 1000);
+        ship.XpLimits.Take("gate:101:1", 5, 30, OldNow - XpLimits.WindowMs - 1); // over
 
         var carry = Move(ShipCarry.Take(session, ship, oldMap, OldNow, keepHealth: true, UtcThen), otherProcess);
         oldMap.RemovePlayerShip(ship);
@@ -69,6 +72,18 @@ public class ShipCarryTests
         Assert.Equal(NewNow - 1000 - OnTheWay, arrived.LastDamagedMs);
         Assert.Equal(999, newMap.PetOf(arrived)!.Hull);
         Assert.True(newSession.SellUnlocked);
+        var (source, limit) = arrived.XpLimits.Running(NewNow).Single();
+        Assert.Equal("pilot:Beta", source);
+        Assert.Equal(new XpLimit(5, NewNow + XpLimits.WindowMs - 1000 - OnTheWay), limit);
+    }
+
+    [Fact]
+    public void A_full_carry_fits_the_handover_ticket()
+    {
+        var (map, ship, session) = Pilot(pet: true);
+        for (var i = 0; i < 100; i++) ship.XpLimits.Take($"pilot:ĞÜŞİÖÇğüşıöçĞÜŞİ{i:000}", 12.3456, 30, OldNow);
+        var carry = ShipCarry.Take(session, ship, map, OldNow, keepHealth: true, UtcThen);
+        Assert.True(carry.Serialize().Length * 4 / 3 < NetConfig.MaxTicketLength - 1000);
     }
 
     [Theory]

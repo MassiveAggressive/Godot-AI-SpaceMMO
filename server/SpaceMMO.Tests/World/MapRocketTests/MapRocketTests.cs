@@ -21,12 +21,11 @@ public class MapRocketTests
     }
 
     /// <summary>A map with a Spartakus (lots of hull) and a player 50 m from it, in rocket range, firing at it.</summary>
-    /// <param name="sure">The pilot's rockets never miss (full rocket accuracy), so hits can be counted.</param>
+    /// <param name="sure">The pilot's rockets never miss so hits can be counted.</param>
     private (Map map, ShipEntity player, ShipEntity npc) Setup(HangarState hangar, bool sure = true)
     {
-        if (sure) hangar.Skills.Levels[SkillType.RocketAccuracy] = SkillCatalog.MaxLevel;
         var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 60_000);
-        var map = new Map(_events, new Random(5), [spawner]);
+        var map = new Map(_events, new Random(5), [spawner]) { RocketHitChance = sure ? 1f : 0.85f };
         map.Update(0);
         var npc = map.AliveShips.Single();
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
@@ -39,7 +38,7 @@ public class MapRocketTests
     /// <summary>A hangar of the Lancer (5 weapon slots, the starter's lasers left off it) with launchers and R-1 rockets.</summary>
     private static HangarState WithLaunchers(int rockets, params ItemType[] launchers)
     {
-        var hangar = HangarState.CreateStarter(credits: 10_000_000);
+        var hangar = Hangars.Veteran(credits: 10_000_000);
         HangarRules.BuyShip(hangar, ShipType.Lancer);
         HangarRules.ActivateShip(hangar, ShipType.Lancer);
         foreach (var launcher in launchers)

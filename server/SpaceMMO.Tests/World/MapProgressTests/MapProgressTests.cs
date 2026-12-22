@@ -19,7 +19,7 @@ public class MapProgressTests
         var map = new Map(_events, new Random(4), [spawner], MapCatalog.Default);
         map.Update(0);
         var npc = map.AliveShips.Single();
-        var hangar = HangarState.CreateStarter(credits: 100_000_000);
+        var hangar = Hangars.Veteran(credits: 100_000_000);
         prepare?.Invoke(hangar);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
         player.Move = MoveState.Stationary(npc.PositionAt(0) + new Vector2(20, 0), 0);
@@ -29,24 +29,13 @@ public class MapProgressTests
     }
 
     [Fact]
-    public void A_kill_moves_fighting_and_its_quest_on()
+    public void A_kill_moves_its_quest_on()
     {
         var (map, player, npc) = Fight(ShipType.Ikarus, hangar => QuestRules.Accept(hangar.Quests, 1));
         long t = 0;
         while (!npc.IsDead && t < 600_000) map.Update(t += TickMs);
         Assert.True(npc.IsDead);
-        Assert.Equal(1, player.Hangar!.Skills.ProgressIn(SkillTree.Combat));
-        Assert.Equal(1, player.Hangar.Quests.ProgressOf(1));
+        Assert.Equal(1, player.Hangar!.Quests.ProgressOf(1));
         Assert.Contains($"progress {player.Id}", _events.Log);
-    }
-
-    [Fact]
-    public void Lasers_never_miss_with_full_accuracy()
-    {
-        var (map, player, _) = Fight(ShipType.Ikarus, hangar => hangar.Skills.Levels[SkillType.LaserAccuracy] = SkillCatalog.MaxLevel);
-        for (long t = TickMs; t <= 8000; t += TickMs) map.Update(t);
-        var shots = _events.Shots.Where(shot => shot.attacker == player.Id).ToList();
-        Assert.True(shots.Count >= 5);
-        Assert.All(shots, shot => Assert.True(shot.hit));
     }
 }

@@ -57,12 +57,16 @@ public enum HangarError : byte
     PetTooFar = 37,
     /// <summary>The hold it should go into is full.</summary>
     HoldFull = 38,
-    /// <summary>Not enough skill points in the skill's branch.</summary>
-    NotEnoughSkillPoints = 39,
+    // 39 was too few skill points: gone, never reused.
     /// <summary>The quest is already taken, already finished, or too many are taken.</summary>
     QuestUnavailable = 40,
     /// <summary>The quest is not taken.</summary>
     QuestNotActive = 41,
     /// <summary>The quest has not reached its target yet.</summary>
     QuestNotDone = 42,
+    /// <summary>A skill is not high enough for it, or its line is still closed (<see cref="HangarResult.Missing"/>).</summary>
+    SkillTooLow = 43,
+    /// <summary>The skill cannot learn yet (<see cref="Progression.Requirements.CanLearn"/>).</summary>
+    SkillClosed = 44,
+    NotEnoughFreeXp = 45,
 }

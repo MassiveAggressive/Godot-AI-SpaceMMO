@@ -283,7 +283,7 @@ public partial class UpgradeWindow : HudWindow
                 _now.Text = ShipLevel(ship, level);
                 maxed = level >= HangarRules.MaxLevel;
                 _next.Text = maxed ? "" : $"Sonraki seviye: {ShipLevel(ship, level + 1)}";
-                cost = maxed ? 0 : HangarRules.ShipUpgradeCost(ship, level, state);
+                cost = maxed ? 0 : HangarRules.ShipUpgradeCost(ship, level);
             }
             else any = false;
         }
@@ -296,7 +296,7 @@ public partial class UpgradeWindow : HudWindow
                 _now.Text = PetLevel(pet.Level);
                 maxed = pet.Level >= PetCatalog.MaxLevel;
                 _next.Text = maxed ? "" : $"Sonraki seviye:\n{PetLevel(pet.Level + 1)}";
-                cost = maxed ? 0 : HangarRules.PetUpgradeCost(pet.Level, state);
+                cost = maxed ? 0 : PetCatalog.UpgradeCost(pet.Level);
             }
             else any = false;
         }
@@ -310,7 +310,7 @@ public partial class UpgradeWindow : HudWindow
                 _now.Text = $"Taşıdığı eşyalar +%{Bonus(drone.Level)}";
                 maxed = drone.Level >= HangarRules.MaxLevel;
                 _next.Text = maxed ? "" : $"Sonraki seviye: +%{Bonus(drone.Level + 1)}";
-                cost = HangarRules.UpgradeCost(drone, state);
+                cost = HangarRules.UpgradeCost(drone);
             }
             else any = false;
         }
@@ -322,7 +322,7 @@ public partial class UpgradeWindow : HudWindow
             _now.Text = HangarWindow.ItemEffect(stats, item.Level);
             maxed = item.Level >= HangarRules.MaxLevel;
             _next.Text = maxed ? "" : $"Sonraki seviye: {HangarWindow.ItemEffect(stats, item.Level + 1)}";
-            cost = HangarRules.UpgradeCost(item, state);
+            cost = HangarRules.UpgradeCost(item);
             currency = stats.Currency;
         }
         else any = false;

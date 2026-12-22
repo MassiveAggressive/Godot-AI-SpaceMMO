@@ -72,6 +72,9 @@ public sealed class Session : Observer, ICarrySession
     /// <summary>Selling items and drones is unlocked for this session (password given once).</summary>
     internal bool SellUnlocked { get; set; }
 
+    /// <summary>How fast the pilot's skills learn, for the log.</summary>
+    internal SkillMeter SkillMeter { get; } = new();
+
     /// <summary>Server time before which a full hold is not said again.</summary>
     internal long CargoFullNoticeMs { get; set; }
 

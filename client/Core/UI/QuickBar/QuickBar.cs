@@ -7,6 +7,7 @@ using SpaceMMO.Client.Economy;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Settings;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Client.UI;
@@ -308,6 +309,11 @@ public partial class QuickBar : VBoxContainer
         }
         if (action.Ammo is not { } type || _hangar.State is not { } state || _combat.IsDead) return;
         var ammo = AmmoCatalog.Get(type);
+        if (UiKit.LockText(state.Skills, Requirements.For(type)) is { } locked)
+        {
+            _notify($"{ammo.Name}: {locked}.");
+            return;
+        }
         if (state.AmmoCount(type) == 0)
         {
             _notify(ammo.IsLaser
@@ -360,6 +366,11 @@ public partial class QuickBar : VBoxContainer
         if (!state.OwnsFormation(formation))
         {
             _notify($"{FormationCatalog.Get(formation).Name} formasyonu sende yok. Mağazanın Dronlar bölümünden alabilirsin.");
+            return;
+        }
+        if (UiKit.LockText(state.Skills, Requirements.For(formation)) is { } locked)
+        {
+            _notify($"{FormationCatalog.Get(formation).Name}: {locked}.");
             return;
         }
         _hangar.SelectFormation(formation);

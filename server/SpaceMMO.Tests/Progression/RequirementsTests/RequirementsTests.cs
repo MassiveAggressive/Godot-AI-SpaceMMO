@@ -1,0 +1,173 @@
+using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
+using SpaceMMO.ZoneServer;
+
+namespace SpaceMMO.Tests;
+
+/// <summary>What skills open, and that nothing else does.</summary>
+public class RequirementsTests
+{
+    private static HangarState Rich()
+    {
+        var state = HangarState.CreateStarter(credits: 100_000_000);
+        state.Eter = 1_000_000;
+        return state;
+    }
+
+    [Fact]
+    public void A_new_pilot_can_buy_only_the_first_laser_its_ammunition_and_ship()
+    {
+        var state = Rich();
+        Assert.True(HangarRules.BuyItem(state, ItemType.Laser1).Ok);
+        Assert.True(HangarRules.BuyAmmo(state, AmmoType.Standard, 100).Ok);
+        foreach (var item in new[] { ItemType.Laser2, ItemType.Laser3, ItemType.Laser4, ItemType.RocketLauncher1, ItemType.RocketLauncher2 })
+            Assert.Equal(HangarError.SkillTooLow, HangarRules.BuyItem(state, item).Error);
+        foreach (var ammo in new[] { AmmoType.Dense, AmmoType.Plasma, AmmoType.Rocket1 })
+        {
+            Assert.Equal(HangarError.SkillTooLow, HangarRules.BuyAmmo(state, ammo, 10).Error);
+            Assert.Equal(HangarError.SkillTooLow, HangarRules.SelectAmmo(state, ammo).Error);
+        }
+        foreach (var ship in ShipCatalog.PlayerShips.Where(ship => ship != ShipType.Starter))
+            Assert.Equal(HangarError.SkillTooLow, HangarRules.BuyShip(state, ship).Error);
+        Assert.Equal(HangarError.SkillTooLow, HangarRules.BuyDrone(state, DroneType.Spark).Error);
+        Assert.Equal(HangarError.SkillTooLow, HangarRules.BuyPet(state).Error);
+        Assert.Equal(HangarError.SkillTooLow, HangarRules.BuyFormation(state, FormationType.Ring).Error);
+        Assert.Equal(100_000_000 - 2_000 - 100, state.Credits); // refusals cost nothing
+        Assert.Equal(1_000_000, state.Eter);
+    }
+
+    [Fact]
+    public void The_refusal_names_the_skill()
+    {
+        var result = HangarRules.BuyItem(Rich(), ItemType.Laser3);
+        Assert.Equal(new Requirement(SkillType.Laser, 4), result.Missing);
+        Assert.Equal("Lazer 4 gerekir.", HangarRules.Message(result.Error, result.Missing));
+        var closed = HangarRules.BuyPet(Rich());
+        Assert.Equal("Pet henüz açılmadı.", HangarRules.Message(closed.Error, closed.Missing));
+    }
+
+    [Fact]
+    public void Laser_levels_open_the_models_and_their_ammunition()
+    {
+        var state = Rich();
+        state.Skills.Set(SkillType.Laser, 2);
+        Assert.True(HangarRules.BuyItem(state, ItemType.Laser2).Ok);
+        Assert.True(HangarRules.BuyAmmo(state, AmmoType.Dense, 10).Ok);
+        Assert.True(HangarRules.SelectAmmo(state, AmmoType.Dense).Ok);
+        Assert.False(HangarRules.BuyItem(state, ItemType.Laser3).Ok);
+        state.Skills.Set(SkillType.Laser, 5);
+        Assert.True(HangarRules.BuyItem(state, ItemType.Laser3).Ok);
+        Assert.True(HangarRules.BuyItem(state, ItemType.Laser4).Ok);
+    }
+
+    [Fact]
+    public void Ships_open_one_after_another()
+    {
+        var state = Rich();
+        var chain = new[] { (ShipType.Lancer, 2), (ShipType.Bastion, 3), (ShipType.Falcon, 3), (ShipType.Titan, 4), (ShipType.Admiral, 4) };
+        var before = ShipType.Starter;
+        foreach (var (ship, level) in chain)
+        {
+            state.Skills.Set(SkillCatalog.Of(before), level - 1);
+            Assert.Equal(new Requirement(SkillCatalog.Of(before), level), HangarRules.BuyShip(state, ship).Missing);
+            state.Skills.Set(SkillCatalog.Of(before), level);
+            Assert.True(HangarRules.BuyShip(state, ship).Ok);
+            Assert.True(HangarRules.ActivateShip(state, ship).Ok);
+            before = ship;
+        }
+    }
+
+    [Fact]
+    public void Opened_lines_go_on_from_their_first_model()
+    {
+        var state = Rich();
+        state.Skills.Lines = [SkillLine.Launchers, SkillLine.Drones, SkillLine.Pet];
+        Assert.True(HangarRules.BuyItem(state, ItemType.RocketLauncher1).Ok);
+        Assert.False(HangarRules.BuyItem(state, ItemType.RocketLauncher2).Ok);
+        Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).Ok);
+        Assert.False(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
+        Assert.True(HangarRules.BuyPet(state).Ok);
+        Assert.True(HangarRules.BuyPetModule(state, PetModule.Defense).Ok);
+        Assert.Equal(new Requirement(SkillType.PetControl, 4), HangarRules.BuyPetModule(state, PetModule.Kamikaze).Missing);
+    }
+
+    [Fact]
+    public void What_the_skills_do_not_allow_is_not_fitted_and_does_nothing()
+    {
+        var state = Hangars.Veteran(100_000_000);
+        HangarRules.BuyItem(state, ItemType.Laser3);
+        var strong = state.Items[^1];
+        Assert.True(HangarRules.Equip(state, strong.Id).Ok);
+        var all = LoadoutMath.Compute(state).LaserDamageMin;
+
+        state.Skills.Set(SkillType.Laser, 3);
+        Assert.Equal(2, LoadoutMath.LaserCount(state));
+        Assert.Equal(all - 75, LoadoutMath.Compute(state).LaserDamageMin);
+        HangarRules.Unequip(state, strong.Id);
+        Assert.Equal(HangarError.SkillTooLow, HangarRules.Equip(state, strong.Id).Error);
+    }
+
+    [Fact]
+    public void Firing_never_switches_to_ammunition_that_is_not_open()
+    {
+        var state = HangarState.CreateStarter();
+        state.Ammo[AmmoType.Standard] = 3;
+        state.Ammo[AmmoType.Plasma] = 1000;
+        Assert.True(HangarRules.ConsumeAmmo(state, 3) > 0);
+        Assert.Equal(0f, HangarRules.ConsumeAmmo(state, 3));
+        Assert.Equal(1000, state.AmmoCount(AmmoType.Plasma));
+    }
+
+    [Fact]
+    public void Drone_control_says_how_many_drones_fly_the_best_first()
+    {
+        var state = Hangars.Veteran(100_000_000);
+        HangarRules.BuyDrone(state, DroneType.Spark, 4);
+        HangarRules.BuyDrone(state, DroneType.Sentinel, 1);
+        state.Skills.Set(SkillType.DroneControl, 1);
+        Assert.Equal(3, Requirements.DroneLimit(state.Skills));
+        Assert.Equal([DroneType.Sentinel, DroneType.Spark, DroneType.Spark], state.FlyingDrones.Select(drone => drone.Type));
+
+        // An item on a drone that stays in the hangar does not count.
+        HangarRules.BuyItem(state, ItemType.Laser1);
+        Assert.True(HangarRules.EquipDrone(state, state.Items[^1].Id, state.Drones[3].Id).Ok);
+        Assert.Equal(2, LoadoutMath.LaserCount(state));
+        state.Skills.Set(SkillType.DroneControl, 5);
+        Assert.Equal(3, LoadoutMath.LaserCount(state));
+
+        state.Skills.Lines.Remove(SkillLine.Drones);
+        Assert.Empty(state.FlyingDrones);
+    }
+
+    [Fact]
+    public void What_a_level_opens_can_be_looked_up()
+    {
+        Assert.Equal(["LZ-2 Lazer", "Yoğun cephane"], Requirements.Unlocks(SkillType.Laser, 2));
+        Assert.Equal(["Mızrak"], Requirements.Unlocks(SkillType.ShipStarter, 2));
+        Assert.Empty(Requirements.Unlocks(SkillType.Laser, 1));
+        Assert.Contains("Nöbetçi dronu", Requirements.Unlocks(SkillType.DroneSpark, 3));
+        // Everything sold is in the table.
+        Assert.All(ItemCatalog.In(ItemCategory.Laser).Concat(ItemCatalog.In(ItemCategory.RocketLauncher)), type => Assert.NotEmpty(Requirements.For(type)));
+        Assert.All(AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets), type => Assert.NotEmpty(Requirements.For(type)));
+        Assert.All(FormationCatalog.ForSale, type => Assert.NotEmpty(Requirements.For(type)));
+        Assert.All(DroneCatalog.All, type => Assert.NotEmpty(Requirements.For(type)));
+        Assert.All(PetCatalog.Modules, type => Assert.NotEmpty(Requirements.For(type)));
+        Assert.All(ShipCatalog.PlayerShips.Skip(1), type => Assert.NotEmpty(Requirements.For(type)));
+    }
+
+    [Fact]
+    public void Hangars_from_before_skills_start_over()
+    {
+        var old = Hangars.Veteran(5_000_000);
+        HangarRules.BuyShip(old, ShipType.Admiral);
+        var json = HangarJson.Write(old).Replace($"\"SchemaVersion\":{HangarState.CurrentSchemaVersion}", "\"SchemaVersion\":4");
+        var load = HangarJson.Load(json, credits: 5_000_000);
+        Assert.True(load.Reset);
+        Assert.Equal(HangarState.StarterCredits, load.State!.Credits);
+        Assert.Equal([ShipType.Starter], load.State.Ships);
+        Assert.Equal(3, load.State.ItemsOn(ShipType.Starter).Count(item => item.Type == ItemType.Laser1));
+        Assert.Empty(load.State.Skills.Xp);
+        Assert.False(load.State.Skills.IsOpen(SkillLine.Launchers));
+    }
+}

@@ -9,7 +9,7 @@ public class HangarJsonTests
     [Fact]
     public void Hangar_round_trips_without_credits()
     {
-        var state = HangarState.CreateStarter(credits: 50_000);
+        var state = Hangars.Veteran(credits: 50_000);
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.ActivateShip(state, ShipType.Lancer);
         HangarRules.BuyAmmo(state, AmmoType.Plasma, 100);
@@ -30,6 +30,7 @@ public class HangarJsonTests
         Assert.Equal([ShipType.Starter], read.Items[0].ShipsOn());
         Assert.DoesNotContain("ActiveItems", json); // worked out, not stored
         Assert.DoesNotContain("IsStored", json);
+        Assert.DoesNotContain("AllLinesOpen", json);
         Assert.Equal(state.NextItemId, read.NextItemId);
     }
 
@@ -37,7 +38,7 @@ public class HangarJsonTests
     public void Missing_hangar_is_the_starter_kit()
     {
         var read = HangarJson.Read(null, credits: 5);
-        Assert.Equal(5, read.Credits);
-        Assert.Equal(2, read.ItemsOn(ShipType.Starter).Count());
+        Assert.Equal(5 + HangarState.StarterCredits, read.Credits);
+        Assert.Equal(3, read.ItemsOn(ShipType.Starter).Count());
     }
 }

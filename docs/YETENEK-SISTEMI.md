@@ -117,7 +117,7 @@ Boss 4 kat, uber 8 kat verir. Hasarın yarısını roketle aldıysan deneyim Laz
 - **Navigasyon:** her kapı atlayışı 5. Aynı kapı saatte en fazla 6 kez sayılır.
 - **Destek yetenekleri:** deneyimi, ana yeteneğin kazandığının bir payı olarak alır. Pay yalnızca o yönden gelir: Keskin Nişancı, uzaktan isabet eden atışların Lazer deneyimine eşit deneyim alır.
 - **Dronlar ve pet:** dronlara ve pete takılı silahlar kendi hatlarına (ör. Lazer) deneyim verirken aynı miktar Dron Kontrolü'ne (ya da Pet Kontrolü'ne) ve dronun model yeteneğine de yazılır.
-- **Gemi yetenekleri:** o gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı. Gemi tek başına deneyim üretmez.
+- **Gemi yetenekleri:** o gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı. Gemi tek başına deneyim üretmez. Her olay bir kez sayılır: aynı hasarın Dron ya da Pet Kontrolü'ne de yazılması geminin payını artırmaz.
 - **Model ustalığı:** o model ne kadar deneyim kazandırdıysa o kadar.
 - **Serbest deneyim:** görev ödülleri. Oyuncu istediği açık yeteneğe yatırır.
 
@@ -374,7 +374,7 @@ Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapı
 1. **Sadeleştirme (bölüm 22).** ✅ (2026-12-22) Konfigürasyonlar, jeneratörler ve ekstra yuvaları kalkar; can, kalkan ve hız geminin kendi değeri olur. Baştan başlama (bölüm 16) burada yapılır.
 2. **Yeni haritalar (bölüm 22).** ✅ (2026-12-22) 42 harita ve yeni bağlantılar, x-10'da ikinci üs, geniş tarafsız haritalar, madencilik haritaları, rastgele değerli madenler.
 3. **Silah düzeni.** ✅ (2026-12-22) Silah yuvaları (her gemide +1), birden çok roketatar (birlikte dolar, dolunca hepsi kendiliğinden atılır), Space'in boşa çıkması; çoklu roketatar ve mayınların kaldırılması.
-4. **Çekirdek: deneyim ve kilitler.**
+4. **Çekirdek: deneyim ve kilitler.** ✅ (2026-12-22)
    - Ana yetenekler, gemi ve dron modeli yetenekleri.
    - `Requirements` ve sunucu denetimleri; ertelenen hatlar kapalı.
    - Deneyim kaynakları (yaratık ve oyuncu hasarı) ve "sayılmaz" kuralları.

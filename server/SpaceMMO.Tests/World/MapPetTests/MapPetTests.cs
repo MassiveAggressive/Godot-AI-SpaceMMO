@@ -33,7 +33,7 @@ public class MapPetTests
     /// <summary>A hangar with a level 6 pet, <paramref name="module"/> chosen and three LZ-3 on it.</summary>
     private static HangarState PetHangar(PetModule module)
     {
-        var hangar = HangarState.CreateStarter(credits: 100_000_000);
+        var hangar = Hangars.Veteran(credits: 100_000_000);
         HangarRules.BuyPet(hangar);
         for (var i = 0; i < 6; i++) HangarRules.UpgradePet(hangar);
         HangarRules.BuyPetModule(hangar, module);

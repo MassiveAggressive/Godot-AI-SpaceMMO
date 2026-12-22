@@ -6,20 +6,20 @@ namespace SpaceMMO.Tests;
 public class HangarRulesTests
 {
     [Fact]
-    public void Starter_kit_is_the_starter_ship_with_two_lasers()
+    public void Starter_kit_is_the_starter_ship_with_three_lasers()
     {
         var stats = LoadoutMath.Compute(HangarState.CreateStarter());
         Assert.Equal(4000, stats.MaxHull);
         Assert.Equal(3000, stats.MaxShield);
-        Assert.Equal(90, stats.LaserDamageMin);
-        Assert.Equal(130, stats.LaserDamageMax);
+        Assert.Equal(135, stats.LaserDamageMin);
+        Assert.Equal(195, stats.LaserDamageMax);
         Assert.Equal(38f, stats.Speed);
     }
 
     [Fact]
     public void Buying_needs_credits_and_takes_them()
     {
-        var state = HangarState.CreateStarter(credits: 1000);
+        var state = Hangars.Veteran(credits: 1000);
         Assert.Equal(HangarError.NotEnoughCredits, HangarRules.BuyItem(state, ItemType.Laser1).Error);
         Assert.Equal(1000, state.Credits);
 
@@ -35,7 +35,7 @@ public class HangarRulesTests
     [Fact]
     public void Equipping_respects_the_weapon_slots()
     {
-        var state = HangarState.CreateStarter(credits: 100_000);
+        var state = Hangars.Veteran(credits: 100_000);
         HangarRules.BuyItem(state, ItemType.RocketLauncher1);
         var launcher = state.Items[^1];
         Assert.True(HangarRules.Equip(state, launcher.Id).LoadoutChanged); // a weapon slot, like a laser
@@ -55,7 +55,7 @@ public class HangarRulesTests
     [Fact]
     public void Upgrades_cost_more_each_level_and_stop_at_the_maximum()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000);
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         long spent = 0;
         for (var level = 1; level <= HangarRules.MaxLevel; level++)
@@ -73,7 +73,7 @@ public class HangarRulesTests
     [Fact]
     public void Ships_are_bought_once_and_share_the_item_pool()
     {
-        var state = HangarState.CreateStarter(credits: 15_000);
+        var state = Hangars.Veteran(credits: 15_000);
         Assert.Equal(HangarError.NotOwned, HangarRules.ActivateShip(state, ShipType.Lancer).Error);
         Assert.True(HangarRules.BuyShip(state, ShipType.Lancer).Ok);
         Assert.Equal(5_000, state.Credits);
@@ -108,7 +108,7 @@ public class HangarRulesTests
     [Fact]
     public void Ammunition_is_used_per_laser_and_falls_back_to_another_in_stock()
     {
-        var state = HangarState.CreateStarter(credits: 100);
+        var state = Hangars.Veteran(credits: 100);
         Assert.Equal(HangarState.StarterAmmo, state.AmmoCount(AmmoType.Standard));
         Assert.Equal(HangarError.InvalidCount, HangarRules.BuyAmmo(state, AmmoType.Dense, 0).Error);
         Assert.True(HangarRules.BuyAmmo(state, AmmoType.Dense, 5).Ok);
@@ -128,7 +128,7 @@ public class HangarRulesTests
     [Fact]
     public void No_ammunition_is_free_and_without_any_there_is_no_shot()
     {
-        var state = HangarState.CreateStarter(credits: 100);
+        var state = Hangars.Veteran(credits: 100);
         Assert.True(HangarRules.BuyAmmo(state, AmmoType.Standard, 10).Ok);
         Assert.Equal(90, state.Credits);
         Assert.All(AmmoCatalog.All, type => Assert.True(AmmoCatalog.Get(type).PricePerRound > 0));
@@ -143,7 +143,7 @@ public class HangarRulesTests
     [Fact]
     public void Drones_carry_lasers_and_count_for_the_ship()
     {
-        var state = HangarState.CreateStarter(credits: 200_000);
+        var state = Hangars.Veteran(credits: 200_000);
         var before = LoadoutMath.Compute(state);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).LoadoutChanged);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
@@ -186,7 +186,7 @@ public class HangarRulesTests
     [Fact]
     public void Sold_drones_pay_back_half_and_leave_their_items_in_the_inventory()
     {
-        var state = HangarState.CreateStarter(credits: 100_000);
+        var state = Hangars.Veteran(credits: 100_000);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         var drone = state.Drones[0];
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
@@ -206,7 +206,7 @@ public class HangarRulesTests
     [Fact]
     public void Unequip_all_empties_the_ship_and_the_drones_and_the_saved_layout_comes_back()
     {
-        var state = HangarState.CreateStarter(credits: 100_000);
+        var state = Hangars.Veteran(credits: 100_000);
         HangarRules.BuyDrone(state, DroneType.Spark);
         HangarRules.BuyItem(state, ItemType.Laser1);
         var droneLaser = state.Items[^1];
@@ -235,7 +235,7 @@ public class HangarRulesTests
     [Fact]
     public void Every_ship_has_its_own_layout_drones_and_pet_included_and_can_be_edited_without_flying_it()
     {
-        var state = HangarState.CreateStarter(credits: 10_000_000);
+        var state = Hangars.Veteran(credits: 10_000_000);
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         HangarRules.BuyPet(state);

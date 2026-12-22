@@ -460,3 +460,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Roketatarlar** birlikte dolar (en yavaşı kadar), saldırırken hepsi birden kendiliğinden atar. Elle atış yok, Space boş. Lazer cephanesi bitince roket varsa saldırı sürer.
   - **Kaldırılanlar:** çoklu roketatar, mayınlar, yavaşlatma ve bunların mağaza, hangar ve hızlı erişim bölümleri. Kayıtlarda kalanlar yüklemede düşer, önceki hâl kayıt geçmişine alınır (`load_loss`).
   - Protokol 39, kayıt biçimi 4. Ayrı veritabanıyla denendi (Amiral'de 8 roketatar, eski biçimde kayıt, pencereler). Testler: 294.
+- Yetenek sistemi, Adım 4: deneyim ve kilitler (2026-12-22, dal `yetenek-sistemi`):
+  - **Kullandıkça artan yetenekler:** 8 ana yetenek, 6 gemi ve 2 dron modeli; 5 seviye. Deneyim hasardan, emilen vuruştan, savaşta uçulan yoldan, kapılardan ve ganimetten gelir; kötüye kullanmaya karşı tavanlar sunucuda.
+  - **Kilitler:** eşya, cephane, gemi, dron, pet modülü ve formasyonların hepsi yetenek ister (`Requirements`); sunucu denetler, mağaza ve hangar kilidi ve gerekeni gösterir. Aynı anda uçan dron sayısı Dron Kontrolü'ne bağlı.
+  - **Kapalı hatlar:** roketatar, dron ve pet kapalı başlar (açılış kuralları sonra kararlaştırılacak); `--dev` sunucusunda açık.
+  - **Yetenekler penceresi** baştan yapıldı; serbest deneyim (görev ödülü) buradan verilir. Eski yetenek puanları, isabet, verim ve mühendislik bonusları gitti (bonuslar Adım 6'da gelecek). Paralı yükseltme Adım 5'e kadar duruyor.
+  - **Baştan başlama:** kayıt biçimi 5; bundan eski bütün hangarlar yeni başlangıç setiyle (Çaylak, 3 LZ-1, 10.000 Standart, 5.000 kredi) başlar, eski hâl geçmişe kopyalanır.
+  - Protokol 40. Ayrı veritabanıyla denendi: avlanırken Lazer, Kalkan, Çaylak ve Ganimet Toplama seviye atladı, kapalı hatlar `--dev` olmadan kapalı göründü, pencereler görüntülendi. Oyun içinde elle denenmedi: serbest deneyim verme düğmeleri, kilitli eşyayı takmaya çalışma. Testler: 316.

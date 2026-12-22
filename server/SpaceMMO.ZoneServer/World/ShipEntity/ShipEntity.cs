@@ -59,6 +59,24 @@ public sealed class ShipEntity
     /// <summary>AI of a pet; null otherwise.</summary>
     internal PetBrain? PetBrain { get; init; }
 
+    // ---- Skill XP (see SkillXp) ----
+
+    /// <summary>How much of the damage each pilot (by ship id) did to this ship has counted for XP: at most its whole health.</summary>
+    internal Dictionary<int, int> XpDamage { get; } = new();
+    /// <summary>What a player already earned within the hour from sources that count only so much.</summary>
+    internal XpLimits XpLimits { get; } = new();
+    /// <summary>When a player's ship last fired. Not carried to another map: nobody fights there yet.</summary>
+    internal long LastAttackMs { get; set; } = long.MinValue / 2;
+    /// <summary>Where a player's ship was on the last tick (null: just arrived or back).</summary>
+    internal Vector2? FlownFrom { get; set; }
+    /// <summary>
+    /// A player's skills or quests moved on since they were last reported, the skills that rose since, and when the next
+    /// report is due (0: at once; <see cref="Map.ReportProgress"/>).
+    /// </summary>
+    internal bool ProgressDirty { get; set; }
+    internal HashSet<SpaceMMO.Shared.Progression.SkillType> RaisedSkills { get; } = new();
+    internal long NextProgressMs { get; set; }
+
     /// <summary>The pilot's clan tag, shown before its name; empty when not in a clan (and for NPCs).</summary>
     public string ClanTag { get; internal set; } = "";
 
@@ -112,7 +130,7 @@ public sealed class ShipEntity
     public Vector2 PositionAt(long timeMs) => Move.PositionAt(timeMs);
 
     /// <summary>The player's drones as others see them (<see cref="DroneLook"/>); 0 for NPCs.</summary>
-    public int Drones => Hangar is { } hangar ? DroneLook.Pack(hangar.Drones, hangar.ActiveFormation) : 0;
+    public int Drones => Hangar is { } hangar ? DroneLook.Pack(hangar.FlyingDrones, hangar.ActiveFormation) : 0;
 
     public EntitySpawnPacket ToSpawnPacket() =>
         new(Id, Kind, Type, Name, Move, Hull, Shield, Stats.MaxHull, Stats.MaxShield, Faction, ClanTag, Drones, OwnerId);

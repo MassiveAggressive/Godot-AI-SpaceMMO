@@ -7,7 +7,7 @@ public class FormationRulesTests
     [Fact]
     public void Formations_are_bought_once_with_their_currency_and_then_chosen()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000);
         Assert.Equal(HangarError.NotOwned, HangarRules.SelectFormation(state, FormationType.Ring).Error);
         Assert.Equal(HangarError.UnknownItem, HangarRules.BuyFormation(state, FormationType.Default).Error);
 
@@ -29,7 +29,7 @@ public class FormationRulesTests
     [Fact]
     public void Eter_formations_take_eter()
     {
-        var state = HangarState.CreateStarter(credits: 1_000_000);
+        var state = Hangars.Veteran(credits: 1_000_000);
         Assert.Equal(HangarError.NotEnoughEter, HangarRules.BuyFormation(state, FormationType.Heart).Error);
         state.Eter = 1_000_000;
         var bought = HangarRules.BuyFormation(state, FormationType.Heart);
@@ -41,7 +41,7 @@ public class FormationRulesTests
     [Fact]
     public void Normalize_drops_an_active_formation_that_is_not_owned()
     {
-        var state = HangarState.CreateStarter();
+        var state = Hangars.Veteran();
         state.ActiveFormation = FormationType.Moth;
         state.Formations.Add((FormationType)200);
         state.Normalize();
