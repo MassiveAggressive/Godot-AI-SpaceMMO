@@ -10,7 +10,7 @@ Oyunun son hâlinden önce kaldırılacak ya da geri alınacak şeyler. Yeni bir
 
 - **Model showroom** (`Core/Dev/ModelShowroom`) ve modelleri (`Assets/_Reference/Showroom/`, git'e girmez): yalnızca editörden çalışırken açılır.
 - **Debug argümanları** (`--name`, `--open-*`, `--zoom`, `--maximize`; `Hud`, `LoginScreen`, `SpaceCamera`, `ShopWindow`): yalnızca debug derlemede çalışır.
-- **Otopilot** (`Core/Dev/Autopilot`, `--autopilot`, `--autopilot=jump`, `--autopilot=mine`), **FPS testi** (`Core/Dev/DroneBenchmark`), **formasyon editörü** (`Core/Dev/FormationEditor` ve yardımcıları).
+- **Otopilot** (`Core/Dev/Autopilot`, `--autopilot`, `--autopilot=jump`, `--autopilot=mine`, `--autopilot=rockets`), **FPS testi** (`Core/Dev/DroneBenchmark`), **formasyon editörü** (`Core/Dev/FormationEditor` ve yardımcıları).
 - **Sunucunun `--dev` bayrağı**: test kredisi verir. Canlı sunucu bu bayrak olmadan çalıştırılır.
 - **Kapalı yetenek hatları açık**: `--dev` sunucusunda roketatar, dron, pet ve madencilik hatları açık gelir (`SkillState.AllLinesOpen`; kaydedilmez). Yetenekler penceresindeki (V) "Test: kapalı hatları kapat" düğmesi gerçek oyundaki hâli gösterir; aynı düğme yeniden açar.
 - **Test deneyimi**: aynı pencerede "Test: +100.000 serbest deneyim" (`HangarActionType.DevGrantXp`); sunucu yalnızca `--dev` ile kabul eder.

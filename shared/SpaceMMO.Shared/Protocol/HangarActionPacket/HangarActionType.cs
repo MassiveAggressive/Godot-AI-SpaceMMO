@@ -50,7 +50,7 @@ public enum HangarActionType : byte
     /// <summary>Flies the drones in formation Arg from now on (owned, or the default); allowed anywhere.</summary>
     SelectFormation = 23,
     /// <summary>
-    /// Turns firing rockets while attacking on (Count 1) or off (Count 0) (Arg 1; 2 was the multi rocket launcher); allowed anywhere.
+    /// Turns the launchers joining in a laser attack on (Count 1) or off (Count 0) (Arg 1; 2 was the multi rocket launcher); allowed anywhere.
     /// </summary>
     SetAutomation = 24,
     /// <summary>Buys the pet (once); allowed anywhere.</summary>

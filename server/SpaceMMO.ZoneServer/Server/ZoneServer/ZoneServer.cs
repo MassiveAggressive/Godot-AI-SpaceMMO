@@ -310,7 +310,9 @@ public sealed class ZoneServer
                     session.Host!.Map.SelectTarget(session.Ship!, SelectTargetPacket.Read(reader).TargetId, NowMs);
                     break;
                 case PacketType.Attack:
-                    session.Host!.Map.SetAttacking(session.Ship!, AttackPacket.Read(reader).Enabled, NowMs);
+                    var attack = AttackPacket.Read(reader);
+                    if (attack.Rockets) session.Host!.Map.SetRocketAttack(session.Ship!, attack.Enabled, NowMs);
+                    else session.Host!.Map.SetAttacking(session.Ship!, attack.Enabled, NowMs);
                     break;
                 case PacketType.HangarAction:
                     HandleHangarAction(session, HangarActionPacket.Read(reader));

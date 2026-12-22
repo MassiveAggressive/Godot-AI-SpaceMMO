@@ -216,7 +216,7 @@ public partial class Minimap : Control
         if (_combat?.Target is { } target)
         {
             var at = ToMinimap(target.GamePosition);
-            var color = _combat.Attacking ? AttackColor : TargetColor;
+            var color = _combat.Fighting ? AttackColor : TargetColor;
             if (me is not null) DrawLine(ToMinimap(me.GamePosition), at, color with { A = 0.35f });
             DrawArc(at, 5.5f, 0, Mathf.Tau, 16, color, 1.5f);
         }

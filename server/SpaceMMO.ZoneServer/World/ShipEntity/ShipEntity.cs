@@ -93,9 +93,19 @@ public sealed class ShipEntity
     public bool IsDead { get; internal set; }
     public long RespawnAtMs { get; internal set; }
 
-    /// <summary>Locked target (0 = none) and whether the ship fires at it.</summary>
+    /// <summary>Locked target (0 = none) and whether the ship's lasers fire at it.</summary>
     public int TargetId { get; internal set; }
     public bool Attacking { get; internal set; }
+    /// <summary>The pilot attacks with the rockets (<see cref="Map.SetRocketAttack"/>), whether the lasers fire or not.</summary>
+    public bool RocketAttack { get; internal set; }
+    /// <summary>It attacks its target, with either.</summary>
+    public bool Fighting => Attacking || RocketAttack;
+
+    internal void CeaseFire()
+    {
+        Attacking = false;
+        RocketAttack = false;
+    }
     /// <summary>The loot box the player sent the ship to (0 none): collected once the ship is on it.</summary>
     public int CollectLootId { get; internal set; }
     /// <summary>

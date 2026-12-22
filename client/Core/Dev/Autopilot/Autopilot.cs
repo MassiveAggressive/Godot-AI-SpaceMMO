@@ -21,6 +21,9 @@ namespace SpaceMMO.Client.Dev;
 /// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
 /// </para>
 /// <para>
+/// With <c>--autopilot=rockets</c> it hunts with its rockets alone (the ship needs a launcher), its lasers quiet.
+/// </para>
+/// <para>
 /// With <c>--autopilot=ore</c> it mines (as <c>--autopilot=mine</c>; the ship needs a tool) and, at the outpost's
 /// station on 5-4, trades the ore it carries for energy.
 /// </para>
@@ -53,6 +56,7 @@ public partial class Autopilot : Node
     private bool _travel;
     private bool _ore;
     private bool _mine;
+    private bool _rockets;
     private double _nextTradeLocalMs;
     private int _jumps;
     private double _travelFromLocalMs;
@@ -67,7 +71,8 @@ public partial class Autopilot : Node
         _travel = CommandLine.Value("autopilot") == "jump";
         _ore = CommandLine.Value("autopilot") == "ore";
         _mine = CommandLine.Value("autopilot") == "mine";
-        var enabled = CommandLine.Has("autopilot") || _travel || _ore || _mine;
+        _rockets = CommandLine.Value("autopilot") == "rockets";
+        var enabled = CommandLine.Has("autopilot") || _rockets || _travel || _ore || _mine;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -138,7 +143,8 @@ public partial class Autopilot : Node
             var stop = target.GamePosition - offset / distance * range * ApproachTo;
             FlyTo(stop);
         }
-        if (!Combat.Attacking) Combat.SetAttack(true);
+        if (_rockets) Combat.SetRocketAttack(true);
+        else if (!Combat.Attacking) Combat.SetAttack(true);
     }
 
     /// <summary>

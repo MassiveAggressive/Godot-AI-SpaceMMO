@@ -20,7 +20,12 @@ public partial class PlayerCombat : Node
     [Export] public EntityManager Entities { get; set; } = null!;
 
     public int TargetId { get; private set; } = NoTarget;
+    /// <summary>The lasers fire at the target.</summary>
     public bool Attacking { get; private set; }
+    /// <summary>The player attacks the target with the rockets, whether the lasers fire or not.</summary>
+    public bool RocketAttack { get; private set; }
+    /// <summary>The ship attacks its target, with either.</summary>
+    public bool Fighting => Attacking || RocketAttack;
     public bool IsDead { get; private set; }
     /// <summary>Local time when the ship comes back, while <see cref="IsDead"/>.</summary>
     public double RespawnAtLocalMs { get; private set; }
@@ -71,18 +76,30 @@ public partial class PlayerCombat : Node
     {
         if (!CanAct() || entityId == TargetId) return;
         NetworkClient.Instance.Send(new SelectTargetPacket(entityId));
-        Apply(entityId, false);
+        Apply(entityId, false, false);
     }
 
     public void ClearTarget() => Select(NoTarget);
 
+    /// <summary>Starts the lasers, or ceases fire altogether (rockets too).</summary>
     public void SetAttack(bool attacking)
     {
         if (!CanAct() || attacking == Attacking) return;
         if (attacking && Target is null) return;
         NetworkClient.Instance.Send(new AttackPacket(attacking));
-        Apply(TargetId, attacking);
+        Apply(TargetId, attacking, attacking && RocketAttack);
         if (attacking && Target is { } target) AttackStarted?.Invoke(target);
+    }
+
+    /// <summary>Starts or stops attacking with the rockets; the lasers go on as they were.</summary>
+    public void SetRocketAttack(bool attacking)
+    {
+        if (!CanAct() || attacking == RocketAttack) return;
+        if (attacking && Target is null) return;
+        NetworkClient.Instance.Send(new AttackPacket(attacking, Rockets: true));
+        var opening = attacking && !Attacking;
+        Apply(TargetId, Attacking, attacking);
+        if (opening && Target is { } target) AttackStarted?.Invoke(target);
     }
 
     public void ToggleAttack() => SetAttack(!Attacking);
@@ -96,7 +113,7 @@ public partial class PlayerCombat : Node
 
     private bool CanAct() => !IsDead && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
 
-    private void OnCombatState(CombatStatePacket state) => Apply(state.TargetId, state.Attacking);
+    private void OnCombatState(CombatStatePacket state) => Apply(state.TargetId, state.Attacking, state.RocketAttack);
 
     private void OnEntityDied(DeathPacket death)
     {
@@ -104,10 +121,10 @@ public partial class PlayerCombat : Node
         {
             IsDead = true;
             RespawnAtLocalMs = NetworkClient.LocalNowMs + WorldConfig.PlayerRespawnDelayMs;
-            Apply(NoTarget, false);
+            Apply(NoTarget, false, false);
         }
         else if (death.EntityId == TargetId)
-            Apply(NoTarget, false); // the server says so too; don't leave a ring on a ship that is gone
+            Apply(NoTarget, false, false); // the server says so too; don't leave a ring on a ship that is gone
     }
 
     private void OnEntitySpawned(EntitySpawnPacket spawn)
@@ -135,11 +152,12 @@ public partial class PlayerCombat : Node
         Changed?.Invoke();
     }
 
-    private void Apply(int targetId, bool attacking)
+    private void Apply(int targetId, bool attacking, bool rockets)
     {
         TargetId = targetId;
         Attacking = attacking && targetId != NoTarget;
-        Entities.SetSelection(TargetId, Attacking);
+        RocketAttack = rockets && targetId != NoTarget;
+        Entities.SetSelection(TargetId, Fighting);
         Changed?.Invoke();
     }
 
@@ -147,6 +165,7 @@ public partial class PlayerCombat : Node
     {
         TargetId = NoTarget;
         Attacking = false;
+        RocketAttack = false;
         IsDead = false;
         Changed?.Invoke();
     }

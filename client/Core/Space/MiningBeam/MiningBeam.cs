@@ -71,7 +71,7 @@ public partial class MiningBeam : Node3D
         if (length < 0.1f) return;
         // It flickers a little, and works its way about on the rock.
         var width = Width * (0.8f + 0.3f * Mathf.Sin(_phase * 23f));
-        var end = Rock.GlobalPosition + new Vector3(Mathf.Sin(_phase * 1.9f), 0f, Mathf.Cos(_phase * 2.7f)) * 0.8f;
+        var end = Rock.GlobalPosition + new Vector3(Mathf.Sin(_phase * 1.9f), 0f, Mathf.Cos(_phase * 2.7f)) * Rock.OreRadius * 0.4f;
         var basis = Basis.LookingAt((end - from).Normalized(), Vector3.Up);
         _batch?.Add(new Transform3D(basis.ScaledLocal(new Vector3(width, width, from.DistanceTo(end))), (from + end) / 2f),
             UI.MaterialsWindow.ColorOf(Rock.Ore).Lerp(Colors.White, 0.25f));

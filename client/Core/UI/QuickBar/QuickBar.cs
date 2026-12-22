@@ -19,9 +19,9 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item>A slot with laser ammunition loads it and, with a target locked, opens fire with it; pressing it again
 /// while firing with it ceases fire. Without a target it only loads it.</item>
-/// <item>A rocket slot chooses the rockets the launchers fire (they fire on their own while the ship attacks). The
-/// chosen one shows the launchers' boxes in the middle, one each, full once they are loaded and empty after firing.</item>
-/// <item>The automation slot turns firing rockets on or off (lit while on).</item>
+/// <item>A rocket slot works the same with the launchers: it chooses its rockets and, with a target locked, attacks with
+/// them, the lasers firing or not; pressing it again stops them. The chosen one shows the launchers' boxes in the middle, one each, full once they are loaded and empty after firing.</item>
+/// <item>The automation slot turns the launchers joining in a laser attack on or off (lit while on).</item>
 /// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
 /// right press removes it.</item>
 /// <item>The arrow at the end opens the palette above the bars: a row of category buttons right above them and the
@@ -274,7 +274,8 @@ public partial class QuickBar : VBoxContainer
         }
         var ammo = AmmoCatalog.Get(type);
         var loaded = (ammo.IsRocket ? state.SelectedRocket : state.SelectedAmmo) == type;
-        slot.SetState(Short(state.AmmoCount(type)), loaded, loaded && ammo.IsLaser && _combat.Attacking);
+        slot.SetState(Short(state.AmmoCount(type)), loaded, loaded && (ammo.IsLaser ? _combat.Attacking
+            : _combat.RocketAttack || (_combat.Attacking && state.AutoRockets && _combat.Launchers.Count > 0)));
         // The launchers' boxes on the chosen rockets, from what the server last told: they load together.
         var launchers = _combat.Launchers;
         var boxes = ammo.IsRocket && loaded ? launchers.Count : 0;
@@ -297,7 +298,7 @@ public partial class QuickBar : VBoxContainer
         {
             var on = !pilot.AutoRockets;
             _hangar.SetAutoRockets(on);
-            _notify($"Roket atışı {(on ? "açık" : "kapalı")}.");
+            _notify(on ? "Roketler lazerle birlikte atılacak." : "Roketler yalnızca roket slotuyla atılacak.");
             _untilRefresh = 0;
             return;
         }
@@ -323,8 +324,7 @@ public partial class QuickBar : VBoxContainer
         }
         if (ammo.IsRocket)
         {
-            _hangar.SelectAmmo(type); // the launchers fire them on their own
-            _untilRefresh = 0;
+            UseRockets(type, state);
             return;
         }
         if (_combat.Attacking && state.SelectedAmmo == type)
@@ -335,6 +335,25 @@ public partial class QuickBar : VBoxContainer
         _hangar.SelectAmmo(type);
         if (_combat.Target is not null) _combat.SetAttack(true);
         _untilRefresh = 0;
+    }
+
+    /// <summary>Attacks with these rockets, the lasers firing or not; again while attacking with them stops the rockets.</summary>
+    private void UseRockets(AmmoType type, HangarState state)
+    {
+        _untilRefresh = 0;
+        if (_combat.RocketAttack && state.SelectedRocket == type)
+        {
+            _combat.SetRocketAttack(false);
+            return;
+        }
+        _hangar.SelectAmmo(type);
+        if (_combat.Target is null) return;
+        if (!LoadoutMath.Launchers(state).Any())
+        {
+            _notify("Gemide çalışan roketatar yok. Hangarın Donanım sayfasından takabilirsin.");
+            return;
+        }
+        _combat.SetRocketAttack(true);
     }
 
     private void UsePet(QuickAction action, HangarState state)

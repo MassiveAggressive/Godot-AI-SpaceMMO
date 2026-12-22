@@ -112,6 +112,8 @@ public sealed class Map
 
     /// <summary>Rockets in flight.</summary>
     public int RocketsInFlight => _rockets.Count;
+    /// <summary>When each rocket left (or leaves) its launcher and where it is now.</summary>
+    internal IEnumerable<(long LaunchedMs, Vector2 Position)> RocketPlaces => _rockets.Select(rocket => (rocket.LaunchedMs, rocket.Position));
 
     // ---- Spawning ----
 
@@ -343,7 +345,7 @@ public sealed class Map
         {
             if (other.TargetId != ship.Id) continue;
             other.TargetId = 0;
-            other.Attacking = false;
+            other.CeaseFire();
             _events.CombatStateChanged(other);
         }
     }
@@ -533,22 +535,41 @@ public sealed class Map
         if (ship.IsDead) return;
         var target = Find(targetId);
         var newTargetId = target is null || target.IsDead || target == ship ? 0 : targetId;
-        if (newTargetId != ship.TargetId) ship.Attacking = false;
+        if (newTargetId != ship.TargetId) ship.CeaseFire();
         ship.TargetId = newTargetId;
         _events.CombatStateChanged(ship);
     }
 
     /// <summary>
-    /// Starts or stops firing at the locked target. Starting without a valid target, or at a player this ship may
-    /// not fight here (<see cref="MayAttack"/>), is refused.
+    /// Starts the lasers at the locked target (rockets join in, <see cref="HangarState.AutoRockets"/>), or stops the whole
+    /// attack. Starting without a valid target, or at a player this ship may not fight here (<see cref="MayAttack"/>), is
+    /// refused.
     /// </summary>
     public void SetAttacking(ShipEntity ship, bool attacking, long nowMs)
     {
         if (ship.IsDead) return;
         var target = Find(ship.TargetId);
         ship.Attacking = attacking && target is { IsDead: false } && MayAttack(ship, target);
+        if (!attacking) ship.RocketAttack = false;
         _events.CombatStateChanged(ship);
     }
+
+    /// <summary>
+    /// Starts or stops attacking the locked target with the rockets, the lasers firing or not: the launchers fire every
+    /// time they are loaded until the pilot stops them, the target is gone or the rockets are. Refused like
+    /// <see cref="SetAttacking"/>, and without a launcher or a rocket.
+    /// </summary>
+    public void SetRocketAttack(ShipEntity ship, bool attacking, long nowMs)
+    {
+        if (ship.IsDead) return;
+        var target = Find(ship.TargetId);
+        ship.RocketAttack = attacking && target is { IsDead: false } && MayAttack(ship, target) && HasRockets(ship);
+        _events.CombatStateChanged(ship);
+    }
+
+    /// <summary>The ship has a launcher that works and a rocket for it.</summary>
+    private static bool HasRockets(ShipEntity ship) =>
+        ship.Hangar is { } hangar && LoadoutMath.Launchers(hangar).Any() && AmmoCatalog.Rockets.Any(type => hangar.AmmoCount(type) > 0);
 
     // ---- Simulation ----
 
@@ -595,18 +616,18 @@ public sealed class Map
 
     private void Fire(ShipEntity ship, long nowMs)
     {
-        if (!ship.Attacking) return;
+        if (!ship.Fighting) return;
 
         var target = Find(ship.TargetId);
         if (target is null || target.IsDead || !MayAttack(ship, target))
         {
-            ship.Attacking = false;
+            ship.CeaseFire();
             ship.TargetId = 0;
             _events.CombatStateChanged(ship);
             return;
         }
 
-        if (nowMs < ship.NextFireMs) return;
+        if (!ship.Attacking || nowMs < ship.NextFireMs) return;
         var stats = ship.Stats;
         if (stats.LaserDamageMax <= 0) return; // no lasers fitted
         if (Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) > stats.LaserRange)
@@ -630,8 +651,7 @@ public sealed class Map
             if (multiplier <= 0f)
             {
                 // Out of laser ammunition: stops attacking (the target stays locked), unless rockets go on.
-                if (hangar.AutoRockets && LoadoutMath.Launchers(hangar).Any()
-                    && AmmoCatalog.Rockets.Any(type => hangar.AmmoCount(type) > 0)) return;
+                if ((hangar.AutoRockets || ship.RocketAttack) && HasRockets(ship)) return;
                 ship.Attacking = false;
                 _events.CombatStateChanged(ship);
                 return;
@@ -790,8 +810,8 @@ public sealed class Map
     /// <summary>
     /// A player's rocket launchers (<see cref="LoadoutMath.Launchers"/>) load together, fighting or not, and stay loaded.
     /// Loaded, they all fire at once, one of the selected rockets each (<see cref="HangarState.SelectedRocket"/>), at the
-    /// target the ship attacks in <see cref="CombatMath.RocketRange"/>, unless the pilot turned rockets off
-    /// (<see cref="HangarState.AutoRockets"/>). Without rockets they wait. Their state goes to the pilot when it changes
+    /// target in <see cref="CombatMath.RocketRange"/> while the pilot attacks it with rockets
+    /// (<see cref="SetRocketAttack"/>) or, unless turned off (<see cref="HangarState.AutoRockets"/>), with lasers. Without rockets they wait. Their state goes to the pilot when it changes
     /// (<see cref="IMapEvents.LaunchersChanged"/>).
     /// </summary>
     private void FireRockets(ShipEntity ship, long nowMs)
@@ -804,7 +824,7 @@ public sealed class Map
             // Other rockets chosen (or picked when the old ones ran out): the launchers load again from the start.
             if (ship.LoadedRocket is { } was && was != hangar.SelectedRocket) ship.NextRocketMs = nowMs + reloadMs;
             ship.LoadedRocket = hangar.SelectedRocket;
-            if (ship.Attacking && hangar.AutoRockets && nowMs >= ship.NextRocketMs
+            if ((ship.RocketAttack || (ship.Attacking && hangar.AutoRockets)) && nowMs >= ship.NextRocketMs
                 && hangar.AmmoCount(hangar.SelectedRocket) > 0
                 && Find(ship.TargetId) is { IsDead: false } target && MayAttack(ship, target)
                 && Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) <= CombatMath.RocketRange
@@ -813,6 +833,11 @@ public sealed class Map
                 ship.NextRocketMs = nowMs + reloadMs;
                 Launch(ship, target, launchers, nowMs);
             }
+        }
+        if (ship.RocketAttack && !HasRockets(ship))
+        {
+            ship.RocketAttack = false; // the last one was fired, or the launchers were taken off
+            _events.CombatStateChanged(ship);
         }
         var state = launchers.Count == 0
             ? default
@@ -832,8 +857,6 @@ public sealed class Map
         hangar.PickRocketInStock(); // the next ones are of another kind if this one ran out
         _events.AmmoChanged(ship, type);
         launchers.Sort((a, b) => Mastery.Factor(hangar.Skills, b.Type).CompareTo(Mastery.Factor(hangar.Skills, a.Type)));
-        var from = ship.PositionAt(nowMs);
-        var aim = target.PositionAt(nowMs);
         var seed = (ushort)Random.Next(ushort.MaxValue + 1);
         var pyroxUsed = false;
         var hitChance = SkillBonuses.HitChance(RocketHitChance, BonusOf(ship, BonusKind.RocketMisses));
@@ -844,17 +867,18 @@ public sealed class Map
             pyroxUsed |= boost > 1f;
             var damage = (int)MathF.Round(LoadoutMath.RocketDamage(hangar, type, launchers[i].Type) * boost);
             volley += damage;
+            var leavesMs = nowMs + i * RocketFlight.SalvoGapMs;
             _rockets.Add(new Rocket
             {
                 AttackerId = ship.Id,
                 TargetId = target.Id,
                 Damage = damage,
                 Launcher = launchers[i].Type,
-                ExpiresMs = nowMs + CombatMath.RocketLifetimeMs,
-                LaunchedMs = nowMs,
+                ExpiresMs = leavesMs + CombatMath.RocketLifetimeMs,
+                LaunchedMs = leavesMs,
+                LaunchAngle = RocketFlight.LaunchAngle(seed, i, count),
                 HitChance = hitChance,
-                Position = from,
-                Heading = RocketFlight.LaunchHeading(from, aim, RocketFlight.LaunchAngle(seed, i, count)),
+                Position = ship.PositionAt(nowMs),
             });
         }
         if (pyroxUsed) _events.MaterialsChanged(ship);
@@ -878,7 +902,10 @@ public sealed class Map
             move.Accel > 0f ? move.SpeedAt(nowMs) : 0f, move.Accel);
     }
 
-    /// <summary>Flies every rocket on, turning towards where its target is now; one that reaches it hits.</summary>
+    /// <summary>
+    /// Flies every rocket on, turning towards where its target is now; one that reaches it hits. The ones of a salvo still
+    /// to leave go along with their ship (if it is gone, they leave from where it last was).
+    /// </summary>
     private void FlyRockets(long nowMs)
     {
         var seconds = _lastRocketStepMs < 0 ? 0f : (nowMs - _lastRocketStepMs) / 1000f;
@@ -893,12 +920,21 @@ public sealed class Map
                 continue;
             }
             var aim = target.PositionAt(nowMs);
+            if (!rocket.Launched)
+            {
+                if (Find(rocket.AttackerId) is { IsDead: false } from)
+                    rocket.Position = from.PositionAt(Math.Min(nowMs, rocket.LaunchedMs));
+                if (nowMs < rocket.LaunchedMs) continue;
+                rocket.Launched = true;
+                rocket.Heading = RocketFlight.LaunchHeading(rocket.Position, aim, rocket.LaunchAngle);
+            }
+            var flown = Math.Min(seconds, (nowMs - rocket.LaunchedMs) / 1000f);
             var distance = Vector2.Distance(aim, rocket.Position);
-            var step = CombatMath.RocketSpeed * seconds;
+            var step = CombatMath.RocketSpeed * flown;
             if (distance > step + CombatMath.RocketHitDistance)
             {
                 (rocket.Position, rocket.Heading) = RocketFlight.Step(rocket.Position, rocket.Heading, aim,
-                    (nowMs - rocket.LaunchedMs) / 1000f, seconds);
+                    (nowMs - rocket.LaunchedMs) / 1000f, flown);
                 continue;
             }
             _rockets.RemoveAt(i);
@@ -944,7 +980,7 @@ public sealed class Map
     private void Kill(ShipEntity ship, ShipEntity? killer, long nowMs)
     {
         ship.IsDead = true;
-        ship.Attacking = false;
+        ship.CeaseFire();
         ship.TargetId = 0;
         ship.GatherSinceMs = 0;
         ship.HealthDirty = false;

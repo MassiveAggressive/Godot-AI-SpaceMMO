@@ -33,7 +33,9 @@ public partial class GuidedRocket : Node3D
     private InstanceBatch? _body;
     private InstanceBatch? _flame;
 
+    private Node3D? _attacker;
     private Node3D? _target;
+    private float _angle;
     private Vector3 _lastTargetPosition;
     private Vector3 _velocity;
     /// <summary>Where it is and where it heads, in the game's plane (as the server flies it).</summary>
@@ -44,39 +46,51 @@ public partial class GuidedRocket : Node3D
     private Action<Vector3>? _onFizzle;
 
     /// <summary>
-    /// Starts the rocket at <paramref name="origin"/>, leaving <paramref name="angle"/> degrees off the line to the
+    /// Starts the rocket from <paramref name="attacker"/>, leaving <paramref name="angle"/> degrees off the line to the
     /// target (<see cref="RocketFlight.LaunchAngle"/>); <paramref name="delay"/> holds it back a moment so a salvo
-    /// leaves one after another.
+    /// leaves one after another, each from where the ship is by then.
     /// </summary>
     /// <param name="onFizzle">Runs where the rocket ends without its target (gone before the rocket got there).</param>
-    public void Launch(Vector3 origin, Node3D target, float angle, float delay, Action<Vector3>? onFizzle = null)
+    public void Launch(Node3D attacker, Node3D target, float angle, float delay, Action<Vector3>? onFizzle = null)
     {
+        _attacker = attacker;
         _target = target;
+        _angle = angle;
         _onFizzle = onFizzle;
         _delay = delay;
         _lastTargetPosition = target.GlobalPosition with { Y = Height };
-        _position = new GameVector(origin.X, origin.Z);
-        _heading = RocketFlight.LaunchHeading(_position, new GameVector(_lastTargetPosition.X, _lastTargetPosition.Z), angle);
-        _velocity = new Vector3(_heading.X, 0f, _heading.Y);
-        GlobalPosition = origin with { Y = Height };
-        Visible = delay <= 0f;
+        GlobalPosition = attacker.GlobalPosition with { Y = Height };
+        Visible = false;
         Build();
+        if (delay <= 0f) Leave();
+    }
+
+    /// <summary>It leaves its launcher: from where the ship is now (or last was, if it is gone).</summary>
+    private void Leave()
+    {
+        _attacker = null;
+        _position = new GameVector(GlobalPosition.X, GlobalPosition.Z);
+        _heading = RocketFlight.LaunchHeading(_position, new GameVector(_lastTargetPosition.X, _lastTargetPosition.Z), _angle);
+        _velocity = new Vector3(_heading.X, 0f, _heading.Y);
+        Visible = true;
         Face();
     }
 
     public override void _Process(double delta)
     {
         var dt = (float)delta;
-        if (_delay > 0f)
-        {
-            _delay -= dt;
-            if (_delay > 0f) return;
-            Visible = true;
-        }
-        _elapsed += dt;
         var targetGone = _target is null || !IsInstanceValid(_target);
         if (!targetGone)
             _lastTargetPosition = _target!.GlobalPosition with { Y = Height };
+        if (_delay > 0f)
+        {
+            if (_attacker is not null && IsInstanceValid(_attacker)) GlobalPosition = _attacker.GlobalPosition with { Y = Height };
+            _delay -= dt;
+            if (_delay > 0f) return;
+            dt = -_delay; // what is left of the frame
+            Leave();
+        }
+        _elapsed += dt;
 
         var toTarget = _lastTargetPosition - GlobalPosition;
         var distance = toTarget.Length();

@@ -129,7 +129,7 @@ public partial class EntityManager : Node3D
         return best;
     }
 
-    /// <summary>The loot box, ore crystal or asteroid under the screen point, if any (nearest to it).</summary>
+    /// <summary>The loot box or ore under the screen point, if any (nearest to it).</summary>
     public LootBox? LootAt(Vector2 screenPoint)
     {
         var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
@@ -140,8 +140,8 @@ public partial class EntityManager : Node3D
             var middle = box.GlobalPosition;
             if (Camera.IsPositionBehind(middle)) continue;
             var distance = Camera.UnprojectPosition(middle).DistanceTo(screenPoint);
-            var reach = box.Rock
-                ? Mathf.Max(radius, Camera.UnprojectPosition(middle + Camera.GlobalBasis.X * box.RockRadius).DistanceTo(Camera.UnprojectPosition(middle)))
+            var reach = box.OreId != 0
+                ? Mathf.Max(radius, Camera.UnprojectPosition(middle + Camera.GlobalBasis.X * box.OreRadius).DistanceTo(Camera.UnprojectPosition(middle)))
                 : radius;
             if (distance > reach || distance >= bestDistance) continue;
             best = box;
@@ -268,7 +268,7 @@ public partial class EntityManager : Node3D
         });
     }
 
-    /// <summary>Guided rockets leave the attacker at their launch angles (from the packet's seed), one after another.</summary>
+    /// <summary>Guided rockets leave the attacker at their launch angles (from the packet's seed), one after another, each from where the ship is then.</summary>
     private void OnRocketsFired(RocketPacket rockets)
     {
         if (!_ships.TryGetValue(rockets.AttackerId, out var attacker) || !_ships.TryGetValue(rockets.TargetId, out var target))
@@ -278,7 +278,7 @@ public partial class EntityManager : Node3D
         {
             var rocket = new GuidedRocket();
             AddChild(rocket);
-            rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(rockets.Seed, i, rockets.Count), i * 0.06f,
+            rocket.Launch(attacker, target, RocketFlight.LaunchAngle(rockets.Seed, i, rockets.Count), i * RocketFlight.SalvoGapMs / 1000f,
                 at =>
                 {
                     var blast = ExplosionScene.Instantiate<Explosion>();

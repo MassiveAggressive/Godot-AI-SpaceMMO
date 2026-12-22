@@ -72,7 +72,7 @@ public sealed class HangarState
     public OwnedPet? Pet { get; set; }
     /// <summary>How the drones fly around the ship.</summary>
     public FormationType ActiveFormation { get; set; } = FormationType.Default;
-    /// <summary>Whether the rocket launchers fire (on their own, while the ship attacks) or keep their rockets.</summary>
+    /// <summary>Whether the rocket launchers join in when the lasers attack, or fire only when the pilot attacks with rockets.</summary>
     public bool AutoRockets { get; set; } = true;
     /// <summary>The XP of each skill, free XP and the lines opened (<see cref="SkillRules"/>).</summary>
     public SkillState Skills { get; set; } = new();

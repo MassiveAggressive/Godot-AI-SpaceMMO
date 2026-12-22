@@ -255,7 +255,7 @@ public partial class DroneBenchmark : Node3D
                 {
                     var rocket = new GuidedRocket();
                     AddChild(rocket);
-                    rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(seed, r, 3), r * 0.06f);
+                    rocket.Launch(attacker, target, RocketFlight.LaunchAngle(seed, r, 3), r * RocketFlight.SalvoGapMs / 1000f);
                 }
             }
         }

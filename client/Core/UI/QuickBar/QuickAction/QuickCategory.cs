@@ -5,7 +5,7 @@ public enum QuickCategory
 {
     LaserAmmo,
     Rockets,
-    /// <summary>The switch for the launchers' firing while attacking.</summary>
+    /// <summary>The switch for the launchers joining in a laser attack.</summary>
     Automation,
     /// <summary>Ammunition purchases the player added from the shop.</summary>
     QuickBuy,

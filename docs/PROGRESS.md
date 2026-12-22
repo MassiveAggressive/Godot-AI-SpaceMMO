@@ -501,3 +501,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Madenler:** küçük, büyük bütün madenler ve kristaller yalnızca maden araçlarıyla kazılır; üstüne gidip beklemek yalnızca yaratıkların bıraktığı kutularda kaldı. Petin Toplama modülü de artık maden toplamaz ("Kristaller" grubu kalktı).
   - **Yaratıklar:** son 10 sn'de ne biz (ya da petimiz) ona ne o bize ateş edebildiyse peşimizi bırakıp evine döner; ateş edebildikçe sürdürür, yeniden saldırırsak yeniden döner.
   - Paketler ve kayıt biçimi değişmedi. Testler: 343.
+- Roketle saldırı, madenlerin yeni görünüşü, fikirler dosyası (2026-12-22, dal `yetenek-sistemi`).
+  - **Roketle saldırı:** roket slotu artık yalnızca roketi seçmiyor, hedefe onunla saldırıyor; lazer gerekmiyor, yeniden basınca duruyor. Otomasyon anahtarı yalnızca roketlerin lazer saldırısına kendiliğinden katılıp katılmayacağını belirler.
+  - **Salvo:** art arda çıkan roketlerin her biri geminin o anki yerinden çıkıyor (sunucuda ve ekranda); eskiden hepsi ilk roketin yerinden çıkıyordu.
+  - **Madenler:** eski kristal görünüşü kalktı. Küçük büyük bütün madenler taş öbekleri; metaller damar ve külçe, kristaller taş aralarından çıkan kümeler olarak görünüyor.
+  - **Fikirler:** sonraya bırakılan fikirler ve karar bekleyen konular `docs/FIKIRLER.md`'de toplandı.
+  - Protokol 45. Ayrı veritabanıyla yalnızca roketle avlanma ve iki haritada kazma denendi. Testler: 347.

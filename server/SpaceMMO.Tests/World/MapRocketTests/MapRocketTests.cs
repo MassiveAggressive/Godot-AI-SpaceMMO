@@ -1,4 +1,5 @@
 using System.Numerics;
+using SpaceMMO.Shared.Combat;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
@@ -174,6 +175,91 @@ public class MapRocketTests
         map.SetAttacking(player, true, 5000);
         map.Update(5050); // loaded all along
         Assert.Single(_events.Rockets);
+    }
+
+    [Fact]
+    public void Rockets_alone_attack_until_they_are_stopped()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
+        HangarRules.Equip(hangar, hangar.Items[0].Id); // a laser that keeps quiet
+        HangarRules.SetAutomation(hangar, 1, false); // the switch is only about joining the lasers
+        var (map, player, npc) = Setup(hangar);
+        npc.Hull = 100_000_000;
+        map.SetAttacking(player, false, 0);
+        map.SetRocketAttack(player, true, 0);
+        Assert.True(player.RocketAttack);
+        Assert.False(player.Attacking);
+        Run(map, 0, 3500);
+        Assert.Equal(2, _events.Rockets.Count);
+        Assert.DoesNotContain(_events.Shots, shot => shot.attacker == player.Id);
+        Assert.Equal(player.Id, npc.TargetId); // a rocket is an attack like any other
+
+        map.SetRocketAttack(player, false, 3500);
+        Run(map, 3550, 9000);
+        Assert.Equal(2, _events.Rockets.Count);
+    }
+
+    [Fact]
+    public void A_rocket_attack_needs_a_launcher_a_rocket_and_a_target_and_ends_without_them()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 0);
+        var (map, player, npc) = Setup(hangar);
+        map.SetAttacking(player, false, 0);
+        map.SetRocketAttack(player, true, 0);
+        Assert.False(player.RocketAttack); // no rockets
+
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 1);
+        map.SelectTarget(player, 0, 0);
+        map.SetRocketAttack(player, true, 0);
+        Assert.False(player.RocketAttack); // no target
+
+        map.SelectTarget(player, npc.Id, 0);
+        map.SetRocketAttack(player, true, 0);
+        Assert.True(player.RocketAttack);
+        map.Update(0);
+        Assert.Single(_events.Rockets);
+        Assert.False(player.RocketAttack); // that was the last one
+
+        HangarRules.Unequip(hangar, hangar.Items[^1].Id);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 1);
+        map.SetRocketAttack(player, true, 50);
+        Assert.False(player.RocketAttack); // no launcher
+    }
+
+    [Fact]
+    public void Ceasing_fire_or_another_target_stops_the_rockets_too()
+    {
+        var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
+        var (map, player, _) = Setup(hangar);
+        map.SetRocketAttack(player, true, 0);
+        Assert.True(player is { Attacking: true, RocketAttack: true });
+        map.SetAttacking(player, false, 0);
+        Assert.False(player.Fighting);
+
+        map.SetRocketAttack(player, true, 0);
+        map.SelectTarget(player, 0, 0);
+        Assert.False(player.Fighting);
+    }
+
+    [Fact]
+    public void The_rockets_of_a_salvo_leave_one_after_another_from_where_the_ship_is_then()
+    {
+        var hangar = WithLaunchers(3, ItemType.RocketLauncher1, ItemType.RocketLauncher1, ItemType.RocketLauncher1);
+        var (map, player, npc) = Setup(hangar);
+        npc.Hull = 100_000_000;
+        var start = player.PositionAt(0);
+        // Straight away from the target, very fast: a rocket that leaves later has farther to fly than the gap alone.
+        player.Move = new MoveState(start, start + new Vector2(5000, 0), 1000f, 0);
+        map.Update(0);
+        Assert.Equal(3, map.RocketsInFlight);
+        for (var t = 10; t <= 150; t += 10) map.Update(t);
+        var places = map.RocketPlaces.OrderBy(place => place.LaunchedMs).ToList();
+        Assert.Equal([0L, 60, 120], places.Select(place => place.LaunchedMs));
+        foreach (var (launchedMs, position) in places)
+        {
+            var flown = CombatMath.RocketSpeed * (150 - launchedMs) / 1000f;
+            Assert.InRange(Vector2.Distance(position, player.PositionAt(launchedMs)), 0f, flown + 0.01f);
+        }
     }
 
     [Fact]

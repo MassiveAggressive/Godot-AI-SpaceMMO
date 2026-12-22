@@ -228,8 +228,8 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
   - Kilitli hedefe saldırırken atılırlar. Saldırı dışında da dolar ve dolu bekler; saldırı başlayınca hemen atılır.
   - Dolum süresi takılı roketatarların en yavaşınınki (taslak). Farklı modeller karışıksa hepsi onu bekler.
   - Hepsi seçili roket türünü kullanır; seçili roket bitince elde olan en zayıf rokete geçilir (bugünkü gibi). Her roketin isabeti ayrı hesaplanır.
-  - Elle atış yok: **Space boşa çıkar** (Kısayollar'da atanmamış görünür, istenirse başka bir işe verilir). Hızlı erişim çubuğundaki roket slotu yalnızca roket türünü seçer. Slotun kutuları takılı roketatar sayısı kadardır, dolunca dolu görünür.
-  - Otomasyon anahtarı roketleri açıp kapatan anahtar olarak kalır: kapalıyken roket atılmaz, cephane harcanmaz.
+  - **Roket kendi başına bir silahtır** (2026-12-22 kararı): hızlı erişim çubuğundaki roket slotu lazer slotu gibi roketi seçer ve hedefe onunla saldırır, lazer gerekmez; yeniden basınca durur. **Space boşa çıkar** (Kısayollar'da atanmamış görünür, istenirse başka bir işe verilir). Slotun kutuları takılı roketatar sayısı kadardır, dolunca dolu görünür.
+  - Otomasyon anahtarı roketlerin lazer saldırısına kendiliğinden katılmasını açıp kapatır; kapalıyken yalnızca roket slotuyla atılırlar.
 - **Kaldırılanlar:** çoklu roketatar ve onun Ç-1..Ç-3 roketleri; mayın bırakıcılar, mayınlar ve onlarla ilgili her şey (yavaşlatma, mayın görünüşü, hızlı erişim kategorileri, otomasyondaki salvo anahtarı); Space ile roket atma (`LaunchRocketsPacket`).
 - Jeneratör ve ekstra yuvaları da kalkar (bölüm 22): gemide yalnızca silah yuvaları kalır.
 
@@ -405,7 +405,7 @@ Verilen kararlar (2026-12-22):
 3. Model ustalığı model başınadır (pilotun): LZ-1 ustalığı 3 olunca bütün LZ-1'ler 3. seviyededir.
 4. Kale ve Titan tek savaş zincirinde ara basamaktır.
 5. Bütün gemilerde silah yuvası 1 artar (eski roketatar yuvasının yerine).
-6. Roketatarlar dolunca hepsi birden, kendiliğinden atılır. Space ile roket atma yok, Space boşa çıkar.
+6. Roketatarlar dolunca hepsi birden, kendiliğinden atılır; saldırı lazersiz, yalnızca roketle de başlatılabilir. Space ile roket atma yok, Space boşa çıkar.
 7. Açılış hediyesi yok.
 8. Dron, pet ve başta kapalı öbür hatların (roketatar, madencilik) ilk açılışı ertelendi; kullanıcı sonra belirleyecek. Oyunda dururlar ama şimdilik açılmazlar.
 9. Sistem baştan başlar, eski kayıtlar taşınmaz (bölüm 16).
@@ -422,14 +422,7 @@ Ayrıca kararlaştırılanlar: aktif beceri yok, parayla yükseltme yok, savunma
 
 ## 21. Sonraya bırakılan fikirler
 
-Kullanıcı "ileride düşünürüz" dedi; şimdilik yapılmayacak.
-
-- **Uzmanlık:** bir ana yetenek 5 olunca hattın "ikinci katı" açılır (ör. Lazer 5 → Lazer Uzmanlığı). Hat 5 olduktan sonra gelen deneyim uzmanlığa yazılır; uzmanlık temel yetenekten üç kat yavaş ilerler (toplam eşikler kabaca 750, 4.500, 36.000, 225.000, 1.200.000). Katalog genişleyince Eter eşyalarının üstüne gelecek modelleri ve daha güçlü pasif bonusları verir. Karar: gelirse her hatta tek uzmanlık olur.
-- **Oyunculara ve yaratıklara özel yetenekler:** ör. silahlarla oyunculara verilen hasarı artıran bir yetenek (oyunculara hasar verdikçe gelişir), ya da yalnızca yaratıklarla etkileşimde işleyen yetenekler (yaratıklara karşı hasar, yaratıklardan alınan hasarın azalması, yaratıkların hedef seçmesi…).
-- **Madenciliği geliştirmek:** cevheri rafine edip güçlendirme hammaddelerine çevirmek, üretimde (crafting) kullanmak.
-- **Gri yaratık kuralı:** yeteneğin çok altındaki yaratıklar daha az deneyim verir (yumuşak bir hâliyle).
-- **Açılmaları yetenek seviyelerine bağlamak:** bazı açılmalar tek bir yeteneğe değil, yetenek seviyelerinin toplamına ya da birkaç yeteneğe bağlanabilir (Warframe'deki gibi).
-- **Eğitim görevleri:** yeni hat açılınca o hattı tanıtan kısa bir görev (ör. "Kıvılcımlarınla 10 yaratık yok et"), ödülü serbest deneyim.
+`docs/FIKIRLER.md`'ye taşındı; yeni fikirler de oraya yazılır.
 
 ## 22. İlk işler: sadeleştirme ve yeni haritalar
 

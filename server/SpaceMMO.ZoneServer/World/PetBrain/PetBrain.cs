@@ -259,7 +259,7 @@ public sealed class PetBrain
     /// </summary>
     private static ShipEntity? PilotTarget(Map map, ShipEntity owner, long nowMs)
     {
-        var id = owner.Attacking ? owner.TargetId
+        var id = owner.Fighting ? owner.TargetId
             : nowMs - owner.LastRocketMs <= RocketAttackWindowMs ? owner.LastRocketTargetId
             : 0;
         return id != 0 && map.Find(id) is { IsDead: false } target && Allowed(map, owner, target, nowMs) ? target : null;

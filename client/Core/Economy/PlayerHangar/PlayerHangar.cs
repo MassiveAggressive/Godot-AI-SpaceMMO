@@ -151,7 +151,7 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
-    /// <summary>Turns firing rockets while attacking on or off.</summary>
+    /// <summary>Turns the launchers joining in a laser attack on or off.</summary>
     public void SetAutoRockets(bool on)
     {
         if (State is null) return;

@@ -233,7 +233,7 @@ public class ProtocolTests
         var select = new SelectTargetPacket(12);
         Assert.Equal(select, SelectTargetPacket.Read(RoundTrip(select, PacketType.SelectTarget)));
 
-        var attack = new AttackPacket(true);
+        var attack = new AttackPacket(true, Rockets: true);
         Assert.Equal(attack, AttackPacket.Read(RoundTrip(attack, PacketType.Attack)));
 
         var shot = new ShotPacket(3, 12, 117, true);
@@ -254,7 +254,7 @@ public class ProtocolTests
         var reward = new RewardPacket(50, 220, 10_000_000_000L, 20_000_000_000L);
         Assert.Equal(reward, RewardPacket.Read(RoundTrip(reward, PacketType.Reward)));
 
-        var state = new CombatStatePacket(12, false);
+        var state = new CombatStatePacket(12, false, RocketAttack: true);
         Assert.Equal(state, CombatStatePacket.Read(RoundTrip(state, PacketType.CombatState)));
     }
 

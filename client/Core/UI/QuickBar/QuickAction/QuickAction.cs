@@ -135,7 +135,7 @@ public sealed class QuickAction
 
     private static QuickAction RocketSwitchAction() =>
         new("auto:1", QuickCategory.Automation,
-            "Roket atışı (açıkken saldırırken roketatarlar dolunca kendileri atar; kapalıyken roket harcanmaz)",
+            "Otomatik roket (açıkken lazerle saldırınca roketler de atılır; kapalıyken yalnızca roket slotuyla atılır)",
             "RocketLauncher", new Color(1f, 0.85f, 0.5f), "OTO", null) { RocketSwitch = true };
 
     private static QuickAction PetLaunchAction() =>
