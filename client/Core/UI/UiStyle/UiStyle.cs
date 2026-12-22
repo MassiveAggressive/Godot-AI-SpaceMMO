@@ -39,11 +39,15 @@ public static class UiStyle
     }
 
     /// <summary>Icon of an item's kind.</summary>
-    public static Texture2D? ItemIcon(ItemCategory category) => Icon(category switch
+    public static Texture2D? ItemIcon(ItemCategory category) => Icon(IconName(category));
+
+    public static string IconName(ItemCategory category) => category switch
     {
         ItemCategory.Laser => "Laser",
+        ItemCategory.MiningLaser => "MiningLaser",
+        ItemCategory.CrystalCutter => "CrystalCutter",
         _ => "RocketLauncher",
-    });
+    };
 
     /// <summary>Tint of an item by its tier (the digit in its name: gray-blue, green, blue, violet, red); amber for Eter.</summary>
     public static Color TierColor(ItemType type)

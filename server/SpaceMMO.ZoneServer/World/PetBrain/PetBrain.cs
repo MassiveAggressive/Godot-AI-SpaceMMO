@@ -380,7 +380,7 @@ public sealed class PetBrain
         if ((groups & PetCollectGroup.CreatureMaterials) != 0)
             foreach (var loot in map.LootOf(owner)) Consider(loot.Position, loot.Id, 0, MaterialCatalog.LootGatherMs);
         if ((groups & PetCollectGroup.Crystals) != 0)
-            foreach (var ore in map.Ores) Consider(ore.Position, 0, ore.Id, MaterialCatalog.GatherMs(ore.Amount));
+            foreach (var ore in map.Ores.Where(ore => !ore.Rock)) Consider(ore.Position, 0, ore.Id, MaterialCatalog.GatherMs(ore.Amount));
         return best;
     }
 

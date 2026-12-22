@@ -29,4 +29,13 @@ public enum ItemType : byte
     // 80..119 were the multi rocket launchers and the mine layers: gone, never reused.
 
     // 120 was the teleporter: gone, never reused.
+
+    // Mining lasers: 140..149, crystal cutters: 150..159
+    MiningLaser1 = 140,
+    MiningLaser2 = 141,
+    MiningLaser3 = 142,
+    MiningLaser4 = 143,
+    CrystalCutter1 = 150,
+    CrystalCutter2 = 151,
+    CrystalCutter3 = 152,
 }

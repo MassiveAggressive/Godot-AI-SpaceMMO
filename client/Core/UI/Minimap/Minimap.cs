@@ -183,7 +183,7 @@ public partial class Minimap : Control
         if (_entities is null) return;
 
         foreach (var ore in _entities.Ores)
-            DrawCircle(ToMinimap(ore.GamePosition), 1.4f, MaterialsWindow.ColorOf(ore.Ore) with { A = 0.7f });
+            DrawCircle(ToMinimap(ore.GamePosition), ore.Rock ? 2.2f : 1.4f, MaterialsWindow.ColorOf(ore.Ore) with { A = 0.7f });
 
         if (me is not null)
         {

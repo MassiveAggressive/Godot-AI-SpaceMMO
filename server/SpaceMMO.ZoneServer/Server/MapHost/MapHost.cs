@@ -140,6 +140,15 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     /// <summary>The crystal goes from everyone's view (its unit is already in the collector's hold).</summary>
     void IMapEvents.OreCollected(ShipEntity collector, Ore ore) => ToEveryone(new OreGonePacket(ore.Id, collector.Id));
 
+    void IMapEvents.Mining(ShipEntity ship, Ore? ore, int cycleMs) =>
+        _server.SendToObservers(ship, new MiningPacket(ship.Id, ore?.Id ?? 0, (ushort)cycleMs));
+
+    void IMapEvents.NoMiningTool(ShipEntity ship)
+    {
+        if (_server.SessionOf(ship) is { } session)
+            _server.Enqueue(session, new NoticePacket("Asteroit kazmak için gemiye maden aracı takmalısın."));
+    }
+
     void IMapEvents.OreVanished(Ore ore) => ToEveryone(new OreGonePacket(ore.Id, 0));
 
     void IMapEvents.RichOreAppeared(System.Numerics.Vector2 center) =>
@@ -148,7 +157,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     /// <summary>The ore lying on the map, for a pilot who just arrived.</summary>
     public IEnumerable<OrePacket> OrePackets => Map.Ores.Select(OrePacketOf);
 
-    private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y, ore.Amount);
+    private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y, ore.Amount, ore.Rock);
 
     private void ToEveryone<T>(T packet) where T : IPacket
     {

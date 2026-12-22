@@ -33,13 +33,13 @@ public partial class ShopWindow : HudWindow
     private const int DevGrantCredits = 1_000_000;
     private const int DevGrantEter = 1_000_000;
     private const float CardWidth = 118;
-    private const float CardHeight = 118;
+    private const float CardHeight = 130;
 
     private static readonly (string Title, string Icon, ShopSection[] Sections)[] Menus =
     [
         ("Gemiler", "Ship", [ShopSection.Ships]),
         ("Dronlar", "Drone", [ShopSection.Drones, ShopSection.Formations]),
-        ("Silahlar", "Weapon", [ShopSection.Lasers, ShopSection.RocketLaunchers]),
+        ("Silahlar", "Weapon", [ShopSection.Lasers, ShopSection.RocketLaunchers, ShopSection.MiningTools]),
         ("Cephane", "Ammo", [ShopSection.LaserAmmo, ShopSection.Rockets]),
         ("Pet", "Pet", [ShopSection.Pet, ShopSection.PetModules]),
     ];
@@ -318,6 +318,7 @@ public partial class ShopWindow : HudWindow
         ShopSection.Rockets => "Roket",
         ShopSection.Pet => "Pet",
         ShopSection.PetModules => "Modüller",
+        ShopSection.MiningTools => "Maden araçları",
         _ => section.ToString(),
     };
 
@@ -332,6 +333,7 @@ public partial class ShopWindow : HudWindow
             ShopSection.Formations => FormationCatalog.ForSale.Select(t => (int)t),
             ShopSection.Lasers => ItemCatalog.In(ItemCategory.Laser).Select(t => (int)t),
             ShopSection.RocketLaunchers => ItemCatalog.In(ItemCategory.RocketLauncher).Select(t => (int)t),
+            ShopSection.MiningTools => ItemCatalog.In(ItemCategory.MiningLaser).Concat(ItemCatalog.In(ItemCategory.CrystalCutter)).Select(t => (int)t),
             ShopSection.LaserAmmo => AmmoCatalog.Lasers.Select(t => (int)t),
             ShopSection.Rockets => AmmoCatalog.Rockets.Select(t => (int)t),
             ShopSection.Pet => [0],
@@ -500,7 +502,7 @@ public partial class ShopWindow : HudWindow
                     tint);
             default:
                 var item = (ItemType)entry.Type;
-                var icon = ItemCatalog.Get(item).IsLaser ? "Laser" : "RocketLauncher";
+                var icon = UiStyle.IconName(ItemCatalog.Get(item).Category);
                 return (ItemCatalog.Get(item).Name, icon, UiStyle.TierColor(item));
         }
     }
@@ -559,7 +561,8 @@ public partial class ShopWindow : HudWindow
                 Stat("Gövde", ship.MaxHull.ToString("N0"));
                 Stat("Kalkan", ship.MaxShield.ToString("N0"));
                 Stat("Hız", $"{ship.Speed:F0} m/s");
-                Stat("Silah slotu", $"{ship.WeaponSlots} (lazer ya da roketatar)");
+                Stat("Depo", $"{ship.Cargo:N0} birim");
+                Stat("Silah slotu", $"{ship.WeaponSlots} (lazer, roketatar ya da maden aracı)");
                 return ("Gemi", state.Owns(type) ? 0 : 1, 1);
             }
             case ShopSection.Drones:
@@ -624,9 +627,16 @@ public partial class ShopWindow : HudWindow
                         Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
                         Stat("Kullanım", "Gemideki roketatarlar birlikte dolar (en yavaşı kadar) ve saldırırken hepsi birden, kendiliğinden atar");
                         break;
+                    case ItemCategory.MiningLaser or ItemCategory.CrystalCutter:
+                        var ore = item.Category == ItemCategory.MiningLaser;
+                        Stat("Verim", $"Döngüde {item.Yield} birim");
+                        Stat("Döngü", $"{MiningMath.BaseCycleMs / 1000f:0.#} sn");
+                        Stat("Menzil", $"{MiningMath.Range:F0} m");
+                        Stat("Kullanım", $"Bir asteroide basınca gemi menzile girip kazar; {(ore ? "kristal" : "maden")} asteroitlerinde yarı verimle çalışır");
+                        break;
                 }
                 Stat("Ustalığın", UiKit.MasteryText(state.Skills, type));
-                var kind = item.IsLauncher ? "Silah · Roketatar" : "Silah · Lazer";
+                var kind = item.IsMiningTool ? "Maden aracı" : item.IsLauncher ? "Silah · Roketatar" : "Silah · Lazer";
                 return (kind, HangarRules.MaxItemsPerPurchase, 1);
             }
         }

@@ -14,6 +14,8 @@ public sealed class Ore
     public required Vector2 Position { get; init; }
     /// <summary>How many units it holds (<see cref="MaterialCatalog.RollOreAmount"/>); less once someone took part of it.</summary>
     public required int Amount { get; set; }
+    /// <summary>An asteroid: mined with tools (<see cref="MiningMath"/>), by any number of ships at once, not picked up.</summary>
+    public bool Rock { get; init; }
     /// <summary>The field it grew in.</summary>
     public required OreField Field { get; init; }
 }

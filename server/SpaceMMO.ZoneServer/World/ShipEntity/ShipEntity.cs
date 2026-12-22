@@ -105,6 +105,9 @@ public sealed class ShipEntity
     /// (<see cref="MaterialCatalog.LootGatherMs"/>, <see cref="MaterialCatalog.GatherMs"/>); 0 while not on it.
     /// </summary>
     internal long GatherSinceMs { get; set; }
+    /// <summary>The asteroid the player's ship mines or flies to (0 none), and since when its cycle runs (0: not in range yet).</summary>
+    public int MineOreId { get; internal set; }
+    internal long MineSinceMs { get; set; }
     internal long NextFireMs { get; set; }
     /// <summary>When the rocket launchers are all loaded, and with which rockets (null: not known yet).</summary>
     internal long NextRocketMs { get; set; }

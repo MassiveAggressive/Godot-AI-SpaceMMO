@@ -89,6 +89,9 @@ public sealed class RecordingMapEvents : IMapEvents
     public List<Ore> OresSpawned { get; } = [];
     public List<(int collector, Ore ore)> OresCollected { get; } = [];
 
+    public readonly List<(int ship, int ore, int cycleMs)> MiningCycles = new();
+    public void Mining(ShipEntity ship, Ore? ore, int cycleMs) => MiningCycles.Add((ship.Id, ore?.Id ?? 0, cycleMs));
+    public void NoMiningTool(ShipEntity ship) => Log.Add($"no tool {ship.Id}");
     public void OreSpawned(Ore ore) => OresSpawned.Add(ore);
 
     public void OreCollected(ShipEntity collector, Ore ore) => OresCollected.Add((collector.Id, ore));

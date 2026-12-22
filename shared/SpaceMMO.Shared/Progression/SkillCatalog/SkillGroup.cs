@@ -10,4 +10,5 @@ public enum SkillGroup : byte
     Pet = 5,
     Ships = 6,
     Collecting = 7,
+    Mining = 8,
 }

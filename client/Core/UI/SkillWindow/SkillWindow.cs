@@ -27,6 +27,7 @@ public partial class SkillWindow : HudWindow
     [
         ("Silahlar ve Savunma", [SkillGroup.Weapons, SkillGroup.Defence]),
         ("Seyir ve Toplama", [SkillGroup.Navigation, SkillGroup.Collecting]),
+        ("Madencilik", [SkillGroup.Mining]),
         ("Gemiler", [SkillGroup.Ships]),
         ("Dronlar ve Pet", [SkillGroup.Drones, SkillGroup.Pet]),
     ];

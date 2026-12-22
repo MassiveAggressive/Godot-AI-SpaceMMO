@@ -15,4 +15,6 @@ public enum ShopSection
     Pet,
     /// <summary>Modules for the pet.</summary>
     PetModules,
+    /// <summary>Mining tools (under the weapons menu: they go into weapon slots).</summary>
+    MiningTools,
 }

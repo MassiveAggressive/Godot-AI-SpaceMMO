@@ -84,6 +84,14 @@ public interface IMapEvents
     /// <summary><paramref name="collector"/> picked up an ore crystal: one unit of it is the pilot's.</summary>
     void OreCollected(ShipEntity collector, Ore ore);
 
+    /// <summary>
+    /// A ship starts a mining cycle of <paramref name="cycleMs"/> on <paramref name="ore"/>, or stopped mining (null).
+    /// </summary>
+    void Mining(ShipEntity ship, Ore? ore, int cycleMs);
+
+    /// <summary>A player's ship was sent to an asteroid without a mining tool.</summary>
+    void NoMiningTool(ShipEntity ship);
+
     /// <summary>What was left of a rich field went with it.</summary>
     void OreVanished(Ore ore);
 

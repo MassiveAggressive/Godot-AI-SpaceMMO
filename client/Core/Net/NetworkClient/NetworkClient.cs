@@ -78,6 +78,8 @@ public partial class NetworkClient : Node
     /// <summary>An ore crystal lies on the map, for anyone to pick up.</summary>
     public event Action<OrePacket>? OreSpawned;
     public event Action<OreGonePacket>? OreGone;
+    /// <summary>A ship starts a mining cycle on an asteroid, or stopped.</summary>
+    public event Action<MiningPacket>? Mining;
     /// <summary>A short message from the server to show the player.</summary>
     public event Action<string>? Noticed;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
@@ -428,6 +430,9 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.OreGone:
                 OreGone?.Invoke(OreGonePacket.Read(reader));
+                break;
+            case PacketType.Mining:
+                Mining?.Invoke(MiningPacket.Read(reader));
                 break;
             case PacketType.Transfer:
                 HandleTransfer(TransferPacket.Read(reader));

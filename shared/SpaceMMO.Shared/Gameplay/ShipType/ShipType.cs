@@ -10,6 +10,10 @@ public enum ShipType : byte
     Falcon = 4,
     Titan = 5,
     Admiral = 6,
+    /// <summary>Mining ships, a line of their own: few weapons, a big hold.</summary>
+    Mole = 10,
+    Mule = 11,
+    Mammoth = 12,
     /// <summary>A pilot's pet (Economy.PetCatalog): not bought as a ship, flies with one.</summary>
     Pet = 50,
 

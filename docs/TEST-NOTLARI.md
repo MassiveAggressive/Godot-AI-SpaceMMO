@@ -10,9 +10,9 @@ Oyunun son hâlinden önce kaldırılacak ya da geri alınacak şeyler. Yeni bir
 
 - **Model showroom** (`Core/Dev/ModelShowroom`) ve modelleri (`Assets/_Reference/Showroom/`, git'e girmez): yalnızca editörden çalışırken açılır.
 - **Debug argümanları** (`--name`, `--open-*`, `--zoom`, `--maximize`; `Hud`, `LoginScreen`, `SpaceCamera`, `ShopWindow`): yalnızca debug derlemede çalışır.
-- **Otopilot** (`Core/Dev/Autopilot`, `--autopilot`, `--autopilot=jump`), **FPS testi** (`Core/Dev/DroneBenchmark`), **formasyon editörü** (`Core/Dev/FormationEditor` ve yardımcıları).
+- **Otopilot** (`Core/Dev/Autopilot`, `--autopilot`, `--autopilot=jump`, `--autopilot=mine`), **FPS testi** (`Core/Dev/DroneBenchmark`), **formasyon editörü** (`Core/Dev/FormationEditor` ve yardımcıları).
 - **Sunucunun `--dev` bayrağı**: test kredisi verir. Canlı sunucu bu bayrak olmadan çalıştırılır.
-- **Kapalı yetenek hatları açık**: `--dev` sunucusunda roketatar, dron ve pet hatları açık gelir (`SkillState.AllLinesOpen`; kaydedilmez). Yetenekler penceresindeki (V) "Test: kapalı hatları kapat" düğmesi gerçek oyundaki hâli gösterir; aynı düğme yeniden açar.
+- **Kapalı yetenek hatları açık**: `--dev` sunucusunda roketatar, dron, pet ve madencilik hatları açık gelir (`SkillState.AllLinesOpen`; kaydedilmez). Yetenekler penceresindeki (V) "Test: kapalı hatları kapat" düğmesi gerçek oyundaki hâli gösterir; aynı düğme yeniden açar.
 - **Test deneyimi**: aynı pencerede "Test: +100.000 serbest deneyim" (`HangarActionType.DevGrantXp`); sunucu yalnızca `--dev` ile kabul eder.
 - **10 kat hızlı yetenek deneyimi**: panel sunucuları `--xp-factor 10` ile açar (`DevProcesses`). Dengeleme denenirken kaldırılır; canlı sunucuda etkisizdir (`--dev` ister).
 - **Test ışınlanması**: debug derlemede Yıldız Sistemi penceresinin (Y) alt çubuğunda "Test: Işınla" düğmesi var; seçilen haritaya (korsan haritaları dahil) beklemesiz götürür (`StarSystemWindow`, `HangarActionType.DevTeleport`). Sunucu bunu yalnızca `--dev` ile kabul eder (`ZoneServer.DevTeleport`).

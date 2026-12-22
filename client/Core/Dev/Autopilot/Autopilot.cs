@@ -52,6 +52,7 @@ public partial class Autopilot : Node
     private double _nextRoamLocalMs;
     private bool _travel;
     private bool _ore;
+    private bool _mine;
     private int _collectingOre;
     private double _nextTradeLocalMs;
     private int _jumps;
@@ -66,7 +67,8 @@ public partial class Autopilot : Node
                 ClickPixels = int.TryParse(CommandLine.Value("click"), out var click) ? click : 0 });
         _travel = CommandLine.Value("autopilot") == "jump";
         _ore = CommandLine.Value("autopilot") == "ore";
-        var enabled = CommandLine.Has("autopilot") || _travel || _ore;
+        _mine = CommandLine.Value("autopilot") == "mine";
+        var enabled = CommandLine.Has("autopilot") || _travel || _ore || _mine;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -95,6 +97,11 @@ public partial class Autopilot : Node
         if (_ore)
         {
             GatherOre(me);
+            return;
+        }
+        if (_mine)
+        {
+            MineRocks(me);
             return;
         }
 
@@ -155,13 +162,24 @@ public partial class Autopilot : Node
             Hangar.Send(SpaceMMO.Shared.Protocol.HangarActionType.SellMaterials, 0);
             return;
         }
-        var nearest = Entities.Ores.OrderBy(ore => (ore.GamePosition - me.GamePosition).LengthSquared()).FirstOrDefault();
+        var nearest = Entities.Ores.Where(ore => !ore.Rock).OrderBy(ore => (ore.GamePosition - me.GamePosition).LengthSquared()).FirstOrDefault();
         if (nearest is null || (_collectingOre == nearest.OreId && GameVector.Distance(me.Destination, nearest.GamePosition) < 0.5f)) return;
         _collectingOre = nearest.OreId;
         NetworkClient.Instance.Send(new CollectOrePacket(nearest.OreId));
         Entities.PredictPlayerMove(nearest.GamePosition);
         Space.LootBox.Claim(nearest);
         GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
+    }
+
+    /// <summary>Mines the nearest asteroid until it is gone, then the next (<c>--autopilot=mine</c>; the ship needs a tool).</summary>
+    private void MineRocks(ShipView me)
+    {
+        if (Space.MiningBeam.Own is not null || me.Destination != me.GamePosition && GameVector.Distance(me.Destination, me.GamePosition) > 0.5f) return;
+        if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;
+        _nextTradeLocalMs = NetworkClient.LocalNowMs + 2000;
+        if (Entities.Ores.Where(ore => ore.Rock).MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } rock) return;
+        GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.MaterialsHeld}");
+        Entities.Mine(rock);
     }
 
     /// <summary>The nearest Ikarus, or the nearest NPC of any kind if there is none.</summary>

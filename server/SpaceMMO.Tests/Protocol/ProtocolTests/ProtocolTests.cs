@@ -401,6 +401,10 @@ public class ProtocolTests
     {
         var ore = new OrePacket(77, MaterialType.Iridium, 1000.5f, 330.25f, 7);
         Assert.Equal(ore, OrePacket.Read(RoundTrip(ore, PacketType.Ore)));
+        var rock = new OrePacket(78, MaterialType.Iron, 10, 20, 200, Rock: true);
+        Assert.Equal(rock, OrePacket.Read(RoundTrip(rock, PacketType.Ore)));
+        var mining = new MiningPacket(5, 78, 4000);
+        Assert.Equal(mining, MiningPacket.Read(RoundTrip(mining, PacketType.Mining)));
         var gone = new OreGonePacket(77, 12);
         Assert.Equal(gone, OreGonePacket.Read(RoundTrip(gone, PacketType.OreGone)));
         var collect = new CollectOrePacket(77);

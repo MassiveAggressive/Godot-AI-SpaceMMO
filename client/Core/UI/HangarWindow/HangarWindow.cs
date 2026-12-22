@@ -76,7 +76,7 @@ public partial class HangarWindow : HudWindow
     private VBoxContainer _inventorySections = null!;
     private readonly HashSet<ItemCategory> _foldedInventory = new();
     public static readonly ItemCategory[] InventoryCategories =
-        [ItemCategory.Laser, ItemCategory.RocketLauncher];
+        [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MiningLaser, ItemCategory.CrystalCutter];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
     private readonly HashSet<int> _foldedDrones = new();
@@ -486,6 +486,7 @@ public partial class HangarWindow : HudWindow
         ShipType.Falcon => new Color(0.45f, 1f, 1f),
         ShipType.Titan => new Color(1f, 0.6f, 0.35f),
         ShipType.Admiral => new Color(1f, 0.9f, 0.5f),
+        ShipType.Mole or ShipType.Mule or ShipType.Mammoth => new Color(0.9f, 0.75f, 0.4f),
         _ => new Color(0.6f, 0.85f, 1f),
     };
 
@@ -885,13 +886,15 @@ public partial class HangarWindow : HudWindow
     {
         var stats = ItemCatalog.Get(item.Type);
         var rocketsPerMinute = stats.ReloadMs > 0 ? 60_000f / stats.ReloadMs : 0f;
-        return stats.DamageMin + stats.DamageMax + rocketsPerMinute;
+        return stats.DamageMin + stats.DamageMax + rocketsPerMinute + stats.Yield;
     }
 
     public static string CategoryName(ItemCategory category) => category switch
     {
         ItemCategory.Laser => "Lazerler",
         ItemCategory.RocketLauncher => "Roketatarlar",
+        ItemCategory.MiningLaser => "Maden Lazerleri",
+        ItemCategory.CrystalCutter => "Kristal Kesiciler",
         _ => category.ToString(),
     };
 
@@ -1341,6 +1344,7 @@ public partial class HangarWindow : HudWindow
         {
             ItemCategory.Laser => $"{Math.Round(item.DamageMin * factor)}-{Math.Round(item.DamageMax * factor)} hasar",
             ItemCategory.RocketLauncher => $"{item.ReloadMs / 1000f:0.#} sn'de dolar, bir güdümlü roket{Bonus(level)}",
+            ItemCategory.MiningLaser or ItemCategory.CrystalCutter => $"döngüde {item.Yield * factor:0.#} birim ({(item.Category == ItemCategory.MiningLaser ? "kristalde" : "madende")} yarısı)",
             _ => "",
         };
     }

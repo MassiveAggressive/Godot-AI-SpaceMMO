@@ -46,6 +46,29 @@ public static class MaterialCatalog
         _ => (1, 1),
     };
 
+    /// <summary>
+    /// How many units an asteroid of this material holds. Asteroids lie in the same fields as the loose pieces and are
+    /// mined with tools (<see cref="MiningMath"/>).
+    /// </summary>
+    public static (int Min, int Max) RockAmountRange(MaterialType material) => material switch
+    {
+        MaterialType.Iron or MaterialType.Copper => (60, 200),
+        MaterialType.Nickel => (50, 160),
+        MaterialType.Gold => (40, 130),
+        MaterialType.Platinum => (30, 100),
+        MaterialType.Rhodium => (20, 60),
+        MaterialType.Quartz => (40, 120),
+        MaterialType.Amethyst => (30, 90),
+        MaterialType.Iridium => (15, 45),
+        _ => (1, 1),
+    };
+
+    public static int RollRockAmount(MaterialType material, Random random)
+    {
+        var (min, max) = RockAmountRange(material);
+        return random.Next(min, max + 1);
+    }
+
     /// <summary>The units of a crystal that grows: in its range, a bigger amount less often (weight 1 / n^1.5).</summary>
     public static int RollOreAmount(MaterialType crystal, Random random)
     {

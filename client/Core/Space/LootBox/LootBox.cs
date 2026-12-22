@@ -12,6 +12,10 @@ namespace SpaceMMO.Client.Space;
 /// An ore crystal (<see cref="Ore"/> set) is picked up the same way, by anyone: a tall crystal in its
 /// material's colour (<c>MaterialsWindow.ColorOf</c>) instead of the cube.
 /// </para>
+/// <para>
+/// An asteroid (<see cref="Rock"/>) is not picked up but mined from a distance (<see cref="MiningBeam"/>): a slowly
+/// tumbling rock in its material's colour, shrinking as it is mined.
+/// </para>
 /// </summary>
 [GlobalClass]
 public partial class LootBox : Node3D
@@ -21,6 +25,8 @@ public partial class LootBox : Node3D
     private static Mesh? _box;
     private static Mesh? _halo;
     private static Mesh? _crystal;
+    private static Mesh? _rock;
+    private static StandardMaterial3D? _rockMaterial;
     private static StandardMaterial3D? _crystalMaterial;
     private static StandardMaterial3D? _crystalHaloMaterial;
     private static StandardMaterial3D? _boxMaterial;
@@ -43,6 +49,12 @@ public partial class LootBox : Node3D
     public MaterialType Ore { get; set; }
     /// <summary>How many units the crystal holds: a bigger one is drawn bigger and takes longer to gather.</summary>
     public int OreAmount { get; set; } = 1;
+
+    /// <summary>An asteroid, for mining tools.</summary>
+    public bool Rock { get; set; }
+
+    /// <summary>The radius (m) it is drawn with and clicked in, if it is an asteroid.</summary>
+    public float RockRadius => 1.6f + 0.17f * Mathf.Sqrt(OreAmount);
 
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
@@ -119,7 +131,13 @@ public partial class LootBox : Node3D
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Front,
         };
-        if (OreId != 0)
+        if (Rock)
+        {
+            _rock ??= BuildRock();
+            _rockMaterial ??= new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = 0.9f };
+            _cube = SpaceRenderer.Current?.Batch(_rock, _rockMaterial);
+        }
+        else if (OreId != 0)
         {
             _crystal ??= new PrismMesh { Size = new Vector3(1.1f, 2.6f, 1.1f) };
             _crystalMaterial ??= new StandardMaterial3D
@@ -150,11 +168,30 @@ public partial class LootBox : Node3D
         _phase = GD.Randf() * Mathf.Tau;
     }
 
+    /// <summary>A lumpy ball of radius 1 with flat faces.</summary>
+    private static Mesh BuildRock()
+    {
+        var noise = new FastNoiseLite { Seed = 5, Frequency = 0.9f };
+        var points = new SphereMesh { Radius = 1f, Height = 2f, RadialSegments = 12, Rings = 6 }.GetFaces();
+        var tool = new SurfaceTool();
+        tool.Begin(Mesh.PrimitiveType.Triangles);
+        tool.SetSmoothGroup(uint.MaxValue); // flat
+        foreach (var point in points) tool.AddVertex(point * (0.95f + 0.45f * noise.GetNoise3Dv(point)));
+        tool.GenerateNormals();
+        return tool.Commit();
+    }
+
     public override void _Process(double delta)
     {
         _phase += (float)delta;
         if (Claimed == this) TrackGathering(delta);
         var at = GlobalTransform;
+        if (Rock)
+        {
+            var tumble = Basis.FromEuler(new Vector3(_phase * 0.11f, _phase * 0.17f, OreId));
+            _cube?.Add(at * new Transform3D(tumble.Scaled(Vector3.One * RockRadius), Vector3.Zero), UI.MaterialsWindow.ColorOf(Ore));
+            return;
+        }
         if (OreId != 0)
         {
             // Upright, turning slowly; its colour comes from the ore.

@@ -467,9 +467,97 @@ public sealed class Map
             _events.CargoFull(ship);
             return;
         }
+        if (ore.Rock)
+        {
+            Mine(ship, ore, nowMs);
+            return;
+        }
         MoveTo(ship, ore.Position, nowMs);
         ship.CollectOreId = oreId;
         ship.GatherSinceMs = 0;
+    }
+
+    /// <summary>
+    /// Sets the ship's mining tools on an asteroid: it flies into <see cref="MiningMath.Range"/> if it is farther and
+    /// mines from there (<see cref="UpdateMining"/>) until it leaves the range, its hold is full or the asteroid gone.
+    /// It may move and fight meanwhile.
+    /// </summary>
+    private void Mine(ShipEntity ship, Ore ore, long nowMs)
+    {
+        if (ship.Hangar is not { } hangar || !MiningMath.Tools(hangar).Any())
+        {
+            _events.NoMiningTool(ship);
+            return;
+        }
+        if (MiningMath.StandPoint(ship.PositionAt(nowMs), ore.Position) is { } stand) MoveTo(ship, stand, nowMs);
+        if (ship.MineOreId == ore.Id) return; // asked again: the cycle goes on
+        StopMining(ship);
+        ship.MineOreId = ore.Id;
+    }
+
+    private void StopMining(ShipEntity ship)
+    {
+        var worked = ship.MineSinceMs != 0;
+        ship.MineOreId = 0;
+        ship.MineSinceMs = 0;
+        if (worked) _events.Mining(ship, null, 0);
+    }
+
+    /// <summary>
+    /// Runs the mining of one ship: a cycle starts when it is in range, and at its end what the tools broke off goes
+    /// into the hold.
+    /// </summary>
+    private void UpdateMining(ShipEntity ship, long nowMs)
+    {
+        if (ship.MineOreId == 0) return;
+        var index = _ores.FindIndex(ore => ore.Id == ship.MineOreId);
+        if (ship.IsDead || index < 0 || ship.Hangar is not { } hangar || !MiningMath.Tools(hangar).Any())
+        {
+            StopMining(ship);
+            return;
+        }
+        var ore = _ores[index];
+        if (Vector2.Distance(ship.PositionAt(nowMs), ore.Position) > MiningMath.Range)
+        {
+            // On its way there it waits; once it worked, or going somewhere else, it gave the asteroid up.
+            var coming = ship.MineSinceMs == 0 && ship.Move.IsMovingAt(nowMs) && Vector2.Distance(ship.Move.To, ore.Position) <= MiningMath.Range;
+            if (!coming) StopMining(ship);
+            return;
+        }
+        var cycleMs = MiningMath.CycleMs(hangar);
+        if (ship.MineSinceMs != 0)
+        {
+            if (nowMs - ship.MineSinceMs < cycleMs) return;
+            var broken = MiningMath.Yield(hangar, ore.Type);
+            // A part of a unit is a chance for a whole one.
+            var units = Math.Max(1, (int)broken + (Random.NextDouble() < broken - (int)broken ? 1 : 0));
+            units = Math.Min(units, Math.Min(ore.Amount, hangar.CargoRoom));
+            if (units > 0)
+            {
+                hangar.Materials[ore.Type] = hangar.Materials.GetValueOrDefault(ore.Type) + units;
+                ore.Amount -= units;
+                _events.MaterialsChanged(ship);
+                _skillXp.Mined(ship, ore.Type, units);
+                Collected(ship, hangar, units, loot: false, byPet: false);
+            }
+            if (ore.Amount <= 0)
+            {
+                StopMining(ship);
+                _ores.RemoveAt(index);
+                ore.Field.Lying--;
+                _events.OreCollected(ship, ore);
+                return;
+            }
+            _events.OreSpawned(ore); // what is left of it
+        }
+        if (hangar.CargoRoom <= 0)
+        {
+            StopMining(ship);
+            _events.CargoFull(ship);
+            return;
+        }
+        ship.MineSinceMs = nowMs;
+        _events.Mining(ship, ore, cycleMs);
     }
 
     /// <summary>
@@ -673,9 +761,9 @@ public sealed class Map
             }
         }
         UpdateRichOre(nowMs);
-        if (_ores.Count == 0) return;
         foreach (var ship in _ships.Values)
         {
+            UpdateMining(ship, nowMs);
             if (ship.CollectOreId == 0 || ship.IsDead) continue;
             var index = _ores.FindIndex(ore => ore.Id == ship.CollectOreId);
             if (index < 0)
@@ -717,6 +805,7 @@ public sealed class Map
         _richField = new OreField(new OreFieldConfig(center, rich.Radius, rich.Count, 0, rich.Crystals), Definition);
         _richUntilMs = nowMs + rich.LifetimeMs;
         for (var i = 0; i < rich.Count; i++) GrowOre(_richField);
+        for (var i = 0; i < rich.Rocks; i++) GrowOre(_richField, rock: true);
         _events.RichOreAppeared(center);
     }
 
@@ -732,12 +821,14 @@ public sealed class Map
         return place;
     }
 
-    private void GrowOre(OreField field)
+    private void GrowOre(OreField field, bool rock = false)
     {
+        rock |= field.Config.Rocks;
         var type = field.Config.Crystals is { Count: > 0 } crystals ? MaterialCatalog.RollCrystal(Random, crystals) : MaterialCatalog.RollCrystal(Random);
         var ore = new Ore
         {
-            Id = _nextOreId++, Type = type, Amount = MaterialCatalog.RollOreAmount(type, Random),
+            Id = _nextOreId++, Type = type, Rock = rock,
+            Amount = rock ? MaterialCatalog.RollRockAmount(type, Random) : MaterialCatalog.RollOreAmount(type, Random),
             Position = field.RandomPoint(Random), Field = field,
         };
         _ores.Add(ore);

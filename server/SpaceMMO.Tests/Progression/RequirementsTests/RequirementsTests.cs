@@ -146,11 +146,11 @@ public class RequirementsTests
     public void What_a_level_opens_can_be_looked_up()
     {
         Assert.Equal(["LZ-3 Lazer", "Yoğun cephane", "Keskin Nişancı yeteneği"], Requirements.Unlocks(SkillType.Laser, 2));
-        Assert.Equal(["Mızrak"], Requirements.Unlocks(SkillType.ShipStarter, 2));
+        Assert.Equal(["Mızrak", "Köstebek"], Requirements.Unlocks(SkillType.ShipStarter, 2));
         Assert.Equal(["LZ-2 Lazer", "Atış Kontrolü yeteneği"], Requirements.Unlocks(SkillType.Laser, 1));
         Assert.Contains("Nöbetçi dronu", Requirements.Unlocks(SkillType.DroneSpark, 3));
         // Everything sold is in the table.
-        Assert.All(ItemCatalog.In(ItemCategory.Laser).Concat(ItemCatalog.In(ItemCategory.RocketLauncher)), type => Assert.NotEmpty(Requirements.For(type)));
+        Assert.All(ItemCatalog.All.Where(type => type != ItemType.Laser1), type => Assert.NotEmpty(Requirements.For(type)));
         Assert.All(AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets), type => Assert.NotEmpty(Requirements.For(type)));
         Assert.All(FormationCatalog.ForSale, type => Assert.NotEmpty(Requirements.For(type)));
         Assert.All(DroneCatalog.All, type => Assert.NotEmpty(Requirements.For(type)));

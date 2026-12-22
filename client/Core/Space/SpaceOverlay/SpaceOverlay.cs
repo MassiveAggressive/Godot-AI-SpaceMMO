@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Client.Combat;
 
 namespace SpaceMMO.Client.Space;
@@ -160,12 +161,26 @@ public partial class SpaceOverlay : Node2D
     /// <summary>A ring filling round the box the player's ship is gathering, for as long as the server makes it wait.</summary>
     private void DrawGathering(Projection toClip, Vector2 size)
     {
-        if (LootBox.Claimed is not { GatherProgress: >= 0f } box) return;
-        if (!ToScreen(toClip, box.GlobalPosition, size, out var at)) return;
+        if (LootBox.Claimed is { GatherProgress: >= 0f } claimed) DrawRing(toClip, size, claimed, claimed.GatherProgress);
+        // An asteroid being mined: the cycle, and what is left in it.
+        if (MiningBeam.Own is not { } beam || !IsInstanceValid(beam.Rock)) return;
+        if (!DrawRing(toClip, size, beam.Rock, beam.Progress, out var middle)) return;
+        var line = Line($"{MaterialCatalog.Get(beam.Rock.Ore).Name} {beam.Rock.OreAmount}", NameFontSize);
+        var below = TopLeft(line, middle + new Vector2(0f, 32f));
+        line.Text.DrawOutline(GetCanvasItem(), below, NameOutline, NameOutlineColor);
+        line.Text.Draw(GetCanvasItem(), below, Colors.White);
+    }
+
+    private void DrawRing(Projection toClip, Vector2 size, LootBox box, float progress) => DrawRing(toClip, size, box, progress, out _);
+
+    private bool DrawRing(Projection toClip, Vector2 size, LootBox box, float progress, out Vector2 at)
+    {
+        if (!ToScreen(toClip, box.GlobalPosition, size, out at)) return false;
         const float radius = 18f;
-        var color = box.OreId != 0 ? UI.MaterialsWindow.ColorOf(box.Ore) : new Color(0.35f, 1f, 0.7f);
+        var color = box.Rock ? Colors.White : box.OreId != 0 ? UI.MaterialsWindow.ColorOf(box.Ore) : new Color(0.35f, 1f, 0.7f);
         DrawArc(at, radius, 0f, Mathf.Tau, 48, BackColor, 5f, true);
-        DrawArc(at, radius, -Mathf.Pi / 2f, -Mathf.Pi / 2f + Mathf.Tau * box.GatherProgress, 48, color, 3f, true);
+        DrawArc(at, radius, -Mathf.Pi / 2f, -Mathf.Pi / 2f + Mathf.Tau * progress, 48, color, 3f, true);
+        return true;
     }
 
     private void DrawBars(Rid canvas)

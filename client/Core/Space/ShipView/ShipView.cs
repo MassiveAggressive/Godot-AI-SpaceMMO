@@ -517,6 +517,7 @@ public partial class ShipView : Node3D
         ShipType.Falcon => new Color(0.4f, 0.95f, 0.95f),
         ShipType.Titan => new Color(1f, 0.65f, 0.35f),
         ShipType.Admiral => new Color(1f, 0.85f, 0.45f),
+        ShipType.Mole or ShipType.Mule or ShipType.Mammoth => new Color(0.85f, 0.7f, 0.35f),
         _ => OtherPlayerColor,
     };
 
@@ -580,6 +581,9 @@ public partial class ShipView : Node3D
         ShipType.Falcon => 1.6f,
         ShipType.Titan => 1.85f,
         ShipType.Admiral => 2.1f,
+        ShipType.Mole => 1.3f,
+        ShipType.Mule => 1.7f,
+        ShipType.Mammoth => 2.2f,
         _ => 1f,
     };
 

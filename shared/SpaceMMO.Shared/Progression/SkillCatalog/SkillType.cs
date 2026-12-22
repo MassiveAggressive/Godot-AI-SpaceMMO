@@ -13,6 +13,7 @@ public enum SkillType : byte
     DroneControl = 15,
     PetControl = 16,
     Looting = 17,
+    Mining = 18,
 
     // Support skills: 20..29
     FireControl = 20,
@@ -21,6 +22,8 @@ public enum SkillType : byte
     QuickLoading = 23,
     ShieldManagement = 24,
     HullStrength = 25,
+    RockMining = 26,
+    CrystalCutting = 27,
 
     // Flying a ship model: 30..49
     ShipStarter = 30,
@@ -29,6 +32,9 @@ public enum SkillType : byte
     ShipFalcon = 33,
     ShipTitan = 34,
     ShipAdmiral = 35,
+    ShipMole = 40,
+    ShipMule = 41,
+    ShipMammoth = 42,
 
     // Drone models: 50..59
     DroneSpark = 50,

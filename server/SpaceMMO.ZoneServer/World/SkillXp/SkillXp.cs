@@ -13,6 +13,7 @@ namespace SpaceMMO.ZoneServer;
 /// drone or pet control and the drone model, and to the mastery of the item models that did it;</item>
 /// <item>support skills, a share of what the main skill earned, or as much, when the deed was of their kind: hits on
 /// moving or far targets, rockets fired and rockets that hit, damage the hull took, shield points regenerated;</item>
+/// <item>units mined from asteroids: mining and the skill of the asteroid's kind;</item>
 /// <item>damage the shield took; the way flown in a fight; gates jumped through; what was collected.</item>
 /// </list>
 /// The ship flown gets <see cref="SkillCatalog.ShipShare"/> of it all, each deed counted once (not again for the drones
@@ -132,6 +133,18 @@ internal sealed class SkillXp
         if (loot) Add(pilot, SkillType.Looting, units);
         if (byPet) Add(pilot, SkillType.PetControl, units);
         if (loot || byPet) AddToShip(pilot, units);
+    }
+
+    /// <summary>The pilot's tools broke <paramref name="units"/> off an asteroid: each model learns by its share.</summary>
+    public void Mined(ShipEntity pilot, MaterialType material, int units)
+    {
+        if (pilot.Hangar is not { } hangar) return;
+        var xp = units * SkillCatalog.MiningXp(material);
+        Learn(pilot, SkillType.Mining, xp);
+        Add(pilot, MiningMath.IsCrystal(material) ? SkillType.CrystalCutting : SkillType.RockMining, xp);
+        var all = MiningMath.Yield(hangar, material);
+        foreach (var group in MiningMath.Tools(hangar).GroupBy(tool => tool.Type).ToList())
+            Master(pilot, group.Key, xp * group.Count() * MiningMath.YieldOf(hangar, group.Key, material) / all);
     }
 
     /// <summary>The player whose ship or pet this is (null for NPCs, and for a pet whose pilot is gone).</summary>

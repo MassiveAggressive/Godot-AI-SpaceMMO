@@ -105,6 +105,6 @@ public class SkillBonusesTests
         Assert.False(Requirements.CanLearn(skills, SkillType.Marksman));
         skills.Set(SkillType.Launcher, 5);
         Assert.False(Requirements.CanLearn(skills, SkillType.Guidance)); // the line is closed
-        Assert.Equal(6, SkillCatalog.All.Count(skill => SkillCatalog.Get(skill).Kind == SkillKind.Support));
+        Assert.Equal(8, SkillCatalog.All.Count(skill => SkillCatalog.Get(skill).Kind == SkillKind.Support));
     }
 }

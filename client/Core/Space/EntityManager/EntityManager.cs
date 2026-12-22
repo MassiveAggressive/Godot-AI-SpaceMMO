@@ -51,6 +51,7 @@ public partial class EntityManager : Node3D
     private readonly Dictionary<int, ShipView> _ships = new();
     private readonly Dictionary<int, LootBox> _loot = new();
     private readonly Dictionary<int, LootBox> _ores = new();
+    private readonly Dictionary<int, MiningBeam> _beams = new();
     private int _selectedId;
     private bool _selectedAttacking;
 
@@ -73,6 +74,7 @@ public partial class EntityManager : Node3D
         net.LootGone += OnLootGone;
         net.OreSpawned += OnOreSpawned;
         net.OreGone += OnOreGone;
+        net.Mining += OnMining;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -96,6 +98,7 @@ public partial class EntityManager : Node3D
         net.LootGone -= OnLootGone;
         net.OreSpawned -= OnOreSpawned;
         net.OreGone -= OnOreGone;
+        net.Mining -= OnMining;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -126,7 +129,7 @@ public partial class EntityManager : Node3D
         return best;
     }
 
-    /// <summary>The loot box or ore crystal under the screen point, if any (nearest to it).</summary>
+    /// <summary>The loot box, ore crystal or asteroid under the screen point, if any (nearest to it).</summary>
     public LootBox? LootAt(Vector2 screenPoint)
     {
         var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
@@ -137,7 +140,10 @@ public partial class EntityManager : Node3D
             var middle = box.GlobalPosition;
             if (Camera.IsPositionBehind(middle)) continue;
             var distance = Camera.UnprojectPosition(middle).DistanceTo(screenPoint);
-            if (distance > radius || distance >= bestDistance) continue;
+            var reach = box.Rock
+                ? Mathf.Max(radius, Camera.UnprojectPosition(middle + Camera.GlobalBasis.X * box.RockRadius).DistanceTo(Camera.UnprojectPosition(middle)))
+                : radius;
+            if (distance > reach || distance >= bestDistance) continue;
             best = box;
             bestDistance = distance;
         }
@@ -384,10 +390,44 @@ public partial class EntityManager : Node3D
             return;
         }
         var at = new GameVector(ore.X, ore.Y);
-        var crystal = new LootBox { OreId = ore.OreId, Ore = ore.Ore, OreAmount = ore.Amount, GamePosition = at, Name = $"Ore{ore.OreId}" };
+        var crystal = new LootBox { OreId = ore.OreId, Ore = ore.Ore, OreAmount = ore.Amount, Rock = ore.Rock, GamePosition = at, Name = $"Ore{ore.OreId}" };
         AddChild(crystal);
         crystal.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
         _ores[ore.OreId] = crystal;
+    }
+
+    /// <summary>A ship starts a mining cycle, or stopped mining.</summary>
+    private void OnMining(MiningPacket mining)
+    {
+        var beam = _beams.GetValueOrDefault(mining.ShipId);
+        if (!IsInstanceValid(beam) || beam!.IsQueuedForDeletion()) beam = null;
+        if (Find(mining.ShipId) is not { } ship || !_ores.TryGetValue(mining.OreId, out var rock))
+        {
+            beam?.QueueFree();
+            _beams.Remove(mining.ShipId);
+            return;
+        }
+        if (beam is null)
+        {
+            beam = new MiningBeam { Ship = ship, Name = $"Beam{mining.ShipId}" };
+            beam.Renew(rock, mining.CycleMs);
+            AddChild(beam);
+            _beams[mining.ShipId] = beam;
+        }
+        else beam.Renew(rock, mining.CycleMs);
+    }
+
+    /// <summary>
+    /// Sends the ship to mine an asteroid. It is moved ahead of the server's answer only when it has a tool for it
+    /// (without one the server only says so); returns where it goes, if anywhere.
+    /// </summary>
+    public GameVector? Mine(LootBox rock)
+    {
+        NetworkClient.Instance.Send(new CollectOrePacket(rock.OreId));
+        if (PlayerShip is not { } me || Hangar.State is not { } hangar || hangar.CargoRoom <= 0 || !System.Linq.Enumerable.Any(MiningMath.Tools(hangar))
+            || MiningMath.StandPoint(me.GamePosition, rock.GamePosition) is not { } stand) return null;
+        PredictPlayerMove(stand);
+        return stand;
     }
 
     private void OnOreGone(OreGonePacket gone)
@@ -398,6 +438,9 @@ public partial class EntityManager : Node3D
 
     private void Clear()
     {
+        foreach (var beam in _beams.Values)
+            if (IsInstanceValid(beam)) beam.QueueFree();
+        _beams.Clear();
         foreach (var crystal in _ores.Values) crystal.QueueFree();
         _ores.Clear();
         foreach (var ship in _ships.Values) ship.QueueFree();

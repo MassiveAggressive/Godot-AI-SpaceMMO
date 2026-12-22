@@ -24,4 +24,10 @@ public enum BonusKind : byte
     Loot = 13,
     /// <summary>Damage of the lasers on drones of the skill's model.</summary>
     DroneDamage = 14,
+    /// <summary>How much faster mining cycles go.</summary>
+    MiningSpeed = 15,
+    /// <summary>More units from every asteroid, from those of ore, from those of crystal.</summary>
+    MiningYield = 16,
+    RockYield = 17,
+    CrystalYield = 18,
 }

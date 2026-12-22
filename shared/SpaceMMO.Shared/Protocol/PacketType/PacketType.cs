@@ -56,4 +56,5 @@ public enum PacketType : byte
     Ore = 131,
     OreGone = 132,
     Progress = 133,
+    Mining = 134,
 }

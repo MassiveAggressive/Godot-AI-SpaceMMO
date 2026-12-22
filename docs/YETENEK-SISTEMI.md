@@ -1,6 +1,6 @@
 # Yetenek Sistemi: Kullandıkça Gelişme (plan taslağı)
 
-Durum: taslak, dördüncü tur (2026-12-22). Sisteme geçince **ilk yapılacak işler bölüm 22'de**. İstekler ve kararlar: `Prompt.md`, 21 ve 22 Aralık. Henüz kod yok. Bütün sayılar taslaktır, ilk denemelerden sonra ayarlanır.
+Durum: taslak, dördüncü tur (2026-12-22). Sisteme geçince **ilk yapılacak işler bölüm 22'de**. İstekler ve kararlar: `Prompt.md`, 21 ve 22 Aralık. Yol haritasının bütün adımları (0–8) yapıldı (bölüm 19). Bütün sayılar taslaktır, ilk denemelerden sonra ayarlanır.
 
 ## 1. İstenen
 
@@ -289,6 +289,12 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 ## 15. Madencilik (savaştan sonra)
 
 - **Açılma:** ertelendi (bölüm 8).
+- **Yapılan hâli (Adım 8, bütün sayılar taslak):**
+  - Asteroitler, elle toplanan küçük madenlerin ve 5-5'teki kristallerin yanında durur; küçükler eskisi gibi araçsız toplanır. Bir asteroitte 15–200 birim var, biten asteroidin yerine 45 sn sonra yenisi çıkar.
+  - Araçlar 40 m'den, 4 sn'lik döngülerle kazar. Öbür türde yarı verimle çalışırlar. Verimleri: ML-1–4 için 3, 4, 5, 7; KK-1–3 için 2, 3, 4.
+  - Kilitler: ML Madencilik 0, 1, 3, 5; KK-1 ve KK-2 Madencilik 2 ve 4, KK-3 Kristal Kesimi 4.
+  - Gemiler (adlar taslak): Köstebek (Çaylak 2 + Madencilik 1), Katır (Köstebek 3 + Madencilik 2), Mamut (Katır 4 + Madencilik 4).
+  - Gaz toplama (GT) ve belli cevherlere özel üst modeller yapılmadı.
 - **Her kademede maden alanları:** f-1'den itibaren asteroit alanları; her kademenin kendi cevherleri. Madencilik haritaları ve rastgele çıkan değerli madenler bölüm 22'de. 5-3'teki korsan kristalleri kalır.
 - **Türler ve araçlar:** cevher kazısı (ML Maden Lazeri), kristal kesimi (KK Kristal Kesici), sonra gaz toplama (GT Gaz Toplayıcı). Her araç kendi türünde tam, öbürlerinde yarım verimle çalışır ya da hiç çalışmaz. Üst modeller belli cevherlere özeldir.
 - **Araçlar silah yuvasına takılır:** madencilik için dizilen gemi daha az silah taşır. Konfigürasyon olmadığı için savaş ve maden dizilimi arasında istasyonda geçilir; madencilik gemisi kendi dizilimiyle durur.
@@ -386,7 +392,7 @@ Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapı
 5. **Parayla yükseltmenin kalkması ve model ustalığı.** ✅ (2026-12-22) Yükseltme penceresi ve Mühendislik gider, ustalık gelir.
 6. **Pasif bonuslar ve destek yetenekleri.** ✅ (2026-12-22) Seviye bonusları, 6 destek yeteneği ve deneyim yönleri; sunucu kaydına dengeleme ölçümleri.
 7. **Katalog genişletme.** ✅ (2026-12-22) Her hatta ~5 model, Muhafız dronu; boş seviyeler de bir şey açar.
-8. **Madencilik.** Asteroit alanları, cevherler, maden araçları, madencilik yetenekleri, madencilik gemileri, satış.
+8. **Madencilik.** ✅ (2026-12-22) Asteroitler, maden araçları (ML-1–4, KK-1–3), 3 madencilik yeteneği, 3 madencilik gemisi. Gaz toplama ertelendi: oyunda toplanacak gaz yok.
 
 Ertelenen hatların (roketatar, dron, pet, madencilik) açılış kuralları kullanıcı karar verince araya girer; `Requirements`'ta tek yerde değişir.
 

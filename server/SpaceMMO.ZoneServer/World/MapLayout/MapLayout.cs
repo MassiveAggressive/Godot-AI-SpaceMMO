@@ -28,9 +28,13 @@ public static class MapLayout
         new(0.36f, 0.42f), new(0.64f, 0.58f), new(0.64f, 0.42f), new(0.36f, 0.58f), new(0.36f, 0.2f), new(0.64f, 0.8f),
     ];
 
-    /// <summary>Where ore grows on a map (<see cref="MapContents.OreRegions"/>).</summary>
+    /// <summary>Where ore grows on a map (<see cref="MapContents.OreRegions"/>): per region its loose pieces and its asteroids.</summary>
     public static IReadOnlyList<OreFieldConfig> OreFieldsFor(MapDefinition map) =>
-        MapContents.OreRegions(map).Select(r => new OreFieldConfig(r.Center, r.Radius, r.Count, r.GrowMs, r.Crystals)).ToList();
+        MapContents.OreRegions(map).SelectMany(r => new[]
+        {
+            new OreFieldConfig(r.Center, r.Radius, r.Count, r.GrowMs, r.Crystals),
+            new OreFieldConfig(r.Center, r.Radius, r.Rocks, OreRegion.RockGrowMs, r.Crystals, Rocks: true),
+        }).Where(field => field.Count > 0).ToList();
 
     /// <summary>f-1: passive Ikarus around the station for new players, a few Hermes further out, one boss.</summary>
     public static readonly IReadOnlyList<SpawnerConfig> HomeSpawners =

@@ -25,6 +25,13 @@ public static class Requirements
         [ItemType.RocketLauncher4] = [new(SkillType.Launcher, 3)],
         [ItemType.RocketLauncher5] = [new(SkillType.Launcher, 4)],
         [ItemType.RocketLauncher3] = [new(SkillType.Launcher, 5)],
+        [ItemType.MiningLaser1] = [new(SkillType.Mining, 0)],
+        [ItemType.MiningLaser2] = [new(SkillType.Mining, 1)],
+        [ItemType.MiningLaser3] = [new(SkillType.Mining, 3)],
+        [ItemType.MiningLaser4] = [new(SkillType.Mining, 5)],
+        [ItemType.CrystalCutter1] = [new(SkillType.Mining, 2)],
+        [ItemType.CrystalCutter2] = [new(SkillType.Mining, 4)],
+        [ItemType.CrystalCutter3] = [new(SkillType.CrystalCutting, 4)],
     };
 
     private static readonly Dictionary<AmmoType, Requirement[]> Ammo = new()
@@ -45,6 +52,9 @@ public static class Requirements
         [ShipType.Falcon] = [new(SkillType.ShipBastion, 3)],
         [ShipType.Titan] = [new(SkillType.ShipFalcon, 4)],
         [ShipType.Admiral] = [new(SkillType.ShipTitan, 4)],
+        [ShipType.Mole] = [new(SkillType.ShipStarter, 2), new(SkillType.Mining, 1)],
+        [ShipType.Mule] = [new(SkillType.ShipMole, 3), new(SkillType.Mining, 2)],
+        [ShipType.Mammoth] = [new(SkillType.ShipMule, 4), new(SkillType.Mining, 4)],
     };
 
     private static readonly Dictionary<DroneType, Requirement[]> Drones = new()
@@ -85,6 +95,8 @@ public static class Requirements
         [SkillType.Guidance] = [new(SkillType.Launcher, 1)],
         [SkillType.QuickLoading] = [new(SkillType.Launcher, 2)],
         [SkillType.HullStrength] = [new(SkillType.Shield, 1)],
+        [SkillType.RockMining] = [new(SkillType.Mining, 1)],
+        [SkillType.CrystalCutting] = [new(SkillType.Mining, 2)],
         [SkillType.ShieldManagement] = [new(SkillType.Shield, 2)],
     };
 
@@ -148,6 +160,7 @@ public static class Requirements
         SkillLine.Launchers => "Roketatarlar",
         SkillLine.Drones => "Dronlar",
         SkillLine.Pet => "Pet",
+        SkillLine.Mining => "Madencilik",
         _ => "",
     };
 

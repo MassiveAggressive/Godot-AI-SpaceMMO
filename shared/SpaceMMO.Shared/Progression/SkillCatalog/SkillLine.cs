@@ -12,4 +12,5 @@ public enum SkillLine : byte
     Launchers = 1,
     Drones = 2,
     Pet = 3,
+    Mining = 4,
 }

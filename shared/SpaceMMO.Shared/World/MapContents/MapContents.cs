@@ -70,11 +70,11 @@ public static class MapContents
     private static readonly OreRegion[] PirateOreRegions =
     [
         new(new Vector2(650, 330), Radius: 110, Count: 14, GrowMs: 6000,
-            [(MaterialType.Quartz, 80), (MaterialType.Amethyst, 20)]),
+            [(MaterialType.Quartz, 80), (MaterialType.Amethyst, 20)], Rocks: 3),
         new(new Vector2(1350, 330), Radius: 110, Count: 14, GrowMs: 6000,
-            [(MaterialType.Amethyst, 70), (MaterialType.Iridium, 30)]),
+            [(MaterialType.Amethyst, 70), (MaterialType.Iridium, 30)], Rocks: 3),
         new(new Vector2(1000, 900), Radius: 140, Count: 20, GrowMs: 4000,
-            [(MaterialType.Quartz, 50), (MaterialType.Amethyst, 30), (MaterialType.Iridium, 20)]),
+            [(MaterialType.Quartz, 50), (MaterialType.Amethyst, 30), (MaterialType.Iridium, 20)], Rocks: 4),
     ];
 
     // Where ore regions lie, as shares of the map's size: clear of the station in the middle and of the gates.
@@ -108,7 +108,7 @@ public static class MapContents
                 _ => [(MaterialType.Copper, 40), (MaterialType.Nickel, 60)],
             };
             return (map.Tier == QuietTier ? QuietOreSpots : OreSpots)
-                .Select(at => new OreRegion(map.At(at), Radius: 80, Count: 8, GrowMs: 15_000, ordinary)).ToList();
+                .Select(at => new OreRegion(map.At(at), Radius: 80, Count: 8, GrowMs: 15_000, ordinary, Rocks: 4)).ToList();
         }
         var mining = map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap;
         (MaterialType, int)[] precious = map.Id switch
@@ -118,7 +118,7 @@ public static class MapContents
             _ => [(MaterialType.Nickel, 30), (MaterialType.Gold, 60), (MaterialType.Platinum, 10)],
         };
         return (mining ? MiningOreSpots : OreSpots)
-            .Select(at => new OreRegion(map.At(at), Radius: 120, Count: mining ? 14 : 8, GrowMs: mining ? 10_000 : 20_000, precious))
+            .Select(at => new OreRegion(map.At(at), Radius: 120, Count: mining ? 14 : 8, GrowMs: mining ? 10_000 : 20_000, precious, Rocks: mining ? 6 : 4))
             .ToList();
     }
 
@@ -131,7 +131,7 @@ public static class MapContents
         const int minute = 60_000;
         var mining = map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap;
         return new RichOre(mining ? 4 * minute : 15 * minute, mining ? 8 * minute : 30 * minute, LifetimeMs: 10 * minute,
-            Radius: 60, Count: 12, [(MaterialType.Rhodium, 60), (MaterialType.Platinum, 40)]);
+            Radius: 60, Count: 12, [(MaterialType.Rhodium, 60), (MaterialType.Platinum, 40)], Rocks: 5);
     }
 
     /// <summary>The materials the NPCs of a map leave behind (anywhere they are): the boosting ones, and the pirates' own.</summary>

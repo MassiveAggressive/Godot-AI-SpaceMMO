@@ -482,3 +482,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Değişen değerler:** EL-1 116–160 hasar (LZ-5'in üstünde kalsın diye), RA-2 2,7 sn dolum (2,4 sn artık RA-3).
   - Eşya renkleri kademeye göre beş renk, Eter eşyaları kehribar.
   - Protokol 43, kayıt biçimi 8. Ayrı veritabanıyla mağaza, hangar ve Muhafızlı dizilim görüntülendi. Testler: 333.
+- Yetenek sistemi, Adım 8: madencilik (2026-12-22, dal `yetenek-sistemi`; yol haritasının son adımı):
+  - **Asteroitler:** her maden ve kristal alanında, elle toplanan küçük parçaların yanında. Basınca gemi 40 m menzile girer, araçlar 4 sn'lik döngülerle kazar, birimler depoya gider; uzaklaşınca, depo dolunca ya da asteroit bitince durur. Aynı asteroidi birçok gemi birlikte kazabilir.
+  - **Araçlar** silah yuvasına takılır: Maden Lazeri ML-1–4, Kristal Kesici KK-1–3 (öbür türde yarı verim). Mağazada Silahlar ▾ Maden araçları. Dron ve pet taşımaz.
+  - **Yetenekler:** Madencilik (döngü hızı), Asteroit Kazısı ve Kristal Kesimi (verim), araçların model ustalığı. Hat kapalı başlar (`SkillLine.Mining`), `--dev` sunucusunda açıktır.
+  - **Gemiler** (adlar taslak): Köstebek, Katır, Mamut; az silah, büyük depo. Kendi modelleri yok.
+  - Gaz toplama ertelendi. Protokol 44, kayıt biçimi 9. Ayrı veritabanıyla kazma, mağaza, hangar ve yetenekler denendi. Testler: 339.

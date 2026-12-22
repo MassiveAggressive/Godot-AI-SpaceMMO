@@ -42,6 +42,22 @@ public static class ShipCatalog
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
         WeaponSlots: 13, Price: 1_000_000, Cargo: 12_000, XpReward: 30_000);
 
+    // The mining line: slow, with big holds.
+    private static readonly ShipStats Mole = new(
+        Name: "Köstebek", MaxHull: 7000, MaxShield: 4500, Speed: 36f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        WeaponSlots: 4, Price: 15_000, Cargo: 5000, XpReward: 2500);
+
+    private static readonly ShipStats Mule = new(
+        Name: "Katır", MaxHull: 18_000, MaxShield: 11_000, Speed: 34f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        WeaponSlots: 6, Price: 100_000, Cargo: 14_000, XpReward: 7500);
+
+    private static readonly ShipStats Mammoth = new(
+        Name: "Mamut", MaxHull: 45_000, MaxShield: 28_000, Speed: 32f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        WeaponSlots: 9, Price: 500_000, Cargo: 32_000, XpReward: 20_000);
+
     /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
     private static readonly ShipStats Pet = new(
         Name: "Pet", MaxHull: 3000, MaxShield: 0, Speed: 30f,
@@ -202,7 +218,8 @@ public static class ShipCatalog
     }
 
     /// <summary>Ships a player can own, in shop order.</summary>
-    public static readonly IReadOnlyList<ShipType> PlayerShips = [ShipType.Starter, ShipType.Lancer, ShipType.Bastion, ShipType.Falcon, ShipType.Titan, ShipType.Admiral];
+    public static readonly IReadOnlyList<ShipType> PlayerShips = [ShipType.Starter, ShipType.Lancer, ShipType.Bastion, ShipType.Falcon, ShipType.Titan, ShipType.Admiral,
+        ShipType.Mole, ShipType.Mule, ShipType.Mammoth];
 
     public static ShipStats Get(ShipType type) => type switch
     {
@@ -212,6 +229,9 @@ public static class ShipCatalog
         ShipType.Falcon => Falcon,
         ShipType.Titan => Titan,
         ShipType.Admiral => Admiral,
+        ShipType.Mole => Mole,
+        ShipType.Mule => Mule,
+        ShipType.Mammoth => Mammoth,
         ShipType.Pet => Pet,
         ShipType.Ikarus => Ikarus,
         ShipType.Hermes => Hermes,
@@ -239,5 +259,5 @@ public static class ShipCatalog
     /// <summary>A pirate (Korsar, Turgut, Barbaros): found only on the pirate maps.</summary>
     public static bool IsPirate(ShipType type) => type is ShipType.Korsar or ShipType.Turgut or ShipType.Barbaros;
 
-    public static bool IsPlayerShip(ShipType type) => type is >= ShipType.Starter and <= ShipType.Admiral;
+    public static bool IsPlayerShip(ShipType type) => type is >= ShipType.Starter and <= ShipType.Admiral or >= ShipType.Mole and <= ShipType.Mammoth;
 }
