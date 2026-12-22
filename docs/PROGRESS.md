@@ -507,3 +507,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Madenler:** eski kristal görünüşü kalktı. Küçük büyük bütün madenler taş öbekleri; metaller damar ve külçe, kristaller taş aralarından çıkan kümeler olarak görünüyor.
   - **Fikirler:** sonraya bırakılan fikirler ve karar bekleyen konular `docs/FIKIRLER.md`'de toplandı.
   - Protokol 45. Ayrı veritabanıyla yalnızca roketle avlanma ve iki haritada kazma denendi. Testler: 347.
+- Madene ateş etme, madencilik gemilerinin üstünlüğü, sadeleşen yetenekler (2026-12-22, dal `yetenek-sistemi`).
+  - **Kazma savaş gibi:** maden bir yaratık gibi hedef alınıyor (ilk basış), ikinci basış ya da Ctrl maden araçlarını ateşliyor. Gemi artık kendiliğinden yaklaşmıyor; kazarken burnu madene dönük. Aynı anda ya maden ya gemi hedef alınır. Madenin altındaki miktar yazısı kalktı.
+  - **Miktarlar:** küçük madenler 15–150, asteroitler 250–2500 birim; araçların verimi 4 katı. Birim fiyatları ve birim başına deneyim 5'te birine indi ki kazanç patlamasın; kristallerin Enerji değeri değişmedi.
+  - **Depolar ve gemiler:** savaş gemilerinin deposu 500–2400, madencilik gemilerininki 8000–50.000. Maden araçları madencilik gemilerinde 3,5 kat verimli.
+  - **Yetenekler:** Motor ve Navigasyon kaldırıldı; eski kayıtlardaki deneyimleri silinir.
+  - **Arayüz:** hangarda geminin deposu, avantajları ve yeteneklerden gelen güçlendirmeler; showroom paneli küçük bir düğmeyle gizlenir.
+  - Protokol 46. Ayrı veritabanıyla kazma, hangar ve yetenek penceresi denendi. Testler: 345.

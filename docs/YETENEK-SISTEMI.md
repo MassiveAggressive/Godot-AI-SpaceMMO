@@ -39,7 +39,7 @@ Durum: taslak, dördüncü tur (2026-12-22). Sisteme geçince **ilk yapılacak i
 
 ## 4. Yapı
 
-Yetenekler **gruplara** ayrılır (Silahlar, Savunma, Navigasyon, Dronlar, Pet, Gemi Komutası, Toplama; sonra Madencilik). Bir grupta dört tür şey var:
+Yetenekler **gruplara** ayrılır (Silahlar, Savunma, Dronlar, Pet, Gemi Komutası, Toplama; sonra Madencilik). Bir grupta dört tür şey var:
 
 1. **Ana yetenek (hat yeteneği).** Ör. Lazer, Roketatar, Kalkan. Hattın eşyaları iş gördükçe deneyim toplar ve eşik geçilince kendiliğinden seviye atlar (0–5). Hattın üst modellerini ve cephanesini açar, hattın bütün eşyalarına küçük bir pasif bonus verir. Kalkan, Motor ve Navigasyon'un eşyası yok: geminin kendi değerleri iş gördükçe gelişir ve yalnızca pasif bonus verirler.
 2. **Destek yetenekleri.** Aynı hattın tek bir yönünü güçlendirir: menzil, isabet, dolum hızı, yenilenme… Hattı **nasıl** kullandığından öğrenir. Ör. uzaktan vuran Keskin Nişancı'yı, hareketli hedefi vuran Atış Kontrolü'nü geliştirir. Böylece iki lazerci farklı oynayınca farklı gelişir. Ana yeteneğin belli bir seviyesiyle açılır.
@@ -67,8 +67,6 @@ Kurallar:
 | Savunma | **Kalkan** | ana | başta açık | Kalkanın emdiği hasar | Geminin kalkanına +%3 |
 | Savunma | Kalkan Yönetimi | destek | Kalkan 2 | Kalkanın kendiliğinden yenilediği puan | Kalkan %5 hızlı yenilenir, yenilenme %5 erken başlar |
 | Savunma | Gövde Dayanımı | destek | Kalkan 1 | Gövdeye gelen hasar | +%2 gövde |
-| Navigasyon | **Motor** | ana | başta açık | Savaştayken uçulan mesafe | Geminin hızına +%1 |
-| Navigasyon | Navigasyon | ana | başta açık | Kapı atlayışları | Kapı beklemesi %10 kısa |
 | Dronlar | **Dron Kontrolü** | ana | ertelendi | Dronlardaki eşyaların işi | Kullanılabilen dron sayısı (bölüm 10) |
 | Dronlar | Kıvılcım, Nöbetçi, Muhafız | model | sırayla (bölüm 10) | O modeldeki dronların eşyalarının işi | Sonraki model; o modelin eşyalarına +%2 |
 | Pet | **Pet Kontrolü** | ana | ertelendi | Petin hasarı ve topladıkları | Petin seviyesi, yuvaları ve modülleri (bölüm 11) |
@@ -76,7 +74,7 @@ Kurallar:
 | Toplama | Ganimet Toplama | ana | başta açık | Toplanan yaratık kutusu birimleri | Kutulardan %10 fazla birim |
 
 **Sayılar:**
-- 8 ana yetenek: Lazer, Roketatar, Kalkan, Motor, Navigasyon, Dron Kontrolü, Pet Kontrolü, Ganimet Toplama. Madencilik gelince 9 olur.
+- 7 ana yetenek: Lazer, Roketatar, Kalkan, Dron Kontrolü, Pet Kontrolü, Ganimet Toplama, Madencilik. Motor ve Navigasyon 2026-12-22'de kaldırıldı.
 - 6 destek yeteneği.
 - 6 gemi yeteneği ve 3 dron modeli yeteneği (Muhafız yeni bir dron; katalogla gelir).
 - Toplam **23 yetenek**; Yetenekler penceresinde görünürler, ertelenenler kilitli.
@@ -85,7 +83,6 @@ Bunlara ek olarak her eşya modelinin ustalığı var: 7 model (4 lazer, 3 roket
 
 **Gruplara sonra eklenebilecek destek yetenekleri:**
 - Silahlar: Ağır Atış (aynı hedefe uzun süre ateş), Cephane Tasarrufu (atışların bir kısmı cephane harcamaz).
-- Navigasyon: Radyasyon Direnci (harita dışında daha geç hasar).
 - Toplama: Depo Yönetimi (+depo).
 - Oyunculara ya da yaratıklara karşı özel yetenekler: sonraya bırakılan fikirlerde (bölüm 21).
 
@@ -113,8 +110,6 @@ Boss 4 kat, uber 8 kat verir. Hasarın yarısını roketle aldıysan deneyim Laz
 
 Öbür kaynaklar:
 - **Kalkan:** her vuruş (yaratıktan ya da oyuncudan), vuranın deneyim değerinin binde biri × vuruşun kalkana giden payı.
-- **Motor:** savaştayken (son 10 sn'de saldırdıysan ya da saldırıya uğradıysan) güvenli bölge dışında uçulan her 300 m, 1 × haritanın kademesi.
-- **Navigasyon:** her kapı atlayışı 5. Aynı kapı saatte en fazla 6 kez sayılır.
 - **Destek yetenekleri:** deneyimi, ana yeteneğin kazandığının bir payı olarak alır; gemiye ayrıca pay yazılmaz. Hızlı Dolum atılan roketin isabet etse kazandıracağı kadar, Kalkan Yönetimi de geri dolan kalkan kaybedilirken Kalkan'a ne yazıldıysa o kadar alır. Pay yalnızca o yönden gelir: Keskin Nişancı, uzaktan isabet eden atışların Lazer deneyimine eşit deneyim alır.
 - **Dronlar ve pet:** dronlara ve pete takılı silahlar kendi hatlarına (ör. Lazer) deneyim verirken aynı miktar Dron Kontrolü'ne (ya da Pet Kontrolü'ne) ve dronun model yeteneğine de yazılır.
 - **Gemi yetenekleri:** o gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı. Gemi tek başına deneyim üretmez. Her olay bir kez sayılır: aynı hasarın Dron ya da Pet Kontrolü'ne de yazılması geminin payını artırmaz.
@@ -152,7 +147,7 @@ Bütün eşikler ve kaynak çarpanları tek bir yerde (`SkillCatalog`) durur. Su
 ## 8. Kilitler ve açılma sırası
 
 ```
-Başlangıç (açık): Lazer · Kalkan · Motor · Navigasyon · Ganimet Toplama · Çaylak
+Başlangıç (açık): Lazer · Kalkan · Ganimet Toplama · Çaylak
 │
 ├─ Lazer 1 ──────► Atış Kontrolü
 ├─ Lazer 2 ──────► Keskin Nişancı
@@ -246,7 +241,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 
 ## 14. Sorular ve cevaplar (örnek senaryolarla)
 
-**Deneyim nasıl kazanılıyor?** Eşyayı kullanarak (bölüm 6). Lazerle yaratığa ya da oyuncuya vurmak Lazer'e, kalkanın vuruş emmesi Kalkan'a, savaşta uçmak Motor'a yazılır. Aynı anda uçulan gemi ve kullanılan eşya modelinin ustalığı da kazanır. Boşta durmak, güvenli bölgede dönmek, kendi petine ateş etmek hiçbir şey vermez.
+**Deneyim nasıl kazanılıyor?** Eşyayı kullanarak (bölüm 6). Lazerle yaratığa ya da oyuncuya vurmak Lazer'e, kalkanın vuruş emmesi Kalkan'a yazılır. Aynı anda uçulan gemi ve kullanılan eşya modelinin ustalığı da kazanır. Boşta durmak, güvenli bölgede dönmek, kendi petine ateş etmek hiçbir şey vermez.
 
 **Eşya türleri neler?**
 - Silah yuvasına: lazerler (LZ-1, LZ-2, LZ-3, EL-1), roketatarlar (RA-1, RA-2, ER-1); madencilikle maden araçları.
@@ -268,11 +263,11 @@ Ertelenen hatlar açılmadan önce. Roket, dron ve pet yok.
 
 | Aktif oyun | Nerede, ne yapıyor | Ne oluyor |
 |---|---|---|
-| 0 | f-1, Çaylak: 3 LZ-1, Standart | Açık hatlar: Lazer, Kalkan, Motor, Navigasyon, Ganimet |
+| 0 | f-1, Çaylak: 3 LZ-1, Standart | Açık hatlar: Lazer, Kalkan, Ganimet |
 | 15 dk | Ikarus avlıyor | Lazer 1 → Atış Kontrolü açılır |
 | 30 dk | Hermes'e geçiyor | Kalkan 1 → Gövde Dayanımı açılır; Çaylak 1 |
 | 1 sa | f-2 | Lazer 2 → LZ-2, Yoğun cephane, Keskin Nişancı. Çaylak 2 → Mızrak alınabilir |
-| 1,5 sa | Mızrak: 5 LZ-2 | Deneyim Lazer, Kalkan, Motor ve Mızrak'a dağılıyor; LZ-2 ustalığı artıyor |
+| 1,5 sa | Mızrak: 5 LZ-2 | Deneyim Lazer, Kalkan ve Mızrak'a dağılıyor; LZ-2 ustalığı artıyor |
 | 2 sa | f-2/f-3 | Kalkan 2 → Kalkan Yönetimi |
 | 4 sa | f-3, Spartakus | Lazer 3: bütün lazerlere +%6 |
 | 8 sa | f-4 | Mızrak 3 → Kale alınabilir. LZ-2 ustalığı 4 (+%16) |
@@ -290,15 +285,15 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 
 - **Açılma:** ertelendi (bölüm 8).
 - **Yapılan hâli (Adım 8, bütün sayılar taslak):**
-  - Asteroitler, küçük madenlerin ve 5-5'teki kristallerin yanında durur. Hepsi, küçükler de, yalnızca maden araçlarıyla kazılır (2026-12-22 kararı; elle toplanan tek şey yaratıkların bıraktığı kutular). Pet maden toplamaz. Bir asteroitte 15–200 birim var, biten asteroidin yerine 45 sn sonra yenisi çıkar.
-  - Araçlar 40 m'den, 4 sn'lik döngülerle kazar. Öbür türde yarı verimle çalışırlar. Verimleri: ML-1–4 için 3, 4, 5, 7; KK-1–3 için 2, 3, 4.
+  - Asteroitler, küçük madenlerin ve 5-5'teki kristallerin yanında durur. Hepsi, küçükler de, yalnızca maden araçlarıyla kazılır (2026-12-22 kararı; elle toplanan tek şey yaratıkların bıraktığı kutular). Pet maden toplamaz. Küçük madenlerde 15–150, asteroitlerde 250–2500 birim var, biten asteroidin yerine 45 sn sonra yenisi çıkar.
+  - Araçlar 40 m'den, 4 sn'lik döngülerle kazar. Öbür türde yarı verimle çalışırlar. Verimleri: ML-1–4 için 12, 16, 20, 28; KK-1–3 için 8, 12, 16. Madencilik gemilerinde 3,5 katı.
   - Kilitler: ML Madencilik 0, 1, 3, 5; KK-1 ve KK-2 Madencilik 2 ve 4, KK-3 Kristal Kesimi 4.
-  - Gemiler (adlar taslak): Köstebek (Çaylak 2 + Madencilik 1), Katır (Köstebek 3 + Madencilik 2), Mamut (Katır 4 + Madencilik 4).
+  - Gemiler (adlar taslak): Köstebek (Çaylak 2 + Madencilik 1), Katır (Köstebek 3 + Madencilik 2), Mamut (Katır 4 + Madencilik 4). Depoları 8000, 22.000, 50.000; savaş gemilerininki en çok 2400. En küçüğü bile Amiral'den çok kazar.
   - Gaz toplama (GT) ve belli cevherlere özel üst modeller yapılmadı.
 - **Her kademede maden alanları:** f-1'den itibaren asteroit alanları; her kademenin kendi cevherleri. Madencilik haritaları ve rastgele çıkan değerli madenler bölüm 22'de. 5-5'teki korsan kristalleri kalır.
 - **Türler ve araçlar:** cevher kazısı (ML Maden Lazeri), kristal kesimi (KK Kristal Kesici), sonra gaz toplama (GT Gaz Toplayıcı). Her araç kendi türünde tam, öbürlerinde yarım verimle çalışır ya da hiç çalışmaz. Üst modeller belli cevherlere özeldir.
 - **Araçlar silah yuvasına takılır:** madencilik için dizilen gemi daha az silah taşır. Konfigürasyon olmadığı için savaş ve maden dizilimi arasında istasyonda geçilir; madencilik gemisi kendi dizilimiyle durur.
-- **Kazma, savaşa benzer:** asteroide basılır, gemi menzile girer, araçlar döngü döngü çalışır, birimler depoya gider. Sunucuda asteroit, canı miktarı kadar olan bir hedef gibi işler.
+- **Kazma, savaşa benzer:** maden bir yaratık gibi hedef alınır ve maden araçları ona ateşlenir; gemiyi menzile pilot uçurur, burnu madene döner, araçlar döngü döngü çalışır, birimler depoya gider. Sunucuda asteroit, canı miktarı kadar olan bir hedef gibi işler.
 - **Yetenekler:** Madencilik (ana) ve tür yetenekleri: Asteroit Kazısı, Kristal Kesimi, Gaz Toplama. Verim (tek döngüde daha çok birim) ve döngü hızı artar, üst araçlar açılır.
 - **Madencilik gemileri:** kendi hatları (3 gemi, adlar taslak), Çaylak'tan dallanır.
 - **Ekonomideki yeri:** madenden elde edilen hammaddeler şimdilik yalnızca istasyonda satılır. Rafine ve üretim sonraya bırakılan fikirlerde (bölüm 21).
@@ -437,7 +432,7 @@ Yetenek sistemine geçilince önce bunlar yapılır (yol haritası, Adım 1 ve 2
 - Gidenler: kalkan ve hız jeneratörleri (KJ-1..KJ-3, EK-1, HJ-1, HJ-2, EH-1), jeneratör yuvaları, mağazanın Jeneratörler menüsü. Dronlar ve pet de kalkan jeneratörü taşımaz.
 - Bugün oyuncu gemilerinin çıplak kalkanı 0'dır, hepsi jeneratörden gelir; bu yüzden bütün gemilere yeni kalkan ve hız değeri verilir. Öneri: bugünkü orta donanımlı hâllerine yakın değerler.
 - Kalkanın emme oranı da jeneratörden geliyordu. Öneri: bütün gemilerde %80 (bugün yaratıklarda olan).
-- Kalkan, Kalkan Yönetimi, Gövde Dayanımı ve Motor yetenekleri kalır; geminin kendi değerlerini artırırlar.
+- Kalkan, Kalkan Yönetimi ve Gövde Dayanımı yetenekleri kalır; geminin kendi değerlerini artırırlar.
 
 ### 22.3 Ekstralar kalkar
 - Ekstra yuvaları ve IŞ-1 Işınlayıcı tamamen kalkar.

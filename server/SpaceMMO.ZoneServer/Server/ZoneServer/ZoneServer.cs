@@ -588,7 +588,7 @@ public sealed class ZoneServer
 
         var (targetMap, position) = MapCatalog.Arrival(gate);
         // Before the move: another server gets the pilot as saved here.
-        if (_maps.ContainsKey(targetMap) || _directory.Find(targetMap) is not null) session.Host.Map.Jumped(ship, gate.Id, now);
+        if (_maps.ContainsKey(targetMap) || _directory.Find(targetMap) is not null) session.Host.Map.Jumped(ship, now);
         if (!MoveToMap(session, targetMap, position, keepHealth: true))
             Send(session, new NoticePacket($"{MapCatalog.Get(targetMap).Name} şu an kapalı. Biraz sonra yeniden dene."));
     }

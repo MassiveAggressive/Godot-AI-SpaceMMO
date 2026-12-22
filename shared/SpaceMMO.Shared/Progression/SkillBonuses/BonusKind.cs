@@ -18,8 +18,7 @@ public enum BonusKind : byte
     RegenStart = 9,
     Hull = 10,
     Speed = 11,
-    /// <summary>How much shorter a ship waits before it may use a gate.</summary>
-    GateWait = 12,
+    // 12 was the wait at gates (navigation skill): gone
     /// <summary>More units in creatures' boxes.</summary>
     Loot = 13,
     /// <summary>Damage of the lasers on drones of the skill's model.</summary>

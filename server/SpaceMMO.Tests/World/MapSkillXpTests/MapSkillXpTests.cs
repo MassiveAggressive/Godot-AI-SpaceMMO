@@ -49,7 +49,7 @@ public class MapSkillXpTests
         Assert.True(npc.IsDead);
         Assert.Equal(6, Xp(player, SkillType.Laser), 2); // 600 × 1%, repaired shield or not
         Assert.True(Xp(player, SkillType.Shield) > 0); // it fired back
-        var earned = Xp(player, SkillType.Laser) + Xp(player, SkillType.Shield) + Xp(player, SkillType.Engine);
+        var earned = Xp(player, SkillType.Laser) + Xp(player, SkillType.Shield);
         Assert.Equal(earned / 2, Xp(player, SkillType.ShipStarter), 2);
         Assert.Equal(0, Xp(player, SkillType.Launcher));
         Assert.Equal(6, player.Hangar!.Skills.Mastery[ItemType.Laser1], 2); // the model learns as much
@@ -152,42 +152,17 @@ public class MapSkillXpTests
     }
 
     [Fact]
-    public void Flying_teaches_the_engine_only_in_a_fight()
+    public void A_level_reached_just_before_a_jump_counts_before_the_ship_leaves()
     {
-        var map = NewMap();
-        var player = Player(map, "Alpha", new Vector2(200, 200), Fresh());
-        map.MoveTo(player, new Vector2(1500, 200), 0);
-        for (long t = 0; t <= 5000; t += TickMs) map.Update(t);
-        Assert.Equal(0, Xp(player, SkillType.Engine));
-
-        player.LastAttackedMs = 5000;
-        for (long t = 5050; t <= 25_000; t += TickMs) map.Update(t);
-        // Ten seconds of the fight at 38 m/s on a tier 1 map.
-        Assert.Equal(380 / 300.0 * map.Definition.Tier, Xp(player, SkillType.Engine), 1);
-    }
-
-    [Fact]
-    public void The_same_gate_counts_six_times_an_hour()
-    {
-        var map = NewMap();
-        var player = Player(map, "Alpha", new Vector2(200, 200), Fresh());
-        for (var i = 0; i < 10; i++) map.Jumped(player, 1, i * 60_000);
-        Assert.Equal(30, Xp(player, SkillType.Navigation));
-        map.Jumped(player, 2, 600_000);
-        Assert.Equal(35, Xp(player, SkillType.Navigation));
-        map.Jumped(player, 1, XpLimits.WindowMs + 1);
-        Assert.Equal(40, Xp(player, SkillType.Navigation));
-    }
-
-    [Fact]
-    public void A_level_reached_by_jumping_counts_before_the_ship_leaves()
-    {
-        var map = NewMap();
+        var map = NewMap(ShipType.Ikarus);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
         var player = Player(map, "Alpha", new Vector2(200, 200), Fresh());
         QuestRules.Accept(player.Hangar!.Quests, 6);
-        player.Hangar.Skills.Xp[SkillType.Navigation] = SkillCatalog.XpFor(SkillType.Navigation, 2) - 1;
-        map.Jumped(player, 1, 0); // no tick follows on this map
-        Assert.Contains($"raised {player.Id} Navigation", _events.Log);
+        player.Hangar.Skills.Xp[SkillType.Laser] = SkillCatalog.XpFor(SkillType.Laser, 2) - 0.01;
+        map.Damage(npc, 100, player, 0);
+        map.Jumped(player, 0); // no tick follows on this map
+        Assert.Contains($"raised {player.Id} Laser", _events.Log);
         Assert.True(player.Hangar.Quests.IsComplete(6));
     }
 
@@ -320,16 +295,6 @@ public class MapSkillXpTests
         npc.XpDamage[player.Id] = health; // everything it is worth is counted
         for (long t = 2 * TickMs; t <= 20_000; t += TickMs) map.Update(t);
         Assert.Equal(learnt, Xp(player, SkillType.QuickLoading));
-    }
-
-    [Fact]
-    public void Navigation_shortens_the_wait_at_a_gate()
-    {
-        var map = NewMap();
-        var hangar = Fresh();
-        var ship = map.SpawnPlayerShip("Alpha", 10_000, hangar: hangar);
-        hangar.Skills.Set(SkillType.Navigation, 3);
-        Assert.Equal(WorldConfig.GateCooldownMs * 0.7, Map.GateReadyInMs(ship, 10_000), 1.0);
     }
 
     [Fact]

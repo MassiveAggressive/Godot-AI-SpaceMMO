@@ -173,12 +173,17 @@ public partial class Autopilot : Node
     /// <summary>Mines the nearest ore, small or large, until it is gone, then the next (<c>--autopilot=mine</c>; the ship needs a tool).</summary>
     private void MineOre(ShipView me)
     {
-        if (Space.MiningBeam.Own is not null || me.Destination != me.GamePosition && GameVector.Distance(me.Destination, me.GamePosition) > 0.5f) return;
-        if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;
-        _nextTradeLocalMs = NetworkClient.LocalNowMs + 2000;
-        if (Entities.Ores.MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } rock) return;
-        GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.MaterialsHeld}");
-        Entities.Mine(rock);
+        if (Combat.Ore is not { } rock)
+        {
+            if (Entities.Ores.MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } nearest) return;
+            rock = nearest;
+            GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.MaterialsHeld}");
+            Combat.SelectOre(rock.OreId);
+        }
+        var offset = rock.GamePosition - me.GamePosition;
+        if (offset.Length() > MiningMath.Range * ApproachAbove)
+            FlyTo(rock.GamePosition - GameVector.Normalize(offset) * MiningMath.Range * ApproachTo);
+        if (!Combat.Mining) Combat.SetMining(true);
     }
 
     /// <summary>The nearest Ikarus, or the nearest NPC of any kind if there is none.</summary>

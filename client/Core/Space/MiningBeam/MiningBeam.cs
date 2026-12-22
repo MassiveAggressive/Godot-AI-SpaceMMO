@@ -52,6 +52,13 @@ public partial class MiningBeam : Node3D
     public override void _ExitTree()
     {
         if (Own == this) Own = null;
+        LetGo();
+    }
+
+    /// <summary>Another's ship no longer faces the ore (the player's own does as long as it is told to mine).</summary>
+    private void LetGo()
+    {
+        if (IsInstanceValid(Ship) && !Ship.IsPlayer) Ship.FaceOre = null;
     }
 
     public override void _Process(double delta)
@@ -61,10 +68,12 @@ public partial class MiningBeam : Node3D
         if (_elapsed > _cycle + Patience || !IsInstanceValid(Ship) || !IsInstanceValid(Rock)
             || Ship.IsQueuedForDeletion() || Rock.IsQueuedForDeletion())
         {
+            LetGo();
             if (Own == this) Own = null; // the overlay must not see the freed nodes
             QueueFree();
             return;
         }
+        if (!Ship.IsPlayer) Ship.FaceOre = Rock.GamePosition;
         var from = Ship.GlobalPosition;
         var way = Rock.GlobalPosition - from;
         var length = way.Length();

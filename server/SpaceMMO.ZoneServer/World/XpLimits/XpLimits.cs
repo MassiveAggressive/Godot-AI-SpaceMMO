@@ -1,7 +1,7 @@
 namespace SpaceMMO.ZoneServer;
 
 /// <summary>
-/// What a pilot already earned within the hour from sources that count only so much (one enemy player, one gate): an
+/// What a pilot already earned within the hour from sources that count only so much (one enemy player): an
 /// hour starts with the first XP from a source. Goes along to other maps (<see cref="ShipCarry"/>), not past a logout.
 /// </summary>
 public sealed class XpLimits

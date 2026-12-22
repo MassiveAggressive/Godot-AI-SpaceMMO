@@ -100,7 +100,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     void IMapEvents.CombatStateChanged(ShipEntity ship)
     {
         if (_server.SessionOf(ship) is { } owner)
-            _server.Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking, ship.RocketAttack));
+            _server.Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking, ship.RocketAttack, ship.MineOreId));
     }
 
     void IMapEvents.Rewarded(ShipEntity player, int xp, int credits, int eter) =>

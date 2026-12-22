@@ -9,7 +9,7 @@ namespace SpaceMMO.Client.Space;
 /// out; clicking it sends the ship right onto it, where the server lets the player collect it. Built in code: a glowing cube in a faint halo,
 /// drawn in two batches shared by all boxes (<see cref="SpaceRenderer"/>).
 /// <para>
-/// Ore (<see cref="Ore"/> set) is not picked up but mined from a distance, by anyone (<see cref="MiningBeam"/>): a slowly
+/// Ore (<see cref="Ore"/> set) is not picked up but targeted and mined from a distance, by anyone (<see cref="MiningBeam"/>): a slowly
 /// tumbling clump of stones with what it holds showing in it (<see cref="OreLook"/>), small or large by how much that is,
 /// shrinking as it is mined.
 /// </para>
@@ -46,8 +46,8 @@ public partial class LootBox : Node3D
     /// <summary>One of the large ones (an asteroid).</summary>
     public bool Rock { get; set; }
 
-    /// <summary>The radius (m) ore is drawn with and clicked in: 1 unit 1.2, 10 units 1.8, 200 units 4.</summary>
-    public float OreRadius => 0.75f + 0.45f * Mathf.Pow(OreAmount, 0.37f);
+    /// <summary>The radius (m) ore is drawn with and clicked in: 40 units 2, 150 units 2.7, 1000 units 4.3, 2500 units 5.4.</summary>
+    public float OreRadius => 0.5f + 0.55f * Mathf.Pow(OreAmount, 0.28f);
 
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
@@ -99,6 +99,31 @@ public partial class LootBox : Node3D
         }
         _gathered += delta;
         GatherProgress = Mathf.Min(1f, (float)(_gathered * 1000.0 / MaterialCatalog.LootGatherMs));
+    }
+
+    private MeshInstance3D? _ring;
+
+    /// <summary>The ring round ore that is the player's target, as under ships: red while it is mined.</summary>
+    public void SetSelected(bool selected, bool mining)
+    {
+        if (_ring is null)
+        {
+            if (!selected) return;
+            _ring = new MeshInstance3D
+            {
+                Mesh = new TorusMesh { InnerRadius = 0.94f, OuterRadius = 1f, Rings = 48, RingSegments = 6 },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D
+                {
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+                },
+            };
+            AddChild(_ring);
+        }
+        _ring.Visible = selected;
+        _ring.Scale = Vector3.One * (OreRadius * 1.3f + 0.6f);
+        ((StandardMaterial3D)_ring.MaterialOverride).AlbedoColor = mining ? ShipView.AttackingColor : ShipView.SelectedColor;
     }
 
     public override void _Ready()

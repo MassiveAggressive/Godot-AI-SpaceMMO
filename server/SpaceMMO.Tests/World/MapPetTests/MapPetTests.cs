@@ -34,7 +34,7 @@ public class MapPetTests
     /// <summary>A hangar with a level 6 pet (8 for the kamikaze module), <paramref name="module"/> chosen and three LZ-3 on it.</summary>
     private static HangarState PetHangar(PetModule module)
     {
-        var hangar = Hangars.Veteran(credits: 100_000_000).Without(SkillType.Engine, SkillType.ShipStarter);
+        var hangar = Hangars.Veteran(credits: 100_000_000).Without(SkillType.ShipStarter);
         HangarRules.BuyPet(hangar);
         hangar.Skills.Set(SkillType.PetControl, module == PetModule.Kamikaze ? 4 : 3);
         HangarRules.BuyPetModule(hangar, module);

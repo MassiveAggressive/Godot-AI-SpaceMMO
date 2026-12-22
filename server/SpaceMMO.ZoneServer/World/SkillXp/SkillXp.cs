@@ -109,24 +109,6 @@ internal sealed class SkillXp
         Add(ship, SkillType.ShieldManagement, xp);
     }
 
-    /// <summary>Counts the way a player's ship flew since the last tick, while it fights.</summary>
-    public void Flown(ShipEntity ship, long nowMs)
-    {
-        if (!ship.IsPlayer) return;
-        var at = ship.PositionAt(nowMs);
-        var from = ship.FlownFrom;
-        ship.FlownFrom = at;
-        if (from is not { } start || start == at) return;
-        if (nowMs - Math.Max(ship.LastAttackMs, ship.LastAttackedMs) > SkillCatalog.FightMs) return;
-        if (_map.IsInSafeZone(ship, nowMs) || !_map.Definition.Contains(at)) return;
-        Learn(ship, SkillType.Engine, Vector2.Distance(start, at) / SkillCatalog.EngineMeters * _map.Definition.Tier);
-    }
-
-    /// <summary>The player jumps through a gate of this map.</summary>
-    public void Jumped(ShipEntity ship, int gateId, long nowMs) =>
-        Learn(ship, SkillType.Navigation, ship.XpLimits.Take($"gate:{_map.Definition.Id}:{gateId}", SkillCatalog.JumpXp,
-            SkillCatalog.JumpXp * SkillCatalog.JumpsPerHour, nowMs));
-
     /// <summary>The pilot collected <paramref name="units"/> from creatures' boxes, itself or with its pet.</summary>
     public void Collected(ShipEntity pilot, int units, bool loot, bool byPet)
     {

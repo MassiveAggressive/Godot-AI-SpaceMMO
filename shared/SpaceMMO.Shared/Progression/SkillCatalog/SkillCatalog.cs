@@ -22,25 +22,18 @@ public static class SkillCatalog
     public const double DamageShare = 0.01;
     /// <summary>A hit taken: the attacker's XP value, times the share of the hit the shield took, times this goes to the shield.</summary>
     public const double ShieldShare = 0.001;
-    /// <summary>Flying this far (m) in a fight is worth the map's tier to the engine.</summary>
-    public const float EngineMeters = 300f;
-    /// <summary>A fight lasts this long (ms) after the last attack made or taken.</summary>
-    public const int FightMs = 10_000;
-    /// <summary>A jump through a gate, and how many of the same gate count within an hour.</summary>
-    public const double JumpXp = 5;
-    public const int JumpsPerHour = 6;
     /// <summary>What a mined unit is worth to the mining skills.</summary>
     public static double MiningXp(MaterialType material) => material switch
     {
-        MaterialType.Iron => 0.12,
-        MaterialType.Copper => 0.16,
-        MaterialType.Nickel => 0.25,
-        MaterialType.Gold => 0.5,
-        MaterialType.Platinum => 0.8,
-        MaterialType.Rhodium => 2,
-        MaterialType.Quartz => 0.6,
-        MaterialType.Amethyst => 1.2,
-        MaterialType.Iridium => 3,
+        MaterialType.Iron => 0.024,
+        MaterialType.Copper => 0.032,
+        MaterialType.Nickel => 0.05,
+        MaterialType.Gold => 0.1,
+        MaterialType.Platinum => 0.16,
+        MaterialType.Rhodium => 0.4,
+        MaterialType.Quartz => 0.12,
+        MaterialType.Amethyst => 0.24,
+        MaterialType.Iridium => 0.6,
         _ => 0,
     };
     /// <summary>The ship flown gets this share of all other skill XP earned.</summary>
@@ -67,10 +60,6 @@ public static class SkillCatalog
         [SkillType.ShieldManagement] = Support("Kalkan Yönetimi", SkillGroup.Defence, SkillLine.Open,
             "Savaşta kaybedilen kalkanın kendiliğinden yenilenmesi."),
         [SkillType.HullStrength] = Support("Gövde Dayanımı", SkillGroup.Defence, SkillLine.Open, "Saldırılarda gövdeye gelen hasar."),
-        [SkillType.Engine] = new("Motor", SkillGroup.Navigation, SkillKind.Main, SkillLine.Open, 1,
-            "Savaştayken uçulan mesafe."),
-        [SkillType.Navigation] = new("Navigasyon", SkillGroup.Navigation, SkillKind.Main, SkillLine.Open, 1,
-            $"Kapı atlayışları (aynı kapı saatte en fazla {JumpsPerHour} kez sayılır)."),
         [SkillType.DroneControl] = new("Dron Kontrolü", SkillGroup.Drones, SkillKind.Main, SkillLine.Drones, 1,
             "Dronlarındaki silahların verdiği hasar."),
         [SkillType.PetControl] = new("Pet Kontrolü", SkillGroup.Pet, SkillKind.Main, SkillLine.Pet, 1,

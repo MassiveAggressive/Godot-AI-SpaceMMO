@@ -58,6 +58,7 @@ public partial class HangarWindow : HudWindow
     private GridContainer _shipGrid = null!;
     private ShipType? _selectedShip;
     private Label _shipName = null!;
+    private VBoxContainer _shipBonuses = null!;
     private GridContainer _shipStats = null!;
     private Button _useShip = null!;
     private Button _editShipButton = null!;
@@ -375,15 +376,17 @@ public partial class HangarWindow : HudWindow
         _useShip = UiKit.Button("Aktif Et", OnUseShipPressed, 40);
         _editShipButton = UiKit.Button("Düzenle", OnEditShipPressed, 40);
         _editShipButton.TooltipText = "Bu geminin dizilimini (dronlar ve pet dahil) düzenler; gemiyi etkin etmez.";
-        var spacer = new Control { SizeFlagsVertical = SizeFlags.ExpandFill };
         details.AddChild(_shipName);
         details.AddChild(_shipStats);
-        details.AddChild(spacer);
+        _shipBonuses = UiKit.Column(3);
+        var bonuses = UiKit.Scroll(_shipBonuses);
+        bonuses.SizeFlagsVertical = SizeFlags.ExpandFill;
+        details.AddChild(bonuses);
         // Always both, in the same places: Aktif Et above, Düzenle below.
         details.AddChild(_useShip);
         details.AddChild(_editShipButton);
         var right = UiKit.Inset(details, 12);
-        right.CustomMinimumSize = new Vector2(300, 0);
+        right.CustomMinimumSize = new Vector2(400, 0);
         tab.AddChild(right);
         return tab;
     }
@@ -443,7 +446,10 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Lazer hasarı", $"{stats.LaserDamageMin}-{stats.LaserDamageMax}");
         UiKit.AddStat(_shipStats, "Menzil", $"{stats.LaserRange:F0} m");
         UiKit.AddStat(_shipStats, "Silah slotu", $"{equipped.Count} / {shown.WeaponSlots}");
+        UiKit.AddStat(_shipStats, "Depo", $"{shown.Cargo:N0} birim");
         UiKit.AddStat(_shipStats, "Uçan dron", $"{state.FlyingDrones.Count()} / {Requirements.DroneLimit(state.Skills)}");
+
+        FillShipBonuses(state, selected);
 
         var isActive = state.ActiveShip == selected;
         _useShip.Text = isActive ? "✔ Etkin" : "Aktif Et";
@@ -451,6 +457,42 @@ public partial class HangarWindow : HudWindow
         _useShip.Disabled = isActive || !_shownDocked || shipLock is not null;
         _useShip.TooltipText = isActive ? "Şu an bu gemiyle uçuyorsun."
             : shipLock ?? (_shownDocked ? "" : "Gemi yalnızca üs istasyonunda değiştirilir.");
+    }
+
+    /// <summary>
+    /// Under the values: what is special about the ship itself, what its own skill gives (per level and now), and what
+    /// the pilot's other skills add to it; the values above count them already.
+    /// </summary>
+    private void FillShipBonuses(HangarState state, ShipType type)
+    {
+        UiKit.Clear(_shipBonuses);
+        void Title(string text) => _shipBonuses.AddChild(UiKit.Label(text, 13, UiStyle.Heading));
+        void Line(string text, Color? color = null) => _shipBonuses.AddChild(UiKit.Label(text, 12, color, wrap: true));
+
+        var ship = ShipCatalog.Get(type);
+        Title("Avantajları");
+        if (ship.MiningBonus > 0)
+        {
+            Line($"Maden araçları +%{ship.MiningBonus * 100:0} verimle çalışır", UiStyle.Good);
+            Line("Deposu bütün savaş gemilerininkinden büyük", UiStyle.Good);
+        }
+        var own = SkillCatalog.Of(type);
+        var level = state.Skills.Level(own);
+        Line($"{ship.Name} yeteneğinin her seviyesi: {SkillBonuses.Text(own)}");
+        Line(level > 0 ? $"Seviye {level}: {SkillBonuses.Text(own, level)}" : "Seviye 0: bu gemiyle uçtukça yükselir",
+            level > 0 ? UiStyle.Good : UiStyle.TextDim);
+
+        Title("Yeteneklerinden gelenler");
+        var any = false;
+        foreach (var skill in SkillCatalog.All)
+        {
+            var stats = SkillCatalog.Get(skill);
+            if (stats.Kind == SkillKind.Ship || state.Skills.Level(skill) is not (> 0 and var reached)) continue;
+            if (SkillBonuses.Text(skill, reached) is not { Length: > 0 } text) continue;
+            Line($"{stats.Name} {reached}: {text}", UiStyle.Good);
+            any = true;
+        }
+        if (!any) Line("Henüz yok: yetenekler kullandıkça yükselir.", UiStyle.TextDim);
     }
 
     /// <summary>Opens the selected ship's equipment page (it need not be the one flown).</summary>

@@ -66,10 +66,10 @@ public partial class ShipView : Node3D
     private static readonly Color AggressiveColor = new(1f, 0.3f, 0.25f);
     private static readonly Color LancerColor = new(0.45f, 0.65f, 1f);
     private static readonly Color BastionColor = new(0.7f, 0.55f, 1f);
-    private static readonly Color SelectedColor = new(1f, 1f, 1f, 0.85f);
+    internal static readonly Color SelectedColor = new(1f, 1f, 1f, 0.85f);
     /// <summary>Names of the player's group members (also on the minimap).</summary>
     public static readonly Color GroupColor = new(1f, 0.5f, 0.9f);
-    private static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
+    internal static readonly Color AttackingColor = new(1f, 0.2f, 0.15f, 0.95f);
 
     /// <summary>
     /// Turns toward the direction of travel (or the ship it fires on) and sways; the model is drawn where it is.
@@ -112,6 +112,8 @@ public partial class ShipView : Node3D
     /// A ship this one keeps its nose on, whichever way it flies (the player's target while firing on it).
     /// </summary>
     public ShipView? FaceTarget { get; set; }
+    /// <summary>Where the ore lies that it mines, which it faces the same way (null: none).</summary>
+    public GameVector? FaceOre { get; set; }
     /// <summary>Rough radius of the ship's body in metres, for picking it with the pointer.</summary>
     public float Radius => 4.5f * ScaleFor(Type);
     public int ShieldPoints { get; private set; }
@@ -373,9 +375,9 @@ public partial class ShipView : Node3D
         var moving = _move.IsMovingAt(now);
         var heading = moving ? YawOf(_move.Direction) : _yaw;
         var facing = false;
-        if (FacedShip() is { } faced)
+        if ((FacedShip()?.GamePosition ?? FaceOre) is { } faced)
         {
-            var toFaced = faced.GamePosition - GamePosition;
+            var toFaced = faced - GamePosition;
             if (toFaced.LengthSquared() > 0.25f)
             {
                 heading = YawOf(GameVector.Normalize(toFaced));

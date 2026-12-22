@@ -2,13 +2,15 @@ using System;
 using Godot;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Space;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
+using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.Combat;
 
 /// <summary>
-/// The player's side of combat: the locked target, whether we are firing, death and respawn, and the XP earned
+/// The player's side of combat: the locked target (a ship, or ore to mine), whether we are firing, death and respawn, and the XP earned
 /// (credits are in the hangar). Commands are sent to the server and shown at once; the server's <see cref="CombatStatePacket"/>
 /// has the last word (it clears the target when it dies, refuses invalid ones, and so on).
 /// </summary>
@@ -24,6 +26,10 @@ public partial class PlayerCombat : Node
     public bool Attacking { get; private set; }
     /// <summary>The player attacks the target with the rockets, whether the lasers fire or not.</summary>
     public bool RocketAttack { get; private set; }
+    /// <summary>The locked ore (0: none). A ship has one target: a ship or some ore.</summary>
+    public int OreId { get; private set; }
+    /// <summary>The mining tools are on the locked ore (they work while it is in range).</summary>
+    public bool Mining { get; private set; }
     /// <summary>The ship attacks its target, with either.</summary>
     public bool Fighting => Attacking || RocketAttack;
     public bool IsDead { get; private set; }
@@ -33,6 +39,8 @@ public partial class PlayerCombat : Node
 
     public ShipView? Target => TargetId == NoTarget ? null : Entities.Find(TargetId);
 
+    public LootBox? Ore => OreId == NoTarget ? null : Entities.FindOre(OreId);
+
     /// <summary>The ship's rocket launchers as the server last told (how many, when they are loaded).</summary>
     public LauncherPacket Launchers { get; private set; }
 
@@ -41,6 +49,8 @@ public partial class PlayerCombat : Node
     public event Action<RewardPacket>? Rewarded;
     /// <summary>The player opened fire on <see cref="Target"/> (click, key or button).</summary>
     public event Action<ShipView>? AttackStarted;
+    /// <summary>Something to tell the player.</summary>
+    public event Action<string>? Hinted;
 
     public override void _Ready()
     {
@@ -52,6 +62,7 @@ public partial class PlayerCombat : Node
         net.Joined += OnJoined;
         net.ConnectionLost += Reset;
         net.LaunchersChanged += OnLaunchers;
+        net.OreGone += OnOreGone;
     }
 
     public override void _ExitTree()
@@ -64,6 +75,7 @@ public partial class PlayerCombat : Node
         net.Joined -= OnJoined;
         net.ConnectionLost -= Reset;
         net.LaunchersChanged -= OnLaunchers;
+        net.OreGone -= OnOreGone;
     }
 
     private void OnLaunchers(LauncherPacket launchers) => Launchers = launchers;
@@ -74,7 +86,7 @@ public partial class PlayerCombat : Node
     /// <summary>Locks onto a ship (or clears the lock with <see cref="NoTarget"/>). A new target stops firing.</summary>
     public void Select(int entityId)
     {
-        if (!CanAct() || entityId == TargetId) return;
+        if (!CanAct() || (entityId == TargetId && OreId == NoTarget)) return;
         NetworkClient.Instance.Send(new SelectTargetPacket(entityId));
         Apply(entityId, false, false);
     }
@@ -102,7 +114,31 @@ public partial class PlayerCombat : Node
         if (opening && Target is { } target) AttackStarted?.Invoke(target);
     }
 
-    public void ToggleAttack() => SetAttack(!Attacking);
+    /// <summary>Lasers on or off at the target, or the mining tools on the locked ore.</summary>
+    public void ToggleAttack()
+    {
+        if (OreId != NoTarget) SetMining(!Mining);
+        else SetAttack(!Attacking);
+    }
+
+    /// <summary>Locks onto some ore, letting go of the ship locked before.</summary>
+    public void SelectOre(int oreId)
+    {
+        if (!CanAct() || oreId == OreId) return;
+        if (TargetId != NoTarget || Mining) NetworkClient.Instance.Send(new SelectTargetPacket(NoTarget));
+        Apply(NoTarget, false, false, oreId);
+    }
+
+    /// <summary>Turns the mining tools on the locked ore, or off. They reach only so far: the player flies there.</summary>
+    public void SetMining(bool mining)
+    {
+        if (!CanAct() || mining == Mining || Ore is not { } ore) return;
+        NetworkClient.Instance.Send(new CollectOrePacket(mining ? OreId : NoTarget));
+        if (mining && !Entities.CanMine) return; // the server says why not
+        Apply(NoTarget, false, false, OreId, mining);
+        if (mining && Entities.PlayerShip is { } me && GameVector.Distance(me.GamePosition, ore.GamePosition) > MiningMath.Range)
+            Hinted?.Invoke($"Maden menzil dışında: {MiningMath.Range:0} metreden yakına git.");
+    }
 
     /// <summary>A click on a ship: the first click locks on, a click on the locked target opens fire.</summary>
     public void OnShipClicked(int entityId)
@@ -111,9 +147,26 @@ public partial class PlayerCombat : Node
         else Select(entityId);
     }
 
+    /// <summary>A click on some ore: as on a ship, the first locks on, one on the locked ore starts mining.</summary>
+    public void OnOreClicked(int oreId)
+    {
+        if (oreId == OreId) SetMining(true);
+        else SelectOre(oreId);
+    }
+
+    private void OnOreGone(OreGonePacket gone)
+    {
+        if (gone.OreId == OreId) Apply(NoTarget, false, false);
+    }
+
     private bool CanAct() => !IsDead && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
 
-    private void OnCombatState(CombatStatePacket state) => Apply(state.TargetId, state.Attacking, state.RocketAttack);
+    private void OnCombatState(CombatStatePacket state)
+    {
+        // The server knows only ore that is mined: one merely locked stays locked while there is no other target.
+        var ore = state.MineOreId != NoTarget ? state.MineOreId : state.TargetId == NoTarget ? OreId : NoTarget;
+        Apply(state.TargetId, state.Attacking, state.RocketAttack, ore, state.MineOreId != NoTarget);
+    }
 
     private void OnEntityDied(DeathPacket death)
     {
@@ -152,12 +205,14 @@ public partial class PlayerCombat : Node
         Changed?.Invoke();
     }
 
-    private void Apply(int targetId, bool attacking, bool rockets)
+    private void Apply(int targetId, bool attacking, bool rockets, int oreId = NoTarget, bool mining = false)
     {
         TargetId = targetId;
         Attacking = attacking && targetId != NoTarget;
         RocketAttack = rockets && targetId != NoTarget;
-        Entities.SetSelection(TargetId, Fighting);
+        OreId = oreId;
+        Mining = mining && oreId != NoTarget;
+        Entities.SetSelection(TargetId, Fighting, OreId, Mining);
         Changed?.Invoke();
     }
 
@@ -166,6 +221,8 @@ public partial class PlayerCombat : Node
         TargetId = NoTarget;
         Attacking = false;
         RocketAttack = false;
+        OreId = NoTarget;
+        Mining = false;
         IsDead = false;
         Changed?.Invoke();
     }

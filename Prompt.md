@@ -1,7 +1,13 @@
-hızlı erişim çubuğundan roketin olduğu tuşa basıyorum fakat roketler ateşlenmiyor. mesela R1 roket cephanem 1. slotta 1 tuşuna bastığımda roketleri ateşlemesi gerekiyor fakat hiç roket ateşlemiyor. Ctrl tuşuna basınca roketleri ateşliyor. roketler de lazer gibi ateşlenebilecek. eski darkorbit mantığında bir düşmana saldırmaya başlamak için lazer kullanmamıza gerekiyor yok. roket de bir silah ve ateşleyince gemimiz saldırdığımız düşmana dönecek ve saldıracak.
+seyir ve toplama yetenekleri kısmında Motor yeteneğini ve Navigasyon yeteneğini çıkar.
 
-roketlerde ateşlenince kaç tane roket silahımız var o kadar roket ardı ardına ateşleniyor fakat fark ettiğim bir şey roketler geminin olduğu yerden değil, ilk roketin ateşlenmeye başladğı yerden ateşleniyor. mesela 100x100 noktasından roketler ateşlenmeye başlasın roketlerin hepsi ateşlenmeden 100x120 noktasına doğru hareket edeyim, sonrasında ateşlenen roketler geminin olduğu yerden değil 100x100 noktasından ateşlenmeye devam ediyorlar. bu durumu düzelt.
+Showroom UI ını saklanabilir yap. üst tarafta açılıp kapanabilir olsun.
 
-eski maden tasarımını kaldır, bütün madenler yeni gelen maden gibi gerçekçi görünecek. yeni madende topladığımız madde neyse ona özgü detaylar ekle. mesela altın topluyorsak yeni madende sarı parlak kısımlar olacak. taş ve altın beraber olacak. kristal topluyorsak, taşların arasına serpiştirilmiş kristaller olacak gibi.
+madencilik gemilerinin depoları diğerlerinden daha fazla olacak. normal gemilerin kargo bölümleri çok büyük olmayacak.
 
-sonraya bırakılan fikirleri topladığın ayrı bir dosya aç, fikirleri oraya yaz.
+maden toplamak için yaratıkları hedef alıp onlara saldırırken olduğu gibi madenleri hedef alıp onlara maden silahlarını ateşlemeliyiz. maden kazarken gemi yaratıklar saldırırken olduğu gibi madenlere doğru dönecek.
+
+uzaydaki madenlere tıkladığımızda altlarında ne kadar hammadde içerdikleri yazıyor. o yazmamalı. ayrıca yerde 1-2 kadar hammadde veren çok fazla maden var. madenlerden kazanılan hammadde miktarını da bir hammadde de bulunan minimam hammadde miktarını da oldukça yükselt.
+
+şu an fazla silah slotu olan bir savaş gemisine tamamen madencilik silahı takarak madencilik gemileriyle rekabet edebiliyoruz. madencilik gemilerinin avantajlı olmasını sağla.
+
+hangarda gemilerin bilgi panelinde avantajları ve yeteneklerden gelen güçlendirmeleri göster.

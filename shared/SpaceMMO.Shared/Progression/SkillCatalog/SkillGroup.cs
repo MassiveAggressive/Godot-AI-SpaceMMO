@@ -5,7 +5,7 @@ public enum SkillGroup : byte
 {
     Weapons = 1,
     Defence = 2,
-    Navigation = 3,
+    // 3 was navigation (engine and gates): gone
     Drones = 4,
     Pet = 5,
     Ships = 6,

@@ -21,13 +21,13 @@ public static class ItemCatalog
         [ItemType.RocketLauncher5] = new("RA-4 Roketatar", ItemCategory.RocketLauncher, 150_000, ReloadMs: 2100),
         [ItemType.RocketLauncher3] = new("ER-1 Eter Roketatarı", ItemCategory.RocketLauncher, 900, ReloadMs: 1800,
             Currency: Currency.Eter),
-        [ItemType.MiningLaser1] = new("ML-1 Maden Lazeri", ItemCategory.MiningLaser, 2_500, Yield: 3),
-        [ItemType.MiningLaser2] = new("ML-2 Maden Lazeri", ItemCategory.MiningLaser, 12_000, Yield: 4),
-        [ItemType.MiningLaser3] = new("ML-3 Maden Lazeri", ItemCategory.MiningLaser, 60_000, Yield: 5),
-        [ItemType.MiningLaser4] = new("ML-4 Maden Lazeri", ItemCategory.MiningLaser, 200_000, Yield: 7),
-        [ItemType.CrystalCutter1] = new("KK-1 Kristal Kesici", ItemCategory.CrystalCutter, 30_000, Yield: 2),
-        [ItemType.CrystalCutter2] = new("KK-2 Kristal Kesici", ItemCategory.CrystalCutter, 100_000, Yield: 3),
-        [ItemType.CrystalCutter3] = new("KK-3 Kristal Kesici", ItemCategory.CrystalCutter, 300_000, Yield: 4),
+        [ItemType.MiningLaser1] = new("ML-1 Maden Lazeri", ItemCategory.MiningLaser, 2_500, Yield: 12),
+        [ItemType.MiningLaser2] = new("ML-2 Maden Lazeri", ItemCategory.MiningLaser, 12_000, Yield: 16),
+        [ItemType.MiningLaser3] = new("ML-3 Maden Lazeri", ItemCategory.MiningLaser, 60_000, Yield: 20),
+        [ItemType.MiningLaser4] = new("ML-4 Maden Lazeri", ItemCategory.MiningLaser, 200_000, Yield: 28),
+        [ItemType.CrystalCutter1] = new("KK-1 Kristal Kesici", ItemCategory.CrystalCutter, 30_000, Yield: 8),
+        [ItemType.CrystalCutter2] = new("KK-2 Kristal Kesici", ItemCategory.CrystalCutter, 100_000, Yield: 12),
+        [ItemType.CrystalCutter3] = new("KK-3 Kristal Kesici", ItemCategory.CrystalCutter, 300_000, Yield: 16),
     };
 
     /// <summary>All items, in shop order.</summary>

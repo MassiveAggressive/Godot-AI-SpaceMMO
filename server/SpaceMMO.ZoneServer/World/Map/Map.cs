@@ -153,7 +153,7 @@ public sealed class Map
     /// (0: now).
     /// </summary>
     public static long GateReadyInMs(ShipEntity ship, long nowMs) =>
-        Math.Max(0, ship.ArrivedMs + (long)(WorldConfig.GateCooldownMs * (1f - BonusOf(ship, BonusKind.GateWait))) - nowMs);
+        Math.Max(0, ship.ArrivedMs + WorldConfig.GateCooldownMs - nowMs);
 
     /// <summary>The bonus of the skills of the ship's pilot (0 for NPCs and pets).</summary>
     private static float BonusOf(ShipEntity ship, BonusKind kind) =>
@@ -308,12 +308,8 @@ public sealed class Map
         ship.NextProgressMs = 0;
     }
 
-    /// <summary>The player jumps through a gate of this map (it leaves right after).</summary>
-    public void Jumped(ShipEntity ship, int gateId, long nowMs)
-    {
-        _skillXp.Jumped(ship, gateId, nowMs);
-        ReportProgress(ship, nowMs); // now: this ship has no next tick here
-    }
+    /// <summary>The player jumps through a gate: what it learnt is told now, as the ship has no next tick here.</summary>
+    public void Jumped(ShipEntity ship, long nowMs) => ReportProgress(ship, nowMs);
 
     /// <summary>
     /// Tells a pilot that its skills or quests moved on, once a second at most, but at once when a skill rose or a quest
@@ -421,47 +417,45 @@ public sealed class Map
     }
 
     /// <summary>
-    /// Sends a player's ship to mine some ore, small or large (<see cref="Mine"/>). Nothing of it is picked up by hand:
-    /// only what creatures drop is (<see cref="CollectLoot"/>).
+    /// Turns a player's mining tools on some ore, small or large, as lasers on a creature: the ship flies where its pilot
+    /// steers it and they work while the ore is within <see cref="MiningMath.Range"/> (<see cref="UpdateMining"/>), until
+    /// told to stop (0), another target is chosen, the hold is full or the ore gone. A ship has one target: it lets go
+    /// of the ship it attacked. Nothing of the ore is picked up by hand: only what creatures drop is
+    /// (<see cref="CollectLoot"/>).
     /// </summary>
     public void CollectOre(ShipEntity ship, int oreId, long nowMs)
     {
-        if (ship.IsDead || !ship.IsPlayer || _ores.Find(o => o.Id == oreId) is not { } ore) return;
-        if (ship.Hangar is { CargoRoom: <= 0 })
-        {
-            _events.CargoFull(ship);
-            return;
-        }
-        Mine(ship, ore, nowMs);
-    }
-
-    /// <summary>
-    /// Sets the ship's mining tools on an asteroid or a small piece of ore: it flies into <see cref="MiningMath.Range"/>
-    /// if it is farther and mines from there (<see cref="UpdateMining"/>) until it leaves the range, its hold is full or
-    /// the ore gone.
-    /// It may move and fight meanwhile.
-    /// </summary>
-    private void Mine(ShipEntity ship, Ore ore, long nowMs)
-    {
-        if (ship.Hangar is not { } hangar || !MiningMath.Tools(hangar).Any())
-        {
-            _events.NoMiningTool(ship);
-            return;
-        }
-        var at = ship.PositionAt(nowMs);
-        if (MiningMath.StandPoint(at, ship.Move.IsMovingAt(nowMs) ? ship.Move.To : at, ore.Position) is { } stand)
-            MoveTo(ship, stand, nowMs);
-        if (ship.MineOreId == ore.Id) return; // asked again: the cycle goes on
+        if (ship.IsDead || !ship.IsPlayer) return;
+        if (oreId != 0 && oreId == ship.MineOreId) return; // the cycle goes on
         StopMining(ship);
-        ship.MineOreId = ore.Id;
+        if (_ores.Exists(ore => ore.Id == oreId))
+        {
+            if (ship.Hangar is not { } hangar || !MiningMath.Tools(hangar).Any()) _events.NoMiningTool(ship);
+            else if (hangar.CargoRoom <= 0) _events.CargoFull(ship);
+            else
+            {
+                ship.CeaseFire();
+                ship.TargetId = 0;
+                ship.MineOreId = oreId;
+            }
+        }
+        _events.CombatStateChanged(ship);
     }
 
     private void StopMining(ShipEntity ship)
     {
-        var worked = ship.MineCycleEndMs != 0;
+        if (ship.MineOreId == 0) return;
+        BreakCycle(ship);
         ship.MineOreId = 0;
+        _events.CombatStateChanged(ship);
+    }
+
+    /// <summary>The cycle that runs is lost.</summary>
+    private void BreakCycle(ShipEntity ship)
+    {
+        if (ship.MineCycleEndMs == 0) return;
         ship.MineCycleEndMs = 0;
-        if (worked) _events.Mining(ship, null, 0);
+        _events.Mining(ship, null, 0);
     }
 
     /// <summary>
@@ -480,9 +474,7 @@ public sealed class Map
         var ore = _ores[index];
         if (Vector2.Distance(ship.PositionAt(nowMs), ore.Position) > MiningMath.Range)
         {
-            // On its way there it waits; once it worked, or going somewhere else, it gave the asteroid up.
-            var coming = ship.MineCycleEndMs == 0 && ship.Move.IsMovingAt(nowMs) && Vector2.Distance(ship.Move.To, ore.Position) <= MiningMath.Range;
-            if (!coming) StopMining(ship);
+            BreakCycle(ship); // the tools stay on it and work again once it is back in range
             return;
         }
         if (nowMs < ship.MineCycleEndMs) return;
@@ -534,6 +526,7 @@ public sealed class Map
     {
         if (ship.IsDead) return;
         var target = Find(targetId);
+        StopMining(ship); // one target at a time
         var newTargetId = target is null || target.IsDead || target == ship ? 0 : targetId;
         if (newTargetId != ship.TargetId) ship.CeaseFire();
         ship.TargetId = newTargetId;
@@ -599,7 +592,6 @@ public sealed class Map
             FireRockets(ship, nowMs);
             Regenerate(ship, nowMs);
             HurtInRadiation(ship, nowMs);
-            _skillXp.Flown(ship, nowMs);
         }
         FlyRockets(nowMs);
         UpdateLoot(nowMs);
@@ -726,7 +718,7 @@ public sealed class Map
 
     /// <summary>
     /// Fields grow their ore (all at once the first time, then one every <see cref="OreFieldConfig.GrowMs"/>), and the
-    /// ships sent to some (<see cref="CollectOre"/>) mine it.
+    /// ships that turned their tools on some (<see cref="CollectOre"/>) mine it.
     /// </summary>
     private void UpdateOres(long nowMs)
     {
@@ -1037,7 +1029,6 @@ public sealed class Map
         ship.Shield = ship.Stats.MaxShield;
         ship.Move = MoveState.Stationary(RandomSpawnPoint(), nowMs);
         ship.LastDamagedMs = long.MinValue / 2;
-        ship.FlownFrom = null;
         ship.XpDamage.Clear();
         ship.ShieldRepairXp = 0;
         _events.ShipSpawned(ship);

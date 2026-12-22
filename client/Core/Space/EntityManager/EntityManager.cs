@@ -54,6 +54,8 @@ public partial class EntityManager : Node3D
     private readonly Dictionary<int, MiningBeam> _beams = new();
     private int _selectedId;
     private bool _selectedAttacking;
+    private int _selectedOre;
+    private bool _mining;
 
     public override void _Ready()
     {
@@ -175,9 +177,13 @@ public partial class EntityManager : Node3D
         return center.DistanceTo(screenPoint) / radius;
     }
 
-    /// <summary>Shows the ring under the locked target (red while firing).</summary>
-    public void SetSelection(int entityId, bool attacking)
+    /// <summary>Shows the ring under the locked target, a ship or some ore (red while firing or mining).</summary>
+    public void SetSelection(int entityId, bool attacking, int oreId, bool mining)
     {
+        if (_selectedOre != oreId) FindOre(_selectedOre)?.SetSelected(false, false);
+        _selectedOre = oreId;
+        _mining = mining;
+        FindOre(oreId)?.SetSelected(true, mining);
         if (_selectedId != entityId) Find(_selectedId)?.SetSelected(false, false);
         _selectedId = entityId;
         _selectedAttacking = attacking;
@@ -185,10 +191,12 @@ public partial class EntityManager : Node3D
         UpdatePlayerFacing();
     }
 
-    /// <summary>While firing, the player's ship keeps its nose on the target, in range or not.</summary>
+    /// <summary>While firing or mining, the player's ship keeps its nose on the target, in range or not.</summary>
     private void UpdatePlayerFacing()
     {
-        if (PlayerShip is { } player) player.FaceTarget = _selectedAttacking ? Find(_selectedId) : null;
+        if (PlayerShip is not { } player) return;
+        player.FaceTarget = _selectedAttacking ? Find(_selectedId) : null;
+        player.FaceOre = _mining ? FindOre(_selectedOre)?.GamePosition : null;
     }
 
     /// <summary>Moves the player's ship right away; the server's answer follows.</summary>
@@ -417,18 +425,10 @@ public partial class EntityManager : Node3D
         else beam.Renew(rock, mining.CycleMs);
     }
 
-    /// <summary>
-    /// Sends the ship to mine some ore. It is moved ahead of the server's answer only when it has a tool for it
-    /// (without one the server only says so); returns where it goes, if anywhere.
-    /// </summary>
-    public GameVector? Mine(LootBox rock)
-    {
-        NetworkClient.Instance.Send(new CollectOrePacket(rock.OreId));
-        if (PlayerShip is not { } me || Hangar.State is not { } hangar || hangar.CargoRoom <= 0 || !System.Linq.Enumerable.Any(MiningMath.Tools(hangar))
-            || MiningMath.StandPoint(me.GamePosition, me.Destination, rock.GamePosition) is not { } stand) return null;
-        PredictPlayerMove(stand);
-        return stand;
-    }
+    public LootBox? FindOre(int oreId) => _ores.GetValueOrDefault(oreId);
+
+    /// <summary>The player's ship has a mining tool that works, and room for what it brings.</summary>
+    public bool CanMine => Hangar.State is { CargoRoom: > 0 } hangar && System.Linq.Enumerable.Any(MiningMath.Tools(hangar));
 
     private void OnOreGone(OreGonePacket gone)
     {
@@ -449,6 +449,8 @@ public partial class EntityManager : Node3D
         _loot.Clear();
         PlayerShip = null;
         _selectedId = PlayerCombat.NoTarget;
+        _selectedOre = PlayerCombat.NoTarget;
+        _mining = false;
         Camera.Follow(null);
     }
 }

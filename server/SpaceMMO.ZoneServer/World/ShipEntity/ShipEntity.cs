@@ -71,8 +71,6 @@ public sealed class ShipEntity
     internal double ShieldRepairXp { get; set; }
     /// <summary>The pilot's fights, for the server's log (its session's, <see cref="SkillMeter.Tally"/>).</summary>
     internal FightTally Tally { get; set; } = new();
-    /// <summary>Where a player's ship was on the last tick (null: just arrived or back).</summary>
-    internal Vector2? FlownFrom { get; set; }
     /// <summary>
     /// A player's skills or quests moved on since they were last reported, the skills and item models that rose since, and when the next
     /// report is due (0: at once; <see cref="Map.ReportProgress"/>).
@@ -113,7 +111,7 @@ public sealed class ShipEntity
     /// (<see cref="MaterialCatalog.LootGatherMs"/>); 0 while not on it.
     /// </summary>
     internal long GatherSinceMs { get; set; }
-    /// <summary>The ore the player's ship mines or flies to (0 none), and when its cycle ends (0: not in range yet).</summary>
+    /// <summary>The ore the player's mining tools are on (0 none), and when their cycle ends (0: out of range).</summary>
     public int MineOreId { get; internal set; }
     internal long MineCycleEndMs { get; set; }
     internal long NextFireMs { get; set; }

@@ -108,6 +108,7 @@ public partial class Hud : Control
     {
         NetworkClient.Instance.Noticed += ShowNotice;
         Combat.Rewarded += OnRewarded;
+        Combat.Hinted += ShowNotice;
         Hangar.Refused += OnHangarRefused;
         Hangar.AmmoRanOut += OnAmmoRanOut;
         Theme = UiStyle.CreateTheme();
@@ -194,6 +195,7 @@ public partial class Hud : Control
     {
         KeyBindings.Changed -= ShowShortcuts;
         Combat.Rewarded -= OnRewarded;
+        Combat.Hinted -= ShowNotice;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
         Hangar.MaterialsGained -= OnMaterialsGained;

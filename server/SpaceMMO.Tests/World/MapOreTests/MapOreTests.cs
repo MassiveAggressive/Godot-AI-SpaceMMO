@@ -54,11 +54,11 @@ public class MapOreTests
         var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(20, 0), hangar: Miner());
         map.CollectOre(player, ore.Id, 0);
         Assert.False(player.Move.IsMovingAt(0)); // it does not fly onto it
-        Run(map, 0, 45_000);
+        Run(map, 0, 58_000);
         Assert.Equal([(player.Id, ore)], _events.OresCollected);
         Assert.Equal(amount, player.Hangar!.MaterialCount(ore.Type));
         Assert.Equal(2, map.Ores.Count);
-        Run(map, 45_050, 110_000);
+        Run(map, 58_050, 120_000);
         Assert.Equal(3, map.Ores.Count);
     }
 
@@ -80,7 +80,7 @@ public class MapOreTests
     [Fact]
     public void A_rich_field_turns_up_somewhere_and_goes_when_its_time_is_over_or_it_is_empty()
     {
-        const int lifetime = 40_000;
+        const int lifetime = 200_000;
         var rich = new RichOre(1000, 1000, LifetimeMs: lifetime, Radius: 60, Count: 4, [(MaterialType.Rhodium, 1)]);
         var definition = MapCatalog.Get(MapCatalog.MiningMap);
         var map = new Map(_events, new Random(3), [], definition, richOre: rich);
@@ -151,7 +151,7 @@ public class MapOreTests
     {
         var random = new Random(3);
         var rolls = Enumerable.Range(0, 20_000).Select(_ => MaterialCatalog.RollOreAmount(MaterialType.Quartz, random)).ToList();
-        Assert.True(rolls.Count(n => n == 1) > rolls.Count(n => n == 5));
-        Assert.True(rolls.Count(n => n == 5) > rolls.Count(n => n == 10));
+        Assert.True(rolls.Count(n => n < 60) > rolls.Count(n => n is >= 80 and < 100));
+        Assert.True(rolls.Count(n => n is >= 80 and < 100) > rolls.Count(n => n >= 130));
     }
 }

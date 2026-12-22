@@ -35,7 +35,6 @@ public class SkillBonusesTests
         Assert.Equal(1f, With(SkillType.FireControl, 5).HitChance, 4);
         Assert.Equal(plain.MaxShield * 1.15, With(SkillType.Shield, 5).MaxShield, 0.51);
         Assert.Equal(plain.MaxHull * 1.1, With(SkillType.HullStrength, 5).MaxHull, 0.51);
-        Assert.Equal(plain.Speed * 1.05f, With(SkillType.Engine, 5).Speed, 2);
     }
 
     [Fact]

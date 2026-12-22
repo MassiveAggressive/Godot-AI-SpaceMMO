@@ -213,10 +213,10 @@ public partial class Minimap : Control
             DrawCircle(ToMinimap(ship.GamePosition), 2.2f, color);
         }
 
-        if (_combat?.Target is { } target)
+        if (_combat is not null && (_combat.Target?.GamePosition ?? _combat.Ore?.GamePosition) is { } target)
         {
-            var at = ToMinimap(target.GamePosition);
-            var color = _combat.Fighting ? AttackColor : TargetColor;
+            var at = ToMinimap(target);
+            var color = _combat.Fighting || _combat.Mining ? AttackColor : TargetColor;
             if (me is not null) DrawLine(ToMinimap(me.GamePosition), at, color with { A = 0.35f });
             DrawArc(at, 5.5f, 0, Mathf.Tau, 16, color, 1.5f);
         }

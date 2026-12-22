@@ -254,7 +254,7 @@ public class ProtocolTests
         var reward = new RewardPacket(50, 220, 10_000_000_000L, 20_000_000_000L);
         Assert.Equal(reward, RewardPacket.Read(RoundTrip(reward, PacketType.Reward)));
 
-        var state = new CombatStatePacket(12, false, RocketAttack: true);
+        var state = new CombatStatePacket(12, false, RocketAttack: true, MineOreId: 70_000);
         Assert.Equal(state, CombatStatePacket.Read(RoundTrip(state, PacketType.CombatState)));
     }
 

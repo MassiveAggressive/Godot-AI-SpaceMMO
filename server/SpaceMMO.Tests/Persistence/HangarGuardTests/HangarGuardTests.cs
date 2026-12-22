@@ -129,9 +129,9 @@ public class HangarGuardTests
         state.Skills.Mastery[ItemType.Laser1] = Mastery.XpFor(1); // a level
         Assert.False(HangarJson.SameOwnership(before, HangarJson.Write(state)));
 
-        state.Skills.Set(SkillType.Engine, 1);
+        state.Skills.Set(SkillType.HullStrength, 1);
         before = HangarJson.Write(state);
-        state.Skills.Set(SkillType.Engine, 2); // a skill level
+        state.Skills.Set(SkillType.HullStrength, 2); // a skill level
         Assert.False(HangarJson.SameOwnership(before, HangarJson.Write(state)));
     }
 

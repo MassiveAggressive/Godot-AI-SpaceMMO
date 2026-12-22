@@ -7,7 +7,7 @@ namespace SpaceMMO.Client.Dev;
 
 /// <summary>
 /// Editor-only model showroom: cycles the player's ship through the local test models in <see cref="Folder"/>
-/// (PageUp / PageDown or the on-screen arrows). Only the look changes; the server, stats and shop know nothing of
+/// (PageUp / PageDown or the on-screen arrows; the panel at the top folds away). Only the look changes; the server, stats and shop know nothing of
 /// it. The folder is git-ignored and never shipped: outside the editor, or without the folder, the node removes
 /// itself. The last choice is kept in <see cref="SettingsPath"/>.
 /// </summary>
@@ -25,6 +25,9 @@ public partial class ModelShowroom : CanvasLayer
     private int _index = -1;
     private ShipView? _shownOn;
     private Label _label = null!;
+    private PanelContainer _panel = null!;
+    private Button _toggle = null!;
+    private bool _open = true;
 
     public override void _Ready()
     {
@@ -43,7 +46,8 @@ public partial class ModelShowroom : CanvasLayer
         }
         _paths.Sort(StringComparer.Ordinal);
         BuildPanel();
-        _index = _paths.IndexOf(LoadChoice());
+        LoadChoice();
+        ShowPanel();
         UpdateLabel();
     }
 
@@ -103,12 +107,23 @@ public partial class ModelShowroom : CanvasLayer
 
     private void BuildPanel()
     {
-        var panel = new PanelContainer
+        // The panel over a small tab that folds it away.
+        var column = new VBoxContainer
         {
             AnchorLeft = 0.5f,
             AnchorRight = 0.5f,
-            OffsetTop = 8,
             GrowHorizontal = Control.GrowDirection.Both,
+            MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        column.AddThemeConstantOverride("separation", 0);
+        _panel = new PanelContainer();
+        _toggle = new Button { FocusMode = Control.FocusModeEnum.None, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
+        _toggle.AddThemeFontSizeOverride("font_size", 10);
+        _toggle.Pressed += () =>
+        {
+            _open = !_open;
+            ShowPanel();
+            SaveChoice();
         };
         var row = new HBoxContainer();
         var previous = new Button { Text = "◀", TooltipText = "Önceki model (PageUp)", FocusMode = Control.FocusModeEnum.None };
@@ -127,8 +142,17 @@ public partial class ModelShowroom : CanvasLayer
         row.AddChild(_label);
         _label.MouseFilter = Control.MouseFilterEnum.Pass; // the full name in the tooltip when it is cut
         row.AddChild(next);
-        panel.AddChild(row);
-        AddChild(panel);
+        _panel.AddChild(row);
+        column.AddChild(_panel);
+        column.AddChild(_toggle);
+        AddChild(column);
+    }
+
+    private void ShowPanel()
+    {
+        _panel.Visible = _open;
+        _toggle.Text = _open ? "▲" : "▼ Showroom";
+        _toggle.TooltipText = _open ? "Showroom'u gizle" : "Showroom'u göster";
     }
 
     private void UpdateLabel()
@@ -139,16 +163,19 @@ public partial class ModelShowroom : CanvasLayer
         _label.TooltipText = _label.Text;
     }
 
-    private string LoadChoice()
+    private void LoadChoice()
     {
         var config = new ConfigFile();
-        return config.Load(SettingsPath) == Error.Ok ? (string)config.GetValue("showroom", "model", "") : "";
+        if (config.Load(SettingsPath) != Error.Ok) return;
+        _index = _paths.IndexOf((string)config.GetValue("showroom", "model", ""));
+        _open = (bool)config.GetValue("showroom", "open", true);
     }
 
     private void SaveChoice()
     {
         var config = new ConfigFile();
         config.SetValue("showroom", "model", _index < 0 ? "" : _paths[_index]);
+        config.SetValue("showroom", "open", _open);
         config.Save(SettingsPath);
     }
 }

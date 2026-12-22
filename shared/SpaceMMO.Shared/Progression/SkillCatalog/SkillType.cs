@@ -8,6 +8,7 @@ public enum SkillType : byte
     Laser = 10,
     Launcher = 11,
     Shield = 12,
+    /// <summary>Gone (with <see cref="Navigation"/>); the names stay so that hangars saved with them can be read.</summary>
     Engine = 13,
     Navigation = 14,
     DroneControl = 15,

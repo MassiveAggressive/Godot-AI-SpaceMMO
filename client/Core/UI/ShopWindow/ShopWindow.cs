@@ -562,6 +562,8 @@ public partial class ShopWindow : HudWindow
                 Stat("Kalkan", ship.MaxShield.ToString("N0"));
                 Stat("Hız", $"{ship.Speed:F0} m/s");
                 Stat("Depo", $"{ship.Cargo:N0} birim");
+                if (ship.MiningBonus > 0) Stat("Maden verimi", $"+%{ship.MiningBonus * 100:0}");
+                Stat("Seviye başına", SkillBonuses.Text(SkillCatalog.Of((ShipType)entry.Type)));
                 Stat("Silah slotu", $"{ship.WeaponSlots} (lazer, roketatar ya da maden aracı)");
                 return ("Gemi", state.Owns(type) ? 0 : 1, 1);
             }

@@ -101,15 +101,14 @@ public partial class SpaceInput : Node
                 else if (button.Pressed && Entities.LootAt(button.Position) is { } loot
                          && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)
                 {
-                    // The ship flies right onto the box; the server collects it there.
                     EndHold();
                     if (loot.OreId != 0)
                     {
-                        // Ore, small or large: mined from a distance.
-                        if (Entities.Mine(loot) is { } stand) _lastSentTarget = stand;
-                        _lastSendLocalMs = NetworkClient.LocalNowMs;
+                        Combat.OnOreClicked(loot.OreId); // a target, like a creature
+                        GetViewport().SetInputAsHandled();
                         break;
                     }
+                    // The ship flies right onto the box; the server collects it there.
                     NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                     Entities.PredictPlayerMove(loot.GamePosition);
                     LootBox.Claim(loot);

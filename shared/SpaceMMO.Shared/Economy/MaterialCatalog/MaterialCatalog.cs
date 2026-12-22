@@ -29,14 +29,14 @@ public static class MaterialCatalog
     /// <summary>How many units a crystal of this kind holds (at random in between, big ones rarer: <see cref="RollOreAmount"/>).</summary>
     public static (int Min, int Max) OreAmountRange(MaterialType crystal) => crystal switch
     {
-        MaterialType.Quartz => (1, 10),
-        MaterialType.Amethyst => (1, 8),
-        MaterialType.Iridium => (1, 6),
-        MaterialType.Iron or MaterialType.Copper => (1, 10),
-        MaterialType.Nickel => (1, 8),
-        MaterialType.Gold => (1, 6),
-        MaterialType.Platinum => (1, 5),
-        MaterialType.Rhodium => (1, 4),
+        MaterialType.Quartz => (40, 150),
+        MaterialType.Amethyst => (30, 110),
+        MaterialType.Iridium => (20, 60),
+        MaterialType.Iron or MaterialType.Copper => (40, 150),
+        MaterialType.Nickel => (35, 120),
+        MaterialType.Gold => (25, 90),
+        MaterialType.Platinum => (20, 75),
+        MaterialType.Rhodium => (15, 50),
         _ => (1, 1),
     };
 
@@ -46,14 +46,14 @@ public static class MaterialCatalog
     /// </summary>
     public static (int Min, int Max) RockAmountRange(MaterialType material) => material switch
     {
-        MaterialType.Iron or MaterialType.Copper => (60, 200),
-        MaterialType.Nickel => (50, 160),
-        MaterialType.Gold => (40, 130),
-        MaterialType.Platinum => (30, 100),
-        MaterialType.Rhodium => (20, 60),
-        MaterialType.Quartz => (40, 120),
-        MaterialType.Amethyst => (30, 90),
-        MaterialType.Iridium => (15, 45),
+        MaterialType.Iron or MaterialType.Copper => (800, 2500),
+        MaterialType.Nickel => (700, 2000),
+        MaterialType.Gold => (500, 1600),
+        MaterialType.Platinum => (400, 1200),
+        MaterialType.Rhodium => (250, 750),
+        MaterialType.Quartz => (600, 1800),
+        MaterialType.Amethyst => (450, 1300),
+        MaterialType.Iridium => (250, 700),
         _ => (1, 1),
     };
 
@@ -88,12 +88,12 @@ public static class MaterialCatalog
         [MaterialType.Iridium] = new("İridyum", 0, MaterialUse.None, Energy: 10),
         [MaterialType.Helium3] = new("Helyum-3", 0, MaterialUse.None, Energy: 4),
         [MaterialType.Tritium] = new("Trityum", 0, MaterialUse.None, Energy: 8),
-        [MaterialType.Iron] = new("Demir", 20, MaterialUse.None),
-        [MaterialType.Copper] = new("Bakır", 35, MaterialUse.None),
-        [MaterialType.Nickel] = new("Nikel", 60, MaterialUse.None),
-        [MaterialType.Gold] = new("Altın", 350, MaterialUse.None),
-        [MaterialType.Platinum] = new("Platin", 600, MaterialUse.None),
-        [MaterialType.Rhodium] = new("Rodyum", 2000, MaterialUse.None),
+        [MaterialType.Iron] = new("Demir", 4, MaterialUse.None),
+        [MaterialType.Copper] = new("Bakır", 7, MaterialUse.None),
+        [MaterialType.Nickel] = new("Nikel", 12, MaterialUse.None),
+        [MaterialType.Gold] = new("Altın", 70, MaterialUse.None),
+        [MaterialType.Platinum] = new("Platin", 120, MaterialUse.None),
+        [MaterialType.Rhodium] = new("Rodyum", 400, MaterialUse.None),
     };
 
     /// <summary>How often each crystal grows in an ore field (weights).</summary>
