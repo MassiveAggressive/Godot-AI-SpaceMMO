@@ -8,7 +8,7 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// One square of an item grid (the inventory, or a slot of the active ship): the item's icon in its tier's color,
-/// its short name and upgrade level, or an empty slot. A press selects it (<see cref="Pressed"/>), a double press
+/// its short name and the pilot's mastery of its model, or an empty slot. A press selects it (<see cref="Pressed"/>), a double press
 /// fits or removes it (<see cref="DoublePressed"/>). Items can be dragged onto another grid, several at once when the
 /// owner says so (<see cref="DragItems"/>: the items picked together); the owner decides with <see cref="CanAccept"/>
 /// what a cell takes and does the move in <see cref="Accepted"/>. A cell may hold a pet module instead of an item
@@ -49,6 +49,8 @@ public partial class ItemCell : Control
             QueueRedraw();
         }
     }
+    /// <summary>The pilot's mastery of the item's model (shown in the corner from level 1).</summary>
+    public int Mastery { get; set; }
     /// <summary>What the pilot's skills lack for it (null: it may be used); drawn dim with a padlock.</summary>
     public string? LockText
     {
@@ -88,7 +90,7 @@ public partial class ItemCell : Control
         if (item is not null)
         {
             var stats = ItemCatalog.Get(item.Type);
-            cell.TooltipText = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
+            cell.TooltipText = stats.Name;
             cell.MouseDefaultCursorShape = CursorShape.PointingHand;
         }
         return cell;
@@ -170,8 +172,8 @@ public partial class ItemCell : Control
 
         var code = stats.Name.Split(' ')[0];
         DrawString(font, new Vector2(4, Size.Y - 5), code, HorizontalAlignment.Center, Size.X - 8, 11, UiStyle.Text);
-        if (Item.Level > 0)
-            DrawString(font, new Vector2(4, 13), $"+{Item.Level}", HorizontalAlignment.Right, Size.X - 8, 11, UiStyle.Amber);
+        if (Mastery > 0)
+            DrawString(font, new Vector2(4, 13), $"{Mastery}", HorizontalAlignment.Right, Size.X - 8, 11, UiStyle.Amber);
     }
 
     public override void _GuiInput(InputEvent @event)

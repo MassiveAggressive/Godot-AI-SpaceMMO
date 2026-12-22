@@ -112,8 +112,9 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.MaterialsChanged(ShipEntity ship) => _server.OnMaterialsChanged(ship);
 
-    void IMapEvents.ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised) =>
-        _server.OnProgressChanged(ship, raised);
+    void IMapEvents.ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,
+        IReadOnlyCollection<SpaceMMO.Shared.Economy.ItemType> mastered) =>
+        _server.OnProgressChanged(ship, raised, mastered);
 
     void IMapEvents.CargoFull(ShipEntity ship) => _server.OnCargoFull(ship);
 

@@ -14,7 +14,6 @@ public sealed class OwnedItem
     /// <summary>Unique among the pilot's items (see <see cref="HangarState.NextItemId"/>).</summary>
     public int Id { get; set; }
     public ItemType Type { get; set; }
-    public int Level { get; set; }
     /// <summary>Where the item is, at most one place per ship.</summary>
     public List<ItemFit> Fits { get; set; } = [];
 

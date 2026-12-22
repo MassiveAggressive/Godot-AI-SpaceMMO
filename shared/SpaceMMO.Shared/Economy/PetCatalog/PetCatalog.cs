@@ -1,18 +1,25 @@
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// The pet: a small ship of the pilot's that flies with it, bought once in the shop. It carries lasers
-/// (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Upgrading
-/// it (levels 0..<see cref="MaxLevel"/>) raises its hull and shield and opens more slots. It needs no fuel; destroyed (or after
+/// (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Its
+/// level (0..<see cref="MaxLevel"/>) follows from pet control (<see cref="LevelOf"/>): it raises its hull and shield and opens more slots. It needs no fuel; destroyed (or after
 /// a kamikaze run) it is repaired at once and can be launched again right away. Client and server read the same values.
 /// </summary>
 public static class PetCatalog
 {
     public const string Name = "Pet";
     public const long Price = 50_000;
-    public const int MaxLevel = 10;
+    /// <summary>Pet levels for each level of pet control.</summary>
+    public const int LevelsPerSkill = 2;
+    public const int MaxLevel = LevelsPerSkill * SkillCatalog.MaxLevel;
+
+    /// <summary>The level of a pilot's pet.</summary>
+    public static int LevelOf(SkillState skills) => LevelsPerSkill * skills.Level(SkillType.PetControl);
+
     /// <summary>The pet flies this much faster than its pilot, so it keeps up.</summary>
     public const float SpeedFactor = 1.25f;
     /// <summary>A kamikaze run does this many times the pet's hull in damage.</summary>
@@ -46,9 +53,6 @@ public static class PetCatalog
     public static int MaxShield(int level) => 2000 + 700 * level;
 
     public static int ModuleSlots(int level) => 1 + level / 4;
-
-    /// <summary>Credits to raise the pet from <paramref name="level"/> to the next.</summary>
-    public static long UpgradeCost(int level) => 20_000L * (level + 1);
 
     public static long ModulePrice(PetModule module) => module switch
     {
@@ -97,9 +101,9 @@ public static class PetCatalog
     /// </summary>
     public static ShipStats Stats(HangarState state, float speed)
     {
-        var level = state.Pet?.Level ?? 0;
-        var items = state.ItemsOnPet(state.ActiveShip).Where(item => state.CanUse(item.Type)).ToList();
-        var loadout = LoadoutMath.Compute(ShipType.Pet, items);
+        var level = state.PetLevel;
+        var items = LoadoutMath.PetItems(state);
+        var loadout = LoadoutMath.Compute(ShipType.Pet, items, state);
         return loadout with { MaxHull = MaxHull(level), MaxShield = MaxShield(level), Speed = speed * SpeedFactor };
     }
 }

@@ -1,5 +1,6 @@
 using System.Numerics;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
@@ -30,12 +31,12 @@ public class MapPetTests
         return (map, player, npc);
     }
 
-    /// <summary>A hangar with a level 6 pet, <paramref name="module"/> chosen and three LZ-3 on it.</summary>
+    /// <summary>A hangar with a level 6 pet (8 for the kamikaze module), <paramref name="module"/> chosen and three LZ-3 on it.</summary>
     private static HangarState PetHangar(PetModule module)
     {
         var hangar = Hangars.Veteran(credits: 100_000_000);
         HangarRules.BuyPet(hangar);
-        for (var i = 0; i < 6; i++) HangarRules.UpgradePet(hangar);
+        hangar.Skills.Set(SkillType.PetControl, module == PetModule.Kamikaze ? 4 : 3);
         HangarRules.BuyPetModule(hangar, module);
         HangarRules.SetPetModule(hangar, module);
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
@@ -439,7 +440,7 @@ public class MapPetTests
 
         Assert.True(pet.IsDead);
         Assert.Null(map.PetOf(player));
-        Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.damage == PetCatalog.MaxHull(6) * PetCatalog.KamikazeHullFactor);
+        Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.damage == PetCatalog.MaxHull(8) * PetCatalog.KamikazeHullFactor);
         Assert.Contains($"pet lost {player.Id}", _events.Log);
         Assert.False(player.Hangar!.Pet!.Out);
         Assert.Equal(HangarError.None, map.LaunchPet(player, true, 10_000));

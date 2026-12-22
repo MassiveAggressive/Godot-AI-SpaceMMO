@@ -64,9 +64,11 @@ public sealed class RecordingMapEvents : IMapEvents
     }
 
     public void MaterialsChanged(ShipEntity ship) => Log.Add($"materials {ship.Id}");
-    public void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised)
+    public void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,
+        IReadOnlyCollection<ItemType> mastered)
     {
         Log.Add($"progress {ship.Id}");
+        foreach (var type in mastered) Log.Add($"mastered {ship.Id} {type}");
         foreach (var skill in raised) Log.Add($"raised {ship.Id} {skill}");
     }
 

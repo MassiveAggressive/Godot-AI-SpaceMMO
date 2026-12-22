@@ -70,11 +70,12 @@ public sealed class ShipEntity
     /// <summary>Where a player's ship was on the last tick (null: just arrived or back).</summary>
     internal Vector2? FlownFrom { get; set; }
     /// <summary>
-    /// A player's skills or quests moved on since they were last reported, the skills that rose since, and when the next
+    /// A player's skills or quests moved on since they were last reported, the skills and item models that rose since, and when the next
     /// report is due (0: at once; <see cref="Map.ReportProgress"/>).
     /// </summary>
     internal bool ProgressDirty { get; set; }
     internal HashSet<SpaceMMO.Shared.Progression.SkillType> RaisedSkills { get; } = new();
+    internal HashSet<ItemType> RaisedModels { get; } = new();
     internal long NextProgressMs { get; set; }
 
     /// <summary>The pilot's clan tag, shown before its name; empty when not in a clan (and for NPCs).</summary>

@@ -13,8 +13,7 @@ public enum HangarActionType : byte
     Equip = 4,
     /// <summary>Arg: item id; takes it off the ship or off one of its drones.</summary>
     Unequip = 5,
-    /// <summary>Arg: item id. Works anywhere.</summary>
-    Upgrade = 6,
+    // 6 was Upgrade (paid upgrades were removed); not to be used again.
     /// <summary>Arg: ammo type (laser ammunition or rockets), Count: rounds.</summary>
     BuyAmmo = 7,
     /// <summary>Arg: ammo type: laser ammunition, or rockets for the launchers. Works anywhere, not only at the station.</summary>
@@ -36,8 +35,7 @@ public enum HangarActionType : byte
     RestoreLayout = 16,
     /// <summary>Arg: item id. Needs selling unlocked; works anywhere.</summary>
     SellItem = 17,
-    /// <summary>Arg: drone id. Works anywhere.</summary>
-    UpgradeDrone = 18,
+    // 18 was UpgradeDrone (paid upgrades were removed); not to be used again.
     /// <summary>
     /// Arg: material type (0: every one the station takes), Count: how many units (0: all). Only at a station;
     /// pirate materials (for energy) only at the outpost's (5-4).
@@ -57,8 +55,7 @@ public enum HangarActionType : byte
     SetAutomation = 24,
     /// <summary>Buys the pet (once); allowed anywhere.</summary>
     BuyPet = 25,
-    /// <summary>Raises the pet a level; allowed anywhere.</summary>
-    UpgradePet = 26,
+    // 26 was UpgradePet (paid upgrades were removed); not to be used again.
     /// <summary>Buys pet module Arg (a <see cref="Economy.PetModule"/>); allowed anywhere.</summary>
     BuyPetModule = 27,
     /// <summary>Puts pet module Arg into a slot (Count 1) or takes it out (Count 0); only at a station.</summary>
@@ -86,8 +83,7 @@ public enum HangarActionType : byte
     /// 0 into the ship's. Only while the pet is out and within <see cref="Economy.PetCatalog.TransferRange"/>.
     /// </summary>
     PetTransfer = 36,
-    /// <summary>Raises ship Arg (owned) a level; allowed anywhere.</summary>
-    UpgradeShip = 37,
+    // 37 was UpgradeShip (paid upgrades were removed); not to be used again.
     // 38 was LearnSkill (skill points were removed); not to be used again.
     /// <summary>Takes quest Arg; allowed anywhere.</summary>
     AcceptQuest = 39,

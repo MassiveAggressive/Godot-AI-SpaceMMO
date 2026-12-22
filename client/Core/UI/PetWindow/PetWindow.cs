@@ -240,10 +240,10 @@ public partial class PetWindow : HudWindow
         }
         if (pet is null) return;
 
-        _level.Text = $"Sv {pet.Level}";
+        _level.Text = $"Sv {_hangar.State!.PetLevel}";
         var ship = _pet.Ship;
         _status.Text = ship is not null ? "Uzayda" : pet.Out ? "Çıkıyor..." : "Hangarda";
-        var maxHull = ship?.Stats.MaxHull ?? PetCatalog.MaxHull(pet.Level);
+        var maxHull = ship?.Stats.MaxHull ?? PetCatalog.MaxHull(_hangar.State!.PetLevel);
         var hull = ship?.HullPoints ?? maxHull;
         UiKit.SetBar(_hull, hull, maxHull);
         _hullText.Text = $"{hull:N0} / {maxHull:N0}";

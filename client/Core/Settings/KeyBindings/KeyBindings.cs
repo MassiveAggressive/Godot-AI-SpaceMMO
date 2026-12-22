@@ -20,7 +20,6 @@ public static class KeyBindings
     {
         [KeyAction.Hangar] = Key.H,
         [KeyAction.Shop] = Key.B,
-        [KeyAction.Upgrade] = Key.U,
         [KeyAction.Materials] = Key.K,
         [KeyAction.Boosts] = Key.T,
         [KeyAction.Social] = Key.O,
@@ -115,7 +114,6 @@ public static class KeyBindings
     {
         KeyAction.Hangar => "Hangar",
         KeyAction.Shop => "Mağaza",
-        KeyAction.Upgrade => "Yükseltme",
         KeyAction.Materials => "Hammaddeler",
         KeyAction.Boosts => "Güçlendirme",
         KeyAction.Social => "Sosyal",

@@ -169,7 +169,6 @@ public class ProtocolTests
 
         var state = Hangars.Veteran(123_456_789_012L);
         HangarRules.BuyShip(state, ShipType.Lancer);
-        state.Items[1].Level = 4;
         HangarRules.BuyItem(state, ItemType.Laser1);
         state.Ammo[AmmoType.Dense] = 777;
         state.SelectedAmmo = AmmoType.Dense;
@@ -177,9 +176,9 @@ public class ProtocolTests
         state.Ammo[AmmoType.Rocket3] = 55;
         state.AutoRockets = false;
         HangarRules.BuyPet(state);
-        HangarRules.UpgradePet(state);
         HangarRules.BuyPetModule(state, PetModule.Collect);
         HangarRules.BuyPetModule(state, PetModule.Kamikaze);
+        HangarRules.FitPetModule(state, PetModule.Kamikaze, false);
         HangarRules.SetPetModule(state, PetModule.Collect);
         state.Pet!.Out = true;
         state.Pet.Materials[MaterialType.Quartz] = 12;
@@ -195,7 +194,8 @@ public class ProtocolTests
         Assert.Equal(AmmoType.Rocket3, read.State.SelectedRocket);
         Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
         Assert.False(read.State.AutoRockets);
-        Assert.Equal(1, read.State.Pet!.Level);
+        Assert.NotNull(read.State.Pet);
+        Assert.Equal(10, read.State.PetLevel);
         Assert.Equal([PetModule.Collect, PetModule.Kamikaze], read.State.Pet.Modules);
         Assert.Equal([PetModule.Collect], read.State.Pet.Fitted);
         Assert.Equal(PetModule.Collect, read.State.Pet.ActiveModule);
@@ -353,7 +353,7 @@ public class ProtocolTests
     {
         var state = Hangars.Veteran(credits: 10_000_000);
         HangarRules.BuyShip(state, ShipType.Titan);
-        HangarRules.UpgradeShip(state, ShipType.Titan);
+        state.Skills.Mastery[ItemType.Laser3] = 77.25;
         state.Skills.Xp[SkillType.Launcher] = 12_345.6789;
         state.Skills.FreeXp = 70.5;
         state.Skills.Lines = [SkillLine.Launchers, SkillLine.Pet];
@@ -372,12 +372,12 @@ public class ProtocolTests
         Assert.Equal([5], progress.Quests.Done);
 
         var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
-        Assert.Equal(1, read.ShipLevel(ShipType.Titan));
+        Assert.Equal(state.Skills.Mastery, read.Skills.Mastery);
         Assert.Equal(state.Skills.Xp, read.Skills.Xp);
         Assert.Equal(9, read.Quests.ProgressOf(2));
 
         var json = HangarJson.Read(HangarJson.Write(state), 0);
-        Assert.Equal(1, json.ShipLevel(ShipType.Titan));
+        Assert.Equal(state.Skills.Mastery, json.Skills.Mastery);
         Assert.Equal(state.Skills.Xp, json.Skills.Xp);
         Assert.Equal(70.5, json.Skills.FreeXp);
         Assert.Equal([SkillLine.Launchers, SkillLine.Pet], json.Skills.Lines);
@@ -436,7 +436,6 @@ public class ProtocolTests
         HangarRules.BuyItem(state, ItemType.Laser1, 100);
         HangarRules.BuyItem(state, ItemType.Laser1, 100); // more than a byte can count
         HangarRules.BuyDrone(state, DroneType.Sentinel);
-        state.Drones[0].Level = 3;
         state.Materials[MaterialType.Pyrox] = 5;
         HangarRules.BuyFormation(state, FormationType.Ring);
         state.Eter += FormationCatalog.Get(FormationType.Wall).Price;
@@ -446,7 +445,6 @@ public class ProtocolTests
         var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
         Assert.Equal(321, read.Eter);
         Assert.Equal(state.Items.Count, read.Items.Count);
-        Assert.Equal(3, read.Drones[0].Level);
         Assert.Equal(5, read.MaterialCount(MaterialType.Pyrox));
         Assert.Equal(state.SavedLayout!.Count, read.SavedLayout!.Count);
         Assert.Equal([FormationType.Ring, FormationType.Wall], read.Formations);

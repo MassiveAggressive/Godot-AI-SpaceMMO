@@ -71,7 +71,6 @@ public partial class Hud : Control
     [Export] public MaterialsWindow MaterialsWindow { get; set; } = null!;
     [Export] public BoostWindow BoostWindow { get; set; } = null!;
     [Export] public LogBookWindow LogBookWindow { get; set; } = null!;
-    [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
     [Export] public QuestWindow QuestWindow { get; set; } = null!;
     [Export] public SkillWindow SkillWindow { get; set; } = null!;
 
@@ -95,7 +94,7 @@ public partial class Hud : Control
     /// <summary>Debug builds with <c>--open-quickbar</c> open the quick bar's palette once in game (screenshot tests).</summary>
     private bool _openQuickBar;
     private int _openQuickBarTab;
-    /// <summary>Debug builds with <c>--open-materials</c> / <c>--open-upgrade</c> open those windows once in game.</summary>
+    /// <summary>Debug builds with <c>--open-materials</c> open the material windows once in game.</summary>
     private bool _openMaterials;
     /// <summary>Debug builds with <c>--open-stars</c> open the star system window once in game.</summary>
     private bool _openStars;
@@ -104,7 +103,6 @@ public partial class Hud : Control
     /// <summary>Debug builds with <c>--open-progress[=skills]</c> open the quest (or skill) window once in game.</summary>
     private bool _openProgress;
     private bool _openSkills;
-    private int _openUpgrade = -1;
 
     public override void _Ready()
     {
@@ -132,7 +130,6 @@ public partial class Hud : Control
         PlayerStatsWindow.Setup(Combat, Hangar);
         MaterialsWindow.Setup(Hangar, IsAtStation, IsAtOutpost, IsPetNear);
         BoostWindow.Setup(Hangar);
-        UpgradeWindow.Setup(Hangar);
         QuestWindow.Setup(Hangar, IsAtStation);
         SkillWindow.Setup(Hangar);
         Hangar.QuestCompleted += quest =>
@@ -141,11 +138,12 @@ public partial class Hud : Control
             LogBookWindow.Add($"Görev tamamlandı: {quest.Title}", UiStyle.Good);
         };
         Hangar.SkillRaised += OnSkillRaised;
+        Hangar.MasteryRaised += (type, level) => Gain($"{ItemCatalog.Get(type).Name} ustalığı {level}. seviyeye çıktı (hasar +%{(Mastery.FactorAt(level) - 1f) * 100:0})", UiStyle.Good);
         Hangar.MaterialsGained += OnMaterialsGained;
         Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             LogBookWindow, QuestWindow, SkillWindow, SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
@@ -190,8 +188,6 @@ public partial class Hud : Control
         _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
         _openProgress = OS.IsDebugBuild() && (CommandLine.Has("open-progress") || CommandLine.Value("open-progress") is not null);
         _openSkills = CommandLine.Value("open-progress") == "skills";
-        if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
-            _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
     }
 
     public override void _ExitTree()
@@ -244,9 +240,6 @@ public partial class Hud : Control
             case KeyAction.Boosts:
                 BoostWindow.Toggle();
                 break;
-            case KeyAction.Upgrade:
-                UpgradeWindow.Toggle();
-                break;
             case KeyAction.PilotStats:
                 PlayerStatsWindow.Toggle();
                 break;
@@ -287,7 +280,6 @@ public partial class Hud : Control
     {
         HangarWindow.ShortcutText = KeyBindings.Label(KeyAction.Hangar);
         ShopWindow.ShortcutText = KeyBindings.Label(KeyAction.Shop);
-        UpgradeWindow.ShortcutText = KeyBindings.Label(KeyAction.Upgrade);
         MaterialsWindow.ShortcutText = KeyBindings.Label(KeyAction.Materials);
         BoostWindow.ShortcutText = KeyBindings.Label(KeyAction.Boosts);
         SocialWindow.ShortcutText = KeyBindings.Label(KeyAction.Social);
@@ -398,11 +390,6 @@ public partial class Hud : Control
             PetWindow.Open();
             _openPet = false;
         }
-        if (_openUpgrade >= 0)
-        {
-            UpgradeWindow.OpenTab(_openUpgrade);
-            _openUpgrade = -1;
-        }
     }
 
     /// <summary>
@@ -457,7 +444,7 @@ public partial class Hud : Control
 
     private void OnHangarRefused(string message)
     {
-        if (!HangarWindow.Visible && !ShopWindow.Visible && !UpgradeWindow.Visible) ShowNotice(message); // an open window shows it itself
+        if (!HangarWindow.Visible && !ShopWindow.Visible) ShowNotice(message); // an open window shows it itself
     }
 
     private void OnAmmoRanOut(AmmoType type, AmmoType? next) =>

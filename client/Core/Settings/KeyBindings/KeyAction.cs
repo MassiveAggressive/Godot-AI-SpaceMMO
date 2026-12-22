@@ -5,7 +5,6 @@ public enum KeyAction
 {
     Hangar,
     Shop,
-    Upgrade,
     Materials,
     Boosts,
     Social,

@@ -52,6 +52,7 @@ public class MapSkillXpTests
         var earned = Xp(player, SkillType.Laser) + Xp(player, SkillType.Shield) + Xp(player, SkillType.Engine);
         Assert.Equal(earned / 2, Xp(player, SkillType.ShipStarter), 2);
         Assert.Equal(0, Xp(player, SkillType.Launcher));
+        Assert.Equal(6, player.Hangar!.Skills.Mastery[ItemType.Laser1], 2); // the model learns as much
     }
 
     [Fact]

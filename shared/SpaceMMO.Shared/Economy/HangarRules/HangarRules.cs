@@ -4,7 +4,7 @@ using SpaceMMO.Shared.Progression;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Every change to a <see cref="HangarState"/>: buying, fitting (to ships, drones and the pet), upgrading,
+/// Every change to a <see cref="HangarState"/>: buying, fitting (to ships, drones and the pet),
 /// ammunition. Every ship has one layout of its own.
 /// Items are a shared pool: fitting one to a ship does not take it off the other ships. The server applies them;
 /// the client uses the same checks to enable its buttons. Whether the pilot is at the station (needed for all but
@@ -14,35 +14,11 @@ public static class HangarRules
 {
     /// <summary>Most items one purchase can buy; the inventory itself has no limit.</summary>
     public const int MaxItemsPerPurchase = 100;
-    public const int MaxLevel = 5;
-    /// <summary>Each upgrade level adds this share of the item's level-0 value.</summary>
-    public const float LevelBonus = 0.06f;
     public const int MaxAmmoPerPurchase = 10_000;
     public const int MaxAmmo = 1_000_000;
     public const int MaxDrones = 10;
     /// <summary>A sold drone or item brings back this share of its price (in the currency it was bought with).</summary>
     public const float DroneSellShare = 0.5f;
-
-    /// <summary>
-    /// Cost of raising <paramref name="item"/> to the next level, in the item's currency.
-    /// </summary>
-    public static long UpgradeCost(OwnedItem item) => ItemCatalog.Get(item.Type).Price / 4 * (item.Level + 1);
-
-    /// <summary>Cost in credits of raising <paramref name="drone"/> to the next level.</summary>
-    public static long UpgradeCost(OwnedDrone drone) => DroneCatalog.Get(drone.Type).Price / 4 * (drone.Level + 1);
-
-    /// <summary>
-    /// Cost in credits of raising <paramref name="ship"/> from <paramref name="level"/>: a quarter of its price (at
-    /// least of <see cref="MinShipUpgradeBase"/>) times the next level.
-    /// </summary>
-    public static long ShipUpgradeCost(ShipType ship, int level) =>
-        Math.Max(ShipCatalog.Get(ship).Price, MinShipUpgradeBase) / 4 * (level + 1);
-
-    /// <summary>The free starter ship is upgraded as though it cost this much.</summary>
-    public const long MinShipUpgradeBase = 20_000;
-    /// <summary>Each ship upgrade level adds this share of its hull and <see cref="ShipSpeedBonus"/> of its speed.</summary>
-    public const float ShipHullBonus = 0.1f;
-    public const float ShipSpeedBonus = 0.02f;
 
     /// <summary>The refusal when the pilot's skills do not meet <paramref name="needs"/> (null: they do).</summary>
     private static HangarResult? Locked(HangarState state, IReadOnlyList<Requirement> needs) =>
@@ -280,46 +256,6 @@ public static class HangarRules
         if (Locked(state, Requirements.For(type)) is { } locked) return locked;
         state.ActiveFormation = type;
         return new HangarResult(HangarError.None, LoadoutChanged: true);
-    }
-
-    public static HangarResult Upgrade(HangarState state, int itemId)
-    {
-        if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
-        if (item.Level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = UpgradeCost(item);
-        var currency = ItemCatalog.Get(item.Type).Currency;
-        if (state.Balance(currency) < cost) return NotEnough(currency);
-        var paid = Pay(state, currency, cost);
-        item.Level++;
-        return new HangarResult(HangarError.None, paid, $"upgrade:{item.Type}:{item.Level}",
-            LoadoutChanged: state.ActiveItems.Contains(item));
-    }
-
-    /// <summary>Raises a ship owned a level (anywhere): more hull and a little speed (<see cref="LoadoutMath"/>).</summary>
-    public static HangarResult UpgradeShip(HangarState state, ShipType ship)
-    {
-        if (!ShipCatalog.IsPlayerShip(ship)) return HangarError.UnknownItem;
-        if (!state.Owns(ship)) return HangarError.NotOwned;
-        var level = state.ShipLevel(ship);
-        if (level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = ShipUpgradeCost(ship, level);
-        if (state.Credits < cost) return HangarError.NotEnoughCredits;
-        state.Credits -= cost;
-        state.ShipLevels[ship] = level + 1;
-        return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-ship:{ship}:{level + 1}",
-            LoadoutChanged: ship == state.ActiveShip);
-    }
-
-    /// <summary>Raises a drone a level: what it carries gets stronger (<see cref="LoadoutMath.DroneFactor"/>).</summary>
-    public static HangarResult UpgradeDrone(HangarState state, int droneId)
-    {
-        if (state.FindDrone(droneId) is not { } drone) return HangarError.NotOwned;
-        if (drone.Level >= MaxLevel) return HangarError.MaxLevel;
-        var cost = UpgradeCost(drone);
-        if (state.Credits < cost) return HangarError.NotEnoughCredits;
-        state.Credits -= cost;
-        drone.Level++;
-        return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-drone:{drone.Type}:{drone.Level}", LoadoutChanged: true);
     }
 
     /// <summary>What selling <paramref name="item"/> brings back, in its currency.</summary>
@@ -590,18 +526,6 @@ public static class HangarRules
         return new HangarResult(HangarError.None, new Payment(Credits: PetCatalog.Price), "pet");
     }
 
-    /// <summary>Raises the pet a level: more hull, and now and then another slot.</summary>
-    public static HangarResult UpgradePet(HangarState state)
-    {
-        if (state.Pet is not { } pet) return HangarError.NoPet;
-        if (pet.Level >= PetCatalog.MaxLevel) return HangarError.MaxLevel;
-        var cost = PetCatalog.UpgradeCost(pet.Level);
-        if (state.Credits < cost) return HangarError.NotEnoughCredits;
-        state.Credits -= cost;
-        pet.Level++;
-        return new HangarResult(HangarError.None, new Payment(Credits: cost), $"upgrade-pet:{pet.Level}");
-    }
-
     /// <summary>Buys a pet module (once); it goes into a free module slot if there is one.</summary>
     public static HangarResult BuyPetModule(HangarState state, PetModule module)
     {
@@ -613,7 +537,7 @@ public static class HangarRules
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
         pet.Modules.Add(module);
-        if (pet.Fitted.Count < PetCatalog.ModuleSlots(pet.Level)) pet.Fitted.Add(module);
+        if (pet.Fitted.Count < PetCatalog.ModuleSlots(state.PetLevel)) pet.Fitted.Add(module);
         return new HangarResult(HangarError.None, new Payment(Credits: price), $"pet-module:{module}");
     }
 
@@ -630,7 +554,7 @@ public static class HangarRules
         }
         if (pet.Fitted.Contains(module)) return HangarError.AlreadyEquipped;
         if (Locked(state, Requirements.For(module)) is { } locked) return locked;
-        if (pet.Fitted.Count >= PetCatalog.ModuleSlots(pet.Level)) return HangarError.NoFreeSlot;
+        if (pet.Fitted.Count >= PetCatalog.ModuleSlots(state.PetLevel)) return HangarError.NoFreeSlot;
         pet.Fitted.Add(module);
         return HangarError.None;
     }
@@ -669,7 +593,7 @@ public static class HangarRules
         if (item.IsTakenIn(on)) return HangarError.AlreadyEquipped;
         if (Locked(state, [.. Requirements.Pet, .. Requirements.For(item.Type)]) is { } locked) return locked;
         var used = state.ItemsOnPet(on).Count(other => ItemCatalog.Get(other.Type).Category == category);
-        if (used >= PetCatalog.SlotsFor(category, pet.Level)) return HangarError.NoFreeSlot;
+        if (used >= PetCatalog.SlotsFor(category, state.PetLevel)) return HangarError.NoFreeSlot;
         item.Place(on, pet: true);
         return HangarError.None;
     }
@@ -701,7 +625,7 @@ public static class HangarRules
         HangarError.NoFreeSlot => "Boş slot yok.",
         HangarError.AlreadyEquipped => "Bu eşya zaten takılı.",
         HangarError.NotEquipped => "Bu eşya takılı değil.",
-        HangarError.MaxLevel => "Bu eşya en yüksek seviyede.",
+        HangarError.MaxLevel => "Zaten en yüksek seviyede.",
         HangarError.InventoryFull => "Envanterde yer yok.",
         HangarError.InvalidCount => "Geçersiz miktar.",
         HangarError.NotDocked => "Bunun için üs istasyonunda olmalısın.",

@@ -317,17 +317,19 @@ public sealed class Map
     /// </summary>
     internal void ReportProgress(ShipEntity ship, long nowMs)
     {
-        if (!ship.ProgressDirty || (ship.RaisedSkills.Count == 0 && nowMs < ship.NextProgressMs)) return;
+        if (!ship.ProgressDirty || (ship.RaisedSkills.Count == 0 && ship.RaisedModels.Count == 0 && nowMs < ship.NextProgressMs)) return;
         ship.ProgressDirty = false;
         ship.NextProgressMs = nowMs + ProgressEveryMs;
         var raised = ship.RaisedSkills.ToList();
         ship.RaisedSkills.Clear();
-        if (raised.Count > 0 && ship.Hangar is { } hangar)
+        var mastered = ship.RaisedModels.ToList();
+        ship.RaisedModels.Clear();
+        if (raised.Count + mastered.Count > 0 && ship.Hangar is { } hangar)
         {
             QuestRules.CheckSkills(hangar);
             ApplyLoadout(ship, nowMs);
         }
-        _events.ProgressChanged(ship, raised);
+        _events.ProgressChanged(ship, raised, mastered);
     }
 
     /// <summary>
@@ -777,7 +779,7 @@ public sealed class Map
         if (count == 0) return;
         hangar.PickRocketInStock(); // the next ones are of another kind if this one ran out
         _events.AmmoChanged(ship, type);
-        launchers.Sort((a, b) => b.Level.CompareTo(a.Level));
+        launchers.Sort((a, b) => Mastery.Factor(hangar.Skills, b.Type).CompareTo(Mastery.Factor(hangar.Skills, a.Type)));
         var from = ship.PositionAt(nowMs);
         var aim = target.PositionAt(nowMs);
         var seed = (ushort)Random.Next(ushort.MaxValue + 1);
@@ -790,7 +792,8 @@ public sealed class Map
             {
                 AttackerId = ship.Id,
                 TargetId = target.Id,
-                Damage = (int)MathF.Round(AmmoCatalog.Get(type).Damage * LoadoutMath.LevelFactor(launchers[i].Level) * boost),
+                Damage = (int)MathF.Round(AmmoCatalog.Get(type).Damage * Mastery.Factor(hangar.Skills, launchers[i].Type) * boost),
+                Launcher = launchers[i].Type,
                 ExpiresMs = nowMs + CombatMath.RocketLifetimeMs,
                 LaunchedMs = nowMs,
                 HitChance = RocketHitChance,
@@ -847,12 +850,12 @@ public sealed class Map
                 continue;
             }
             _events.RocketHit(rocket.AttackerId, target, rocket.Damage);
-            Damage(target, rocket.Damage, Find(rocket.AttackerId), nowMs, DamageSource.Rocket);
+            Damage(target, rocket.Damage, Find(rocket.AttackerId), nowMs, DamageSource.Rocket, rocket.Launcher);
         }
     }
 
     internal void Damage(ShipEntity target, int damage, ShipEntity? attacker, long nowMs,
-        DamageSource source = DamageSource.Laser)
+        DamageSource source = DamageSource.Laser, ItemType? launcher = null)
     {
         var result = CombatMath.Apply(target.Hull, target.Shield, damage, target.Stats.ShieldAbsorb);
         target.Hull = result.Hull;
@@ -863,7 +866,7 @@ public sealed class Map
         {
             target.LastAttackerId = attacker.Id;
             target.LastAttackedMs = nowMs;
-            _skillXp.DamageDone(attacker, target, result, source, nowMs);
+            _skillXp.DamageDone(attacker, target, result, source, launcher, nowMs);
             _skillXp.DamageTaken(target, attacker, result, nowMs);
         }
 

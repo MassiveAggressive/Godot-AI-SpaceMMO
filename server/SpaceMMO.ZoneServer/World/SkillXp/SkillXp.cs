@@ -10,7 +10,7 @@ namespace SpaceMMO.ZoneServer;
 /// numbers are in <see cref="SkillCatalog"/>):
 /// <list type="bullet">
 /// <item>damage done to NPCs, enemy players and their pets: to the weapon's line; drones' and the pet's share also to
-/// drone or pet control and the drone model;</item>
+/// drone or pet control and the drone model, and to the mastery of the item models that did it;</item>
 /// <item>damage the shield took; the way flown in a fight; gates jumped through; what was collected.</item>
 /// </list>
 /// The ship flown gets <see cref="SkillCatalog.ShipShare"/> of it all, each deed counted once (not again for the drones
@@ -28,7 +28,8 @@ internal sealed class SkillXp
     public SkillXp(Map map) => _map = map;
 
     /// <summary><paramref name="attacker"/> (a player or a pet) took <paramref name="result"/> from <paramref name="target"/>.</summary>
-    public void DamageDone(ShipEntity attacker, ShipEntity target, DamageResult result, DamageSource source, long nowMs)
+    public void DamageDone(ShipEntity attacker, ShipEntity target, DamageResult result, DamageSource source, ItemType? launcher,
+        long nowMs)
     {
         if (PilotOf(attacker) is not { Hangar: { } hangar } pilot || PilotOf(target) == pilot || _map.IsInSafeZone(target, nowMs)) return;
         var health = target.Stats.MaxHull + target.Stats.MaxShield;
@@ -41,6 +42,11 @@ internal sealed class SkillXp
         if (xp <= 0) return;
 
         if (source != DamageSource.Kamikaze) Add(pilot, source == DamageSource.Rocket ? SkillType.Launcher : SkillType.Laser, xp);
+        if (launcher is { } model)
+            Master(pilot, model, xp);
+        else if (source == DamageSource.Laser)
+            foreach (var (laser, share) in LoadoutMath.ModelShares(hangar, attacker.IsPet ? LoadoutMath.PetItems(hangar) : hangar.ActiveItems))
+                Master(pilot, laser, xp * share);
         if (attacker.IsPet)
             Add(pilot, SkillType.PetControl, xp);
         else if (source == DamageSource.Laser)
@@ -106,6 +112,13 @@ internal sealed class SkillXp
     private void AddToShip(ShipEntity pilot, double xp)
     {
         if (pilot.Hangar is { } hangar) Add(pilot, SkillCatalog.Of(hangar.ActiveShip), xp * SkillCatalog.ShipShare);
+    }
+
+    private void Master(ShipEntity pilot, ItemType model, double xp)
+    {
+        if (pilot.Hangar is not { } hangar || xp <= 0) return;
+        if (Mastery.Add(hangar.Skills, model, xp * _map.XpFactor) > 0) pilot.RaisedModels.Add(model);
+        pilot.ProgressDirty = true;
     }
 
     private void Add(ShipEntity pilot, SkillType skill, double xp)

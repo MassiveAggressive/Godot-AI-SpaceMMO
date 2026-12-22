@@ -1,4 +1,5 @@
 using System.Numerics;
+using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -12,6 +13,8 @@ internal sealed class Rocket
     public required int AttackerId { get; init; }
     public required int TargetId { get; init; }
     public required int Damage { get; init; }
+    /// <summary>The launcher model it came from (it learns from the hit).</summary>
+    public required ItemType Launcher { get; init; }
     public required long ExpiresMs { get; init; }
     public required long LaunchedMs { get; init; }
     /// <summary>Its chance to hit when it gets there (<see cref="Map.RocketHitChance"/>).</summary>

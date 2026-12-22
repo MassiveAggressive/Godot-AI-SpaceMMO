@@ -567,10 +567,10 @@ public partial class ShopWindow : HudWindow
             }
             case ShopSection.Pet:
             {
-                Stat("Gövde", $"{PetCatalog.MaxHull(0):N0} (seviyeyle artar)");
-                Stat("Kalkan", $"{PetCatalog.MaxShield(0):N0} (seviyeyle artar)");
-                Stat("Slotlar", $"{PetCatalog.LaserSlots(0)} lazer, {PetCatalog.ModuleSlots(0)} modül");
-                Stat("Yükseltme", $"{PetCatalog.MaxLevel} seviye; slot açar, gövdeyi ve kalkanı artırır");
+                Stat("Gövde", $"{PetCatalog.MaxHull(state.PetLevel):N0} (seviyeyle artar)");
+                Stat("Kalkan", $"{PetCatalog.MaxShield(state.PetLevel):N0} (seviyeyle artar)");
+                Stat("Slotlar", $"{PetCatalog.LaserSlots(state.PetLevel)} lazer, {PetCatalog.ModuleSlots(state.PetLevel)} modül");
+                Stat("Seviyesi", $"Pet Kontrolü yeteneğinin {PetCatalog.LevelsPerSkill} katı (en fazla {PetCatalog.MaxLevel}); slot açar, gövdeyi ve kalkanı artırır");
                 Stat("Yakıt", "Gerekmez");
                 Stat("Kullanım", "Pet penceresi (L) ve hızlı erişim çubuğu");
                 return ("Seninle uçan yardımcı gemi", state.Pet is null ? 1 : 0, 1);
@@ -597,7 +597,7 @@ public partial class ShopWindow : HudWindow
                 var ammo = AmmoCatalog.Get(type);
                 if (ammo.IsRocket)
                 {
-                    Stat("Hasar", $"{ammo.Damage} (roketatarın seviyesiyle artar)");
+                    Stat("Hasar", $"{ammo.Damage} (roketatarın ustalığıyla artar)");
                     Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
                 }
                 else Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
@@ -620,6 +620,7 @@ public partial class ShopWindow : HudWindow
                         Stat("Kullanım", "Gemideki roketatarlar birlikte dolar (en yavaşı kadar) ve saldırırken hepsi birden, kendiliğinden atar");
                         break;
                 }
+                Stat("Ustalığın", UiKit.MasteryText(state.Skills, type));
                 var kind = item.IsLauncher ? "Silah · Roketatar" : "Silah · Lazer";
                 return (kind, HangarRules.MaxItemsPerPurchase, 1);
             }

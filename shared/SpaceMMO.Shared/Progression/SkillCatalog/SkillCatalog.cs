@@ -77,9 +77,11 @@ public static class SkillCatalog
 
     public static IEnumerable<SkillType> In(SkillGroup group) => All.Where(skill => Get(skill).Group == group);
 
+    /// <summary>XP in all for a level at difficulty 1 (0 for level 0).</summary>
+    public static double Threshold(int level) => level <= 0 ? 0 : Thresholds[Math.Min(level, MaxLevel) - 1];
+
     /// <summary>XP in all that <paramref name="skill"/> needs for <paramref name="level"/> (0 for level 0).</summary>
-    public static double XpFor(SkillType skill, int level) =>
-        level <= 0 ? 0 : Thresholds[Math.Min(level, MaxLevel) - 1] * Get(skill).Difficulty;
+    public static double XpFor(SkillType skill, int level) => Threshold(level) * Get(skill).Difficulty;
 
     /// <summary>The level <paramref name="xp"/> is enough for.</summary>
     public static int LevelAt(SkillType skill, double xp)

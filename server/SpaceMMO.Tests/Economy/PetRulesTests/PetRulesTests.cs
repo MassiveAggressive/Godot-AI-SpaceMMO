@@ -16,30 +16,13 @@ public class PetRulesTests
 
         Assert.True(HangarRules.BuyPetModule(state, PetModule.Defense).Ok);
         Assert.True(HangarRules.BuyPetModule(state, PetModule.Kamikaze).Ok);
-        Assert.Equal([PetModule.Defense], state.Pet!.Fitted); // one module slot at level 0
-        Assert.Equal(HangarError.NoFreeSlot, HangarRules.FitPetModule(state, PetModule.Kamikaze, true).Error);
+        Assert.Equal([PetModule.Defense, PetModule.Kamikaze], state.Pet!.Fitted); // there is a slot for each
+        Assert.True(HangarRules.FitPetModule(state, PetModule.Kamikaze, false).Ok);
         Assert.Equal(HangarError.NotEquipped, HangarRules.SetPetModule(state, PetModule.Kamikaze).Error);
         Assert.True(HangarRules.SetPetModule(state, PetModule.Defense).Ok);
         Assert.True(HangarRules.FitPetModule(state, PetModule.Defense, false).Ok);
         Assert.Equal(PetModule.None, state.Pet.ActiveModule);
         Assert.True(HangarRules.FitPetModule(state, PetModule.Kamikaze, true).Ok);
-    }
-
-    [Fact]
-    public void Upgrades_raise_the_hull_and_shield_and_open_slots()
-    {
-        var state = Hangars.Veteran(credits: 100_000_000);
-        HangarRules.BuyPet(state);
-        Assert.Equal((1, 1), (PetCatalog.LaserSlots(0), PetCatalog.ModuleSlots(0)));
-        for (var level = 1; level <= PetCatalog.MaxLevel; level++)
-        {
-            Assert.True(HangarRules.UpgradePet(state).Ok);
-            Assert.True(PetCatalog.MaxHull(level) > PetCatalog.MaxHull(level - 1));
-            Assert.True(PetCatalog.MaxShield(level) > PetCatalog.MaxShield(level - 1));
-            Assert.Equal(PetCatalog.MaxShield(level), PetCatalog.Stats(state, 30f).MaxShield);
-        }
-        Assert.Equal(HangarError.MaxLevel, HangarRules.UpgradePet(state).Error);
-        Assert.Equal((4, 3), (PetCatalog.LaserSlots(10), PetCatalog.ModuleSlots(10)));
     }
 
     [Fact]
@@ -59,6 +42,7 @@ public class PetRulesTests
         Assert.True(LoadoutMath.Compute(state).LaserDamageMax < shipDamage);
         Assert.True(PetCatalog.Stats(state, 30f).LaserDamageMax > 0);
         HangarRules.BuyItem(state, ItemType.Laser1);
+        state.Skills.Set(SpaceMMO.Shared.Progression.SkillType.PetControl, 0); // one laser slot
         Assert.Equal(HangarError.NoFreeSlot, HangarRules.EquipPet(state, state.Items[^1].Id).Error);
 
         // On the pet it cannot go back on the ship, until it comes off the pet.

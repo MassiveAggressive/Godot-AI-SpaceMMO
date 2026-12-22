@@ -40,6 +40,9 @@ public partial class PlayerHangar : Node
     /// <summary>A skill reached a level (every level passed, one by one).</summary>
     public event Action<SkillType, int>? SkillRaised;
 
+    /// <summary>The mastery of an item model in use reached a level.</summary>
+    public event Action<ItemType, int>? MasteryRaised;
+
     /// <summary>The hangar changed (any field).</summary>
     public event Action? Changed;
 
@@ -227,6 +230,11 @@ public partial class PlayerHangar : Node
         {
             var now = skills.Level(skill);
             for (var level = oldSkills.Level(skill) + 1; level <= now; level++) SkillRaised?.Invoke(skill, level);
+        }
+        foreach (var type in skills.Mastery.Keys)
+        {
+            var now = Mastery.Level(skills, type);
+            if (now > Mastery.Level(oldSkills, type)) MasteryRaised?.Invoke(type, now);
         }
         foreach (var id in quests.Active.Keys)
             if (quests.IsComplete(id) && oldQuests.IsActive(id) && !oldQuests.IsComplete(id))

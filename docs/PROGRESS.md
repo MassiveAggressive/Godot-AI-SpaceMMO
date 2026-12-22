@@ -467,3 +467,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Yetenekler penceresi** baştan yapıldı; serbest deneyim (görev ödülü) buradan verilir. Eski yetenek puanları, isabet, verim ve mühendislik bonusları gitti (bonuslar Adım 6'da gelecek). Paralı yükseltme Adım 5'e kadar duruyor.
   - **Baştan başlama:** kayıt biçimi 5; bundan eski bütün hangarlar yeni başlangıç setiyle (Çaylak, 3 LZ-1, 10.000 Standart, 5.000 kredi) başlar, eski hâl geçmişe kopyalanır.
   - Protokol 40. Ayrı veritabanıyla denendi: avlanırken Lazer, Kalkan, Çaylak ve Ganimet Toplama seviye atladı, kapalı hatlar `--dev` olmadan kapalı göründü, pencereler görüntülendi. Oyun içinde elle denenmedi: serbest deneyim verme düğmeleri, kilitli eşyayı takmaya çalışma. Testler: 316.
+- Yetenek sistemi, Adım 5: paralı yükseltme kalktı, model ustalığı geldi (2026-12-22, dal `yetenek-sistemi`):
+  - **Kalkanlar:** Yükseltme penceresi (U) ve eşya, dron, pet, gemi yükseltmeleri. Eski seviyeler yüklemede düşer (kayıt biçimi 6, önceki hâl geçmişe kopyalanır); baştan başlama yok.
+  - **Model ustalığı:** her lazer ve roketatar modelinin 0–5 ustalığı; kullandıkça artar, bütün kopyaları seviye başına %4 güçlendirir. Hangarda eşya kutusunda ve bilgi yazısında, mağazada bilgi panelinde görünür.
+  - **Pet seviyesi** = 2 × Pet Kontrolü.
+  - Protokol 41. Ayrı veritabanıyla denendi: avlanırken LZ-1 ustalığı 3'e çıktı, hangar ve mağaza görüntülendi. Testler: 318.

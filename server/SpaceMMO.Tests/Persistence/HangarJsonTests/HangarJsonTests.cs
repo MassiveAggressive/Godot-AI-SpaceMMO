@@ -14,7 +14,7 @@ public class HangarJsonTests
         HangarRules.ActivateShip(state, ShipType.Lancer);
         HangarRules.BuyAmmo(state, AmmoType.Plasma, 100);
         HangarRules.SelectAmmo(state, AmmoType.Plasma);
-        state.Items[0].Level = 3;
+        state.Skills.Mastery[ItemType.Laser1] = 300.5;
 
         var json = HangarJson.Write(state);
         Assert.DoesNotContain("50000", json);
@@ -26,7 +26,7 @@ public class HangarJsonTests
         Assert.Equal([ShipType.Starter, ShipType.Lancer], read.Ships);
         Assert.Equal(100, read.AmmoCount(AmmoType.Plasma));
         Assert.Equal(AmmoType.Plasma, read.SelectedAmmo);
-        Assert.Equal(3, read.Items[0].Level);
+        Assert.Equal(300.5, read.Skills.Mastery[ItemType.Laser1]);
         Assert.Equal([ShipType.Starter], read.Items[0].ShipsOn());
         Assert.DoesNotContain("ActiveItems", json); // worked out, not stored
         Assert.DoesNotContain("IsStored", json);

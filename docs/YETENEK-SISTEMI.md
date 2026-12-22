@@ -238,6 +238,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 - Yükseltme penceresi (U), eşya, dron, pet ve gemi yükseltmeleri ve Mühendislik yetenekleri kalkar.
 - Eşyanın gücü **model ustalığından** gelir. Her eşya modelinin pilota ait bir ustalığı var (0–5). O model kullanıldıkça gelişir ve o modelin **bütün kopyalarını** seviye başına %4 güçlendirir: lazerde hasar, roketatarda roket hasarı. 5. seviyede +%20 eder.
 - Ör. LZ-1 ustalığı 3 olunca pilotun bütün LZ-1'leri 3. seviyededir; sonradan alınan LZ-1 de 3. seviyede gelir.
+- Eşikler ana yeteneğinkilerin yarısı (125 / 750 / 6.000 / 37.500 / 200.000).
 - Ustalık eşyanın değil pilotundur: satılan eşya ustalığı götürmez.
 - Hattın üst modeline geçince alt modelin ustalığı boşa gitmez: yeni modelin ustalığı, aynı hattaki alt modellerin ustalıklarının toplamının dörtte biriyle başlar (Albion'daki gibi).
 - Envanterde aynı eşyanın farklı seviyeli kopyaları birikmez.
@@ -382,7 +383,7 @@ Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapı
    - Arayüz: Yetenekler penceresi, mağaza ve hangarda kilitler, açılma yazısı.
 
    Sonunda yeni pilot zayıf, roketsiz ve dronsuz başlar, savaştıkça yeni modeller açar.
-5. **Parayla yükseltmenin kalkması ve model ustalığı.** Yükseltme penceresi ve Mühendislik gider, ustalık gelir.
+5. **Parayla yükseltmenin kalkması ve model ustalığı.** ✅ (2026-12-22) Yükseltme penceresi ve Mühendislik gider, ustalık gelir.
 6. **Pasif bonuslar ve destek yetenekleri.** Seviye bonusları, 6 destek yeteneği ve deneyim yönleri; sunucu kaydına dengeleme ölçümleri.
 7. **Katalog genişletme.** Her hatta ~5 model, Muhafız dronu; boş seviyeler de bir şey açar.
 8. **Madencilik.** Asteroit alanları, cevherler, maden araçları, madencilik yetenekleri, madencilik gemileri, satış.

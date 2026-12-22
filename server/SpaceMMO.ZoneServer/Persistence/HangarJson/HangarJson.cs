@@ -128,19 +128,26 @@ public static class HangarJson
         {
             // XP comes in all the time: only a level gained (or lost) counts as a change.
             skills.Remove(nameof(SkillState.FreeXp));
-            if (skills[nameof(SkillState.Xp)] is JsonObject xp)
-                foreach (var name in xp.Select(pair => pair.Key).ToList())
-                {
-                    var level = Enum.TryParse<SkillType>(name, out var skill) && SkillCatalog.IsKnown(skill) && xp[name] is JsonValue value
-                                && value.TryGetValue<double>(out var amount)
-                        ? SkillCatalog.LevelAt(skill, amount)
-                        : -1;
-                    if (level == 0) xp.Remove(name);
-                    else if (level > 0) xp[name] = level;
-                }
+            LevelsOnly<SkillType>(skills[nameof(SkillState.Xp)], SkillCatalog.IsKnown, SkillCatalog.LevelAt);
+            LevelsOnly<ItemType>(skills[nameof(SkillState.Mastery)], ItemCatalog.IsKnown, (_, xp) => Mastery.LevelAt(xp));
+            if (skills[nameof(SkillState.Mastery)] is null or JsonObject { Count: 0 }) skills.Remove(nameof(SkillState.Mastery)); // older saves have none
         }
         if (hangar[nameof(HangarState.Quests)] is JsonObject quests) quests.Remove("Active");
         return hangar;
+    }
+
+    /// <summary>Replaces XP by the level it is enough for (level 0 is as good as none).</summary>
+    private static void LevelsOnly<T>(JsonNode? node, Func<T, bool> isKnown, Func<T, double, int> levelAt) where T : struct, Enum
+    {
+        if (node is not JsonObject xp) return;
+        foreach (var name in xp.Select(pair => pair.Key).ToList())
+        {
+            if (!Enum.TryParse<T>(name, out var what) || !isKnown(what) || xp[name] is not JsonValue value
+                || !value.TryGetValue<double>(out var amount)) continue;
+            var level = levelAt(what, amount);
+            if (level == 0) xp.Remove(name);
+            else xp[name] = level;
+        }
     }
 
     /// <summary>The save format a saved hangar was written in (0 before versions were written, or if unreadable).</summary>
@@ -172,22 +179,18 @@ public static class HangarJson
     {
         ["gemi"] = state.Ships.Distinct().Count(),
         ["eşya"] = state.Items.Count,
-        ["eşya seviyeleri"] = state.Items.Sum(item => (long)item.Level),
         ["dron"] = state.Drones.Count,
-        ["dron seviyeleri"] = state.Drones.Sum(drone => (long)drone.Level),
         ["formasyon"] = state.Formations.Where(type => type != FormationType.Default).Distinct().Count(),
         ["cephane türü"] = state.Ammo.Count(pair => pair.Value > 0),
         ["hammadde türü"] = state.Materials.Count(pair => pair.Value > 0)
                             + (state.Pet?.Materials.Count(pair => pair.Value > 0) ?? 0),
         ["pet"] = state.Pet is null ? 0 : 1,
-        ["pet seviyesi"] = state.Pet?.Level ?? 0,
         ["pet modülü"] = state.Pet?.Modules.Distinct().Count() ?? 0,
         ["yetenek seviyeleri"] = state.Skills?.Xp.Keys.Where(SkillCatalog.IsKnown).Sum(state.Skills.Level) ?? 0,
+        ["ustalık seviyeleri"] = state.Skills?.Mastery?.Values.Sum(Mastery.LevelAt) ?? 0,
         ["açılmış hat"] = state.Skills?.Lines.Distinct().Count() ?? 0,
         ["serbest deneyim"] = (long)(state.Skills?.FreeXp ?? 0),
         ["biten görev"] = state.Quests?.Done.Distinct().Count() ?? 0,
-        ["gemi seviyeleri"] = state.ShipLevels?.Where(pair => state.Ships.Contains(pair.Key) && pair.Value > 0)
-            .Sum(pair => pair.Value) ?? 0,
         ["Eter"] = state.Eter,
         ["Enerji"] = state.Energy,
     };

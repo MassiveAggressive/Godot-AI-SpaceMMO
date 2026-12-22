@@ -32,7 +32,7 @@ namespace SpaceMMO.Client.UI;
 /// everything it touches, items and pet modules alike (with Ctrl too, in addition to those picked). Picked items move
 /// together, a double press on one of them fits or takes off all of them, each into a slot of its own kind, and they
 /// can be sold, once the password has unlocked selling for the session (ships are never sold).
-/// Upgrades are in their own window.</item>
+/// Items get stronger with the pilot's mastery of their model.</item>
 /// </list>
 /// </summary>
 [GlobalClass]
@@ -587,7 +587,7 @@ public partial class HangarWindow : HudWindow
         UiKit.Clear(_sections);
         _equipmentTabs.SetTabTitle(0, $"Gemi: {ship.Name}");
         _equipmentTabs.SetTabTitle(1, $"Dronlar ({state.FlyingDrones.Count()}/{state.Drones.Count} uçuyor)");
-        _equipmentTabs.SetTabTitle(2, state.Pet is { } owned ? $"Pet (Seviye {owned.Level})" : "Pet");
+        _equipmentTabs.SetTabTitle(2, state.Pet is not null ? $"Pet (Seviye {state.PetLevel})" : "Pet");
         if (showsPet)
             AddPetSections(state);
         else if (_equipmentTabs.CurrentTab == ShipEquipmentTab)
@@ -642,7 +642,7 @@ public partial class HangarWindow : HudWindow
             _message.Text = "Donanım yalnızca üs istasyonunda değiştirilir.";
             return;
         }
-        if (fit && _hangar.State?.Pet is { } pet && pet.Fitted.Count >= PetCatalog.ModuleSlots(pet.Level))
+        if (fit && _hangar.State is { Pet: { } pet } state && pet.Fitted.Count >= PetCatalog.ModuleSlots(state.PetLevel))
         {
             _message.Text = "Boş modül slotu yok.";
             return;
@@ -690,9 +690,9 @@ public partial class HangarWindow : HudWindow
         }
         var onPet = Strongest(state.ItemsOnPet(_shownShip)).ToList();
         List<OwnedItem> Of(ItemCategory category) => onPet.Where(i => ItemCatalog.Get(i.Type).Category == category).ToList();
-        AddSection("Pet: Lazerler", CellZone.Pet, PetCatalog.LaserSlots(pet.Level), Of(ItemCategory.Laser), PetLasersFold);
+        AddSection("Pet: Lazerler", CellZone.Pet, PetCatalog.LaserSlots(state.PetLevel), Of(ItemCategory.Laser), PetLasersFold);
 
-        var slots = PetCatalog.ModuleSlots(pet.Level);
+        var slots = PetCatalog.ModuleSlots(state.PetLevel);
         var section = Foldable($"Pet: Modüller   ({pet.Fitted.Count}/{slots})", _foldedDrones.Contains(PetModulesFold),
             folded => Remember(_foldedDrones, PetModulesFold, folded));
         var grid = new GridContainer { Columns = _slotColumns };
@@ -877,16 +877,15 @@ public partial class HangarWindow : HudWindow
         else folded.Remove(key);
     }
 
-    /// <summary>Strongest first: by what the item adds at its level (damage, shield, speed), then by level.</summary>
+    /// <summary>Strongest first, by what the item adds.</summary>
     public static IEnumerable<OwnedItem> Strongest(IEnumerable<OwnedItem> items) =>
-        items.OrderBy(i => ItemCatalog.Get(i.Type).Category).ThenByDescending(Power).ThenByDescending(i => i.Level);
+        items.OrderBy(i => ItemCatalog.Get(i.Type).Category).ThenByDescending(Power);
 
     private static float Power(OwnedItem item)
     {
         var stats = ItemCatalog.Get(item.Type);
-        var factor = LoadoutMath.LevelFactor(item.Level);
         var rocketsPerMinute = stats.ReloadMs > 0 ? 60_000f / stats.ReloadMs : 0f;
-        return (stats.DamageMin + stats.DamageMax + rocketsPerMinute) * factor;
+        return stats.DamageMin + stats.DamageMax + rocketsPerMinute;
     }
 
     public static string CategoryName(ItemCategory category) => category switch
@@ -915,7 +914,10 @@ public partial class HangarWindow : HudWindow
         var cell = module is { } m ? ItemCell.CreateModule(zone, m) : ItemCell.Create(zone, item);
         cell.DragEnabled = _shownDocked;
         if (_hangar.State is { } state && (item is not null || module is not null))
+        {
+            if (item is not null) cell.Mastery = Mastery.Level(state.Skills, item.Type);
             cell.LockText = UiKit.LockText(state.Skills, item is not null ? Requirements.For(item.Type) : Requirements.For(module!.Value));
+        }
         cell.Selected = IsPicked(cell);
         cell.Pressed += OnCellPressed;
         cell.Released += OnCellReleased;
@@ -963,7 +965,7 @@ public partial class HangarWindow : HudWindow
         if (!cell.CtrlHeld) _picked.Clear();
         if (cell.Item is { } item)
         {
-            foreach (var like in SideCells(cell).Where(c => c.Item is { } other && other.Type == item.Type && other.Level == item.Level))
+            foreach (var like in SideCells(cell).Where(c => c.Item is { } other && other.Type == item.Type))
                 if (!_picked.Contains(like.Key)) _picked.Add(like.Key);
         }
         else if (cell.IsFilled && !_picked.Contains(cell.Key)) _picked.Add(cell.Key);
@@ -1074,7 +1076,7 @@ public partial class HangarWindow : HudWindow
         var modules = ModulesIn(keys).Where(pet.Modules.Contains);
         if (zone == CellZone.Inventory) return modules.Where(pet.Fitted.Contains).ToList();
         if (ShowsDrones) return []; // drones take no modules
-        var room = PetCatalog.ModuleSlots(pet.Level) - pet.Fitted.Count;
+        var room = PetCatalog.ModuleSlots(state.PetLevel) - pet.Fitted.Count;
         return modules.Where(m => !pet.Fitted.Contains(m) && Requirements.Meets(state.Skills, Requirements.For(m))).Take(Math.Max(room, 0)).ToList();
     }
 
@@ -1130,7 +1132,7 @@ public partial class HangarWindow : HudWindow
             var category = ItemCatalog.Get(item.Type).Category;
             if (!PetCatalog.Carries(category)) continue;
             if (!room.TryGetValue(category, out var free))
-                free = PetCatalog.SlotsFor(category, pet.Level)
+                free = PetCatalog.SlotsFor(category, state.PetLevel)
                        - state.ItemsOnPet(_shownShip).Count(i => ItemCatalog.Get(i.Type).Category == category);
             if (free <= 0) continue;
             room[category] = free - 1;
@@ -1172,10 +1174,11 @@ public partial class HangarWindow : HudWindow
         {
             var item = picked[0];
             var stats = ItemCatalog.Get(item.Type);
-            _itemName.Text = item.Level > 0 ? $"{stats.Name} +{item.Level}" : stats.Name;
+            var mastery = Mastery.Level(state.Skills, item.Type);
+            _itemName.Text = stats.Name;
             _itemInfo.Text = UiKit.LockText(state.Skills, Requirements.For(item.Type)) is { } locked
-                ? $"{ItemEffect(stats, item.Level)}\n{locked}"
-                : ItemEffect(stats, item.Level);
+                ? $"{ItemEffect(stats, mastery)}\n{locked}"
+                : $"{ItemEffect(stats, mastery)}\n{UiKit.MasteryText(state.Skills, item.Type)}";
         }
         else if (count == 1)
         {
@@ -1328,12 +1331,12 @@ public partial class HangarWindow : HudWindow
         HangarRules.UsedSlots(state, _shownShip, item) < HangarRules.SlotsFor(_shownShip, item);
 
     private static string Bonus(int level) =>
-        level > 0 ? $"; roket hasarı +%{(LoadoutMath.LevelFactor(level) - 1f) * 100:0}" : "";
+        level > 0 ? $"; roket hasarı +%{(Mastery.FactorAt(level) - 1f) * 100:0}" : "";
 
-    /// <summary>What an item adds, at <paramref name="level"/>.</summary>
+    /// <summary>What an item adds, at the mastery <paramref name="level"/> of its model.</summary>
     public static string ItemEffect(ItemStats item, int level)
     {
-        var factor = LoadoutMath.LevelFactor(level);
+        var factor = Mastery.FactorAt(level);
         return item.Category switch
         {
             ItemCategory.Laser => $"{Math.Round(item.DamageMin * factor)}-{Math.Round(item.DamageMax * factor)} hasar",

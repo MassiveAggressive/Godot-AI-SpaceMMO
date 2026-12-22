@@ -123,15 +123,16 @@ public class MapRocketTests
     }
 
     [Fact]
-    public void Each_rocket_has_the_damage_of_its_own_launcher()
+    public void Each_rocket_is_as_strong_as_the_mastery_of_its_launcher()
     {
-        var hangar = WithLaunchers(2, ItemType.RocketLauncher1, ItemType.RocketLauncher1);
-        hangar.Items[^1].Level = 5;
+        var hangar = WithLaunchers(2, ItemType.RocketLauncher1, ItemType.RocketLauncher2);
+        hangar.Skills.Mastery[ItemType.RocketLauncher2] = Mastery.XpFor(5);
         var (map, _, _) = Setup(hangar);
         Run(map, 0, 2000);
         var damage = AmmoCatalog.Get(AmmoType.Rocket1).Damage;
-        Assert.Equal([damage, (int)MathF.Round(damage * LoadoutMath.LevelFactor(5))],
+        Assert.Equal([damage, (int)MathF.Round(damage * 1.2f)],
             _events.RocketHits.Select(h => h.damage).Order().ToList());
+        Assert.Equal([ItemType.RocketLauncher1, ItemType.RocketLauncher2], hangar.Skills.Mastery.Keys.Order()); // each learns by its own hit
     }
 
     [Fact]

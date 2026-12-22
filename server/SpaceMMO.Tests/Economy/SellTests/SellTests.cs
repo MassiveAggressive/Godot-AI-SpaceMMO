@@ -2,7 +2,7 @@ using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.Tests;
 
-public class SellAndUpgradeTests
+public class SellTests
 {
     [Fact]
     public void Special_items_cost_eter()
@@ -35,24 +35,5 @@ public class SellAndUpgradeTests
         Assert.Equal(300, state.Eter);
         Assert.Equal(new Payment(Eter: -300), sold.Spent);
         Assert.False(sold.Spent.IsSpending);
-    }
-
-    [Fact]
-    public void Upgraded_drones_strengthen_what_they_carry()
-    {
-        var state = Hangars.Veteran(credits: 10_000_000);
-        HangarRules.BuyDrone(state, DroneType.Spark);
-        var drone = state.Drones.Single();
-        var laser = state.Items.First(item => item.Type == ItemType.Laser1);
-        Assert.True(HangarRules.Unequip(state, laser.Id).Ok); // the starter ship has it
-        Assert.True(HangarRules.EquipDrone(state, laser.Id, drone.Id).Ok);
-        var before = LoadoutMath.Compute(state).LaserDamageMax;
-
-        Assert.True(HangarRules.UpgradeDrone(state, drone.Id).Ok);
-        Assert.Equal(1, drone.Level);
-        Assert.Equal(before - 65 + (int)MathF.Round(65 * LoadoutMath.LevelFactor(1)), LoadoutMath.Compute(state).LaserDamageMax);
-
-        for (var i = 1; i < HangarRules.MaxLevel; i++) HangarRules.UpgradeDrone(state, drone.Id);
-        Assert.Equal(HangarError.MaxLevel, HangarRules.UpgradeDrone(state, drone.Id).Error);
     }
 }

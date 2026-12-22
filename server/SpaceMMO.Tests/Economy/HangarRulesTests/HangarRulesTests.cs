@@ -53,24 +53,6 @@ public class HangarRulesTests
     }
 
     [Fact]
-    public void Upgrades_cost_more_each_level_and_stop_at_the_maximum()
-    {
-        var state = Hangars.Veteran(credits: 1_000_000);
-        var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
-        long spent = 0;
-        for (var level = 1; level <= HangarRules.MaxLevel; level++)
-        {
-            var result = HangarRules.Upgrade(state, laser.Id);
-            Assert.True(result.Ok);
-            Assert.Equal(500 * level, result.Spent.Credits);
-            spent += result.Spent.Credits;
-        }
-        Assert.Equal(HangarError.MaxLevel, HangarRules.Upgrade(state, laser.Id).Error);
-        Assert.Equal(1_000_000 - spent, state.Credits);
-        Assert.Equal(45 + 58.5, LoadoutMath.Compute(state).LaserDamageMin, 1.0); // +30%
-    }
-
-    [Fact]
     public void Ships_are_bought_once_and_share_the_item_pool()
     {
         var state = Hangars.Veteran(credits: 15_000);

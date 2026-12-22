@@ -35,6 +35,15 @@ public static class UiKit
             : text;
     }
 
+    /// <summary>The pilot's mastery of a model in words: "Ustalık 2 / 5 (hasar +%8) · 1.240 / 6.000 deneyim".</summary>
+    public static string MasteryText(SkillState skills, ItemType type)
+    {
+        var level = Mastery.Level(skills, type);
+        var text = $"Ustalık {level} / {Mastery.MaxLevel}";
+        if (level > 0) text += $" (hasar +%{(Mastery.FactorAt(level) - 1f) * 100:0})";
+        return level >= Mastery.MaxLevel ? text : $"{text} · {Math.Floor(Mastery.Xp(skills, type)):N0} / {Mastery.XpFor(level + 1):N0} deneyim";
+    }
+
     /// <summary>A small padlock (over something the skills do not allow yet).</summary>
     public static TextureRect Lock(float size) => new()
     {

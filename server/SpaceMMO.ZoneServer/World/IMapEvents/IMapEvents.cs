@@ -51,9 +51,10 @@ public interface IMapEvents
 
     /// <summary>
     /// A pilot's skills or quests moved on: at most once a second, at once when a skill rose
-    /// (<paramref name="raised"/>) or a quest moved.
+    /// (<paramref name="raised"/>), the mastery of an item model did (<paramref name="mastered"/>) or a quest moved.
     /// </summary>
-    void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised);
+    void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,
+        IReadOnlyCollection<SpaceMMO.Shared.Economy.ItemType> mastered);
 
     /// <summary>The ship's hold is full: what it went to collect stays where it is.</summary>
     void CargoFull(ShipEntity ship);

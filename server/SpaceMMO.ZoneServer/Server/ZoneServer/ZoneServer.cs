@@ -758,8 +758,6 @@ public sealed class ZoneServer
             result = HangarRules.SetAutomation(hangar, action.Arg, action.Count != 0);
         else if (action.Action == HangarActionType.BuyPet)
             result = HangarRules.BuyPet(hangar);
-        else if (action.Action == HangarActionType.UpgradePet)
-            result = HangarRules.UpgradePet(hangar);
         else if (action.Action == HangarActionType.BuyPetModule)
             result = HangarRules.BuyPetModule(hangar, (PetModule)action.Arg);
         else if (action.Action == HangarActionType.SetPetModule)
@@ -782,12 +780,6 @@ public sealed class ZoneServer
             result = HangarRules.SellDrone(hangar, action.Arg);
         else if (action.Action == HangarActionType.SellItem)
             result = HangarRules.SellItem(hangar, action.Arg);
-        else if (action.Action == HangarActionType.Upgrade)
-            result = HangarRules.Upgrade(hangar, action.Arg);
-        else if (action.Action == HangarActionType.UpgradeDrone)
-            result = HangarRules.UpgradeDrone(hangar, action.Arg);
-        else if (action.Action == HangarActionType.UpgradeShip)
-            result = HangarRules.UpgradeShip(hangar, (ShipType)action.Arg);
         else if (action.Action == HangarActionType.InvestXp)
             result = SkillRules.Invest(hangar, (SkillType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.AcceptQuest)
@@ -1076,12 +1068,14 @@ public sealed class ZoneServer
     }
 
     /// <summary>Skills or quests moved on in play: the pilot sees them, and they are kept with the hangar.</summary>
-    internal void OnProgressChanged(ShipEntity ship, IReadOnlyCollection<SkillType> raised)
+    internal void OnProgressChanged(ShipEntity ship, IReadOnlyCollection<SkillType> raised, IReadOnlyCollection<ItemType> mastered)
     {
         if (SessionOf(ship) is not { } session) return;
         session.HangarDirty = true;
         foreach (var skill in raised)
             Log.Info($"'{session.PlayerName}': {SkillCatalog.Get(skill).Name} rose to level {session.Hangar.Skills.Level(skill)}.");
+        foreach (var type in mastered)
+            Log.Info($"'{session.PlayerName}': {ItemCatalog.Get(type).Name} mastery rose to level {Mastery.Level(session.Hangar.Skills, type)}.");
         if (session.SkillMeter.IsDue(NowMs)) LogSkillXp(session);
         Enqueue(session, new ProgressPacket(session.Hangar.Skills, session.Hangar.Quests));
     }

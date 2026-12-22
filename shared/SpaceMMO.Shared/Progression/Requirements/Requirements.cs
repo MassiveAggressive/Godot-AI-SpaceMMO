@@ -143,6 +143,12 @@ public static class Requirements
         names.AddRange(Modules.Where(pair => pair.Value.Contains(need)).Select(pair => PetCatalog.ModuleName(pair.Key)));
         names.AddRange(Formations.Where(pair => pair.Value.Contains(need)).Select(pair => $"{FormationCatalog.Get(pair.Key).Name} formasyonu"));
         if (skill == SkillType.DroneControl) names.Add($"{DroneLimits[Math.Clamp(level, 0, SkillCatalog.MaxLevel)]} dron uçar");
+        if (skill == SkillType.PetControl && level > 0)
+        {
+            int now = PetCatalog.LevelsPerSkill * level, before = now - PetCatalog.LevelsPerSkill;
+            if (PetCatalog.LaserSlots(now) > PetCatalog.LaserSlots(before)) names.Add($"petin {PetCatalog.LaserSlots(now)}. lazer slotu");
+            if (PetCatalog.ModuleSlots(now) > PetCatalog.ModuleSlots(before)) names.Add($"petin {PetCatalog.ModuleSlots(now)}. modül slotu");
+        }
         return names;
     }
 

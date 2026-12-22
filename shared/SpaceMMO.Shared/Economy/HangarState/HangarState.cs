@@ -22,12 +22,12 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 5;
+    public const int CurrentSchemaVersion = 6;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
     /// the history): format 2 did away with configurations, generators and extras, format 5 brought
-    /// skills that rise by use and what they open.
+    /// skills that rise by use and what they open (6 did away with upgrades: only the levels are dropped).
     /// </summary>
     public const int OldestKeptVersion = 5;
 
@@ -78,11 +78,6 @@ public sealed class HangarState
     public SkillState Skills { get; set; } = new();
     /// <summary>Quests taken and finished (<see cref="QuestRules"/>).</summary>
     public QuestState Quests { get; set; } = new();
-    /// <summary>Upgrade level of each ship owned (missing: 0; <see cref="HangarRules.UpgradeShip"/>).</summary>
-    public Dictionary<ShipType, int> ShipLevels { get; set; } = new();
-
-    public int ShipLevel(ShipType ship) => ShipLevels.GetValueOrDefault(ship);
-
     /// <summary>Standard rounds a new pilot starts with.</summary>
     public const int StarterAmmo = 10_000;
 
@@ -156,6 +151,10 @@ public sealed class HangarState
     [JsonIgnore]
     public bool CanUsePet => Pet is not null && Requirements.Meets(Skills, Requirements.Pet);
 
+    /// <summary>The pet's level: it follows from pet control (<see cref="PetCatalog.LevelOf"/>).</summary>
+    [JsonIgnore]
+    public int PetLevel => PetCatalog.LevelOf(Skills);
+
     /// <summary>Whether the pilot can fly <paramref name="type"/> (the default always).</summary>
     public bool OwnsFormation(FormationType type) => type == FormationType.Default || Formations.Contains(type);
 
@@ -174,7 +173,7 @@ public sealed class HangarState
     public int CargoRoom => Math.Max(0, CargoCapacity - MaterialsHeld);
 
     /// <summary>The pet's hold: its size, what is in it and the room left (0 without a pet).</summary>
-    public int PetCargoCapacity => Pet is null ? 0 : PetCatalog.Cargo(Pet.Level);
+    public int PetCargoCapacity => Pet is null ? 0 : PetCatalog.Cargo(PetLevel);
     public int PetMaterialsHeld => Pet?.Materials.Values.Sum() ?? 0;
     public int PetCargoRoom => Math.Max(0, PetCargoCapacity - PetMaterialsHeld);
     public int PetMaterialCount(MaterialType type) => Pet?.Materials.GetValueOrDefault(type) ?? 0;
@@ -215,27 +214,22 @@ public sealed class HangarState
                 petHold.Materials.Remove(type);
         foreach (var type in BoostEndsMs.Keys.Where(type => !MaterialCatalog.IsKnown(type) || !MaterialCatalog.IsTimed(type)).ToList())
             BoostEndsMs.Remove(type);
-        foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
         Formations = Formations.Where(type => type != FormationType.Default && FormationCatalog.IsKnown(type)).Distinct().ToList();
         if (!OwnsFormation(ActiveFormation)) ActiveFormation = FormationType.Default;
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
         foreach (var type in Ammo.Keys.Where(type => !AmmoCatalog.IsKnown(type) || Ammo[type] <= 0).ToList())
             Ammo.Remove(type);
+        Skills ??= new SkillState();
+        Skills.Normalize(); // the pet and the rockets need them
         if (Pet is { } pet)
         {
-            pet.Level = Math.Clamp(pet.Level, 0, PetCatalog.MaxLevel);
             pet.Modules = pet.Modules.Where(PetCatalog.IsKnown).Distinct().ToList();
-            pet.Fitted = pet.Fitted.Where(pet.Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(pet.Level)).ToList();
+            pet.Fitted = pet.Fitted.Where(pet.Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(PetLevel)).ToList();
             if (pet.ActiveModule != PetModule.None && !pet.Fitted.Contains(pet.ActiveModule)) pet.ActiveModule = PetModule.None;
         }
-        Skills ??= new SkillState();
-        Skills.Normalize();
-        PickRocketInStock(); // needs the skills
+        PickRocketInStock();
         Quests ??= new QuestState();
         Quests.Normalize();
-        ShipLevels ??= new Dictionary<ShipType, int>();
-        foreach (var ship in ShipLevels.Keys.Where(ship => !Owns(ship) || ShipLevels[ship] <= 0).ToList()) ShipLevels.Remove(ship);
-        foreach (var ship in ShipLevels.Keys.ToList()) ShipLevels[ship] = Math.Min(ShipLevels[ship], HangarRules.MaxLevel);
     }
 
     /// <summary>
@@ -289,14 +283,12 @@ public sealed class HangarState
         {
             writer.Put(drone.Id);
             writer.Put((byte)drone.Type);
-            writer.Put((byte)drone.Level);
         }
         writer.Put(Items.Count);
         foreach (var item in Items)
         {
             writer.Put(item.Id);
             writer.Put((byte)item.Type);
-            writer.Put((byte)item.Level);
             PutFits(writer, item.Fits);
         }
         writer.Put((byte)Ammo.Count);
@@ -312,7 +304,6 @@ public sealed class HangarState
         writer.Put(Pet is not null);
         if (Pet is { } pet)
         {
-            writer.Put((byte)pet.Level);
             writer.Put((byte)pet.ActiveModule);
             writer.Put((byte)pet.CollectGroups);
             writer.Put(pet.Out);
@@ -322,12 +313,6 @@ public sealed class HangarState
             foreach (var module in pet.Fitted) writer.Put((byte)module);
         }
         SerializeMaterials(writer);
-        writer.Put((byte)ShipLevels.Count);
-        foreach (var (ship, level) in ShipLevels)
-        {
-            writer.Put((byte)ship);
-            writer.Put((byte)level);
-        }
         Skills.Serialize(writer);
         Quests.Serialize(writer);
         writer.Put(SavedLayout is not null);
@@ -401,7 +386,7 @@ public sealed class HangarState
         int drones = reader.GetByte();
         for (var i = 0; i < drones; i++)
         {
-            var drone = new OwnedDrone { Id = reader.GetInt(), Type = (DroneType)reader.GetByte(), Level = reader.GetByte() };
+            var drone = new OwnedDrone { Id = reader.GetInt(), Type = (DroneType)reader.GetByte() };
             state.Drones.Add(drone);
             state.NextItemId = Math.Max(state.NextItemId, drone.Id + 1);
         }
@@ -412,7 +397,6 @@ public sealed class HangarState
             {
                 Id = reader.GetInt(),
                 Type = (ItemType)reader.GetByte(),
-                Level = reader.GetByte(),
                 Fits = GetFits(reader),
             };
             state.Items.Add(item);
@@ -428,7 +412,6 @@ public sealed class HangarState
         {
             var pet = new OwnedPet
             {
-                Level = reader.GetByte(),
                 ActiveModule = (PetModule)reader.GetByte(),
                 CollectGroups = (PetCollectGroup)reader.GetByte(),
                 Out = reader.GetBool(),
@@ -440,8 +423,6 @@ public sealed class HangarState
             state.Pet = pet;
         }
         state.ReadMaterials(reader);
-        int shipLevels = reader.GetByte();
-        for (var i = 0; i < shipLevels; i++) state.ShipLevels[(ShipType)reader.GetByte()] = reader.GetByte();
         state.Skills = SkillState.Read(reader);
         state.Quests = QuestState.Read(reader);
         if (!reader.GetBool()) return state;
