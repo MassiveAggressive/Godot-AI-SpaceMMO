@@ -33,4 +33,5 @@ public enum SkillType : byte
     // Drone models: 50..59
     DroneSpark = 50,
     DroneSentinel = 51,
+    DroneGuardian = 52,
 }

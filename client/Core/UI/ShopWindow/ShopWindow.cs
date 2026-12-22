@@ -479,7 +479,12 @@ public partial class ShopWindow : HudWindow
                 });
             case ShopSection.Drones:
                 var drone = (DroneType)entry.Type;
-                return (DroneCatalog.Get(drone).Name, "Drone", drone == DroneType.Sentinel ? UiStyle.Amber : UiStyle.Accent);
+                return (DroneCatalog.Get(drone).Name, "Drone", drone switch
+                {
+                    DroneType.Sentinel => UiStyle.Amber,
+                    DroneType.Guardian => new Color(0.8f, 0.6f, 1f),
+                    _ => UiStyle.Accent,
+                });
             case ShopSection.LaserAmmo:
             case ShopSection.Rockets:
                 var ammo = (AmmoType)entry.Type;

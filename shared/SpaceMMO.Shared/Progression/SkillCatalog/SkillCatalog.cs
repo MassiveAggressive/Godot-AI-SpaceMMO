@@ -71,6 +71,7 @@ public static class SkillCatalog
         [SkillType.ShipAdmiral] = Ship(ShipType.Admiral, 8),
         [SkillType.DroneSpark] = Drone(DroneType.Spark, 1),
         [SkillType.DroneSentinel] = Drone(DroneType.Sentinel, 2),
+        [SkillType.DroneGuardian] = Drone(DroneType.Guardian, 3),
     };
 
     private static SkillStats Support(string name, SkillGroup group, SkillLine line, string earned) =>
@@ -122,6 +123,7 @@ public static class SkillCatalog
     {
         DroneType.Spark => SkillType.DroneSpark,
         DroneType.Sentinel => SkillType.DroneSentinel,
+        DroneType.Guardian => SkillType.DroneGuardian,
         _ => throw new ArgumentOutOfRangeException(nameof(drone), drone, "Unknown drone type."),
     };
 

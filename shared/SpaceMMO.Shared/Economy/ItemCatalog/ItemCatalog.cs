@@ -1,6 +1,9 @@
 namespace SpaceMMO.Shared.Economy;
 
-/// <summary>Every item the shop sells. Client and server read the same table.</summary>
+/// <summary>
+/// Every item the shop sells, each line from its weakest model up (one for every level of the line's skill, the last for
+/// Eter). Client and server read the same table.
+/// </summary>
 public static class ItemCatalog
 {
     private static readonly Dictionary<ItemType, ItemStats> Items = new()
@@ -8,10 +11,14 @@ public static class ItemCatalog
         [ItemType.Laser1] = new("LZ-1 Lazer", ItemCategory.Laser, 2_000, DamageMin: 45, DamageMax: 65),
         [ItemType.Laser2] = new("LZ-2 Lazer", ItemCategory.Laser, 9_000, DamageMin: 60, DamageMax: 85),
         [ItemType.Laser3] = new("LZ-3 Lazer", ItemCategory.Laser, 30_000, DamageMin: 75, DamageMax: 105),
-        [ItemType.Laser4] = new("EL-1 Eter Lazeri", ItemCategory.Laser, 600, DamageMin: 100, DamageMax: 140,
+        [ItemType.Laser5] = new("LZ-4 Lazer", ItemCategory.Laser, 80_000, DamageMin: 88, DamageMax: 122),
+        [ItemType.Laser6] = new("LZ-5 Lazer", ItemCategory.Laser, 200_000, DamageMin: 100, DamageMax: 140),
+        [ItemType.Laser4] = new("EL-1 Eter Lazeri", ItemCategory.Laser, 600, DamageMin: 116, DamageMax: 160,
             Currency: Currency.Eter),
         [ItemType.RocketLauncher1] = new("RA-1 Roketatar", ItemCategory.RocketLauncher, 5_000, ReloadMs: 3000),
-        [ItemType.RocketLauncher2] = new("RA-2 Roketatar", ItemCategory.RocketLauncher, 20_000, ReloadMs: 2400),
+        [ItemType.RocketLauncher2] = new("RA-2 Roketatar", ItemCategory.RocketLauncher, 20_000, ReloadMs: 2700),
+        [ItemType.RocketLauncher4] = new("RA-3 Roketatar", ItemCategory.RocketLauncher, 60_000, ReloadMs: 2400),
+        [ItemType.RocketLauncher5] = new("RA-4 Roketatar", ItemCategory.RocketLauncher, 150_000, ReloadMs: 2100),
         [ItemType.RocketLauncher3] = new("ER-1 Eter Roketatarı", ItemCategory.RocketLauncher, 900, ReloadMs: 1800,
             Currency: Currency.Eter),
     };

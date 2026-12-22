@@ -472,10 +472,13 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Model ustalığı:** her lazer ve roketatar modelinin 0–5 ustalığı; kullandıkça artar, bütün kopyaları seviye başına %4 güçlendirir. Hangarda eşya kutusunda ve bilgi yazısında, mağazada bilgi panelinde görünür.
   - **Pet seviyesi** = 2 × Pet Kontrolü.
   - Protokol 41. Ayrı veritabanıyla denendi: avlanırken LZ-1 ustalığı 3'e çıktı, hangar ve mağaza görüntülendi. Testler: 318.
-
-### Yetenek sistemi, Adım 6: seviye bonusları ve destek yetenekleri (2026-12-22)
-- Her seviye artık bir değeri de güçlendiriyor (`SkillBonuses`, tek tablo): lazer ve roket hasarı, kalkan, hız, kapı beklemesi, kutulardaki hammadde; gemi ve dron modeli yetenekleri kendi modellerini.
-- Altı destek yeteneği: Atış Kontrolü, Keskin Nişancı, Güdüm, Hızlı Dolum, Kalkan Yönetimi, Gövde Dayanımı. Ana yetenek 1 ya da 2 olunca açılır, hattın o yönü kullanıldıkça gelişir.
-- Yetenekler penceresinde her yeteneğin seviye başına ne verdiği ve şimdiki toplamı yazıyor.
-- Sunucu kaydındaki saatlik ölçüm öldürme, ölüm, verilen/alınan hasar ve isabet oranını da yazıyor.
-- Protokol 42, kayıt sürümü 7 (eski kayıtlar olduğu gibi açılır). Testler: 331. Avlanan ekransız istemcide lazer ve savunma destek yetenekleri yükseldi; roketinkiler yalnızca testlerle denendi.
+- Yetenek sistemi, Adım 6: seviye bonusları ve destek yetenekleri (2026-12-22, dal `yetenek-sistemi`):
+  - **Bonuslar** (`SkillBonuses`, tek tablo): her seviye lazer ve roket hasarını, kalkanı, hızı, kapı beklemesini ya da kutulardaki hammaddeyi iyileştirir; gemi ve dron modeli yetenekleri kendi modellerini.
+  - **Altı destek yeteneği:** Atış Kontrolü, Keskin Nişancı, Güdüm, Hızlı Dolum, Kalkan Yönetimi, Gövde Dayanımı. Ana yetenek 1 ya da 2 olunca açılır, hattın o yönü kullanıldıkça gelişir.
+  - Yetenekler penceresinde her seviyenin ne verdiği ve şimdiki toplam yazar. Sunucu kaydındaki saatlik ölçümde öldürme, ölüm, hasar ve isabet de var.
+  - Protokol 42, kayıt biçimi 7 (baştan başlama yok). Ayrı veritabanıyla denendi: avlanırken lazer ve savunma destek yetenekleri yükseldi; roketinkiler yalnızca testlerle denendi. Testler: 331.
+- Yetenek sistemi, Adım 7: katalog genişledi (2026-12-22, dal `yetenek-sistemi`):
+  - **Yeni modeller:** LZ-4, LZ-5, RA-3, RA-4 ve üç yuvalı Muhafız dronu (Nöbetçi 4 ve Dron Kontrolü 3; şimdilik büyük, mor Nöbetçi modeliyle çizilir). Lazer ve Roketatar'ın her seviyesi bir şey açar: LZ-2 artık Lazer 1, LZ-3 Lazer 2 ister.
+  - **Değişen değerler:** EL-1 116–160 hasar (LZ-5'in üstünde kalsın diye), RA-2 2,7 sn dolum (2,4 sn artık RA-3).
+  - Eşya renkleri kademeye göre beş renk, Eter eşyaları kehribar.
+  - Protokol 43, kayıt biçimi 8. Ayrı veritabanıyla mağaza, hangar ve Muhafızlı dizilim görüntülendi. Testler: 333.

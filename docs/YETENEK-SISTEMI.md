@@ -173,12 +173,12 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 
 | Hat (yetenek) | 0 | 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|---|
-| Lazer | LZ-1, Standart | | LZ-2, Yoğun | | LZ-3, Plazma | EL-1 |
-| Roketatar (açılınca) | RA-1, R-1 | | R-2 | RA-2 | R-3 | ER-1 |
+| Lazer | LZ-1, Standart | LZ-2 | LZ-3, Yoğun | LZ-4 | LZ-5, Plazma | EL-1 |
+| Roketatar (açılınca) | RA-1, R-1 | RA-2 | R-2 | RA-3 | RA-4, R-3 | ER-1 |
 
 - Cephanenin ayrı yeteneği yok, silahının yeteneğine bağlı.
 - Harita adları bu belgenin süre ve senaryo tablolarında bugünkü dünyaya göredir; yeni haritalarla (bölüm 22) güncellenir.
-- Bugün hatlarda az model olduğu için bazı seviyeler yalnızca pasif bonus veriyor. Katalog genişleyince (yol haritası, Adım 7) her seviye bir model açar.
+- Adım 7'den beri silah hatlarının her seviyesi bir model ya da mühimmat açar. Bunun için LZ-2 ve LZ-3'ün kilidi 2 ve 4'ten 1 ve 2'ye, RA-2'ninki 3'ten 1'e indi.
 - Formasyonlar: Standart herkesin. Öbür 12 formasyon, dronlar açılınca Dron Kontrolü 1–5 arasına dağıtılır.
 
 ## 9. Gemiler
@@ -210,7 +210,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
   |---|---|---|
   | Kıvılcım | 1 | Dron Kontrolü açılınca |
   | Nöbetçi | 2 | Kıvılcım 3 |
-  | Muhafız (yeni, ad taslak) | 3 | Nöbetçi 4 + Dron Kontrolü 3 |
+  | Muhafız | 3 | Nöbetçi 4 + Dron Kontrolü 3 |
 
 - Bir modelin yeteneği o modeldeki dronlar iş gördükçe gelişir; o modelin eşyalarına seviye başına +%2 verir.
 - Dronu parayla yükseltmek kalkar.
@@ -385,7 +385,7 @@ Her adımın sonunda oyun oynanabilir. Hepsi tek dalda (`yetenek-sistemi`) yapı
    Sonunda yeni pilot zayıf, roketsiz ve dronsuz başlar, savaştıkça yeni modeller açar.
 5. **Parayla yükseltmenin kalkması ve model ustalığı.** ✅ (2026-12-22) Yükseltme penceresi ve Mühendislik gider, ustalık gelir.
 6. **Pasif bonuslar ve destek yetenekleri.** ✅ (2026-12-22) Seviye bonusları, 6 destek yeteneği ve deneyim yönleri; sunucu kaydına dengeleme ölçümleri.
-7. **Katalog genişletme.** Her hatta ~5 model, Muhafız dronu; boş seviyeler de bir şey açar.
+7. **Katalog genişletme.** ✅ (2026-12-22) Her hatta ~5 model, Muhafız dronu; boş seviyeler de bir şey açar.
 8. **Madencilik.** Asteroit alanları, cevherler, maden araçları, madencilik yetenekleri, madencilik gemileri, satış.
 
 Ertelenen hatların (roketatar, dron, pet, madencilik) açılış kuralları kullanıcı karar verince araya girer; `Requirements`'ta tek yerde değişir.

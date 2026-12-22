@@ -15,11 +15,15 @@ public static class Requirements
     private static readonly Dictionary<ItemType, Requirement[]> Items = new()
     {
         [ItemType.Laser1] = [new(SkillType.Laser, 0)],
-        [ItemType.Laser2] = [new(SkillType.Laser, 2)],
-        [ItemType.Laser3] = [new(SkillType.Laser, 4)],
+        [ItemType.Laser2] = [new(SkillType.Laser, 1)],
+        [ItemType.Laser3] = [new(SkillType.Laser, 2)],
+        [ItemType.Laser5] = [new(SkillType.Laser, 3)],
+        [ItemType.Laser6] = [new(SkillType.Laser, 4)],
         [ItemType.Laser4] = [new(SkillType.Laser, 5)],
         [ItemType.RocketLauncher1] = [new(SkillType.Launcher, 0)],
-        [ItemType.RocketLauncher2] = [new(SkillType.Launcher, 3)],
+        [ItemType.RocketLauncher2] = [new(SkillType.Launcher, 1)],
+        [ItemType.RocketLauncher4] = [new(SkillType.Launcher, 3)],
+        [ItemType.RocketLauncher5] = [new(SkillType.Launcher, 4)],
         [ItemType.RocketLauncher3] = [new(SkillType.Launcher, 5)],
     };
 
@@ -47,6 +51,7 @@ public static class Requirements
     {
         [DroneType.Spark] = [new(SkillType.DroneControl, 0)],
         [DroneType.Sentinel] = [new(SkillType.DroneSpark, 3)],
+        [DroneType.Guardian] = [new(SkillType.DroneSentinel, 4), new(SkillType.DroneControl, 3)],
     };
 
     private static readonly Dictionary<PetModule, Requirement[]> Modules = new()

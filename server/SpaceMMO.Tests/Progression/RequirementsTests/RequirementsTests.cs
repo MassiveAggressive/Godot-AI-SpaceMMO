@@ -41,8 +41,8 @@ public class RequirementsTests
     public void The_refusal_names_the_skill()
     {
         var result = HangarRules.BuyItem(Rich(), ItemType.Laser3);
-        Assert.Equal(new Requirement(SkillType.Laser, 4), result.Missing);
-        Assert.Equal("Lazer 4 gerekir.", HangarRules.Message(result.Error, result.Missing));
+        Assert.Equal(new Requirement(SkillType.Laser, 2), result.Missing);
+        Assert.Equal("Lazer 2 gerekir.", HangarRules.Message(result.Error, result.Missing));
         var closed = HangarRules.BuyPet(Rich());
         Assert.Equal("Pet henüz açılmadı.", HangarRules.Message(closed.Error, closed.Missing));
     }
@@ -52,12 +52,12 @@ public class RequirementsTests
     {
         var state = Rich();
         state.Skills.Set(SkillType.Laser, 2);
-        Assert.True(HangarRules.BuyItem(state, ItemType.Laser2).Ok);
+        Assert.True(HangarRules.BuyItem(state, ItemType.Laser3).Ok);
         Assert.True(HangarRules.BuyAmmo(state, AmmoType.Dense, 10).Ok);
         Assert.True(HangarRules.SelectAmmo(state, AmmoType.Dense).Ok);
-        Assert.False(HangarRules.BuyItem(state, ItemType.Laser3).Ok);
+        Assert.False(HangarRules.BuyItem(state, ItemType.Laser5).Ok);
         state.Skills.Set(SkillType.Laser, 5);
-        Assert.True(HangarRules.BuyItem(state, ItemType.Laser3).Ok);
+        Assert.True(HangarRules.BuyItem(state, ItemType.Laser6).Ok);
         Assert.True(HangarRules.BuyItem(state, ItemType.Laser4).Ok);
     }
 
@@ -103,7 +103,7 @@ public class RequirementsTests
         var all = LoadoutMath.Compute(state).LaserDamageMin;
         Assert.Equal(90 * state.Bonus(BonusKind.LaserDamage) + strongOne, all, 0.51);
 
-        state.Skills.Set(SkillType.Laser, 3);
+        state.Skills.Set(SkillType.Laser, 1);
         Assert.Equal(2, LoadoutMath.LaserCount(state));
         Assert.Equal(90 * state.Bonus(BonusKind.LaserDamage), LoadoutMath.Compute(state).LaserDamageMin, 0.51);
         HangarRules.Unequip(state, strong.Id);
@@ -145,10 +145,9 @@ public class RequirementsTests
     [Fact]
     public void What_a_level_opens_can_be_looked_up()
     {
-        Assert.Equal(["LZ-2 Lazer", "Yoğun cephane", "Keskin Nişancı yeteneği"], Requirements.Unlocks(SkillType.Laser, 2));
+        Assert.Equal(["LZ-3 Lazer", "Yoğun cephane", "Keskin Nişancı yeteneği"], Requirements.Unlocks(SkillType.Laser, 2));
         Assert.Equal(["Mızrak"], Requirements.Unlocks(SkillType.ShipStarter, 2));
-        Assert.Equal(["Atış Kontrolü yeteneği"], Requirements.Unlocks(SkillType.Laser, 1));
-        Assert.Empty(Requirements.Unlocks(SkillType.Laser, 3));
+        Assert.Equal(["LZ-2 Lazer", "Atış Kontrolü yeteneği"], Requirements.Unlocks(SkillType.Laser, 1));
         Assert.Contains("Nöbetçi dronu", Requirements.Unlocks(SkillType.DroneSpark, 3));
         // Everything sold is in the table.
         Assert.All(ItemCatalog.In(ItemCategory.Laser).Concat(ItemCatalog.In(ItemCategory.RocketLauncher)), type => Assert.NotEmpty(Requirements.For(type)));
@@ -157,6 +156,39 @@ public class RequirementsTests
         Assert.All(DroneCatalog.All, type => Assert.NotEmpty(Requirements.For(type)));
         Assert.All(PetCatalog.Modules, type => Assert.NotEmpty(Requirements.For(type)));
         Assert.All(ShipCatalog.PlayerShips.Skip(1), type => Assert.NotEmpty(Requirements.For(type)));
+    }
+
+    [Fact]
+    public void Every_level_of_the_weapon_and_drone_lines_opens_something_stronger()
+    {
+        foreach (var skill in new[] { SkillType.Laser, SkillType.Launcher, SkillType.DroneControl })
+            for (var level = 1; level <= SkillCatalog.MaxLevel; level++) Assert.NotEmpty(Requirements.Unlocks(skill, level));
+        // A line lists its models from the weakest up: mastery is handed on along it.
+        var lasers = ItemCatalog.In(ItemCategory.Laser).ToList();
+        Assert.Equal(lasers.OrderBy(type => ItemCatalog.Get(type).DamageMin), lasers);
+        Assert.Equal(lasers.OrderBy(type => Requirements.For(type)[0].Level), lasers);
+        var launchers = ItemCatalog.In(ItemCategory.RocketLauncher).ToList();
+        Assert.Equal(launchers.OrderByDescending(type => ItemCatalog.Get(type).ReloadMs), launchers);
+        Assert.Equal(launchers.OrderBy(type => Requirements.For(type)[0].Level), launchers);
+    }
+
+    [Fact]
+    public void The_guardian_asks_for_two_skills_and_carries_three_lasers()
+    {
+        var state = Rich();
+        state.Skills.Lines = [SkillLine.Drones];
+        state.Skills.Set(SkillType.DroneSentinel, 4);
+        state.Skills.Set(SkillType.DroneControl, 2);
+        Assert.Equal(new Requirement(SkillType.DroneControl, 3), HangarRules.BuyDrone(state, DroneType.Guardian).Missing);
+        state.Skills.Set(SkillType.DroneControl, 3);
+        Assert.True(HangarRules.BuyDrone(state, DroneType.Guardian).Ok);
+        for (var i = 0; i < 3; i++)
+        {
+            HangarRules.BuyItem(state, ItemType.Laser1);
+            Assert.True(HangarRules.EquipDrone(state, state.Items[^1].Id, state.Drones[0].Id).Ok);
+        }
+        Assert.Equal(6, LoadoutMath.LaserCount(state));
+        Assert.Equal(state.Drones[0].Type, HangarJson.Load(HangarJson.Write(state), state.Credits).State!.Drones[0].Type);
     }
 
     [Fact]

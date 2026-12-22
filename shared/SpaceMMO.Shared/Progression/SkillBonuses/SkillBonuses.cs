@@ -32,6 +32,7 @@ public static class SkillBonuses
         [SkillType.ShipAdmiral] = [new(BonusKind.LaserDamage, 3), new(BonusKind.RocketDamage, 3)],
         [SkillType.DroneSpark] = [new(BonusKind.DroneDamage, 2)],
         [SkillType.DroneSentinel] = [new(BonusKind.DroneDamage, 2)],
+        [SkillType.DroneGuardian] = [new(BonusKind.DroneDamage, 2)],
     };
 
     /// <summary>What each level of <paramref name="skill"/> improves (empty: it only opens things).</summary>

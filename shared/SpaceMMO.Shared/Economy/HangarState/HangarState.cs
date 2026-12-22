@@ -22,7 +22,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 7;
+    public const int CurrentSchemaVersion = 8;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in

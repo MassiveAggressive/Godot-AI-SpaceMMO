@@ -45,15 +45,19 @@ public static class UiStyle
         _ => "RocketLauncher",
     });
 
-    /// <summary>Tint of an item by its tier (the digit in its name: LZ-1 gray-blue, LZ-2 green, LZ-3 amber).</summary>
+    /// <summary>Tint of an item by its tier (the digit in its name: gray-blue, green, blue, violet, red); amber for Eter.</summary>
     public static Color TierColor(ItemType type)
     {
-        var name = ItemCatalog.Get(type).Name;
+        var item = ItemCatalog.Get(type);
+        if (item.Currency == Currency.Eter) return new Color(1f, 0.78f, 0.35f);
+        var name = item.Name;
         var dash = name.IndexOf('-');
         var tier = dash >= 0 && dash + 1 < name.Length ? name[dash + 1] - '0' : 1;
         return tier switch
         {
-            >= 3 => new Color(1f, 0.78f, 0.35f),
+            >= 5 => new Color(1f, 0.5f, 0.45f),
+            4 => new Color(0.8f, 0.6f, 1f),
+            3 => new Color(0.4f, 0.75f, 1f),
             2 => new Color(0.5f, 1f, 0.6f),
             _ => new Color(0.7f, 0.85f, 1f),
         };

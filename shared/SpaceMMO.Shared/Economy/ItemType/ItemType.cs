@@ -9,6 +9,11 @@ public enum ItemType : byte
     Laser3 = 3,
     /// <summary>Special (Eter).</summary>
     Laser4 = 4,
+    // The numbers here are the order they came in, not their strength: that is the catalog's order.
+    /// <summary>LZ-4.</summary>
+    Laser5 = 5,
+    /// <summary>LZ-5.</summary>
+    Laser6 = 6,
 
     // 20..59 were the shield and speed generators: gone, never reused.
 
@@ -16,6 +21,10 @@ public enum ItemType : byte
     RocketLauncher1 = 60,
     RocketLauncher2 = 61,
     RocketLauncher3 = 62,
+    /// <summary>RA-3.</summary>
+    RocketLauncher4 = 63,
+    /// <summary>RA-4.</summary>
+    RocketLauncher5 = 64,
 
     // 80..119 were the multi rocket launchers and the mine layers: gone, never reused.
 
