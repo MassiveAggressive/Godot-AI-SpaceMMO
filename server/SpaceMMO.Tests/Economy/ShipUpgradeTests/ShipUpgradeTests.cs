@@ -15,7 +15,7 @@ public class ShipUpgradeTests
         {
             Assert.True(ships[i].MaxHull > ships[i - 1].MaxHull);
             Assert.True(ships[i].Price > ships[i - 1].Price);
-            Assert.True(ships[i].LaserSlots >= ships[i - 1].LaserSlots);
+            Assert.True(ships[i].WeaponSlots >= ships[i - 1].WeaponSlots);
             Assert.True(ships[i].MaxShield > ships[i - 1].MaxShield);
         }
         Assert.All(ShipCatalog.PlayerShips, ship => Assert.True(ShipCatalog.IsPlayerShip(ship)));

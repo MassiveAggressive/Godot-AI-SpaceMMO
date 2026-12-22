@@ -5,7 +5,7 @@ namespace SpaceMMO.ZoneServer;
 
 /// <summary>
 /// What a pilot takes along to its next map that lives only in the server's memory, not in the database: damage,
-/// cooldowns, a slowing mine's effect, the time since the last hit (for regeneration),
+/// cooldowns, the time since the last hit (for regeneration),
 /// the pet's damage and the unlocked sell lock. The database (the saved
 /// hangar) carries everything else. The same carry is used for a map of this process (<see cref="Session.Carry"/>)
 /// and for one of another process (inside the handover ticket, <see cref="Serialize"/>), so a new piece of such state
@@ -23,12 +23,7 @@ public sealed record ShipCarry
     public int? Shield { get; init; }
 
     public long RocketReadyIn { get; init; }
-    public long NextLoadIn { get; init; }
-    public long MineReadyIn { get; init; }
     public AmmoType? LoadedRocket { get; init; }
-
-    public float SlowFactor { get; init; } = 1f;
-    public long SlowLeftMs { get; init; }
 
     /// <summary>How long ago the ship was last hit (regeneration waits for it); capped.</summary>
     public long SinceDamageMs { get; init; } = long.MaxValue / 4;
@@ -59,11 +54,7 @@ public sealed record ShipCarry
             Hull = keepHealth ? ship.Hull : null,
             Shield = keepHealth ? ship.Shield : null,
             RocketReadyIn = Left(ship.NextRocketMs, nowMs),
-            NextLoadIn = Left(ship.NextLoadMs, nowMs),
-            MineReadyIn = Left(ship.NextMineMs, nowMs),
             LoadedRocket = ship.LoadedRocket,
-            SlowFactor = ship.SlowUntilMs == 0 ? 1f : ship.SlowFactor,
-            SlowLeftMs = ship.SlowUntilMs == 0 ? 0 : Left(ship.SlowUntilMs, nowMs),
             SinceDamageMs = keepHealth ? Ago(ship.LastDamagedMs, nowMs) : LongAgoMs,
             SellUnlocked = session.SellUnlocked,
             PetHull = keepHealth ? pet?.Hull : null,
@@ -83,14 +74,7 @@ public sealed record ShipCarry
         long At(long left) => left == 0 ? 0 : Math.Max(1, nowMs + left - gone);
 
         ship.NextRocketMs = At(RocketReadyIn);
-        ship.NextLoadMs = At(NextLoadIn);
-        ship.NextMineMs = At(MineReadyIn);
         ship.LoadedRocket = LoadedRocket;
-        if (SlowLeftMs - gone > 0 && SlowFactor < 1f) // the new ship stands still: no route to change
-        {
-            ship.SlowFactor = SlowFactor;
-            ship.SlowUntilMs = nowMs + SlowLeftMs - gone;
-        }
         ship.LastDamagedMs = nowMs - Math.Min(LongAgoMs, SinceDamageMs + gone);
         session.SellUnlocked = SellUnlocked;
         if (map.PetOf(ship) is { } pet && PetHull is { } petHull)
@@ -106,8 +90,7 @@ public sealed record ShipCarry
     {
         static string Seconds(long ms) => ms <= 0 ? "-" : $"{ms / 1000.0:0.0} sn";
         return $"gövde {Hull?.ToString() ?? "tam"}, kalkan {Shield?.ToString() ?? "tam"}, roket {Seconds(RocketReadyIn)}, " +
-               $"salvo {Seconds(NextLoadIn)}, mayın {Seconds(MineReadyIn)}, " +
-               $"yavaşlama {Seconds(SlowLeftMs)}, son hasar {Seconds(Math.Min(SinceDamageMs, 99_000))} önce, " +
+               $"son hasar {Seconds(Math.Min(SinceDamageMs, 99_000))} önce, " +
                $"satış {(SellUnlocked ? "açık" : "kilitli")}" + (PetHull is { } pet ? $", pet gövdesi {pet}" : "");
     }
 

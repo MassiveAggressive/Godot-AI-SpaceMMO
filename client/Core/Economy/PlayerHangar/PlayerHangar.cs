@@ -115,10 +115,7 @@ public partial class PlayerHangar : Node
         Send(HangarActionType.UseMaterial, (int)type, count);
     }
 
-    /// <summary>
-    /// Chooses the laser ammunition, the rockets the rocket launcher fires or those the multi rocket launcher loads
-    /// (mines are not chosen: each is laid by its own slot).
-    /// </summary>
+    /// <summary>Chooses the laser ammunition or the rockets the launchers fire.</summary>
     public void SelectAmmo(AmmoType type)
     {
         if (State is null) return;
@@ -129,9 +126,6 @@ public partial class PlayerHangar : Node
                 break;
             case AmmoKind.Rocket when State.SelectedRocket != type:
                 State.SelectedRocket = type;
-                break;
-            case AmmoKind.Salvo when State.SelectedSalvo != type:
-                State.SelectedSalvo = type;
                 break;
             default:
                 return;
@@ -149,13 +143,12 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
-    /// <summary>Turns a launcher's firing on its own on or off (1 the rocket launcher, 2 the multi rocket launcher).</summary>
-    public void SetAutomation(int launcher, bool on)
+    /// <summary>Turns firing rockets while attacking on or off.</summary>
+    public void SetAutoRockets(bool on)
     {
         if (State is null) return;
-        if (launcher == 1) State.AutoRockets = on;
-        else State.AutoSalvo = on;
-        Send(HangarActionType.SetAutomation, launcher, on ? 1 : 0);
+        State.AutoRockets = on;
+        Send(HangarActionType.SetAutomation, 1, on ? 1 : 0);
         Changed?.Invoke();
     }
 
@@ -181,7 +174,6 @@ public partial class PlayerHangar : Node
         var switched = previous != ammo.Selected && ammo.Type == previous;
         State.SelectedAmmo = ammo.Selected;
         if (AmmoCatalog.IsRocket(ammo.SelectedRocket)) State.SelectedRocket = ammo.SelectedRocket;
-        if (AmmoCatalog.IsSalvo(ammo.SelectedSalvo)) State.SelectedSalvo = ammo.SelectedSalvo;
         if (ammo.Count > 0) State.Ammo[ammo.Type] = ammo.Count;
         else State.Ammo.Remove(ammo.Type);
         if (switched) AmmoRanOut?.Invoke(previous, ammo.Selected);

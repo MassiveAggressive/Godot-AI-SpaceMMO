@@ -77,26 +77,8 @@ public sealed class RecordingMapEvents : IMapEvents
     public void PetLost(ShipEntity owner) => Log.Add($"pet lost {owner.Id}");
 
     public List<LauncherPacket> Launchers { get; } = new();
-    public List<Mine> MinesLaid { get; } = new();
-    public List<(int mine, bool exploded)> MinesGone { get; } = new();
 
     public void LaunchersChanged(ShipEntity ship) => Launchers.Add(ship.LauncherState);
-
-    public List<(int ship, float factor)> SpeedChanges { get; } = [];
-
-    public void SpeedChanged(ShipEntity ship) => SpeedChanges.Add((ship.Id, ship.SlowFactor));
-
-    public void MineLaid(ShipEntity layer, Mine mine)
-    {
-        MinesLaid.Add(mine);
-        Log.Add($"mine {mine.Id} by {layer.Id}");
-    }
-
-    public void MineGone(Mine mine, bool exploded)
-    {
-        MinesGone.Add((mine.Id, exploded));
-        Log.Add($"mine gone {mine.Id} {exploded}");
-    }
 
     public List<Ore> OresSpawned { get; } = [];
     public List<(int collector, Ore ore)> OresCollected { get; } = [];

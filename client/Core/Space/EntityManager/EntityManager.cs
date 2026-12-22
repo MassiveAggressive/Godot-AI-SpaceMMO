@@ -50,7 +50,6 @@ public partial class EntityManager : Node3D
 
     private readonly Dictionary<int, ShipView> _ships = new();
     private readonly Dictionary<int, LootBox> _loot = new();
-    private readonly Dictionary<int, MineView> _mines = new();
     private readonly Dictionary<int, LootBox> _ores = new();
     private int _selectedId;
     private bool _selectedAttacking;
@@ -72,11 +71,8 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged += OnPilotTag;
         net.LootDropped += OnLootDropped;
         net.LootGone += OnLootGone;
-        net.MineLaid += OnMineLaid;
-        net.MineGone += OnMineGone;
         net.OreSpawned += OnOreSpawned;
         net.OreGone += OnOreGone;
-        net.SpeedChanged += OnSpeedChanged;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -98,11 +94,8 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged -= OnPilotTag;
         net.LootDropped -= OnLootDropped;
         net.LootGone -= OnLootGone;
-        net.MineLaid -= OnMineLaid;
-        net.MineGone -= OnMineGone;
         net.OreSpawned -= OnOreSpawned;
         net.OreGone -= OnOreGone;
-        net.SpeedChanged -= OnSpeedChanged;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -216,7 +209,6 @@ public partial class EntityManager : Node3D
         if (isPlayer)
         {
             PlayerShip = ship;
-            ship.SpeedFactor = _speedFactor;
             Camera.Follow(ship);
             UpdatePlayerStats();
         }
@@ -360,20 +352,7 @@ public partial class EntityManager : Node3D
     }
 
     /// <summary>A new map (or a first join): what was seen before is gone; the server sends the new view next.</summary>
-    private void OnJoined(WelcomePacket welcome)
-    {
-        _speedFactor = 1f; // a new ship on the new map
-        Clear();
-    }
-
-    /// <summary>The share of its speed the player's ship has (slowed by a mine), as the server last said.</summary>
-    private float _speedFactor = 1f;
-
-    private void OnSpeedChanged(SpeedPacket speed)
-    {
-        _speedFactor = speed.Factor;
-        if (PlayerShip is not null) PlayerShip.SpeedFactor = speed.Factor;
-    }
+    private void OnJoined(WelcomePacket welcome) => Clear();
 
     /// <summary>Loot boxes the player may collect, by id.</summary>
     public IEnumerable<LootBox> LootBoxes => _loot.Values;
@@ -392,30 +371,6 @@ public partial class EntityManager : Node3D
     {
         if (!_loot.Remove(gone.LootId, out var box)) return;
         box.QueueFree();
-    }
-
-    private void OnMineLaid(MinePacket mine)
-    {
-        if (_mines.ContainsKey(mine.MineId)) return;
-        var view = new MineView { MineId = mine.MineId, Type = mine.Mine, ArmedAtMs = mine.ArmedAtMs, Name = $"Mine{mine.MineId}" };
-        AddChild(view);
-        view.Position = WorldCoords.ToGodot(new GameVector(mine.X, mine.Y), -MineView.Depth);
-        _mines[mine.MineId] = view;
-    }
-
-    /// <summary>A mine went off (a blast as big as what it reaches, in its colour) or just went away.</summary>
-    private void OnMineGone(MineGonePacket gone)
-    {
-        if (!_mines.Remove(gone.MineId, out var mine)) return;
-        if (gone.Exploded)
-        {
-            var explosion = ExplosionScene.Instantiate<Explosion>();
-            AddChild(explosion);
-            var stats = AmmoCatalog.Get(mine.Type);
-            explosion.Play(mine.GlobalPosition, stats.Radius * 1.4f,
-                stats.SlowPercent > 0 ? SpaceMMO.Client.UI.QuickAction.MineColor(mine.Type) : null);
-        }
-        mine.QueueFree();
     }
 
     /// <summary>Ore crystals on the map, by id.</summary>
@@ -449,8 +404,6 @@ public partial class EntityManager : Node3D
         _ships.Clear();
         foreach (var box in _loot.Values) box.QueueFree();
         _loot.Clear();
-        foreach (var mine in _mines.Values) mine.QueueFree();
-        _mines.Clear();
         PlayerShip = null;
         _selectedId = PlayerCombat.NoTarget;
         Camera.Follow(null);

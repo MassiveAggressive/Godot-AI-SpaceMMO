@@ -174,9 +174,8 @@ public class ProtocolTests
         state.Ammo[AmmoType.Dense] = 777;
         state.SelectedAmmo = AmmoType.Dense;
         state.SelectedRocket = AmmoType.Rocket3;
-        state.SelectedSalvo = AmmoType.Salvo3;
         state.Ammo[AmmoType.Rocket3] = 55;
-        state.AutoSalvo = false;
+        state.AutoRockets = false;
         HangarRules.BuyPet(state);
         HangarRules.UpgradePet(state);
         HangarRules.BuyPetModule(state, PetModule.Collect);
@@ -194,10 +193,8 @@ public class ProtocolTests
         var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
         Assert.Equal(AmmoType.Rocket3, read.State.SelectedRocket);
-        Assert.Equal(AmmoType.Salvo3, read.State.SelectedSalvo);
         Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
-        Assert.True(read.State.AutoRockets);
-        Assert.False(read.State.AutoSalvo);
+        Assert.False(read.State.AutoRockets);
         Assert.Equal(1, read.State.Pet!.Level);
         Assert.Equal([PetModule.Collect, PetModule.Kamikaze], read.State.Pet.Modules);
         Assert.Equal([PetModule.Collect], read.State.Pet.Fitted);
@@ -218,7 +215,7 @@ public class ProtocolTests
         Assert.Equal(Bytes(sent), Bytes(read));
         Assert.Equal(state.NextItemId, read.State.NextItemId);
 
-        var ammo = new AmmoPacket(AmmoType.Standard, AmmoType.Plasma, 12, AmmoType.Rocket3, AmmoType.Salvo2);
+        var ammo = new AmmoPacket(AmmoType.Standard, AmmoType.Plasma, 12, AmmoType.Rocket3);
         Assert.Equal(ammo, AmmoPacket.Read(RoundTrip(ammo, PacketType.Ammo)));
 
         var changed = new ShipChangedPacket(9, ShipType.Bastion, 16000, 9000, 15000, 100, 0x53);
@@ -328,20 +325,8 @@ public class ProtocolTests
         Assert.Equal(unlock, UnlockSellingPacket.Read(RoundTrip(unlock, PacketType.UnlockSelling)));
         var collect = new CollectLootPacket(12);
         Assert.Equal(collect, CollectLootPacket.Read(RoundTrip(collect, PacketType.CollectLoot)));
-        var launch = new LaunchRocketsPacket();
-        Assert.Equal(launch, LaunchRocketsPacket.Read(RoundTrip(launch, PacketType.LaunchRockets)));
-        var salvo = new LaunchRocketsPacket(LaunchRocketsPacket.MultiLauncher);
-        Assert.Equal(salvo, LaunchRocketsPacket.Read(RoundTrip(salvo, PacketType.LaunchRockets)));
-        var launchers = new LauncherPacket(123_456_789_012, 3000, 3, 6, 123_456_790_000, 1200, 99_000, 10_000);
+        var launchers = new LauncherPacket(123_456_789_012, 3000, 5);
         Assert.Equal(launchers, LauncherPacket.Read(RoundTrip(launchers, PacketType.Launcher)));
-        var lay = new LayMinePacket(AmmoType.SlowMine);
-        Assert.Equal(lay, LayMinePacket.Read(RoundTrip(lay, PacketType.LayMine)));
-        var mine = new MinePacket(41, AmmoType.BlastMine, 120.5f, -30f, 987_654_321_000, 7);
-        Assert.Equal(mine, MinePacket.Read(RoundTrip(mine, PacketType.Mine)));
-        var mineGone = new MineGonePacket(41, true);
-        Assert.Equal(mineGone, MineGonePacket.Read(RoundTrip(mineGone, PacketType.MineGone)));
-        var speed = new SpeedPacket(0.5f);
-        Assert.Equal(speed, SpeedPacket.Read(RoundTrip(speed, PacketType.Speed)));
         var automation = new HangarActionPacket(HangarActionType.SetAutomation, 2, 0);
         Assert.Equal(automation, HangarActionPacket.Read(RoundTrip(automation, PacketType.HangarAction)));
         var sellLock = new SellLockPacket(true);

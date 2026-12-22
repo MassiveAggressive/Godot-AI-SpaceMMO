@@ -4,7 +4,7 @@ namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
 /// Server -> client: <see cref="Count"/> guided rockets left the attacker for the target (one from a rocket
-/// launcher, a salvo from a multi rocket launcher). <see cref="Seed"/> gives each rocket's launch angle
+/// launcher, all fired together). <see cref="Seed"/> gives each rocket's launch angle
 /// (<c>RocketFlight.LaunchAngle</c>), so the client draws the path the server flies. Only for the effect: the hit
 /// comes as a <see cref="RocketHitPacket"/> when they arrive. Sent unreliably.
 /// </summary>

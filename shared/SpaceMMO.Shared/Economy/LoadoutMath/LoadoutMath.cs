@@ -55,15 +55,15 @@ public static class LoadoutMath
 
     /// <summary>Lasers in use (the active ship and its drones): each shot uses one round of ammunition per laser.</summary>
     public static int LaserCount(HangarState state) =>
-        state.ActiveItems.Count(item => ItemCatalog.Get(item.Type).UsesLaserSlot);
+        state.ActiveItems.Count(item => ItemCatalog.Get(item.Type).IsLaser);
 
-    /// <summary>The rocket launchers and multi rocket launchers in use (on the active ship).</summary>
+    /// <summary>The rocket launchers in use (on the active ship).</summary>
     public static IEnumerable<OwnedItem> Launchers(HangarState state) =>
         state.ItemsOn(state.ActiveShip).Where(item => ItemCatalog.Get(item.Type).IsLauncher);
 
-    /// <summary>The mine layer in use (on the active ship), if any.</summary>
-    public static OwnedItem? MineLayer(HangarState state) =>
-        state.ItemsOn(state.ActiveShip).FirstOrDefault(item => ItemCatalog.Get(item.Type).IsMineLayer);
+    /// <summary>How long the launchers of a ship take to load, together: as long as the slowest of them (0 without any).</summary>
+    public static int LauncherReloadMs(IEnumerable<OwnedItem> launchers) =>
+        launchers.Select(item => ItemCatalog.Get(item.Type).ReloadMs).DefaultIfEmpty(0).Max();
 
     public static float LevelFactor(int level) => 1f + HangarRules.LevelBonus * level;
 

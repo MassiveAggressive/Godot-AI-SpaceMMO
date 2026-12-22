@@ -30,11 +30,10 @@ public static class HangarJson
     [
         nameof(HangarState.Credits), nameof(HangarState.Eter), nameof(HangarState.Energy),
         nameof(HangarState.ActiveShip), nameof(HangarState.Ammo), nameof(HangarState.SelectedAmmo),
-        nameof(HangarState.SelectedRocket), nameof(HangarState.SelectedSalvo),
+        nameof(HangarState.SelectedRocket),
         nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs),
         nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
-        nameof(HangarState.ActiveFormation), nameof(HangarState.AutoRockets), nameof(HangarState.AutoSalvo),
-        nameof(HangarState.SalvoLoaded), nameof(HangarState.SalvoLoadedType),
+        nameof(HangarState.ActiveFormation), nameof(HangarState.AutoRockets),
     ];
 
     private static readonly string[] VolatilePet =

@@ -17,14 +17,7 @@ public enum ItemType : byte
     RocketLauncher2 = 61,
     RocketLauncher3 = 62,
 
-    // Multi rocket launchers: 80..99
-    MultiLauncher1 = 80,
-    MultiLauncher2 = 81,
-    MultiLauncher3 = 82,
-
-    // Mine layers: 100..119
-    MineLayer1 = 100,
-    MineLayer2 = 101,
+    // 80..119 were the multi rocket launchers and the mine layers: gone, never reused.
 
     // 120 was the teleporter: gone, never reused.
 }

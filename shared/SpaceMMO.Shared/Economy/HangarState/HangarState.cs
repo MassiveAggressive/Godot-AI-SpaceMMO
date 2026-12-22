@@ -22,7 +22,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -45,10 +45,8 @@ public sealed class HangarState
     /// <summary>Rounds of each ammunition type and rockets (none is unlimited).</summary>
     public Dictionary<AmmoType, int> Ammo { get; set; } = new();
     public AmmoType SelectedAmmo { get; set; } = AmmoType.Standard;
-    /// <summary>The rockets the rocket launcher fires.</summary>
+    /// <summary>The rockets the launchers fire.</summary>
     public AmmoType SelectedRocket { get; set; } = AmmoType.Rocket1;
-    /// <summary>The rockets the multi rocket launcher loads and fires.</summary>
-    public AmmoType SelectedSalvo { get; set; } = AmmoType.Salvo1;
     /// <summary>The next id for an item or a drone.</summary>
     public int NextItemId { get; set; } = 1;
     /// <summary>Where every item was fitted when the pilot last saved the layout (null: never saved).</summary>
@@ -73,17 +71,8 @@ public sealed class HangarState
     public OwnedPet? Pet { get; set; }
     /// <summary>How the drones fly around the ship.</summary>
     public FormationType ActiveFormation { get; set; } = FormationType.Default;
-    /// <summary>Whether the rocket launcher fires on its own while the ship attacks (otherwise only with Space).</summary>
+    /// <summary>Whether the rocket launchers fire (on their own, while the ship attacks) or keep their rockets.</summary>
     public bool AutoRockets { get; set; } = true;
-    /// <summary>Whether the full multi rocket launcher fires on its own while the ship attacks.</summary>
-    public bool AutoSalvo { get; set; } = true;
-    /// <summary>
-    /// Rockets loaded in the multi rocket launcher: kept with the hangar so that a map change (on another server
-    /// too) does not empty it. Saved, but not sent to the client (the launcher state carries it).
-    /// </summary>
-    public int SalvoLoaded { get; set; }
-    /// <summary>The kind of rockets <see cref="SalvoLoaded"/> are (null: not known yet); choosing others empties the launcher.</summary>
-    public AmmoType? SalvoLoadedType { get; set; }
     /// <summary>Skill levels, points to spend and progress towards the next point (<see cref="SkillRules"/>).</summary>
     public SkillState Skills { get; set; } = new();
     /// <summary>Quests taken and finished (<see cref="QuestRules"/>).</summary>
@@ -182,8 +171,8 @@ public sealed class HangarState
     /// <summary>Drops what does not fit the catalogs (any more) and fills in what is missing after loading.</summary>
     public void Normalize()
     {
+        Items.RemoveAll(item => !ItemCatalog.IsKnown(item.Type)); // kinds the game no longer has
         if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
-        if (!AmmoCatalog.IsSalvo(SelectedSalvo)) SelectedSalvo = AmmoType.Salvo1;
         if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
         foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
             Materials.Remove(type);
@@ -194,7 +183,6 @@ public sealed class HangarState
             BoostEndsMs.Remove(type);
         foreach (var drone in Drones) drone.Level = Math.Clamp(drone.Level, 0, HangarRules.MaxLevel);
         PickRocketInStock();
-        PickSalvoInStock();
         Formations = Formations.Where(type => type != FormationType.Default && FormationCatalog.IsKnown(type)).Distinct().ToList();
         if (!OwnsFormation(ActiveFormation)) ActiveFormation = FormationType.Default;
         foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
@@ -225,15 +213,6 @@ public sealed class HangarState
         var picked = PickInStock(SelectedRocket, AmmoCatalog.Rockets);
         if (picked == SelectedRocket) return false;
         SelectedRocket = picked;
-        return true;
-    }
-
-    /// <summary>The same for the multi rocket launcher's rockets (<see cref="SelectedSalvo"/>).</summary>
-    public bool PickSalvoInStock()
-    {
-        var picked = PickInStock(SelectedSalvo, AmmoCatalog.Salvos);
-        if (picked == SelectedSalvo) return false;
-        SelectedSalvo = picked;
         return true;
     }
 
@@ -269,7 +248,6 @@ public sealed class HangarState
         writer.Put((byte)ActiveShip);
         writer.Put((byte)SelectedAmmo);
         writer.Put((byte)SelectedRocket);
-        writer.Put((byte)SelectedSalvo);
         writer.Put((byte)Ships.Count);
         foreach (var ship in Ships) writer.Put((byte)ship);
         writer.Put((byte)Drones.Count);
@@ -296,7 +274,7 @@ public sealed class HangarState
         writer.Put((byte)Formations.Count);
         foreach (var formation in Formations) writer.Put((byte)formation);
         writer.Put((byte)ActiveFormation);
-        writer.Put((byte)((AutoRockets ? 1 : 0) | (AutoSalvo ? 2 : 0)));
+        writer.Put(AutoRockets);
         writer.Put(Pet is not null);
         if (Pet is { } pet)
         {
@@ -383,7 +361,6 @@ public sealed class HangarState
             ActiveShip = (ShipType)reader.GetByte(),
             SelectedAmmo = (AmmoType)reader.GetByte(),
             SelectedRocket = (AmmoType)reader.GetByte(),
-            SelectedSalvo = (AmmoType)reader.GetByte(),
         };
         int ships = reader.GetByte();
         for (var i = 0; i < ships; i++) state.Ships.Add((ShipType)reader.GetByte());
@@ -412,9 +389,7 @@ public sealed class HangarState
         int formations = reader.GetByte();
         for (var i = 0; i < formations; i++) state.Formations.Add((FormationType)reader.GetByte());
         state.ActiveFormation = (FormationType)reader.GetByte();
-        var automation = reader.GetByte();
-        state.AutoRockets = (automation & 1) != 0;
-        state.AutoSalvo = (automation & 2) != 0;
+        state.AutoRockets = reader.GetBool();
         if (reader.GetBool())
         {
             var pet = new OwnedPet

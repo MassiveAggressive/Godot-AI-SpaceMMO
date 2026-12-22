@@ -125,10 +125,6 @@ public partial class SpaceInput : Node
                 else EndHold();
                 GetViewport().SetInputAsHandled();
                 break;
-            case InputEventKey { Keycode: Key.Space, Pressed: true, Echo: false }:
-                Combat.LaunchRockets();
-                GetViewport().SetInputAsHandled();
-                break;
             case InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false }:
                 Combat.ClearTarget();
                 GetViewport().SetInputAsHandled();

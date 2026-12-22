@@ -15,38 +15,32 @@ public static class ShipCatalog
     private static readonly ShipStats Starter = new(
         Name: "Çaylak", MaxHull: 4000, MaxShield: 3000, Speed: 38f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 2, Price: 0, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, Cargo: 1000);
+        WeaponSlots: 3, Price: 0, Cargo: 1000);
 
     private static readonly ShipStats Lancer = new(
         Name: "Mızrak", MaxHull: 8000, MaxShield: 6000, Speed: 43f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 4, Price: 10_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, Cargo: 2500);
+        WeaponSlots: 5, Price: 10_000, Cargo: 2500);
 
     private static readonly ShipStats Bastion = new(
         Name: "Kale", MaxHull: 16_000, MaxShield: 10_000, Speed: 39f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 6, Price: 50_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, Cargo: 5000);
+        WeaponSlots: 7, Price: 50_000, Cargo: 5000);
 
     private static readonly ShipStats Falcon = new(
         Name: "Şahin", MaxHull: 24_000, MaxShield: 16_000, Speed: 46f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 8, Price: 150_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, Cargo: 6000);
+        WeaponSlots: 9, Price: 150_000, Cargo: 6000);
 
     private static readonly ShipStats Titan = new(
         Name: "Titan", MaxHull: 40_000, MaxShield: 28_000, Speed: 40f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 10, Price: 400_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, Cargo: 8000);
+        WeaponSlots: 11, Price: 400_000, Cargo: 8000);
 
     private static readonly ShipStats Admiral = new(
         Name: "Amiral", MaxHull: 60_000, MaxShield: 40_000, Speed: 36f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 12, Price: 1_000_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, Cargo: 12_000);
+        WeaponSlots: 13, Price: 1_000_000, Cargo: 12_000);
 
     /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
     private static readonly ShipStats Pet = new(

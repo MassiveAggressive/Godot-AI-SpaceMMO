@@ -75,7 +75,7 @@ public partial class HangarWindow : HudWindow
     private VBoxContainer _inventorySections = null!;
     private readonly HashSet<ItemCategory> _foldedInventory = new();
     public static readonly ItemCategory[] InventoryCategories =
-        [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MultiLauncher, ItemCategory.MineLayer];
+        [ItemCategory.Laser, ItemCategory.RocketLauncher];
     private VBoxContainer _sections = null!;
     private readonly HashSet<CellZone> _folded = new();
     private readonly HashSet<int> _foldedDrones = new();
@@ -428,7 +428,6 @@ public partial class HangarWindow : HudWindow
         var equipped = state.ItemsOn(selected).ToList();
         var droneItems = state.Items.Where(i => i.DroneIn(selected) is { } d && state.FindDrone(d) is not null);
         var stats = LoadoutMath.Compute(selected, equipped.Concat(droneItems));
-        int Fitted(SlotKind kind) => equipped.Count(i => ItemCatalog.Get(i.Type).Slot == kind);
         _shipName.Text = shown.Name;
         UiKit.Clear(_shipStats);
         UiKit.AddStat(_shipStats, "Gövde", stats.MaxHull.ToString("N0"));
@@ -436,10 +435,7 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Hız", $"{stats.Speed:F1} m/s");
         UiKit.AddStat(_shipStats, "Lazer hasarı", $"{stats.LaserDamageMin}-{stats.LaserDamageMax}");
         UiKit.AddStat(_shipStats, "Menzil", $"{stats.LaserRange:F0} m");
-        UiKit.AddStat(_shipStats, "Lazer slotu", $"{Fitted(SlotKind.Laser)} / {shown.LaserSlots}");
-        UiKit.AddStat(_shipStats, "Roketatar slotu", $"{Fitted(SlotKind.RocketLauncher)} / {shown.RocketLauncherSlots}");
-        UiKit.AddStat(_shipStats, "Çoklu roketatar slotu", $"{Fitted(SlotKind.MultiLauncher)} / {shown.MultiLauncherSlots}");
-        UiKit.AddStat(_shipStats, "Mayın bırakıcı slotu", $"{Fitted(SlotKind.MineLayer)} / {shown.MineLayerSlots}");
+        UiKit.AddStat(_shipStats, "Silah slotu", $"{equipped.Count} / {shown.WeaponSlots}");
         UiKit.AddStat(_shipStats, "Dron", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
 
         var isActive = state.ActiveShip == selected;
@@ -586,13 +582,7 @@ public partial class HangarWindow : HudWindow
         if (showsPet)
             AddPetSections(state);
         else if (_equipmentTabs.CurrentTab == ShipEquipmentTab)
-        {
-            List<OwnedItem> In(SlotKind kind) => onShip.Where(i => ItemCatalog.Get(i.Type).Slot == kind).ToList();
-            AddSection("Silahlar: Lazerler", CellZone.Lasers, ship.LaserSlots, In(SlotKind.Laser));
-            AddSection("Silahlar: Roketatar", CellZone.RocketLauncher, ship.RocketLauncherSlots, In(SlotKind.RocketLauncher));
-            AddSection("Silahlar: Çoklu Roketatar", CellZone.MultiLauncher, ship.MultiLauncherSlots, In(SlotKind.MultiLauncher));
-            AddSection("Silahlar: Mayın Bırakıcı", CellZone.MineLayer, ship.MineLayerSlots, In(SlotKind.MineLayer));
-        }
+            AddSection("Silahlar", CellZone.Weapons, ship.WeaponSlots, Strongest(onShip).ToList());
         else
             AddDroneSections(state);
 
@@ -627,11 +617,11 @@ public partial class HangarWindow : HudWindow
     }
 
     private bool CanDropOnSide(bool inventory, Variant data) =>
-        ItemCell.DraggedItems(data) is { } keys && CanDrop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, keys);
+        ItemCell.DraggedItems(data) is { } keys && CanDrop(inventory ? CellZone.Inventory : CellZone.Weapons, 0, keys);
 
     private void DropOnSide(bool inventory, Variant data)
     {
-        if (ItemCell.DraggedItems(data) is { } keys) Drop(inventory ? CellZone.Inventory : CellZone.Lasers, 0, keys);
+        if (ItemCell.DraggedItems(data) is { } keys) Drop(inventory ? CellZone.Inventory : CellZone.Weapons, 0, keys);
     }
 
     /// <summary>Fits pet modules into free slots (as many as there is room for) or takes them out, one command each.</summary>
@@ -882,7 +872,7 @@ public partial class HangarWindow : HudWindow
     {
         var stats = ItemCatalog.Get(item.Type);
         var factor = LoadoutMath.LevelFactor(item.Level);
-        var rocketsPerMinute = stats.ReloadMs > 0 ? Math.Max(stats.Salvo, 1) * 60_000f / stats.ReloadMs : 0f;
+        var rocketsPerMinute = stats.ReloadMs > 0 ? 60_000f / stats.ReloadMs : 0f;
         return (stats.DamageMin + stats.DamageMax + rocketsPerMinute) * factor;
     }
 
@@ -890,8 +880,6 @@ public partial class HangarWindow : HudWindow
     {
         ItemCategory.Laser => "Lazerler",
         ItemCategory.RocketLauncher => "Roketatarlar",
-        ItemCategory.MultiLauncher => "Çoklu Roketatarlar",
-        ItemCategory.MineLayer => "Mayın Bırakıcılar",
         _ => category.ToString(),
     };
 
@@ -1143,21 +1131,11 @@ public partial class HangarWindow : HudWindow
             .Take(Math.Max(room, 0)).Select(i => i.Id).ToList();
     }
 
-    /// <summary>The items that fit into the shown ship's free slots, each kind of slot filled in turn.</summary>
+    /// <summary>The items that fit into the shown ship's free weapon slots.</summary>
     private List<int> FitsOnShip(HangarState state, IEnumerable<OwnedItem> items)
     {
-        var room = new Dictionary<SlotKind, int>();
-        var fits = new List<int>();
-        foreach (var item in items)
-        {
-            var stats = ItemCatalog.Get(item.Type);
-            if (!room.TryGetValue(stats.Slot, out var free))
-                free = HangarRules.SlotsFor(_shownShip, stats) - HangarRules.UsedSlots(state, _shownShip, stats);
-            if (free <= 0) continue;
-            room[stats.Slot] = free - 1;
-            fits.Add(item.Id);
-        }
-        return fits;
+        var room = ShipCatalog.Get(_shownShip).WeaponSlots - state.ItemsOn(_shownShip).Count();
+        return items.Take(Math.Max(room, 0)).Select(i => i.Id).ToList();
     }
 
     private void FillItemDetail(HangarState state)
@@ -1323,14 +1301,6 @@ public partial class HangarWindow : HudWindow
     private OwnedDrone? FreeDroneFor(HangarState state, ItemStats item) =>
         DroneCatalog.Carries(item.Category) ? state.Drones.FirstOrDefault(d => DroneHasFreeSlot(state, d.Id)) : null;
 
-    private static CellZone ZoneOf(ItemStats item) => item.Slot switch
-    {
-        SlotKind.Laser => CellZone.Lasers,
-        SlotKind.RocketLauncher => CellZone.RocketLauncher,
-        SlotKind.MultiLauncher => CellZone.MultiLauncher,
-        _ => CellZone.MineLayer,
-    };
-
     private bool HasFreeSlot(HangarState state, ItemStats item) =>
         HangarRules.UsedSlots(state, _shownShip, item) < HangarRules.SlotsFor(_shownShip, item);
 
@@ -1344,11 +1314,7 @@ public partial class HangarWindow : HudWindow
         return item.Category switch
         {
             ItemCategory.Laser => $"{Math.Round(item.DamageMin * factor)}-{Math.Round(item.DamageMax * factor)} hasar",
-            ItemCategory.RocketLauncher => $"{item.ReloadMs / 1000f:0.#} sn'de bir güdümlü roket{Bonus(level)}",
-            ItemCategory.MultiLauncher =>
-                $"{item.Salvo} roketlik salvo, {item.ReloadMs / 1000f:0.#} sn'de bir roket doldurur{Bonus(level)}",
-            ItemCategory.MineLayer => $"{item.ReloadMs / 1000f:0.#} sn'de bir mayın" +
-                                      (level > 0 ? $"; mayın hasarı +%{(factor - 1f) * 100:0}" : ""),
+            ItemCategory.RocketLauncher => $"{item.ReloadMs / 1000f:0.#} sn'de dolar, bir güdümlü roket{Bonus(level)}",
             _ => "",
         };
     }

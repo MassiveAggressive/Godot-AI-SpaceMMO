@@ -43,17 +43,13 @@ public class ShipCarryTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Cooldowns_effects_and_damage_go_along_less_the_time_on_the_way(bool otherProcess)
+    public void Cooldowns_and_damage_go_along_less_the_time_on_the_way(bool otherProcess)
     {
         var (oldMap, ship, session) = Pilot(pet: true);
         ship.Hull = 1234;
         ship.Shield = 56;
         ship.NextRocketMs = OldNow + 2000;
-        ship.NextLoadMs = OldNow + 1500;
-        ship.NextMineMs = OldNow + 5000;
         ship.LoadedRocket = AmmoType.Rocket2;
-        ship.SlowFactor = 0.5f;
-        ship.SlowUntilMs = OldNow + 4000;
         ship.LastDamagedMs = OldNow - 1000;
         oldMap.PetOf(ship)!.Hull = 999;
         session.SellUnlocked = true;
@@ -69,38 +65,29 @@ public class ShipCarryTests
         Assert.Equal(1234, arrived.Hull);
         Assert.Equal(56, arrived.Shield);
         Assert.Equal(NewNow + 2000 - OnTheWay, arrived.NextRocketMs);
-        Assert.Equal(NewNow + 1500 - OnTheWay, arrived.NextLoadMs);
-        Assert.Equal(NewNow + 5000 - OnTheWay, arrived.NextMineMs);
         Assert.Equal(AmmoType.Rocket2, arrived.LoadedRocket);
-        Assert.Equal(0.5f, arrived.SlowFactor);
-        Assert.Equal(NewNow + 4000 - OnTheWay, arrived.SlowUntilMs);
         Assert.Equal(NewNow - 1000 - OnTheWay, arrived.LastDamagedMs);
         Assert.Equal(999, newMap.PetOf(arrived)!.Hull);
         Assert.True(newSession.SellUnlocked);
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void What_was_ready_stays_ready_and_what_runs_out_on_the_way_is_over(bool otherProcess)
+    [InlineData(0, false)] // never fired
+    [InlineData(0, true)]
+    [InlineData(OldNow - 10_000, false)] // long ready
+    [InlineData(OldNow - 10_000, true)]
+    [InlineData(OldNow + 100, true)] // loaded on the way
+    public void What_was_ready_stays_ready_and_what_runs_out_on_the_way_is_over(long rocketMs, bool otherProcess)
     {
         var (oldMap, ship, session) = Pilot(pet: false);
-        ship.NextRocketMs = 0; // never fired
-        ship.NextLoadMs = 0; // not loading
-        ship.NextMineMs = OldNow - 10_000; // long ready
-        ship.SlowFactor = 0.5f;
-        ship.SlowUntilMs = OldNow + 100; // runs out on the way
+        ship.NextRocketMs = rocketMs;
 
         var carry = Move(ShipCarry.Take(session, ship, oldMap, OldNow, keepHealth: true, UtcThen), otherProcess);
         var newMap = new Map(_events, new Random(2), definition: MapCatalog.Get(MapCatalog.IdOf(1, 3)));
         var arrived = newMap.SpawnPlayerShip("Alpha", NewNow, null, ship.Hangar, health: carry.Health);
         carry.ApplyTo(new FakeSession(), arrived, newMap, NewNow, UtcThen + OnTheWay);
 
-        Assert.Equal(0, arrived.NextRocketMs);
-        Assert.Equal(0, arrived.NextLoadMs);
-        Assert.True(arrived.NextMineMs <= NewNow);
-        Assert.Equal(1f, arrived.SlowFactor);
-        Assert.Equal(0, arrived.SlowUntilMs);
+        Assert.True(arrived.NextRocketMs <= NewNow);
     }
 
     [Fact]
@@ -108,7 +95,7 @@ public class ShipCarryTests
     {
         var (oldMap, ship, session) = Pilot(pet: false);
         ship.Hull = 10;
-        ship.NextMineMs = OldNow + 5000;
+        ship.NextRocketMs = OldNow + 5000;
         var carry = ShipCarry.Deserialize(ShipCarry.Take(session, ship, oldMap, OldNow, keepHealth: false, UtcThen).Serialize())!;
         Assert.Null(carry.Health);
 
@@ -116,7 +103,7 @@ public class ShipCarryTests
         var arrived = newMap.SpawnPlayerShip("Alpha", NewNow, null, ship.Hangar, health: carry.Health);
         carry.ApplyTo(new FakeSession(), arrived, newMap, NewNow, UtcThen);
         Assert.Equal(arrived.Stats.MaxHull, arrived.Hull);
-        Assert.Equal(NewNow + 5000, arrived.NextMineMs);
+        Assert.Equal(NewNow + 5000, arrived.NextRocketMs);
     }
 
     [Fact]

@@ -531,22 +531,11 @@ public static class HangarRules
             case AmmoKind.Rocket:
                 state.SelectedRocket = type;
                 break;
-            case AmmoKind.Salvo:
-                state.SelectedSalvo = type;
-                break;
-            default: // mines are laid, not selected
+            default:
                 return HangarError.UnknownAmmo;
         }
         return HangarError.None;
     }
-
-    /// <summary>Takes up to <paramref name="wanted"/> of the selected rockets; returns how many there were.</summary>
-    public static int ConsumeRockets(HangarState state, int wanted) =>
-        AmmoCatalog.IsRocket(state.SelectedRocket) ? Take(state, state.SelectedRocket, wanted) : 0;
-
-    /// <summary>Takes up to <paramref name="wanted"/> of the multi rocket launcher's selected rockets.</summary>
-    public static int ConsumeSalvo(HangarState state, int wanted) =>
-        AmmoCatalog.IsSalvo(state.SelectedSalvo) ? Take(state, state.SelectedSalvo, wanted) : 0;
 
     /// <summary>Takes up to <paramref name="wanted"/> rounds of <paramref name="type"/>; returns how many there were.</summary>
     public static int Take(HangarState state, AmmoType type, int wanted)
@@ -582,14 +571,13 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Turns firing on its own while attacking on or off for the rocket launcher (<paramref name="launcher"/> 1) or
-    /// the multi rocket launcher (2). Off, it fires only when the pilot launches (Space).
+    /// Turns firing rockets on or off (<paramref name="what"/> 1): on, the loaded launchers fire on their own while the
+    /// ship attacks; off, they keep their rockets.
     /// </summary>
-    public static HangarResult SetAutomation(HangarState state, int launcher, bool on)
+    public static HangarResult SetAutomation(HangarState state, int what, bool on)
     {
-        if (launcher == 1) state.AutoRockets = on;
-        else if (launcher == 2) state.AutoSalvo = on;
-        else return HangarError.UnknownItem;
+        if (what != 1) return HangarError.UnknownItem;
+        state.AutoRockets = on;
         return HangarError.None;
     }
 
@@ -706,7 +694,7 @@ public static class HangarRules
         HangarError.UnknownAmmo => "Böyle bir cephane yok.",
         HangarError.AlreadyOwned => "Bu gemi zaten sende.",
         HangarError.NotOwned => "Bu sende yok.",
-        HangarError.NoFreeSlot => "Gemide bu tür için boş slot yok.",
+        HangarError.NoFreeSlot => "Boş slot yok.",
         HangarError.AlreadyEquipped => "Bu eşya zaten takılı.",
         HangarError.NotEquipped => "Bu eşya takılı değil.",
         HangarError.MaxLevel => "Bu eşya en yüksek seviyede.",
@@ -721,10 +709,6 @@ public static class HangarRules
         HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",
         HangarError.NotEnoughEter => "Eterin yetmiyor.",
         HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
-        HangarError.NoMineLayer => "Gemide mayın bırakıcı yok (mağaza: Silahlar ▸ Mayın Bırakıcı).",
-        HangarError.NotReady => "Mayın bırakıcı henüz hazır değil.",
-        HangarError.NoRounds => "Bu cephaneden kalmadı (mağaza: Cephane).",
-        HangarError.InSafeZone => "İstasyonun güvenli bölgesinde olmaz.",
         HangarError.NoSuchMap => "Böyle bir harita yok.",
         HangarError.SameMap => "Zaten bu haritadasın.",
         HangarError.NoHangar => "Bu istasyonda hangar yok: donanım değiştirilemez.",

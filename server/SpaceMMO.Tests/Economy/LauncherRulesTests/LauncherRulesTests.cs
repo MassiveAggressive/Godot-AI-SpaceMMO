@@ -6,18 +6,37 @@ namespace SpaceMMO.Tests;
 public class LauncherRulesTests
 {
     [Fact]
-    public void Each_ship_has_one_slot_for_each_launcher_kind()
+    public void Weapon_slots_take_lasers_and_launchers_in_any_mix()
     {
         var state = HangarState.CreateStarter(credits: 1_000_000);
-        HangarRules.BuyItem(state, ItemType.RocketLauncher1, 2);
-        HangarRules.BuyItem(state, ItemType.MultiLauncher1);
+        HangarRules.BuyItem(state, ItemType.RocketLauncher1, 4);
         var launchers = state.Items.Where(i => ItemCatalog.Get(i.Type).IsLauncher).ToList();
 
+        // 3 weapon slots, 2 of them with the starter's lasers.
         Assert.True(HangarRules.Equip(state, launchers[0].Id).Ok);
         Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, launchers[1].Id).Error);
-        Assert.True(HangarRules.Equip(state, launchers[2].Id).Ok); // its own slot, not a laser's
-        Assert.Equal(2, state.ItemsOn(ShipType.Starter).Count(i => ItemCatalog.Get(i.Type).UsesLaserSlot));
-        Assert.Equal(2, LoadoutMath.Launchers(state).Count());
+        foreach (var laser in state.Items.Where(i => ItemCatalog.Get(i.Type).IsLaser).ToList())
+            Assert.True(HangarRules.Unequip(state, laser.Id).Ok);
+        Assert.True(HangarRules.Equip(state, launchers[1].Id).Ok);
+        Assert.True(HangarRules.Equip(state, launchers[2].Id).Ok);
+        Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, launchers[3].Id).Error);
+        Assert.Equal(3, LoadoutMath.Launchers(state).Count());
+        Assert.Equal(0, LoadoutMath.LaserCount(state));
+    }
+
+    [Fact]
+    public void Launchers_load_as_long_as_the_slowest_of_them()
+    {
+        var state = HangarState.CreateStarter(credits: 1_000_000);
+        Assert.Equal(0, LoadoutMath.LauncherReloadMs(LoadoutMath.Launchers(state)));
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        HangarRules.ActivateShip(state, ShipType.Lancer);
+        HangarRules.BuyItem(state, ItemType.RocketLauncher2);
+        HangarRules.Equip(state, state.Items[^1].Id);
+        Assert.Equal(ItemCatalog.Get(ItemType.RocketLauncher2).ReloadMs, LoadoutMath.LauncherReloadMs(LoadoutMath.Launchers(state)));
+        HangarRules.BuyItem(state, ItemType.RocketLauncher1);
+        HangarRules.Equip(state, state.Items[^1].Id);
+        Assert.Equal(ItemCatalog.Get(ItemType.RocketLauncher1).ReloadMs, LoadoutMath.LauncherReloadMs(LoadoutMath.Launchers(state)));
     }
 
     [Fact]
@@ -68,9 +87,9 @@ public class LauncherRulesTests
         Assert.Equal(AmmoType.Rocket2, state.SelectedRocket);
         Assert.Equal(AmmoType.Standard, state.SelectedAmmo);
 
-        Assert.Equal(3, HangarRules.ConsumeRockets(state, 3));
-        Assert.Equal(2, HangarRules.ConsumeRockets(state, 4));
-        Assert.Equal(0, HangarRules.ConsumeRockets(state, 1));
+        Assert.Equal(3, HangarRules.Take(state, state.SelectedRocket, 3));
+        Assert.Equal(2, HangarRules.Take(state, state.SelectedRocket, 4));
+        Assert.Equal(0, HangarRules.Take(state, state.SelectedRocket, 1));
         Assert.Equal(0, state.AmmoCount(AmmoType.Rocket2));
     }
 

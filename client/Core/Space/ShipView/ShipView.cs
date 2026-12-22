@@ -219,14 +219,6 @@ public partial class ShipView : Node3D
         _drones.SetDrones(drones, DroneLook.Formation(look));
     }
 
-    /// <summary>
-    /// The share of its speed the player's own ship has now (a slowing mine; the server says, <see cref="SpeedPacket"/>):
-    /// its moves are predicted at <see cref="MoveSpeed"/>, as the server flies them.
-    /// </summary>
-    public float SpeedFactor { get; set; } = 1f;
-
-    public float MoveSpeed => Stats.Speed * SpeedFactor;
-
     /// <summary>The player's own ship: all its values, worked out from its hangar.</summary>
     public void SetOwnStats(ShipStats stats)
     {
@@ -330,8 +322,8 @@ public partial class ShipView : Node3D
         var shown = ShownPosition(now);
         var start = (long)System.Math.Floor(now);
         var direction = clamped == shown ? GameVector.Zero : GameVector.Normalize(clamped - shown);
-        var from = shown - direction * MoveSpeed * (float)((now - start) / 1000.0);
-        _move = new MoveState(from, clamped, MoveSpeed, start);
+        var from = shown - direction * Stats.Speed * (float)((now - start) / 1000.0);
+        _move = new MoveState(from, clamped, Stats.Speed, start);
         _errorOffset = GameVector.Zero;
         _predictedTarget = clamped;
         _predictionExpiresLocalMs = NetworkClient.LocalNowMs + confirmWithinMs;

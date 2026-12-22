@@ -4,10 +4,8 @@ namespace SpaceMMO.Client.UI;
 public enum CellZone
 {
     Inventory,
-    Lasers,
+    /// <summary>The ship's weapon slots.</summary>
+    Weapons,
     Drone,
-    RocketLauncher,
-    MultiLauncher,
-    MineLayer,
     Pet,
 }

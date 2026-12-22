@@ -42,9 +42,7 @@ public static class UiStyle
     public static Texture2D? ItemIcon(ItemCategory category) => Icon(category switch
     {
         ItemCategory.Laser => "Laser",
-        ItemCategory.RocketLauncher => "RocketLauncher",
-        ItemCategory.MultiLauncher => "MultiLauncher",
-        _ => "MineLayer",
+        _ => "RocketLauncher",
     });
 
     /// <summary>Tint of an item by its tier (the digit in its name: LZ-1 gray-blue, LZ-2 green, LZ-3 amber).</summary>

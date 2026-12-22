@@ -63,6 +63,20 @@ public class HangarGuardTests
     }
 
     [Fact]
+    public void Items_and_ammunition_the_game_no_longer_has_are_dropped_and_reported()
+    {
+        var state = Equipped();
+        state.Items.Add(new OwnedItem { Id = 900, Type = (ItemType)80 }); // a multi rocket launcher of format 3
+        state.Ammo[AmmoType.Salvo1] = 40;
+        var load = HangarJson.Load(HangarJson.Write(state), credits: 0);
+
+        Assert.DoesNotContain(load.State!.Items, item => item.Id == 900);
+        Assert.Equal(0, load.State.AmmoCount(AmmoType.Salvo1));
+        Assert.Contains(load.Losses, loss => loss.StartsWith("eşya:"));
+        Assert.Contains(load.Losses, loss => loss.StartsWith("cephane türü"));
+    }
+
+    [Fact]
     public void Unknown_fields_are_reported()
     {
         var node = JsonNode.Parse(HangarJson.Write(Equipped()))!.AsObject();

@@ -3,37 +3,20 @@ using LiteNetLib.Utils;
 namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
-/// Server -> client (owner only): where the ship's launchers are, for the quick bar's boxes: the rocket launcher is
-/// loaded at <see cref="RocketReadyMs"/> (server time; it takes <see cref="RocketReloadMs"/>, 0 without one), the
-/// multi rocket launcher holds <see cref="SalvoLoaded"/> of <see cref="SalvoSize"/> rockets (0 without one) and loads
-/// the next at <see cref="SalvoNextMs"/> (every <see cref="SalvoReloadMs"/>), and the mine layer may lay again at
-/// <see cref="MineReadyMs"/> (every <see cref="MineReloadMs"/>, 0 without one). Sent when any of it changes.
+/// Server -> client (owner only): the ship's rocket launchers, for the quick bar's boxes: its <see cref="Count"/>
+/// launchers (0 without any) load together and are all loaded at <see cref="ReadyMs"/> (server time; it takes
+/// <see cref="ReloadMs"/>). Sent when any of it changes.
 /// </summary>
-public readonly record struct LauncherPacket(
-    long RocketReadyMs,
-    int RocketReloadMs,
-    byte SalvoLoaded,
-    byte SalvoSize,
-    long SalvoNextMs,
-    int SalvoReloadMs,
-    long MineReadyMs,
-    int MineReloadMs) : IPacket
+public readonly record struct LauncherPacket(long ReadyMs, int ReloadMs, byte Count) : IPacket
 {
     public PacketType Type => PacketType.Launcher;
 
     public void Serialize(NetDataWriter writer)
     {
-        writer.Put(RocketReadyMs);
-        writer.Put(RocketReloadMs);
-        writer.Put(SalvoLoaded);
-        writer.Put(SalvoSize);
-        writer.Put(SalvoNextMs);
-        writer.Put(SalvoReloadMs);
-        writer.Put(MineReadyMs);
-        writer.Put(MineReloadMs);
+        writer.Put(ReadyMs);
+        writer.Put(ReloadMs);
+        writer.Put(Count);
     }
 
-    public static LauncherPacket Read(NetDataReader reader) =>
-        new(reader.GetLong(), reader.GetInt(), reader.GetByte(), reader.GetByte(), reader.GetLong(), reader.GetInt(),
-            reader.GetLong(), reader.GetInt());
+    public static LauncherPacket Read(NetDataReader reader) => new(reader.GetLong(), reader.GetInt(), reader.GetByte());
 }

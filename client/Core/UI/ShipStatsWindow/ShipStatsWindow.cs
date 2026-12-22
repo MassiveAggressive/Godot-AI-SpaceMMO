@@ -72,10 +72,7 @@ public partial class ShipStatsWindow : HudWindow
         var maxShield = me?.Stats.MaxShield ?? stats.MaxShield;
         _hull.Text = $"{me?.HullPoints ?? 0:N0} / {maxHull:N0}";
         _shield.Text = maxShield > 0 ? $"{me?.ShieldPoints ?? 0:N0} / {maxShield:N0}" : "Kalkan yok";
-        var slowed = me is { SpeedFactor: < 1f };
-        _speed.Text = $"{stats.Speed * (slowed ? me!.SpeedFactor : 1f):F1} m/s"; // blue while a mine slows the ship
-        _speed.TooltipText = slowed ? "Yavaşlatıcı mayın: geçici olarak yavaşsın" : "";
-        _speed.Modulate = slowed ? new Color(0.55f, 0.8f, 1f) : Colors.White;
+        _speed.Text = $"{stats.Speed:F1} m/s";
         if (_hangar.State is { } hold)
         {
             _cargo.Text = $"{hold.MaterialsHeld:N0} / {hold.CargoCapacity:N0}";

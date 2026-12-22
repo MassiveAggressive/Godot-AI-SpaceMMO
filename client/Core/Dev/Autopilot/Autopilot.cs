@@ -14,7 +14,7 @@ namespace SpaceMMO.Client.Dev;
 /// <summary>
 /// Test helper: with <c>--autopilot</c> on the command line, hunts NPCs (the weak ones first): locks onto the
 /// nearest, flies into laser range and fires until it dies. With nothing to hunt it flies to random points
-/// around itself. With a mine layer it lays its mines, the blast and the slowing kind in turn, whenever it can. Gives a
+/// around itself. Gives a
 /// second client something to watch and exercises combat end to end.
 /// <para>
 /// With <c>--autopilot=jump</c> it travels instead: flies to a gate of the current map and jumps, taking the
@@ -112,7 +112,6 @@ public partial class Autopilot : Node
             return;
         }
 
-        LayMine();
         var target = Combat.Target ?? PickPrey(me);
         if (target is null)
         {
@@ -163,17 +162,6 @@ public partial class Autopilot : Node
         Entities.PredictPlayerMove(nearest.GamePosition);
         Space.LootBox.Claim(nearest);
         GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
-    }
-
-    private int _minesLaid;
-
-    /// <summary>Lays a mine (the kinds in turn) when the mine layer has reloaded.</summary>
-    private void LayMine()
-    {
-        var launchers = Combat.Launchers;
-        if (launchers.MineReloadMs <= 0 || NetworkClient.Instance.ServerNowMs < launchers.MineReadyMs + 200) return;
-        var mines = SpaceMMO.Shared.Economy.AmmoCatalog.Mines;
-        Combat.LayMine(mines[_minesLaid++ % mines.Count]);
     }
 
     /// <summary>The nearest Ikarus, or the nearest NPC of any kind if there is none.</summary>

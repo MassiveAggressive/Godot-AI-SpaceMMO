@@ -83,39 +83,11 @@ public sealed class ShipEntity
     /// </summary>
     internal long GatherSinceMs { get; set; }
     internal long NextFireMs { get; set; }
-    /// <summary>When the rocket launcher may fire again, and the rockets it is loading (null: not known yet).</summary>
+    /// <summary>When the rocket launchers are all loaded, and with which rockets (null: not known yet).</summary>
     internal long NextRocketMs { get; set; }
     internal AmmoType? LoadedRocket { get; set; }
-    /// <summary>
-    /// Rockets loaded in the multi rocket launcher (a player's are kept in its hangar, so they stay loaded across
-    /// maps, <see cref="HangarState.SalvoLoaded"/>), and when the next one is loaded.
-    /// </summary>
-    internal int RocketsLoaded
-    {
-        get => Hangar?.SalvoLoaded ?? _rocketsLoaded;
-        set
-        {
-            if (Hangar is { } hangar) hangar.SalvoLoaded = value;
-            else _rocketsLoaded = value;
-        }
-    }
-    private int _rocketsLoaded;
-    internal long NextLoadMs { get; set; }
-    /// <summary>The pilot launched rockets (Space); handled in the next tick.</summary>
-    internal bool RocketsRequested { get; set; }
-    /// <summary>The pilot fired the multi rocket launcher's loaded rockets (its quick bar slot); next tick.</summary>
-    internal bool SalvoRequested { get; set; }
-    /// <summary>When the mine layer may lay again.</summary>
-    internal long NextMineMs { get; set; }
     /// <summary>The launchers' state last reported to the pilot (<see cref="Map"/> reports it when it changes).</summary>
     internal LauncherPacket LauncherState { get; set; }
-
-    /// <summary>A slowing mine's effect: the share of the speed left (1 = none) until <see cref="SlowUntilMs"/>.</summary>
-    internal float SlowFactor { get; set; } = 1f;
-    internal long SlowUntilMs { get; set; }
-
-    /// <summary>The speed the ship moves at now: its own, slowed while a mine's effect lasts.</summary>
-    public float MoveSpeed => Stats.Speed * SlowFactor;
 
     internal long LastDamagedMs { get; set; } = long.MinValue / 2;
     internal long NextRegenMs { get; set; }

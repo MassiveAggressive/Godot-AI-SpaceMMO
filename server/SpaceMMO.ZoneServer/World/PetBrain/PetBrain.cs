@@ -187,7 +187,7 @@ public sealed class PetBrain
             var spot = pilot + _rest;
             var away = Vector2.Distance(position, spot);
             if (pet.Move.IsMovingAt(nowMs) || away > CaughtUpWithin)
-                Head(map, pet, spot, nowMs, away > CatchUpFrom ? pet.MoveSpeed : Math.Min(owner.MoveSpeed, pet.MoveSpeed));
+                Head(map, pet, spot, nowMs, away > CatchUpFrom ? pet.Stats.Speed : Math.Min(owner.Stats.Speed, pet.Stats.Speed));
             return;
         }
         if (_ownerSetOffMs == 0) _ownerSetOffMs = nowMs; // it just set off: a moment before the pet goes after it
@@ -210,7 +210,7 @@ public sealed class PetBrain
             return;
         }
         var toward = toShip / distance;
-        var pace = Math.Min(distance / (FollowEveryMs / 1000f), pet.MoveSpeed);
+        var pace = Math.Min(distance / (FollowEveryMs / 1000f), pet.Stats.Speed);
         Head(map, pet, pilot + toward * BrakingDistance(pace), nowMs, pace);
     }
 
@@ -309,7 +309,7 @@ public sealed class PetBrain
         }
         var aim = target.PositionAt(nowMs);
         var far = Vector2.Distance(pet.PositionAt(nowMs), aim) > range * 0.9f;
-        Head(map, pet, aim + _fightPlace, nowMs, far ? pet.MoveSpeed : pet.MoveSpeed * FightPace);
+        Head(map, pet, aim + _fightPlace, nowMs, far ? pet.Stats.Speed : pet.Stats.Speed * FightPace);
     }
 
     /// <summary>
@@ -343,10 +343,10 @@ public sealed class PetBrain
         StopFiring(map, pet, nowMs);
         var position = pet.PositionAt(nowMs);
         var now = target.PositionAt(nowMs);
-        var aim = target.PositionAt(nowMs + (long)(Vector2.Distance(position, now) / Math.Max(1f, pet.MoveSpeed) * 1000f));
+        var aim = target.PositionAt(nowMs + (long)(Vector2.Distance(position, now) / Math.Max(1f, pet.Stats.Speed) * 1000f));
         var toward = aim - position;
         var through = toward.LengthSquared() > 0.01f ? aim + Vector2.Normalize(toward) * RamOvershoot : aim;
-        Head(map, pet, through, nowMs, pet.MoveSpeed, RamAcceleration);
+        Head(map, pet, through, nowMs, pet.Stats.Speed, RamAcceleration);
     }
 
     private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
@@ -393,7 +393,7 @@ public sealed class PetBrain
         if (Vector2.Distance(position, at) > Map.LootPickupRange)
         {
             _gathering = default;
-            Head(map, pet, at, nowMs, pet.MoveSpeed);
+            Head(map, pet, at, nowMs, pet.Stats.Speed);
             return;
         }
         if (pet.Move.IsMovingAt(nowMs)) map.MoveTo(pet, position, nowMs); // stop on it

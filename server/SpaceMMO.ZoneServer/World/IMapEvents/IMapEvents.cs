@@ -71,17 +71,8 @@ public interface IMapEvents
     /// </summary>
     void RespawnDue(ShipEntity ship);
 
-    /// <summary>A player's launchers or mine layer changed (loaded, fired, reloaded): <see cref="ShipEntity.LauncherState"/>.</summary>
+    /// <summary>A player's rocket launchers changed (fired, loading, others fitted): <see cref="ShipEntity.LauncherState"/>.</summary>
     void LaunchersChanged(ShipEntity ship);
-
-    /// <summary>The ship's speed share changed (<see cref="ShipEntity.SlowFactor"/>): its pilot predicts its moves with it.</summary>
-    void SpeedChanged(ShipEntity ship);
-
-    /// <summary><paramref name="layer"/> laid a mine.</summary>
-    void MineLaid(ShipEntity layer, Mine mine);
-
-    /// <summary>A mine went off (<paramref name="exploded"/>; its effects come as damage and moves) or went away.</summary>
-    void MineGone(Mine mine, bool exploded);
 
     /// <summary>An ore crystal grew in a field (everyone on the map sees it).</summary>
     void OreSpawned(Ore ore);

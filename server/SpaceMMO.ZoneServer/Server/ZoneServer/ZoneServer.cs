@@ -320,14 +320,6 @@ public sealed class ZoneServer
                 case PacketType.CollectOre:
                     session.Host!.Map.CollectOre(session.Ship!, CollectOrePacket.Read(reader).OreId, NowMs);
                     break;
-                case PacketType.LaunchRockets:
-                    session.Host!.Map.LaunchRockets(session.Ship!, LaunchRocketsPacket.Read(reader).Launcher);
-                    break;
-                case PacketType.LayMine:
-                    var laid = session.Host!.Map.LayMine(session.Ship!, LayMinePacket.Read(reader).Mine, NowMs);
-                    if (laid != HangarError.None) Send(session, new NoticePacket(HangarRules.Message(laid)));
-                    else session.HangarDirty = true;
-                    break;
                 case PacketType.HangarBulk:
                     HandleHangarBulk(session, HangarBulkPacket.Read(reader));
                     break;
@@ -496,10 +488,8 @@ public sealed class ZoneServer
         if (CheckVisit(session)) session.HangarDirty = true;
         Send(session, new HangarPacket(HangarError.None, session.Hangar));
         Send(session, new SellLockPacket(session.SellUnlocked));
-        if (ship.SlowUntilMs != 0) Send(session, new SpeedPacket(ship.SlowFactor)); // still slowed by a mine
         host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
-        foreach (var mine in host.MinePackets) Enqueue(session, mine); // mines are seen map-wide
-        foreach (var ore in host.OrePackets) Enqueue(session, ore); // so is ore
+        foreach (var ore in host.OrePackets) Enqueue(session, ore); // ore is seen map-wide
         Flush(session);
     }
 
@@ -1117,8 +1107,7 @@ public sealed class ZoneServer
         if (SessionOf(ship) is not { } owner) return;
         owner.HangarDirty = true;
         var hangar = owner.Hangar;
-        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, type, hangar.AmmoCount(type), hangar.SelectedRocket,
-            hangar.SelectedSalvo));
+        Enqueue(owner, new AmmoPacket(hangar.SelectedAmmo, type, hangar.AmmoCount(type), hangar.SelectedRocket));
     }
 
     // ---- Sending ----

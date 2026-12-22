@@ -33,16 +33,15 @@ public class HangarRulesTests
     }
 
     [Fact]
-    public void Equipping_respects_the_slots_of_each_kind()
+    public void Equipping_respects_the_weapon_slots()
     {
         var state = HangarState.CreateStarter(credits: 100_000);
-        HangarRules.BuyItem(state, ItemType.Laser2);
-        var laser = state.Items[^1];
-        Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, laser.Id).Error); // 2 of 2 laser slots used
-
         HangarRules.BuyItem(state, ItemType.RocketLauncher1);
         var launcher = state.Items[^1];
-        Assert.True(HangarRules.Equip(state, launcher.Id).LoadoutChanged); // its own slot
+        Assert.True(HangarRules.Equip(state, launcher.Id).LoadoutChanged); // a weapon slot, like a laser
+        HangarRules.BuyItem(state, ItemType.Laser2);
+        var laser = state.Items[^1];
+        Assert.Equal(HangarError.NoFreeSlot, HangarRules.Equip(state, laser.Id).Error); // 3 of 3 used
 
         var oldLaser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         Assert.True(HangarRules.Unequip(state, oldLaser.Id).Ok);

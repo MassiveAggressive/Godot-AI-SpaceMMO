@@ -14,12 +14,6 @@ public static class ItemCatalog
         [ItemType.RocketLauncher2] = new("RA-2 Roketatar", ItemCategory.RocketLauncher, 20_000, ReloadMs: 2400),
         [ItemType.RocketLauncher3] = new("ER-1 Eter Roketatarı", ItemCategory.RocketLauncher, 900, ReloadMs: 1800,
             Currency: Currency.Eter),
-        [ItemType.MultiLauncher1] = new("ÇR-1 Çoklu Roketatar", ItemCategory.MultiLauncher, 12_000, ReloadMs: 1500, Salvo: 4),
-        [ItemType.MultiLauncher2] = new("ÇR-2 Çoklu Roketatar", ItemCategory.MultiLauncher, 40_000, ReloadMs: 1200, Salvo: 6),
-        [ItemType.MultiLauncher3] = new("EÇ-1 Eter Çoklu Roketatarı", ItemCategory.MultiLauncher, 1500, ReloadMs: 1000,
-            Salvo: 8, Currency: Currency.Eter),
-        [ItemType.MineLayer1] = new("MB-1 Mayın Bırakıcı", ItemCategory.MineLayer, 15_000, ReloadMs: 10_000),
-        [ItemType.MineLayer2] = new("MB-2 Mayın Bırakıcı", ItemCategory.MineLayer, 45_000, ReloadMs: 6_000),
     };
 
     /// <summary>All items, in shop order.</summary>

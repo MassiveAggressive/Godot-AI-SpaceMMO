@@ -455,3 +455,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Harita başına boyut:** ortak haritalar 4000 × 2400 m. Yaratıklar 10 kademeye yayıldı.
   - **Madenler:** Demir, Bakır, Nikel (fraksiyon), Altın, Platin (ortak, en çok 4-2 ve 4-3); rastgele beliren Rodyumlu değerli alanlar. Bugünkü kristaller gibi toplanır, istasyonda satılır. Madenler küçük haritada nokta olarak görünür.
   - Yıldız Sistemi penceresi yeniden dizildi. Protokol 38, kayıt biçimi 3. Ayrı veritabanıyla denendi: atlama, 4-2'de maden toplama, pencereler, eski kimlikten dönüş; 982 varlıkla tick ~0,4 ms. Değerli alanlar yalnızca birim testiyle sınandı. Testler: 296.
+- Yetenek sistemi, Adım 3: silah düzeni (2026-12-22, dal `yetenek-sistemi`):
+  - **Silah slotları:** her gemide lazer ve roketatar aynı slotlara, istenen karışımda (Çaylak 3 … Amiral 13).
+  - **Roketatarlar** birlikte dolar (en yavaşı kadar), saldırırken hepsi birden kendiliğinden atar. Elle atış yok, Space boş. Lazer cephanesi bitince roket varsa saldırı sürer.
+  - **Kaldırılanlar:** çoklu roketatar, mayınlar, yavaşlatma ve bunların mağaza, hangar ve hızlı erişim bölümleri. Kayıtlarda kalanlar yüklemede düşer, önceki hâl kayıt geçmişine alınır (`load_loss`).
+  - Protokol 39, kayıt biçimi 4. Ayrı veritabanıyla denendi (Amiral'de 8 roketatar, eski biçimde kayıt, pencereler). Testler: 294.
