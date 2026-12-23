@@ -261,4 +261,37 @@ public class HangarRulesTests
         HangarRules.SellDrone(state, drone);
         Assert.False(b.IsTakenIn(ShipType.Lancer));
     }
+
+    [Fact]
+    public void Being_destroyed_costs_every_ship_and_item_and_leaves_a_new_starter_ship()
+    {
+        var state = Hangars.Veteran(credits: 10_000_000);
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.BuyPet(state);
+        HangarRules.BuyItem(state, ItemType.Laser2, 4);
+        HangarRules.EquipDrone(state, state.Items[^1].Id, state.Drones[0].Id, ShipType.Lancer);
+        HangarRules.EquipPet(state, state.Items[^2].Id, ShipType.Lancer);
+        HangarRules.ActivateShip(state, ShipType.Lancer);
+        HangarRules.SaveLayout(state);
+        var oldIds = state.Items.Select(item => item.Id).ToList();
+        var (credits, ammo, laser) = (state.Credits, state.AmmoCount(AmmoType.Standard), state.Skills.XpIn(SkillType.Laser));
+
+        var result = HangarRules.LoseFleet(state);
+
+        Assert.True(result.LoadoutChanged);
+        Assert.Equal("death:Starter,Lancer,Laser1x2,Laser2x4", result.Reference);
+        Assert.Equal([ShipType.Starter], state.Ships);
+        Assert.Equal(ShipType.Starter, state.ActiveShip);
+        Assert.Equal(HangarState.StarterLasers, state.Items.Count);
+        Assert.All(state.Items, item => Assert.True(item.Type == ItemType.Laser1 && item.IsIn(ShipType.Starter)));
+        Assert.Empty(state.Items.Select(item => item.Id).Intersect(oldIds));
+        Assert.Equal(HangarError.NothingSaved, HangarRules.RestoreLayout(state).Error);
+
+        // The rest stays, and the ship can be bought again.
+        Assert.Equal((credits, ammo, laser), (state.Credits, state.AmmoCount(AmmoType.Standard), state.Skills.XpIn(SkillType.Laser)));
+        Assert.Single(state.Drones);
+        Assert.NotNull(state.Pet);
+        Assert.True(HangarRules.BuyShip(state, ShipType.Lancer).Ok);
+    }
 }

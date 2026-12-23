@@ -17,4 +17,11 @@ public sealed class OwnedPet
     public bool Out { get; set; }
     /// <summary>The pet's own hold (at most <see cref="PetCatalog.Cargo"/> units): what it collects goes here.</summary>
     public Dictionary<MaterialType, int> Materials { get; set; } = new();
+
+    /// <summary>Takes modules out that are not owned or for which a pet of <paramref name="level"/> has no slot.</summary>
+    internal void TrimModules(int level)
+    {
+        Fitted = Fitted.Where(Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(level)).ToList();
+        if (ActiveModule != PetModule.None && !Fitted.Contains(ActiveModule)) ActiveModule = PetModule.None;
+    }
 }

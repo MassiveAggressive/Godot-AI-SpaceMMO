@@ -515,3 +515,6 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Arayüz:** hangarda geminin deposu, avantajları ve yeteneklerden gelen güçlendirmeler; showroom paneli küçük bir düğmeyle gizlenir.
   - Protokol 46. Ayrı veritabanıyla kazma, hangar ve yetenek penceresi denendi. Testler: 345.
 - Maden ışını ve hızlı erişim (2026-12-22, dal `yetenek-sistemi`): ışın artık madenin üstünde gezinmiyor, her döngüde rastgele başka bir noktaya odaklanıyor. Hızlı erişim çubuğuna "Maden silahları" sekmesi geldi; slotu hedefteki madeni kazmaya başlar, yeniden basınca durdurur.
+- Ölünce kayıp ve test deneyimini geri alma (2026-12-23, dal `yetenek-sistemi`):
+  - **Ölüm:** gemisi yok olan pilot bütün gemilerini ve bütün eşyalarını (lazer, roketatar, maden aracı; dronlardaki, petteki ve envanterdekiler dahil) o anda kaybeder, 3 LZ-1'li yeni bir Çaylak'la doğar. Krediler, Eter, dronlar, pet ve modülleri, formasyonlar, cephane, hammaddeler, yetenekler ve görevler kalır. Kaybedilenler `pilot_transactions`'a (`fleet_lost`), önceki hangar kayıt geçmişine yazılır.
+  - **Test:** Yetenekler penceresinde verilen deneyim tek yetenekten ya da hepsinden serbest deneyime geri alınır, serbest deneyim de silinebilir.

@@ -95,4 +95,42 @@ public class SkillRulesTests
         Assert.Null(SkillCatalog.DroneOf(SkillType.ShipStarter));
         Assert.All(ShipCatalog.PlayerShips, ship => Assert.True(ShipCatalog.Get(ship).XpReward > 0));
     }
+
+    [Fact]
+    public void Xp_can_be_taken_back_out_of_a_skill_or_all_of_them_for_testing()
+    {
+        var state = HangarState.CreateStarter();
+        state.Skills.FreeXp = 2000;
+        SkillRules.Invest(state, SkillType.Laser, 1500);
+        SkillRules.Invest(state, SkillType.Shield, 250);
+        Assert.Equal(HangarError.InvalidCount, SkillRules.TakeBack(state, SkillType.Laser, 0).Error);
+        Assert.Equal(HangarError.UnknownItem, SkillRules.TakeBack(state, (SkillType)1, 10).Error);
+
+        Assert.True(SkillRules.TakeBack(state, SkillType.Laser, 1000).LoadoutChanged); // level 2 to 1
+        Assert.Equal(1, state.Skills.Level(SkillType.Laser));
+        Assert.Equal(1250, state.Skills.FreeXp);
+        Assert.False(SkillRules.TakeBack(state, SkillType.Laser, 100).LoadoutChanged);
+        Assert.True(SkillRules.TakeBack(state, SkillType.Laser, 9999).Ok); // no more than there is
+        Assert.Equal(1750, state.Skills.FreeXp);
+
+        Assert.True(SkillRules.TakeBackAll(state).LoadoutChanged);
+        Assert.Empty(state.Skills.Xp);
+        Assert.Equal(2000, state.Skills.FreeXp);
+    }
+
+    [Fact]
+    public void A_pet_that_falls_in_level_loses_the_modules_it_has_no_slot_for()
+    {
+        var state = Hangars.Veteran(credits: 100_000_000);
+        HangarRules.BuyPet(state);
+        HangarRules.BuyPetModule(state, PetModule.Defense);
+        HangarRules.BuyPetModule(state, PetModule.Collect);
+        HangarRules.SetPetModule(state, PetModule.Collect);
+        Assert.Equal(2, state.Pet!.Fitted.Count);
+
+        SkillRules.TakeBackAll(state);
+        Assert.Equal([PetModule.Defense], state.Pet.Fitted);
+        Assert.Equal(PetModule.None, state.Pet.ActiveModule);
+        Assert.Equal(2, state.Pet.Modules.Count);
+    }
 }

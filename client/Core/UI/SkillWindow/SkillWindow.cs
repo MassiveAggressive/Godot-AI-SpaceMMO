@@ -12,7 +12,8 @@ namespace SpaceMMO.Client.UI;
 /// Skills (V). They rise on their own, by use (<see cref="SkillCatalog"/>). On the left every skill as a card, by group:
 /// its level, the XP towards the next and what that opens; those not open yet are dimmed with what they wait for. On
 /// the right the chosen one: how it is earned, what each level improves and opens, and putting free XP into it. The values change in
-/// place (XP comes every second in a fight). Debug builds have buttons for free XP and for opening every line.
+/// place (XP comes every second in a fight). Debug builds have buttons for free XP, for taking XP back (out of a skill, out
+/// of all of them, or the free XP itself) and for opening every line.
 /// </summary>
 [GlobalClass]
 public partial class SkillWindow : HudWindow
@@ -50,6 +51,9 @@ public partial class SkillWindow : HudWindow
     private AmountPicker _amount = null!;
     private Button _invest = null!;
     private Button? _openLines;
+    /// <summary>Test: XP taken back out of the chosen skill (debug builds only).</summary>
+    private AmountPicker? _takeAmount;
+    private Button? _takeBack;
     private SkillType _selected = SkillType.Laser;
 
     public override void _Ready()
@@ -66,8 +70,14 @@ public partial class SkillWindow : HudWindow
         header.AddChild(_freeXp);
         if (OS.IsDebugBuild())
         {
-            header.AddChild(UiKit.Button($"Test: +{DevGrantXp:N0} serbest deneyim",
+            header.AddChild(UiKit.Button($"Test: +{DevGrantXp:N0}",
                 () => _hangar.Send(HangarActionType.DevGrantXp, DevGrantXp), 28));
+            var less = UiKit.Button($"Test: −{DevGrantXp:N0}", () => _hangar.Send(HangarActionType.DevGrantXp, -DevGrantXp), 28);
+            less.TooltipText = "Serbest deneyimden siler (en fazla hepsini).";
+            header.AddChild(less);
+            var takeAll = UiKit.Button("Test: hepsini geri al", () => _hangar.Send(HangarActionType.DevTakeBackXp, 0), 28);
+            takeAll.TooltipText = "Bütün yeteneklerin deneyimini (kullanarak kazanılan da) serbest deneyime geri alır.";
+            header.AddChild(takeAll);
             _openLines = UiKit.Button("", () =>
             {
                 if (_hangar.State is { } state) _hangar.Send(HangarActionType.DevOpenLines, 0, state.Skills.AllLinesOpen ? 0 : 1);
@@ -192,9 +202,31 @@ public partial class SkillWindow : HudWindow
         give.AddChild(_amount);
         give.AddChild(_invest);
         side.AddChild(give);
+        if (OS.IsDebugBuild()) side.AddChild(BuildTakeBack());
         var panel = UiKit.Inset(side, 10);
         panel.CustomMinimumSize = new Vector2(270, 0);
         return panel;
+    }
+
+    /// <summary>Test: the chosen skill's XP goes back into the free XP (only development servers take it).</summary>
+    private Control BuildTakeBack()
+    {
+        var column = UiKit.Column(6);
+        column.AddChild(UiKit.Label("Test: verilen deneyimi geri al", 13, UiStyle.TextDim));
+        var take = UiKit.Row(6);
+        _takeAmount = new AmountPicker { Presets = InvestAmounts, UpToMax = true, Max = 0, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _takeAmount.AmountChanged += _ => UpdateInvest();
+        _takeAmount.TextChanged += _ => UpdateInvest();
+        _takeBack = UiKit.Button("Geri Al", () =>
+        {
+            _message.Text = "";
+            _hangar.Send(HangarActionType.DevTakeBackXp, (int)_selected, _takeAmount.Current());
+        }, 30);
+        _takeBack.CustomMinimumSize = new Vector2(80, 30);
+        take.AddChild(_takeAmount);
+        take.AddChild(_takeBack);
+        column.AddChild(take);
+        return column;
     }
 
     public void Setup(PlayerHangar hangar)
@@ -306,6 +338,12 @@ public partial class SkillWindow : HudWindow
         var had = _amount.Max > 0;
         _amount.Max = locked is null ? (int)Math.Min(Math.Floor(skills.FreeXp), Math.Ceiling(needed)) : 0;
         if (!had && _amount.Max > 0) SuggestAmount(); // free XP came in, or the skill opened, while it was shown
+        if (_takeAmount is not null)
+        {
+            var hadXp = _takeAmount.Max > 0;
+            _takeAmount.Max = (int)Math.Ceiling(skills.XpIn(_selected));
+            if (!hadXp) _takeAmount.Value = _takeAmount.Max;
+        }
         UpdateInvest();
     }
 
@@ -315,11 +353,15 @@ public partial class SkillWindow : HudWindow
         if (_hangar?.State is not { } state) return;
         var next = Math.Min(state.Skills.Level(_selected) + 1, SkillCatalog.MaxLevel);
         _amount.Value = (int)Math.Ceiling(SkillCatalog.XpFor(_selected, next) - state.Skills.XpIn(_selected));
+        if (_takeAmount is not null) _takeAmount.Value = _takeAmount.Max; // all of it
     }
 
     private void UpdateInvest()
     {
         _amount.Disabled = _amount.Max <= 0;
         _invest.Disabled = _amount.Current() <= 0;
+        if (_takeAmount is null || _takeBack is null) return;
+        _takeAmount.Disabled = _takeAmount.Max <= 0;
+        _takeBack.Disabled = _takeAmount.Current() <= 0;
     }
 }

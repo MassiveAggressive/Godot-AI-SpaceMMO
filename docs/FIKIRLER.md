@@ -28,7 +28,6 @@ Bunlar fikir değil, oyunun eksik kalan kararları; bir gün mutlaka verilmesi g
 ## Savaş ve gemiler
 
 - **Savunma gemisi hattı:** savaş ve madencilik hatlarının yanında dayanıklı gemilerden oluşan üçüncü bir hat.
-- **Ölüm cezası:** ölünce kaybedilen bir şey (bugün yok).
 - **Dronların hasar alması:** bugün dronlar vurulamaz ve yok olmaz.
 - **Gemi görünüm farkları:** boyut ve renk dışında, gemiyi kişiselleştirme.
 

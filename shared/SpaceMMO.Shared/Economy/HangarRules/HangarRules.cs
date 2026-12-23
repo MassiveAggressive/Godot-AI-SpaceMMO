@@ -67,6 +67,21 @@ public static class HangarRules
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
 
+    /// <summary>
+    /// The pilot's ship was destroyed: every ship and every item (lasers, launchers, mining tools; those on the drones,
+    /// the pet, other ships and in storage too) is lost, and it goes on with a new starter ship
+    /// (<see cref="HangarState.StartFleetOver"/>). Currencies, drones, the pet and its modules, formations,
+    /// ammunition, materials, skills and quests stay. The reference names what was lost.
+    /// </summary>
+    public static HangarResult LoseFleet(HangarState state)
+    {
+        var lost = state.Ships.Select(ship => ship.ToString())
+            .Concat(state.Items.GroupBy(item => item.Type).Select(group => $"{group.Key}x{group.Count()}"));
+        var reference = $"death:{string.Join(',', lost)}";
+        state.StartFleetOver();
+        return new HangarResult(HangarError.None, Reference: reference, LoadoutChanged: true);
+    }
+
     /// <summary>Buys <paramref name="count"/> of an item into storage (0 counts as one).</summary>
     public static HangarResult BuyItem(HangarState state, ItemType type, int count = 1)
     {

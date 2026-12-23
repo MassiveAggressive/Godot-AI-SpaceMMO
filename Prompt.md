@@ -1,3 +1,3 @@
-maden silahı artık sürekli olarak lazeri madenin üstünde gezdirmesin. her atağa başladığında madenin üzerinde rastgele bir noktaya odaklanıp lazeri oraya doğru tutsun. mesela ilk ateşlediğimiz madenin üzerinde rastgele bir noktaya odaklanan lazer, döngü tamamlanıp madeni topladıktan sonraki döngüye başlarken lazerin maden üzerindeki konumu rastgele değiştirecek.
+oyunda gemimiz patladığında hiçbir şey kaybetmeden oyuna aynı gemi ve silahlarla devam edebiliyoruz. ama bu artık değişecek. oyunda yok olursak elimizdeki bütün gemi ve silahları kaybedeceğiz. aynı gemi ve silahlarla oynamak istersek her şeyi baştan satın alacağız.
 
-maden silahlarının hızlı erişim çubuğunda sekmesi olsun ve maden silahlarını hızlı erişim çubuğundan başlatabileyim. şu an maden silahını başlatmak için ctrl basmak zorundayım.
+test amaçlı verdiğim deneyim puanlarını geri alma sistemini getir.

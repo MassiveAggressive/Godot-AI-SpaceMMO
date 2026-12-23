@@ -80,6 +80,8 @@ public sealed class RecordingMapEvents : IMapEvents
     public void AmmoChanged(ShipEntity ship, AmmoType type) => Log.Add($"ammo {ship.Id} {type}");
     public void RespawnDue(ShipEntity ship) => Log.Add($"respawn due {ship.Id}");
 
+    public void FleetLost(ShipEntity ship, string lost) => Log.Add($"fleet lost {ship.Id} {lost}");
+
     public void PetLost(ShipEntity owner) => Log.Add($"pet lost {owner.Id}");
 
     public List<LauncherPacket> Launchers { get; } = new();

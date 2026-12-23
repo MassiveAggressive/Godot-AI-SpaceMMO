@@ -96,11 +96,24 @@ public sealed class HangarState
         var state = new HangarState
         {
             Credits = credits,
-            Ships = [ShipType.Starter],
             Ammo = { [AmmoType.Standard] = StarterAmmo },
         };
-        for (var i = 0; i < StarterLasers; i++) state.AddItem(ItemType.Laser1).Place(ShipType.Starter);
+        state.StartFleetOver();
         return state;
+    }
+
+    /// <summary>
+    /// Leaves the pilot the starter ship with its <see cref="StarterLasers"/> LZ-1 as its only ship and items; the
+    /// saved layout was about the old ones and goes too.
+    /// </summary>
+    internal void StartFleetOver()
+    {
+        Ships.Clear();
+        Items.Clear();
+        SavedLayout = null;
+        Ships.Add(ShipType.Starter);
+        ActiveShip = ShipType.Starter;
+        for (var i = 0; i < StarterLasers; i++) AddItem(ItemType.Laser1).Place(ShipType.Starter);
     }
 
     public bool Owns(ShipType ship) => Ships.Contains(ship);
@@ -225,8 +238,7 @@ public sealed class HangarState
         {
             pet.CollectGroups &= PetCollectGroup.All;
             pet.Modules = pet.Modules.Where(PetCatalog.IsKnown).Distinct().ToList();
-            pet.Fitted = pet.Fitted.Where(pet.Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(PetLevel)).ToList();
-            if (pet.ActiveModule != PetModule.None && !pet.Fitted.Contains(pet.ActiveModule)) pet.ActiveModule = PetModule.None;
+            pet.TrimModules(PetLevel);
         }
         PickRocketInStock();
         Quests ??= new QuestState();

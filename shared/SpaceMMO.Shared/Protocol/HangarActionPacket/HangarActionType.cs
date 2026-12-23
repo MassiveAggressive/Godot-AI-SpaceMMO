@@ -93,8 +93,13 @@ public enum HangarActionType : byte
     ClaimQuest = 41,
     /// <summary>Puts Count of the free XP into skill Arg (<see cref="Progression.SkillType"/>); allowed anywhere.</summary>
     InvestXp = 42,
-    /// <summary>Development servers only (testing): Arg free XP.</summary>
+    /// <summary>Development servers only (testing): Arg free XP; negative takes that much away again (at most all).</summary>
     DevGrantXp = 43,
     /// <summary>Development servers only (testing): opens every closed line (Count 1) or closes them again (Count 0).</summary>
     DevOpenLines = 44,
+    /// <summary>
+    /// Development servers only (testing): takes Count XP back out of skill Arg (<see cref="Progression.SkillType"/>) into
+    /// the free XP; Arg 0: all the XP of every skill.
+    /// </summary>
+    DevTakeBackXp = 45,
 }

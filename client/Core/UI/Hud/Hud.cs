@@ -326,7 +326,7 @@ public partial class Hud : Control
         var where = here is null || faction is not { } own || MapCatalog.RespawnMapFor(own, here.Id) == here.Id
             ? ""
             : $"{MapCatalog.Get(MapCatalog.RespawnMapFor(own, here.Id)).Name} üssünde ";
-        DeathLabel.Text = $"Gemin yok edildi\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
+        DeathLabel.Text = $"Gemin yok edildi\nBütün gemilerini ve silahlarını kaybettin\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
     }
 
     /// <summary>The window bar and the windows show only in game; debug flags open some once the ship is there.</summary>

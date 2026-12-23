@@ -28,6 +28,12 @@ public interface IMapEvents
     /// <summary>A ship was destroyed. Clients remove it; there is no separate removal event.</summary>
     void ShipDied(ShipEntity ship, ShipEntity? killer);
 
+    /// <summary>
+    /// A player was destroyed and with it lost all its ships and items (<see cref="HangarRules.LoseFleet"/>, already done);
+    /// <paramref name="lost"/> lists them. Follows <see cref="ShipDied"/>.
+    /// </summary>
+    void FleetLost(ShipEntity ship, string lost);
+
     /// <summary>A ship left the map without dying (a player disconnected).</summary>
     void ShipRemoved(ShipEntity ship);
 

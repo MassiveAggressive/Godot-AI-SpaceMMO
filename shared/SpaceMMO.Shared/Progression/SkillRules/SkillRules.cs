@@ -37,4 +37,36 @@ public static class SkillRules
         if (rose) QuestRules.CheckSkills(state);
         return new HangarResult(HangarError.None, LoadoutChanged: rose); // more may work now: items, drones
     }
+
+    /// <summary>
+    /// For testing (development servers): takes up to <paramref name="amount"/> XP back out of a skill into the free XP,
+    /// however it got there; its level may fall, and what needed it stops working.
+    /// </summary>
+    public static HangarResult TakeBack(HangarState state, SkillType skill, int amount)
+    {
+        if (!SkillCatalog.IsKnown(skill)) return HangarError.UnknownItem;
+        if (amount < 1) return HangarError.InvalidCount;
+        return TakeBack(state, [skill], amount);
+    }
+
+    /// <summary>For testing (development servers): takes all the XP of every skill back into the free XP.</summary>
+    public static HangarResult TakeBackAll(HangarState state) => TakeBack(state, state.Skills.Xp.Keys.ToList(), double.MaxValue);
+
+    private static HangarResult TakeBack(HangarState state, IReadOnlyList<SkillType> from, double amount)
+    {
+        var skills = state.Skills;
+        var fell = false;
+        foreach (var skill in from)
+        {
+            var before = skills.Level(skill);
+            var taken = Math.Min(amount, skills.XpIn(skill));
+            var left = Math.Round(skills.XpIn(skill) - taken, 4);
+            if (left > 0) skills.Xp[skill] = left;
+            else skills.Xp.Remove(skill);
+            skills.FreeXp = Math.Round(skills.FreeXp + taken, 4);
+            fell |= skills.Level(skill) < before;
+        }
+        if (fell) state.Pet?.TrimModules(state.PetLevel);
+        return new HangarResult(HangarError.None, LoadoutChanged: fell);
+    }
 }

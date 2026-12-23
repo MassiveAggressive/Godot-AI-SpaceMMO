@@ -11,6 +11,8 @@ public static class PilotTransactionKinds
     public const string Sale = "sale";
     /// <summary>A quest's reward (the reference names the quest).</summary>
     public const string QuestReward = "quest_reward";
+    /// <summary>The ship was destroyed: all ships and items lost (the reference lists them, cut if long).</summary>
+    public const string FleetLost = "fleet_lost";
     /// <summary>Free credits or Eter on a development server.</summary>
     public const string DevGrant = "dev_grant";
 }

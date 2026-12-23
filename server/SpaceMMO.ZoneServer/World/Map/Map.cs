@@ -1011,6 +1011,7 @@ public sealed class Map
             RemovePet(ship);
             ship.Tally.Deaths++;
             ship.RespawnAtMs = nowMs + WorldConfig.PlayerRespawnDelayMs;
+            LoseFleet(ship);
             _events.CombatStateChanged(ship);
         }
         else
@@ -1018,6 +1019,20 @@ public sealed class Map
             _ships.Remove(ship.Id);
             ship.Brain?.Home.OnNpcDied(nowMs);
         }
+    }
+
+    /// <summary>
+    /// A destroyed player loses its ships and items at once, not when it comes back: leaving the game meanwhile saves
+    /// nothing. The ship takes over the starter ship's values; others see them when it respawns.
+    /// </summary>
+    private void LoseFleet(ShipEntity ship)
+    {
+        if (ship.Hangar is not { } hangar) return;
+        var result = HangarRules.LoseFleet(hangar);
+        ship.Type = hangar.ActiveShip;
+        ship.Stats = LoadoutMath.Compute(hangar);
+        ship.Launchers = null;
+        _events.FleetLost(ship, result.Reference);
     }
 
     /// <summary>Brings a destroyed player back, fully repaired, near the spawn center (the station if there is one).</summary>

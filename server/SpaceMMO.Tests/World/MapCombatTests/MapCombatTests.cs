@@ -519,4 +519,32 @@ public class MapCombatTests
         Assert.Equal(1500, ship.Hull);
         Assert.Equal(ship.Stats.MaxShield, ship.Shield);
     }
+
+    [Fact]
+    public void Destroyed_player_loses_its_ships_at_once_and_respawns_in_the_starter_ship()
+    {
+        var map = new Map(_events, new Random(5), definition: MapCatalog.Default with { PvpAllowed = true });
+        var hangar = Hangars.Veteran(credits: 10_000_000);
+        Shared.Economy.HangarRules.BuyShip(hangar, ShipType.Lancer);
+        Shared.Economy.HangarRules.ActivateShip(hangar, ShipType.Lancer);
+        var victim = map.SpawnPlayerShip("Victim", 0, hangar: hangar, faction: Faction.Helion);
+        var killer = map.SpawnPlayerShip("Killer", 0, faction: Faction.Vanta);
+        Place(victim, new Vector2(100, 100), 0);
+        Place(killer, new Vector2(120, 100), 0);
+        victim.Hull = 1;
+        victim.Shield = 0;
+        Attack(map, killer, victim, 0);
+
+        var diedAt = RunUntil(map, 0, () => victim.IsDead);
+        Assert.Single(_events.Log, entry => entry.StartsWith($"fleet lost {victim.Id} death:Starter,Lancer"));
+        Assert.Equal([ShipType.Starter], hangar.Ships); // before it is back: leaving now does not help
+        Assert.Equal([ShipType.Starter], killer.Hangar!.Ships); // the winner keeps its own
+        Assert.DoesNotContain(_events.Log, entry => entry.StartsWith($"fleet lost {killer.Id}"));
+
+        Run(map, diedAt + TickMs, diedAt + WorldConfig.PlayerRespawnDelayMs);
+        Assert.False(victim.IsDead);
+        Assert.Equal(ShipType.Starter, victim.Type);
+        Assert.Equal(Shared.Economy.LoadoutMath.Compute(hangar), victim.Stats);
+        Assert.Equal(victim.Stats.MaxHull, victim.Hull);
+    }
 }

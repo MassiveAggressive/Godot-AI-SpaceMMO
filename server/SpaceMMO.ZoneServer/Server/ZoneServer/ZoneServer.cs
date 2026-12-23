@@ -66,6 +66,8 @@ public sealed class ZoneServer
 
     /// <summary>Most credits one development grant gives.</summary>
     private const int MaxDevGrant = 1_000_000;
+    /// <summary>The longest reference the transaction table takes.</summary>
+    private const int MaxReferenceLength = 200;
 
     private readonly ZoneServerOptions _options;
     private readonly NetManager _net;
@@ -744,6 +746,8 @@ public sealed class ZoneServer
             result = DevGrantEter(session, action.Arg);
         else if (action.Action == HangarActionType.DevGrantXp)
             result = DevGrantXp(session, action.Arg);
+        else if (action.Action == HangarActionType.DevTakeBackXp)
+            result = DevTakeBackXp(session, action.Arg, action.Count);
         else if (action.Action == HangarActionType.DevOpenLines)
             result = DevOpenLines(session, action.Count != 0);
         else if (ship.IsDead)
@@ -960,14 +964,25 @@ public sealed class ZoneServer
         return HangarError.None;
     }
 
-    /// <summary>Development servers only: free XP to put into skills.</summary>
+    /// <summary>Development servers only: free XP to put into skills, or (negative) takes some of it away again.</summary>
     private HangarResult DevGrantXp(Session session, int xp)
     {
         if (!_options.DevMode) return HangarError.NotAllowed;
-        if (xp < 1 || xp > MaxDevGrant) return HangarError.InvalidCount;
-        session.Hangar.Skills.FreeXp += xp;
-        Log.Info($"Development grant: '{session.PlayerName}' +{xp} free XP.");
+        if (xp is 0 or < -MaxDevGrant or > MaxDevGrant) return HangarError.InvalidCount;
+        var skills = session.Hangar.Skills;
+        skills.FreeXp = Math.Max(0, skills.FreeXp + xp);
+        Log.Info($"Development grant: '{session.PlayerName}' {xp:+0;-0} free XP.");
         return HangarError.None;
+    }
+
+    /// <summary>Development servers only: takes XP out of a skill (0: out of all of them) back into the free XP.</summary>
+    private HangarResult DevTakeBackXp(Session session, int skill, int amount)
+    {
+        if (!_options.DevMode) return HangarError.NotAllowed;
+        Log.Info($"Development: '{session.PlayerName}' takes back {(skill == 0 ? "all skill XP" : $"{amount} XP of {(SkillType)skill}")}.");
+        return skill == 0
+            ? SkillRules.TakeBackAll(session.Hangar)
+            : SkillRules.TakeBack(session.Hangar, (SkillType)skill, amount);
     }
 
     /// <summary>
@@ -1141,6 +1156,18 @@ public sealed class ZoneServer
     }
 
     /// <summary>The player's pet was destroyed: its hangar (the pet no longer out) goes to the client.</summary>
+    /// <summary>The pilot was destroyed and lost its ships and items: it sees the new hangar, saved at once.</summary>
+    internal void OnFleetLost(ShipEntity ship, string lost)
+    {
+        if (SessionOf(ship) is not { } owner) return;
+        Log.Info($"'{owner.PlayerName}' lost its ships and items ({lost}).");
+        owner.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.FleetLost, default(Payment),
+            lost.Length <= MaxReferenceLength ? lost : lost[..MaxReferenceLength]));
+        owner.HangarDirty = true;
+        Enqueue(owner, new HangarPacket(HangarError.None, owner.Hangar));
+        Save(owner, NowMs);
+    }
+
     internal void OnPetLost(ShipEntity ship)
     {
         if (SessionOf(ship) is not { } owner) return;
