@@ -164,7 +164,7 @@ public partial class HangarWindow : HudWindow
     {
         _hangar = hangar;
         _isDocked = isDocked;
-        _hangar.Changed += Refresh;
+        _hangar.Changed += OnHangarChanged;
         _hangar.Refused += ShowMessage;
     }
 
@@ -172,7 +172,7 @@ public partial class HangarWindow : HudWindow
     {
         base._ExitTree();
         if (_hangar is null) return;
-        _hangar.Changed -= Refresh;
+        _hangar.Changed -= OnHangarChanged;
         _hangar.Refused -= ShowMessage;
     }
 
@@ -481,6 +481,7 @@ public partial class HangarWindow : HudWindow
     private void FillLosses(HangarState state)
     {
         UiKit.Clear(_lossRows);
+        _shownCredits = (state.Credits, state.Eter);
         _lossPanel.Visible = state.Losses.Count > 0;
         if (state.Losses.Count == 0) return;
         _lossRows.AddChild(UiKit.Label("Kaybedilenler", 15, UiStyle.Heading));
@@ -1451,11 +1452,30 @@ public partial class HangarWindow : HudWindow
 
     // ---- Both ----
 
+    /// <summary>The <see cref="PlayerHangar.Version"/> the window was built for.</summary>
+    private int _shownVersion;
+
+    /// <summary>
+    /// Built again only when what the pilot owns or may use changed: building takes many milliseconds, and in a fight the
+    /// hangar changes with every shot and reward (the game stuttered with the window open). Then only what follows the
+    /// credits and the experience is updated.
+    /// </summary>
+    private void OnHangarChanged()
+    {
+        if (!Visible) return;
+        if (_hangar.State is not { } state || _hangar.Version != _shownVersion) Refresh();
+        else if (_page == EquipmentTab) FillItemDetail(state);
+        else if (state.Losses.Count > 0 && _shownCredits != (state.Credits, state.Eter)) FillLosses(state);
+    }
+
+    private (long Credits, long Eter) _shownCredits;
+
     private void Refresh()
     {
         if (!Visible) return;
         _shownDocked = _isDocked();
         if (_hangar?.State is not { } state) return;
+        _shownVersion = _hangar.Version;
         if (_page == ShipsTab) FillShips(state);
         else FillEquipment(state);
     }

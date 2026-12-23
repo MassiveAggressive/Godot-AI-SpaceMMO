@@ -67,7 +67,10 @@ public partial class Autopilot : Node
             AddChild(new PointerTest { Entities = Entities, Camera = Entities.Camera, StopTest = CommandLine.Value("pointer-test") == "stop",
                 CircleRate = float.TryParse(CommandLine.Value("circle"), System.Globalization.CultureInfo.InvariantCulture, out var rate) ? rate : 1.5f,
                 HitchMs = int.TryParse(CommandLine.Value("hitch"), out var hitch) ? hitch : 0,
-                ClickPixels = int.TryParse(CommandLine.Value("click"), out var click) ? click : 0 });
+                ClickPixels = int.TryParse(CommandLine.Value("click"), out var click) ? click : 0,
+                HoldSeconds = double.TryParse(CommandLine.Value("hold"), System.Globalization.CultureInfo.InvariantCulture, out var hold) ? hold : 0 });
+        if (OS.IsDebugBuild() && double.TryParse(CommandLine.Value("frame-probe"), System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+            AddChild(new FrameProbe { Entities = Entities, Seconds = seconds });
         _travel = CommandLine.Value("autopilot") == "jump";
         _ore = CommandLine.Value("autopilot") == "ore";
         _mine = CommandLine.Value("autopilot") == "mine";

@@ -135,7 +135,7 @@ public partial class ShopWindow : HudWindow
     public void Setup(PlayerHangar hangar)
     {
         _hangar = hangar;
-        _hangar.Changed += Refresh;
+        _hangar.Changed += OnHangarChanged;
         _hangar.Refused += ShowMessage;
     }
 
@@ -143,7 +143,7 @@ public partial class ShopWindow : HudWindow
     {
         base._ExitTree();
         if (_hangar is null) return;
-        _hangar.Changed -= Refresh;
+        _hangar.Changed -= OnHangarChanged;
         _hangar.Refused -= ShowMessage;
     }
 
@@ -343,9 +343,41 @@ public partial class ShopWindow : HudWindow
         return types.Select(type => new ShopEntry(section, type));
     }
 
+    /// <summary>The <see cref="PlayerHangar.Version"/> the window was built for.</summary>
+    private int _shownVersion = -1;
+
+    /// <summary>
+    /// The cards are built again only when what the pilot owns or may use changed (it takes milliseconds, and in a fight
+    /// the hangar changes with every shot and reward); otherwise only the money and what it buys are updated.
+    /// </summary>
+    private void OnHangarChanged()
+    {
+        if (!Visible || _cards is null) return;
+        if (_hangar.State is not { } state || _hangar.Version != _shownVersion || _selected is not { } entry)
+        {
+            Refresh();
+            return;
+        }
+        ShowMoney(state);
+        UpdateTotal(state, UnitPrice(entry), Room(state, entry) ?? _maxCount);
+    }
+
+    private void ShowMoney(HangarState state) =>
+        _credits.Text = $"{UiKit.Money(state.Credits, Currency.Credits)}   ·   {UiKit.Money(state.Eter, Currency.Eter)}";
+
+    /// <summary>How many rounds of an ammunition entry can still be bought at once (null: not ammunition).</summary>
+    private static int? Room(HangarState state, ShopEntry entry) =>
+        entry.Section is ShopSection.LaserAmmo or ShopSection.Rockets
+            ? (int)Math.Clamp(HangarRules.MaxAmmo - (long)state.AmmoCount((AmmoType)entry.Type), 0, HangarRules.MaxAmmoPerPurchase)
+            : null;
+
+    /// <summary>How many of the selected entry could be bought when its panel was filled.</summary>
+    private int _maxCount;
+
     private void Refresh()
     {
         if (!Visible || _cards is null) return;
+        _shownVersion = _hangar?.Version ?? -1;
         var menu = MenuOf(_section);
         _place.Text = Menus[menu].Sections.Length > 1 ? $"{Menus[menu].Title}  ›  {SectionName(_section)}" : Menus[menu].Title;
         if (_hangar?.State is not { } state)
@@ -353,7 +385,7 @@ public partial class ShopWindow : HudWindow
             _stationNote.Text = "Mağaza bilgisi bekleniyor...";
             return;
         }
-        _credits.Text = $"{UiKit.Money(state.Credits, Currency.Credits)}   ·   {UiKit.Money(state.Eter, Currency.Eter)}";
+        ShowMoney(state);
         _stationNote.Text = "";
 
         var entries = Entries(_section).ToList();
@@ -527,6 +559,7 @@ public partial class ShopWindow : HudWindow
         _infoIcon.Modulate = look.Tint;
         _infoName.Text = look.Name;
         var (kind, maxCount, defaultCount) = Describe(state, entry);
+        _maxCount = maxCount;
         _infoKind.Text = kind;
         _infoLock.Text = LockOf(state, entry) ?? "";
         _infoLock.Visible = _infoLock.Text.Length > 0;
@@ -611,9 +644,7 @@ public partial class ShopWindow : HudWindow
                     Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
                 }
                 else Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
-                var room = HangarRules.MaxAmmo - (long)state.AmmoCount(type);
-                return (ammo.IsRocket ? "Roket" : "Lazer cephanesi",
-                    (int)Math.Clamp(room, 0, HangarRules.MaxAmmoPerPurchase), 100);
+                return (ammo.IsRocket ? "Roket" : "Lazer cephanesi", Room(state, entry)!.Value, 100);
             }
             default:
             {

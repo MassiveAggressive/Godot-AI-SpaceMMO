@@ -232,7 +232,7 @@ public partial class SkillWindow : HudWindow
     public void Setup(PlayerHangar hangar)
     {
         _hangar = hangar;
-        _hangar.Changed += Refresh;
+        _hangar.Changed += OnHangarChanged;
         _hangar.Refused += ShowMessage;
     }
 
@@ -240,7 +240,7 @@ public partial class SkillWindow : HudWindow
     {
         base._ExitTree();
         if (_hangar is null) return;
-        _hangar.Changed -= Refresh;
+        _hangar.Changed -= OnHangarChanged;
         _hangar.Refused -= ShowMessage;
     }
 
@@ -265,9 +265,38 @@ public partial class SkillWindow : HudWindow
         return UiKit.LockText(skills, Requirements.For(skill));
     }
 
+    /// <summary>The <see cref="PlayerHangar.Version"/> the window was filled for, and the XP it shows.</summary>
+    private int _shownVersion = -1;
+    private readonly Dictionary<SkillType, double> _shownXp = new();
+
+    /// <summary>
+    /// In a fight XP comes every second: then only the bars of the skills that earned some move. All of it is written
+    /// again when a level or something the pilot owns changed.
+    /// </summary>
+    private void OnHangarChanged()
+    {
+        if (!Visible || _hangar.State is not { } state) return;
+        if (_hangar.Version != _shownVersion)
+        {
+            Refresh();
+            return;
+        }
+        var skills = state.Skills;
+        foreach (var (skill, card) in _cards)
+        {
+            if (_shownXp.GetValueOrDefault(skill) == skills.XpIn(skill)) continue;
+            _shownXp[skill] = skills.XpIn(skill);
+            ShowProgress(card.Bar, card.Progress, skills, skill);
+            if (skill != _selected) continue;
+            ShowProgress(_bar, _progress, skills, skill);
+            FillAmounts(skills, LockOf(skills, skill));
+        }
+    }
+
     private void Refresh()
     {
         if (!Visible || _hangar?.State is not { } state) return;
+        _shownVersion = _hangar.Version;
         var skills = state.Skills;
         _freeXp.Text = $"Serbest deneyim: {Math.Floor(skills.FreeXp):N0}";
         if (_openLines is not null)
@@ -280,6 +309,7 @@ public partial class SkillWindow : HudWindow
             card.Lock.Visible = locked is not null;
             card.Content.Modulate = locked is null ? Colors.White : new Color(1, 1, 1, 0.5f);
             card.Level.Text = level.ToString();
+            _shownXp[skill] = skills.XpIn(skill);
             ShowProgress(card.Bar, card.Progress, skills, skill);
             card.Next.Text = locked ?? NextText(skill, level);
         }
@@ -334,6 +364,12 @@ public partial class SkillWindow : HudWindow
             _levels[i].AddThemeColorOverride("font_color", reached ? UiStyle.Good : level == i ? UiStyle.Text : UiStyle.TextDim);
         }
 
+        FillAmounts(skills, locked);
+    }
+
+    /// <summary>How much XP can be given to the chosen skill, or (test) taken back.</summary>
+    private void FillAmounts(SkillState skills, string? locked)
+    {
         var needed = SkillCatalog.XpFor(_selected, SkillCatalog.MaxLevel) - skills.XpIn(_selected);
         var had = _amount.Max > 0;
         _amount.Max = locked is null ? (int)Math.Min(Math.Floor(skills.FreeXp), Math.Ceiling(needed)) : 0;

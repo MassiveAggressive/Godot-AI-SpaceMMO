@@ -10,14 +10,14 @@ namespace SpaceMMO.Client.UI;
 /// The log book (N): what happened to the pilot lately, newest first, each line with the time it happened. It keeps
 /// what the gain lines on top of the screen showed (experience, credits, Eter, collected materials) and the creatures
 /// the pilot or its pet destroyed. Kept on this computer per pilot in <c>user://logbook.cfg</c>, at most
-/// <see cref="MaxEntries"/> lines (older ones are dropped); saved a moment after a change and when the game closes.
+/// <see cref="MaxEntries"/> lines (older ones are dropped); saved half a minute after a change and when the game closes.
 /// </summary>
 [GlobalClass]
 public partial class LogBookWindow : HudWindow
 {
     public const int MaxEntries = 100;
     private const string FilePath = "user://logbook.cfg";
-    private const double SaveDelaySeconds = 2.0;
+    private const double SaveDelaySeconds = 30.0; // writing the file takes a few ms: not after every kill
 
     private readonly List<Entry> _entries = new();
     private VBoxContainer _lines = null!;
@@ -72,7 +72,13 @@ public partial class LogBookWindow : HudWindow
         if (_entries.Count > MaxEntries) _entries.RemoveRange(0, _entries.Count - MaxEntries);
         _dirty = true;
         if (_saveIn < 0) _saveIn = SaveDelaySeconds;
-        if (Visible) Rebuild();
+        if (!Visible) return;
+        // Only the new line: the whole list takes several ms to build.
+        _empty.Visible = false;
+        var row = Row(_entries[^1]);
+        _lines.AddChild(row);
+        _lines.MoveChild(row, _empty.GetIndex() + 1);
+        if (_lines.GetChildCount() > MaxEntries + 1) _lines.GetChild(-1).QueueFree();
     }
 
     protected override void OnOpened() => Rebuild();
@@ -116,28 +122,33 @@ public partial class LogBookWindow : HudWindow
     private void Rebuild()
     {
         foreach (var child in _lines.GetChildren())
-            if (child != _empty) child.QueueFree();
-        _empty.Visible = _entries.Count == 0;
-        for (var i = _entries.Count - 1; i >= 0; i--) // newest first
         {
-            var entry = _entries[i];
-            var row = new HBoxContainer();
-            row.AddThemeConstantOverride("separation", 8);
-            var time = new Label
-            {
-                Text = entry.Time.Date == DateTime.Today ? entry.Time.ToString("HH:mm:ss") : entry.Time.ToString("dd.MM HH:mm"),
-                Modulate = new Color(1, 1, 1, 0.55f),
-            };
-            var text = new Label
-            {
-                Text = entry.Text,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                AutowrapMode = TextServer.AutowrapMode.WordSmart,
-            };
-            text.AddThemeColorOverride("font_color", entry.Color);
-            row.AddChild(time);
-            row.AddChild(text);
-            _lines.AddChild(row);
+            if (child == _empty) continue;
+            _lines.RemoveChild(child);
+            child.QueueFree();
         }
+        _empty.Visible = _entries.Count == 0;
+        for (var i = _entries.Count - 1; i >= 0; i--) _lines.AddChild(Row(_entries[i])); // newest first
+    }
+
+    private static HBoxContainer Row(Entry entry)
+    {
+        var row = new HBoxContainer();
+        row.AddThemeConstantOverride("separation", 8);
+        var time = new Label
+        {
+            Text = entry.Time.Date == DateTime.Today ? entry.Time.ToString("HH:mm:ss") : entry.Time.ToString("dd.MM HH:mm"),
+            Modulate = new Color(1, 1, 1, 0.55f),
+        };
+        var text = new Label
+        {
+            Text = entry.Text,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+        };
+        text.AddThemeColorOverride("font_color", entry.Color);
+        row.AddChild(time);
+        row.AddChild(text);
+        return row;
     }
 }

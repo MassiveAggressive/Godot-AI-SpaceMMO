@@ -523,3 +523,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Denge:** bedava sigorta kaybın ilk 100.000 kredisinin %80'ini, kalanının %50'sini öder. Kalanı kazanmak ideal avla: Mızrak ~2, Kale ~3, Şahin ~5, Titan ~8, Amiral ~4 dakika (`ShipLossTests`; madencilik gemileri hesaba katılmadı).
   - **Yeniden Al:** son 3 kayıp hangarda listelenir; tek düğme gemiyi, silahları, dronları ve peti alıp eski yerlerine takar. Gemi ayrıntısında kaybedilirse ne gideceği ve sigortanın ne ödeyeceği yazar.
   - Protokol 47, kayıt sürümü 10.
+
+### Takılma: açık pencereler savaşta baştan kuruluyordu (2026-12-23)
+- Neden: hangar, mağaza ve yetenek pencereleri `PlayerHangar.Changed` geldikçe (her atış, her ödül, saniyede bir deneyim) bütün hücrelerini silip baştan kuruyordu. Pencere açıkken bu her seferinde 15–24 ms sürüyor, 144 Hz'de 2–3 kare kaybettiriyordu.
+- Çözüm: `PlayerHangar.Version` (sahip olunanlar ve seviyeler); pencereler yalnızca o değişince baştan kurulur, yoksa değişen yazılar yenilenir. Seyir defteri açıkken yalnızca yeni satırı ekler ve dosyasını 2 sn yerine 30 sn'de bir yazar.
+- Ölçüm (aynı deneme, beş pencere açık, savaş): betiklerin en uzun karesi 24,2 ms → 2,3 ms. Pencereler kapalıyken düzenli bir takılma ölçülmedi (uçuş, savaş, madencilik, editör hata ayıklayıcısına bağlı).
+- Araç: `--frame-probe` (`Core/Dev/FrameProbe`), `--pointer-test` için `--hold`.

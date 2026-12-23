@@ -46,8 +46,18 @@ public partial class PlayerHangar : Node
     /// <summary>The player's ship was destroyed and lost with all on it; the insurance paid what it says.</summary>
     public event Action<ShipLoss>? ShipLost;
 
-    /// <summary>The hangar changed (any field).</summary>
+    /// <summary>
+    /// The hangar changed (any field). It comes with every shot, reward and progress note, several times a second in a
+    /// fight: a window that is costly to build builds itself again only when <see cref="Version"/> changed too, and
+    /// otherwise updates the numbers that move.
+    /// </summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// Counts what the pilot owns and may use: up with every hangar the server sends (after a command) and with every
+    /// level of a skill or a mastery; not with ammunition fired, money earned, materials collected or experience.
+    /// </summary>
+    public int Version { get; private set; }
 
     /// <summary>The server refused a command; carries the text to show.</summary>
     public event Action<string>? Refused;
@@ -172,6 +182,7 @@ public partial class PlayerHangar : Node
         var energy = State is { } before ? packet.State.Energy - before.Energy : 0;
         var previous = State;
         State = packet.State;
+        Version++;
         if (previous is not null) TellProgress(previous.Skills, previous.Quests, State.Skills, State.Quests);
         if (previous is not null && State.Losses.LastOrDefault() is { } loss && loss.Id > (previous.Losses.LastOrDefault()?.Id ?? 0)
             && loss.Id >= previous.NextItemId) ShipLost?.Invoke(loss);
@@ -234,12 +245,15 @@ public partial class PlayerHangar : Node
         foreach (var skill in skills.Xp.Keys)
         {
             var now = skills.Level(skill);
+            if (now != oldSkills.Level(skill)) Version++;
             for (var level = oldSkills.Level(skill) + 1; level <= now; level++) SkillRaised?.Invoke(skill, level);
         }
         foreach (var type in skills.Mastery.Keys)
         {
             var now = Mastery.Level(skills, type);
-            if (now > Mastery.Level(oldSkills, type)) MasteryRaised?.Invoke(type, now);
+            if (now <= Mastery.Level(oldSkills, type)) continue;
+            Version++;
+            MasteryRaised?.Invoke(type, now);
         }
         foreach (var id in quests.Active.Keys)
             if (quests.IsComplete(id) && oldQuests.IsActive(id) && !oldQuests.IsComplete(id))
