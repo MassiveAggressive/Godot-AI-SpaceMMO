@@ -1,0 +1,43 @@
+using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Protocol;
+using SpaceMMO.ZoneServer;
+
+namespace SpaceMMO.EconomySim;
+
+/// <summary>What the simulated map tells: only rewards count here.</summary>
+internal sealed class SimEvents(SimResult result) : IMapEvents
+{
+    public void ShipSpawned(ShipEntity ship) { }
+    public void ShipMoved(ShipEntity ship) { }
+    public void ShotFired(ShipEntity attacker, ShipEntity target, int damage, bool hit) { }
+    public void RocketsFired(ShipEntity attacker, ShipEntity target, int count, ushort seed) { }
+    public void RocketHit(int attackerId, ShipEntity target, int damage) { }
+    public void HealthChanged(ShipEntity ship) { }
+    public void ShipDied(ShipEntity ship, ShipEntity? killer) { }
+    public void ShipLost(ShipEntity ship, HangarResult result) { }
+    public void ShipRemoved(ShipEntity ship) { }
+    public void CombatStateChanged(ShipEntity ship) { }
+    public void Rewarded(ShipEntity player, int xp, int credits, int eter)
+    {
+        result.Bounty += credits;
+        result.Eter += eter;
+        result.Kills++;
+    }
+
+    public void LootDropped(ShipEntity owner, Loot loot) { }
+    public void LootGone(ShipEntity? owner, Loot loot, bool collected) { }
+    public void MaterialsChanged(ShipEntity ship) { }
+    public void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised, IReadOnlyCollection<SpaceMMO.Shared.Economy.ItemType> mastered) { }
+    public void CargoFull(ShipEntity ship) { }
+    public void ShipChanged(ShipEntity ship) { }
+    public void AmmoChanged(ShipEntity ship, AmmoType type) { }
+    public void RespawnDue(ShipEntity ship) { }
+    public void LaunchersChanged(ShipEntity ship) { }
+    public void OreSpawned(Ore ore) { }
+    public void OreCollected(ShipEntity collector, Ore ore) { }
+    public void Mining(ShipEntity ship, Ore? ore, int cycleMs) { }
+    public void NoMiningTool(ShipEntity ship) { }
+    public void OreVanished(Ore ore) { }
+    public void RichOreAppeared(System.Numerics.Vector2 center) { }
+    public void PetLost(ShipEntity owner) { }
+}

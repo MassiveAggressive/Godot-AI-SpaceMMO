@@ -541,3 +541,6 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Grup kurma: "Grup Kur" ile silahlar seçilir ya da bir silah öbürünün üstüne bırakılır; "Lazerler", "Roketler", "Hepsi" tek basışta kurar.
 - Tek tek ateşlenen roketatarlar ayrı ayrı dolar. Dronların lazerleri birlikte tek silahtır.
 - Protokol 49. Ayrı veritabanıyla gerçek istemcide grup kurma, slota sürükleme ve ateşleme denendi; maden araçlarının tek tek açılması yalnızca testlerle denendi. Testler: 373.
+
+### Gelir simülasyonu (2026-12-24)
+- `tools/SpaceMMO.EconomySim`: savaşarak ve kazarak bir saatte ne kazanıldığını sunucunun gerçek haritalarında ölçer. Sonuç ve öneriler `docs/GELIR-RAPORU.md`: savaş çoğu aşamada 2–5 kat önde. Değerler değiştirilmedi.

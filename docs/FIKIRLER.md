@@ -8,6 +8,7 @@ Bunlar fikir değil, oyunun eksik kalan kararları; bir gün mutlaka verilmesi g
 
 - **Kapalı hatlar nasıl açılacak:** Roketatar, Dronlar, Pet ve Madencilik yetenekleri kapalı başlıyor ve ilk açılışlarının kuralı yok. Kural gelene kadar gerçek oyunda roketatar, dron ve pet alınamaz, maden kazılamaz (test sunucusunda hepsi açık).
 - **Enerji ne işe yarayacak:** korsan hammaddeleri karakolda Enerjiye çevriliyor ama Enerjiyle henüz hiçbir şey alınmıyor.
+- **Savaş ve madencilik geliri:** savaş çoğu aşamada 2–5 kat çok kazandırıyor ve para genel olarak bol (`GELIR-RAPORU.md`, öneriler orada). Ödüller ve maden fiyatları değişecek mi?
 - **Para kazanma modeli:** premium para olup olmayacağı. Ekonomi kodu yeni bir para birimine hazır.
 
 ## Yetenekler
