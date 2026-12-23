@@ -32,6 +32,7 @@ public class ShipCarryTests
         if (pet)
         {
             HangarRules.BuyPet(hangar);
+            HangarRules.SetShipPet(hangar, true);
             hangar.Pet!.Out = true;
         }
         var ship = map.SpawnPlayerShip("Alpha", OldNow, new Vector2(1000, 600), hangar);

@@ -23,7 +23,7 @@ public class HangarJsonTests
         var read = HangarJson.Read(json, credits: 777);
         Assert.Equal(777, read.Credits);
         Assert.Equal(ShipType.Lancer, read.ActiveShip);
-        Assert.Equal([ShipType.Starter, ShipType.Lancer], read.Ships);
+        Assert.Equal([ShipType.Starter, ShipType.Lancer], read.Ships.Select(owned => owned.Type));
         Assert.Equal(100, read.AmmoCount(AmmoType.Plasma));
         Assert.Equal(AmmoType.Plasma, read.SelectedAmmo);
         Assert.Equal(300.5, read.Skills.Mastery[ItemType.Laser1]);

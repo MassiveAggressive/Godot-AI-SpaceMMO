@@ -53,7 +53,7 @@ public class FormationRulesTests
     public void Every_formation_places_up_to_ten_drones_symmetrically()
     {
         foreach (var type in FormationCatalog.ForSale)
-            for (var count = 1; count <= HangarRules.MaxDrones; count++)
+            for (var count = 1; count <= HangarRules.MaxDronesPerShip; count++)
             {
                 var places = FormationCatalog.Places(type, count);
                 Assert.Equal(count, places.Length);

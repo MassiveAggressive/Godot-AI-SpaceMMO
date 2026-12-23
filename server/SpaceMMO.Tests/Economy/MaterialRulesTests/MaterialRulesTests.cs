@@ -122,7 +122,7 @@ public class MaterialRulesTests
     {
         var state = WithMaterials((MaterialType.Lumen, 300), (MaterialType.Quartz, 200));
         Assert.Equal(500, state.MaterialsHeld);
-        Assert.Equal(Shared.Gameplay.ShipCatalog.Get(state.ActiveShip).Cargo, state.CargoCapacity);
+        Assert.Equal(Shared.Gameplay.ShipCatalog.Get(state.ActiveType).Cargo, state.CargoCapacity);
         Assert.Equal(state.CargoCapacity - 500, state.CargoRoom);
         state.Materials[MaterialType.Lumen] = state.CargoCapacity;
         Assert.Equal(0, state.CargoRoom);
@@ -168,6 +168,7 @@ public class MaterialRulesTests
     {
         var state = Hangars.Veteran(credits: 10_000_000);
         Assert.True(HangarRules.BuyPet(state).Ok);
+        HangarRules.SetShipPet(state, true);
         return state;
     }
 

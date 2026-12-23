@@ -179,6 +179,7 @@ public class ProtocolTests
         state.Ammo[AmmoType.Rocket3] = 55;
         state.AutoRockets = false;
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         HangarRules.BuyPetModule(state, PetModule.Collect);
         HangarRules.BuyPetModule(state, PetModule.Kamikaze);
         HangarRules.FitPetModule(state, PetModule.Kamikaze, false);
@@ -189,6 +190,7 @@ public class ProtocolTests
         state.Items[0].Place(ShipType.Starter);
         state.Items[0].Place(ShipType.Lancer);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.SetShipDrone(state, 0, true);
         state.Items[1].Place(ShipType.Starter, state.Drones[0].Id);
         HangarRules.SaveLayout(state);
         var sent = new HangarPacket(HangarError.NoFreeSlot, state);
@@ -426,9 +428,10 @@ public class ProtocolTests
         // The pet's hold goes with the materials, and a transfer asks for it.
         state.Credits = 10_000_000;
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         state.Pet!.Materials[MaterialType.Amethyst] = 6;
         materials = MaterialsPacket.Read(RoundTrip(new MaterialsPacket(state), PacketType.Materials)).State;
-        Assert.Equal(6, materials.PetMaterialCount(MaterialType.Amethyst));
+        Assert.Equal(6, materials.Pet!.Materials[MaterialType.Amethyst]);
         Assert.Equal(15, materials.MaterialCount(MaterialType.Quartz));
         var transfer = new HangarActionPacket(HangarActionType.PetTransfer, (int)MaterialType.Quartz, 5, 1);
         Assert.Equal(transfer, HangarActionPacket.Read(RoundTrip(transfer, PacketType.HangarAction)));
@@ -443,6 +446,7 @@ public class ProtocolTests
         HangarRules.BuyItem(state, ItemType.Laser1, 100);
         HangarRules.BuyItem(state, ItemType.Laser1, 100); // more than a byte can count
         HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.SetShipDrone(state, 0, true);
         state.Materials[MaterialType.Pyrox] = 5;
         HangarRules.BuyFormation(state, FormationType.Ring);
         state.Eter += FormationCatalog.Get(FormationType.Wall).Price;

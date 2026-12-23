@@ -13,18 +13,23 @@ namespace SpaceMMO.Shared.Economy;
 public static class LoadoutMath
 {
     /// <summary>Values of the active ship in <paramref name="state"/>, with its layout (drones included).</summary>
-    public static ShipStats Compute(HangarState state) => Compute(state.ActiveShip, state.ActiveItems, state);
+    public static ShipStats Compute(HangarState state) => Compute(state, state.ActiveShip);
+
+    /// <summary>Values one of the pilot's ships would fly with, with its layout (drones included).</summary>
+    public static ShipStats Compute(HangarState state, ShipId ship) =>
+        Compute(state.TypeOf(ship), state.WorkingItems(ship), state, ship);
 
     /// <param name="state">The hangar the items are from: for the pilot's mastery, skills and the shield and speed
     /// boosts. Without it, items count as they come.</param>
-    public static ShipStats Compute(ShipType ship, IEnumerable<OwnedItem> equipped, HangarState? state = null)
+    /// <param name="id">Which of the pilot's ships it is, to know the drones the items are on (null: none are).</param>
+    public static ShipStats Compute(ShipType ship, IEnumerable<OwnedItem> equipped, HangarState? state = null, ShipId? id = null)
     {
         var stats = ShipCatalog.Get(ship);
         float damageMin = 0, damageMax = 0;
         foreach (var item in equipped)
         {
             var itemStats = ItemCatalog.Get(item.Type);
-            var factor = state is null ? 1f : LaserFactor(state, item, ship);
+            var factor = state is null ? 1f : LaserFactor(state, item, id);
             damageMin += itemStats.DamageMin * factor;
             damageMax += itemStats.DamageMax * factor;
         }
@@ -47,17 +52,17 @@ public static class LoadoutMath
     }
 
     /// <summary>How much stronger a laser is than its plain model: the model's mastery, and the skill of the drone model it is on.</summary>
-    private static float LaserFactor(HangarState state, OwnedItem item, ShipType ship)
+    private static float LaserFactor(HangarState state, OwnedItem item, ShipId? ship)
     {
         var factor = Mastery.Factor(state.Skills, item.Type);
-        if (item.DroneIn(ship) is { } id && state.FindDrone(id) is { } drone) factor *= 1f + SkillBonuses.OnDrone(state.Skills, drone.Type);
+        if (ship is { } on && item.DroneIn(on) is { } id && state.FindDrone(id) is { } drone) factor *= 1f + SkillBonuses.OnDrone(state.Skills, drone.Type);
         return factor;
     }
 
     /// <summary>A rocket's damage from a launcher of <paramref name="launcher"/> on the active ship.</summary>
     public static float RocketDamage(HangarState state, AmmoType rocket, ItemType launcher) =>
         AmmoCatalog.Get(rocket).Damage * Mastery.Factor(state.Skills, launcher)
-        * (1f + SkillBonuses.Total(state.Skills, BonusKind.RocketDamage, state.ActiveShip));
+        * (1f + SkillBonuses.Total(state.Skills, BonusKind.RocketDamage, state.ActiveType));
 
     /// <summary>Lasers in use (the active ship and its drones): each shot uses one round of ammunition per laser.</summary>
     public static int LaserCount(HangarState state) =>
@@ -106,7 +111,7 @@ public static class LoadoutMath
     /// </summary>
     public static int LauncherReloadMs(HangarState state) =>
         Round(Launchers(state).Select(item => ItemCatalog.Get(item.Type).ReloadMs).DefaultIfEmpty(0).Max()
-              / (1f + SkillBonuses.Total(state.Skills, BonusKind.LoadSpeed, state.ActiveShip)));
+              / (1f + SkillBonuses.Total(state.Skills, BonusKind.LoadSpeed, state.ActiveType)));
 
     private static int Round(float value) => (int)MathF.Round(value);
 }

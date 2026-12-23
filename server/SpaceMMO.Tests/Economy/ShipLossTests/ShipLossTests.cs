@@ -16,7 +16,9 @@ public class ShipLossTests(ITestOutputHelper output)
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.ActivateShip(state, ShipType.Lancer);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         HangarRules.BuyPetModule(state, PetModule.Defense);
         HangarRules.BuyItem(state, ItemType.Laser2, 4);
         HangarRules.BuyItem(state, ItemType.Laser3);
@@ -43,7 +45,7 @@ public class ShipLossTests(ITestOutputHelper output)
         var result = HangarRules.LoseShip(state);
 
         Assert.Equal("death:Lancer,Laser2x4,Sentinelx1,pet", result.Reference);
-        Assert.Equal([ShipType.Starter], state.Ships);
+        Assert.Equal([ShipType.Starter], state.Ships.Select(owned => owned.Type));
         Assert.Equal(ShipType.Starter, state.ActiveShip);
         Assert.Equal([ItemType.Laser1, ItemType.Laser1, ItemType.Laser3], state.Items.Select(item => item.Type));
         Assert.Empty(state.Drones);
@@ -89,11 +91,15 @@ public class ShipLossTests(ITestOutputHelper output)
         HangarRules.LoseShip(state);
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         for (var i = 0; i < 10; i++) HangarRules.BuyDrone(state, DroneType.Spark);
-        Assert.Equal(new Payment(Credits: 20_000 + 4 * 9_000), HangarRules.RebuyPrice(state, state.Losses[0]));
+        Assert.Equal(new Payment(Credits: 10_000 + 75_000 + 20_000 + 4 * 9_000), HangarRules.RebuyPrice(state, state.Losses[0]));
         Assert.True(HangarRules.Rebuy(state, state.Losses[0].Id).Ok);
-        Assert.Equal(HangarRules.MaxDrones, state.Drones.Count);
-        Assert.Single(state.Items, item => item.Type == ItemType.Laser2 && item.IsStored); // its drone had no room
+        Assert.Equal(2, state.CountShips(ShipType.Lancer)); // the one bought meanwhile stays, the lost one comes back as itself
+        Assert.Equal(ShipType.Lancer, state.ActiveShip);
+        Assert.Equal(11, state.Drones.Count);
+        Assert.Equal(DroneType.Sentinel, Assert.Single(state.FlyingDrones).Type); // not the drones bought for another ship
+        Assert.Equal(4, state.Items.Count(item => item.Type == ItemType.Laser2 && item.IsTakenIn(ShipType.Lancer)));
     }
 
     [Fact]
@@ -104,7 +110,7 @@ public class ShipLossTests(ITestOutputHelper output)
         for (var i = 0; i < 5; i++) Assert.True(HangarRules.LoseShip(state).Spent.IsNone);
         Assert.Equal(100, state.Credits);
         Assert.Empty(state.Losses);
-        Assert.Equal([ShipType.Starter], state.Ships);
+        Assert.Equal([ShipType.Starter], state.Ships.Select(owned => owned.Type));
         Assert.Equal(HangarState.StarterLasers, state.ActiveItems.Count());
     }
 
@@ -130,7 +136,7 @@ public class ShipLossTests(ITestOutputHelper output)
         {
             HangarRules.LoseShip(state);
             HangarRules.BuyShip(state, ShipType.Lancer);
-            HangarRules.ActivateShip(state, ShipType.Lancer);
+            HangarRules.ActivateShip(state, state.Ships[^1].Id);
         }
         Assert.Equal(HangarState.MaxLosses, state.Losses.Count);
         Assert.True(state.Losses[0].Id < state.Losses[1].Id);
@@ -168,6 +174,7 @@ public class ShipLossTests(ITestOutputHelper output)
         var loss = new ShipLoss
         {
             Ship = ship,
+            Type = ship,
             Items = Enumerable.Range(0, lasers).Select(i => new OwnedItem { Id = i + 1, Type = laser }).ToList(),
             Drones = Enumerable.Range(0, drones).Select(i => new OwnedDrone { Id = 100 + i, Type = drone }).ToList(),
             Pet = ship == ShipType.Lancer ? null : new OwnedPet { Modules = [PetModule.Defense] },

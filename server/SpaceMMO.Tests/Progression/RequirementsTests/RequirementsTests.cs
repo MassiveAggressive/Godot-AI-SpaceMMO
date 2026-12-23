@@ -86,8 +86,10 @@ public class RequirementsTests
         Assert.True(HangarRules.BuyItem(state, ItemType.RocketLauncher1).Ok);
         Assert.False(HangarRules.BuyItem(state, ItemType.RocketLauncher2).Ok);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).Ok);
+        HangarRules.SetShipDrone(state, 0, true);
         Assert.False(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
         Assert.True(HangarRules.BuyPet(state).Ok);
+        HangarRules.SetShipPet(state, true);
         Assert.True(HangarRules.BuyPetModule(state, PetModule.Defense).Ok);
         Assert.Equal(new Requirement(SkillType.PetControl, 4), HangarRules.BuyPetModule(state, PetModule.Kamikaze).Missing);
     }
@@ -126,7 +128,9 @@ public class RequirementsTests
     {
         var state = Hangars.Veteran(100_000_000);
         HangarRules.BuyDrone(state, DroneType.Spark, 4);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyDrone(state, DroneType.Sentinel, 1);
+        HangarRules.SetShipDrone(state, 0, true);
         state.Skills.Set(SkillType.DroneControl, 1);
         Assert.Equal(3, Requirements.DroneLimit(state.Skills));
         Assert.Equal([DroneType.Sentinel, DroneType.Spark, DroneType.Spark], state.FlyingDrones.Select(drone => drone.Type));
@@ -147,7 +151,9 @@ public class RequirementsTests
     {
         var state = Hangars.Veteran(100_000_000);
         HangarRules.BuyDrone(state, DroneType.Spark, 3);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyDrone(state, DroneType.Sentinel, 1);
+        HangarRules.SetShipDrone(state, 0, true);
         state.Skills.Set(SkillType.DroneControl, 0); // two fly: the Sentinel and the first Spark
         var flying = state.FlyingDrones.Select(drone => drone.Id).ToList();
         for (var i = 0; i < 4; i++)
@@ -199,6 +205,7 @@ public class RequirementsTests
         Assert.Equal(new Requirement(SkillType.DroneControl, 3), HangarRules.BuyDrone(state, DroneType.Guardian).Missing);
         state.Skills.Set(SkillType.DroneControl, 3);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Guardian).Ok);
+        HangarRules.SetShipDrone(state, 0, true);
         for (var i = 0; i < 3; i++)
         {
             HangarRules.BuyItem(state, ItemType.Laser1);
@@ -217,7 +224,7 @@ public class RequirementsTests
         var load = HangarJson.Load(json, credits: 5_000_000);
         Assert.True(load.Reset);
         Assert.Equal(HangarState.StarterCredits, load.State!.Credits);
-        Assert.Equal([ShipType.Starter], load.State.Ships);
+        Assert.Equal([ShipType.Starter], load.State.Ships.Select(owned => owned.Type));
         Assert.Equal(3, load.State.ItemsOn(ShipType.Starter).Count(item => item.Type == ItemType.Laser1));
         Assert.Empty(load.State.Skills.Xp);
         Assert.False(load.State.Skills.IsOpen(SkillLine.Launchers));

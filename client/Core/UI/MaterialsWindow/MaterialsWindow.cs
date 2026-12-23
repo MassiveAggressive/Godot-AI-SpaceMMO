@@ -204,7 +204,7 @@ public partial class MaterialsWindow : HudWindow
         hold.IsPet ? state.PetMaterialCount(type) : state.MaterialCount(type);
 
     /// <summary>Whether materials can pass now: with a pet, put away or out next to the ship.</summary>
-    private bool CanPass(HangarState state) => state.Pet is not null && _petNear();
+    private bool CanPass(HangarState state) => state.PetAboard && _petNear();
 
     private Hold Other(Hold hold) => hold.IsPet ? _ship : _pet;
 
@@ -353,7 +353,7 @@ public partial class MaterialsWindow : HudWindow
     {
         if (!Visible || _hangar?.State is not { } state) return;
         RefreshHold(state, _ship);
-        var hasPet = state.Pet is not null;
+        var hasPet = state.PetAboard;
         if (_pet.Panel.Visible != hasPet)
         {
             _pet.Panel.Visible = hasPet;

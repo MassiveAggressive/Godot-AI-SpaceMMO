@@ -127,11 +127,12 @@ public sealed class Map
         Faction faction = default, (int Hull, int Shield)? health = null, string clanTag = "")
     {
         hangar ??= HangarState.CreateStarter();
-        var ship = new ShipEntity(_ids.Next(), EntityKind.PlayerShip, hangar.ActiveShip, name,
+        var ship = new ShipEntity(_ids.Next(), EntityKind.PlayerShip, hangar.ActiveType, name,
             MoveState.Stationary(position is { } at ? Definition.Clamp(at) : RandomSpawnPoint(), nowMs),
             LoadoutMath.Compute(hangar))
         {
             Hangar = hangar,
+            ShipId = hangar.ActiveShip,
             Faction = faction,
             ClanTag = clanTag,
             ArrivedMs = nowMs,
@@ -157,7 +158,7 @@ public sealed class Map
 
     /// <summary>The bonus of the skills of the ship's pilot (0 for NPCs and pets).</summary>
     private static float BonusOf(ShipEntity ship, BonusKind kind) =>
-        ship.Hangar is { } hangar ? SkillBonuses.Total(hangar.Skills, kind, hangar.ActiveShip) : 0f;
+        ship.Hangar is { } hangar ? SkillBonuses.Total(hangar.Skills, kind, hangar.ActiveType) : 0f;
 
     // ---- Pet ----
 
@@ -178,6 +179,7 @@ public sealed class Map
             return HangarError.None;
         }
         if (owner.IsDead) return HangarError.ShipDestroyed;
+        if (!owner.Hangar.PetAboard) return HangarError.PetNotOnShip;
         if (!owner.Hangar.CanUsePet) return HangarError.SkillTooLow;
         pet.Out = true;
         if (owner.PetId == 0) SpawnPet(owner, nowMs);
@@ -191,7 +193,7 @@ public sealed class Map
         if (!hangar.CanUsePet)
         {
             if (hangar.Pet is { } owned) owned.Out = false;
-            RemovePet(owner); // the pet's line was closed (test servers)
+            RemovePet(owner); // taken off the ship, another ship without it, or its line was closed (test servers)
             return;
         }
         var stats = PetCatalog.Stats(hangar, owner.Stats.Speed);
@@ -374,8 +376,9 @@ public sealed class Map
     public void ApplyLoadout(ShipEntity ship, long nowMs)
     {
         if (ship.Hangar is not { } hangar) return;
-        var newShip = hangar.ActiveShip != ship.Type;
-        ship.Type = hangar.ActiveShip;
+        var newShip = hangar.ActiveShip != ship.ShipId;
+        ship.ShipId = hangar.ActiveShip;
+        ship.Type = hangar.ActiveType;
         ship.Stats = LoadoutMath.Compute(hangar);
         ship.Launchers = null;
         ship.Hull = newShip ? ship.Stats.MaxHull : Math.Min(ship.Hull, ship.Stats.MaxHull);
@@ -1029,7 +1032,8 @@ public sealed class Map
     {
         if (ship.Hangar is not { } hangar) return;
         var result = HangarRules.LoseShip(hangar);
-        ship.Type = hangar.ActiveShip;
+        ship.ShipId = hangar.ActiveShip;
+        ship.Type = hangar.ActiveType;
         ship.Stats = LoadoutMath.Compute(hangar);
         ship.Launchers = null;
         _events.ShipLost(ship, result);

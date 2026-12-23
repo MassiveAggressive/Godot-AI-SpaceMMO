@@ -27,7 +27,7 @@ public static class Insurance
 
     /// <summary>What everything in <paramref name="loss"/> costs in the shop.</summary>
     public static Payment ValueOf(ShipLoss loss) =>
-        Sum(ShipCatalog.Get(loss.Ship).Price, loss.Items, loss.Drones, loss.Pet is { } pet ? PetPrice(pet) : 0);
+        Sum(ShipCatalog.Get(loss.Type).Price, loss.Items, loss.Drones, loss.Pet is { } pet ? PetPrice(pet) : 0);
 
     internal static long PetPrice(OwnedPet pet) => PetCatalog.Price + pet.Modules.Sum(PetCatalog.ModulePrice);
 

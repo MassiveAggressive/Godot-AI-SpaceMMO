@@ -11,6 +11,7 @@ public class PetRulesTests
         var state = Hangars.Veteran(credits: 1_000_000);
         Assert.Equal(HangarError.NoPet, HangarRules.BuyPetModule(state, PetModule.Defense).Error);
         Assert.True(HangarRules.BuyPet(state).Ok);
+        HangarRules.SetShipPet(state, true);
         Assert.Equal(HangarError.AlreadyOwned, HangarRules.BuyPet(state).Error);
         Assert.Equal(1_000_000 - PetCatalog.Price, state.Credits);
 
@@ -30,6 +31,7 @@ public class PetRulesTests
     {
         var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         var laser = state.Items[0]; // fitted to the starter ship
         var shipDamage = LoadoutMath.Compute(state).LaserDamageMax;
 
@@ -58,6 +60,7 @@ public class PetRulesTests
     {
         var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         HangarRules.BuyItem(state, ItemType.Laser1);
         var laser = state.Items[^1];
         Assert.True(HangarRules.EquipPet(state, laser.Id).Ok);
@@ -73,6 +76,7 @@ public class PetRulesTests
     {
         var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         Assert.True(HangarRules.BuyPetModule(state, PetModule.Defense).Ok);
         Assert.True(HangarRules.SetPetModule(state, PetModule.Defense).Ok);
 

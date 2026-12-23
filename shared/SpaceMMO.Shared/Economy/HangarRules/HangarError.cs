@@ -69,4 +69,12 @@ public enum HangarError : byte
     /// <summary>The skill cannot learn yet (<see cref="Progression.Requirements.CanLearn"/>).</summary>
     SkillClosed = 44,
     NotEnoughFreeXp = 45,
+    /// <summary>The pilot has <see cref="HangarRules.MaxShips"/> ships.</summary>
+    TooManyShips = 46,
+    /// <summary>The ship already has <see cref="HangarRules.MaxDronesPerShip"/> drones.</summary>
+    TooManyOnShip = 47,
+    /// <summary>The drone is not put with that ship.</summary>
+    DroneNotOnShip = 48,
+    /// <summary>The pet is not put with that ship.</summary>
+    PetNotOnShip = 49,
 }

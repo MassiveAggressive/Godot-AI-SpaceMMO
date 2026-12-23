@@ -12,7 +12,11 @@ public sealed class ShipLoss
 {
     /// <summary>From the same counter as item ids: a later loss has a higher one.</summary>
     public int Id { get; set; }
-    public ShipType Ship { get; set; }
+    /// <summary>The ship lost: bought again it is the same one, with its places on items that stayed.</summary>
+    public ShipId Ship { get; set; }
+    public ShipType Type { get; set; }
+    /// <summary>All the drones put with the ship, by id; those that flew are lost (<see cref="Drones"/>), the others stayed.</summary>
+    public List<int> ShipDrones { get; set; } = null!;
     /// <summary>The items with their ids and places, on other ships too.</summary>
     public List<OwnedItem> Items { get; set; } = [];
     public List<OwnedDrone> Drones { get; set; } = [];
@@ -25,7 +29,10 @@ public sealed class ShipLoss
     public void Serialize(NetDataWriter writer)
     {
         writer.Put(Id);
-        writer.Put((byte)Ship);
+        writer.Put(Ship.Value);
+        writer.Put((byte)Type);
+        writer.Put((byte)ShipDrones.Count);
+        foreach (var drone in ShipDrones) writer.Put(drone);
         writer.Put((ushort)Items.Count);
         foreach (var item in Items) HangarState.PutItem(writer, item);
         HangarState.PutDrones(writer, Drones);
@@ -36,7 +43,9 @@ public sealed class ShipLoss
 
     public static ShipLoss Read(NetDataReader reader)
     {
-        var loss = new ShipLoss { Id = reader.GetInt(), Ship = (ShipType)reader.GetByte() };
+        var loss = new ShipLoss { Id = reader.GetInt(), Ship = new ShipId(reader.GetInt()), Type = (ShipType)reader.GetByte(), ShipDrones = [] };
+        int with = reader.GetByte();
+        for (var i = 0; i < with; i++) loss.ShipDrones.Add(reader.GetInt());
         int items = reader.GetUShort();
         for (var i = 0; i < items; i++) loss.Items.Add(HangarState.GetItem(reader));
         loss.Drones = HangarState.GetDrones(reader);

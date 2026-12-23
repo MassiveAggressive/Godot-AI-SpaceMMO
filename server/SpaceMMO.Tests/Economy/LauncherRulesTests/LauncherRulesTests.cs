@@ -45,6 +45,7 @@ public class LauncherRulesTests
     {
         var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyDrone(state, DroneType.Spark);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyItem(state, ItemType.RocketLauncher1);
         var launcher = state.Items.Last();
         Assert.Equal(HangarError.NotForDrone, HangarRules.EquipDrone(state, launcher.Id, state.Drones[0].Id).Error);
@@ -62,6 +63,7 @@ public class LauncherRulesTests
 
         Assert.Equal(HangarError.NotEnoughCredits, HangarRules.BuyDrone(state, DroneType.Spark, 5).Error);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Spark, 4).Ok);
+        HangarRules.SetShipDrone(state, 0, true);
         Assert.Equal(4, state.Drones.Count);
         Assert.Equal(HangarError.TooManyDrones, HangarRules.BuyDrone(state, DroneType.Spark, HangarRules.MaxDrones).Error);
         Assert.Equal(HangarError.InvalidCount, HangarRules.BuyItem(state, ItemType.Laser1, -1).Error);

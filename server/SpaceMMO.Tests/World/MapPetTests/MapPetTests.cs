@@ -36,6 +36,7 @@ public class MapPetTests
     {
         var hangar = Hangars.Veteran(credits: 100_000_000).Without(SkillType.ShipStarter);
         HangarRules.BuyPet(hangar);
+        HangarRules.SetShipPet(hangar, true);
         hangar.Skills.Set(SkillType.PetControl, module == PetModule.Kamikaze ? 4 : 3);
         HangarRules.BuyPetModule(hangar, module);
         HangarRules.SetPetModule(hangar, module);

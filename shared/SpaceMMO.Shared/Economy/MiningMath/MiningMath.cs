@@ -27,7 +27,7 @@ public static class MiningMath
         state.ActiveItems.Where(item => ItemCatalog.Get(item.Type).IsMiningTool);
 
     public static int CycleMs(HangarState state) =>
-        (int)MathF.Round(BaseCycleMs / (1f + SkillBonuses.Total(state.Skills, BonusKind.MiningSpeed, state.ActiveShip)));
+        (int)MathF.Round(BaseCycleMs / (1f + SkillBonuses.Total(state.Skills, BonusKind.MiningSpeed, state.ActiveType)));
 
     /// <summary>Units one tool breaks off in a cycle, with the pilot's mastery of its model and its skills.</summary>
     public static float YieldOf(HangarState state, ItemType tool, MaterialType material)
@@ -36,9 +36,9 @@ public static class MiningMath
         if (!stats.IsMiningTool) return 0f;
         var crystal = IsCrystal(material);
         var kind = (stats.Category == ItemCategory.CrystalCutter) == crystal ? 1f : OtherKindShare;
-        return stats.Yield * kind * Mastery.Factor(state.Skills, tool) * (1f + ShipCatalog.Get(state.ActiveShip).MiningBonus)
-               * (1f + SkillBonuses.Total(state.Skills, BonusKind.MiningYield, state.ActiveShip)
-                     + SkillBonuses.Total(state.Skills, crystal ? BonusKind.CrystalYield : BonusKind.RockYield, state.ActiveShip));
+        return stats.Yield * kind * Mastery.Factor(state.Skills, tool) * (1f + ShipCatalog.Get(state.ActiveType).MiningBonus)
+               * (1f + SkillBonuses.Total(state.Skills, BonusKind.MiningYield, state.ActiveType)
+                     + SkillBonuses.Total(state.Skills, crystal ? BonusKind.CrystalYield : BonusKind.RockYield, state.ActiveType));
     }
 
     /// <summary>Units all the ship's tools break off in a cycle.</summary>

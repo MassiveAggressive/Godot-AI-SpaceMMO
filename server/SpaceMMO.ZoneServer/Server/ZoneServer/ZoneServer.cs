@@ -828,13 +828,15 @@ public sealed class ZoneServer
         else
             result = action.Action switch
             {
-                HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, (ShipType)action.Arg),
+                HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, new ShipId(action.Arg)),
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Ship),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Ship),
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Ship),
                 HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
                 HangarActionType.Rebuy => HangarRules.Rebuy(hangar, action.Arg),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Ship),
+                HangarActionType.SetShipDrone => HangarRules.SetShipDrone(hangar, action.Arg, action.Count != 0, action.Ship),
+                HangarActionType.SetShipPet => HangarRules.SetShipPet(hangar, action.Count != 0, action.Ship),
                 HangarActionType.FitPetModule => HangarRules.FitPetModule(hangar, (PetModule)action.Arg, action.Count != 0),
                 HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Ship),
                 HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, action.Arg, action.Ship),

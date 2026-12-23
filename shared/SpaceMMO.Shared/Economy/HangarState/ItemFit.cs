@@ -10,7 +10,7 @@ namespace SpaceMMO.Shared.Economy;
 /// </summary>
 public sealed class ItemFit
 {
-    public ShipType Ship { get; set; }
+    public ShipId Ship { get; set; }
     /// <summary>The drone it is on (0: not on a drone).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int Drone { get; set; }

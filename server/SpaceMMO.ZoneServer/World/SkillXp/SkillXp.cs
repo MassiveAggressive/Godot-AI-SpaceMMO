@@ -150,7 +150,7 @@ internal sealed class SkillXp
 
     private void AddToShip(ShipEntity pilot, double xp)
     {
-        if (pilot.Hangar is { } hangar) Add(pilot, SkillCatalog.Of(hangar.ActiveShip), xp * SkillCatalog.ShipShare);
+        if (pilot.Hangar is { } hangar) Add(pilot, SkillCatalog.Of(hangar.ActiveType), xp * SkillCatalog.ShipShare);
     }
 
     private void Master(ShipEntity pilot, ItemType model, double xp)

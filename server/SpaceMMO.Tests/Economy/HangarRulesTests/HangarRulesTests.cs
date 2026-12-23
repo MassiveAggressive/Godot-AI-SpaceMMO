@@ -54,13 +54,13 @@ public class HangarRulesTests
     }
 
     [Fact]
-    public void Ships_are_bought_once_and_share_the_item_pool()
+    public void Ships_are_bought_and_share_the_item_pool()
     {
         var state = Hangars.Veteran(credits: 15_000);
         Assert.Equal(HangarError.NotOwned, HangarRules.ActivateShip(state, ShipType.Lancer).Error);
         Assert.True(HangarRules.BuyShip(state, ShipType.Lancer).Ok);
         Assert.Equal(5_000, state.Credits);
-        Assert.Equal(HangarError.AlreadyOwned, HangarRules.BuyShip(state, ShipType.Lancer).Error);
+        Assert.Equal(HangarError.NotEnoughCredits, HangarRules.BuyShip(state, ShipType.Lancer).Error); // one more of the same is fine, but for the price
         Assert.Equal(HangarError.UnknownShip, HangarRules.BuyShip(state, ShipType.Spartakus).Error);
 
         Assert.True(HangarRules.ActivateShip(state, ShipType.Lancer).LoadoutChanged);
@@ -128,8 +128,9 @@ public class HangarRulesTests
     {
         var state = Hangars.Veteran(credits: 200_000).Without(SkillType.ShipStarter);
         var before = LoadoutMath.Compute(state);
-        Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).LoadoutChanged);
+        Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).Ok);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
+        HangarRules.SetShipDrone(state, 0, true);
         Assert.Equal(200_000 - 20_000 - 75_000, state.Credits);
         var spark = state.Drones[0];
         var sentinel = state.Drones[1];
@@ -171,6 +172,7 @@ public class HangarRulesTests
     {
         var state = Hangars.Veteran(credits: 100_000);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.SetShipDrone(state, 0, true);
         var drone = state.Drones[0];
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
         HangarRules.Unequip(state, laser.Id);
@@ -191,6 +193,7 @@ public class HangarRulesTests
     {
         var state = Hangars.Veteran(credits: 100_000);
         HangarRules.BuyDrone(state, DroneType.Spark);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyItem(state, ItemType.Laser1);
         var droneLaser = state.Items[^1];
         HangarRules.EquipDrone(state, droneLaser.Id, state.Drones[0].Id);
@@ -221,7 +224,11 @@ public class HangarRulesTests
         var state = Hangars.Veteran(credits: 10_000_000);
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
+        HangarRules.SetShipDrone(state, 0, true, ShipType.Lancer);
+        HangarRules.SetShipPet(state, true, ShipType.Lancer);
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(state, ItemType.Laser1);
         var drone = state.Drones[0].Id;
         var (a, b, c) = (state.Items[^3], state.Items[^2], state.Items[^1]);

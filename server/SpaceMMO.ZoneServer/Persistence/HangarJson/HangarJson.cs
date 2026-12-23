@@ -94,7 +94,6 @@ public static class HangarJson
 
         var state = JsonSerializer.Deserialize<HangarState>(json, Options) ?? HangarState.CreateStarter();
         state.Credits = credits;
-        if (state.Ships.Count == 0) state.Ships.Add(state.ActiveShip);
         var before = Census(state);
         state.Normalize(); // hangars saved by older versions
         var after = Census(state);
@@ -179,7 +178,7 @@ public static class HangarJson
     /// <summary>How much of each kind of thing a hangar holds: what loading must not lose.</summary>
     private static Dictionary<string, long> Census(HangarState state) => new()
     {
-        ["gemi"] = state.Ships.Distinct().Count(),
+        ["gemi"] = state.Ships.DistinctBy(ship => ship.Id).Count(),
         ["eşya"] = state.Items.Count,
         ["dron"] = state.Drones.Count,
         ["formasyon"] = state.Formations.Where(type => type != FormationType.Default).Distinct().Count(),

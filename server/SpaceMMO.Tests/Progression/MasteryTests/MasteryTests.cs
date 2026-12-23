@@ -66,6 +66,7 @@ public class MasteryTests
     {
         var state = Hangars.Veteran(credits: 1_000_000);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         for (var level = 0; level <= SkillCatalog.MaxLevel; level++)
         {
             state.Skills.Set(SkillType.PetControl, level);
@@ -89,6 +90,6 @@ public class MasteryTests
         Assert.Equal(state.Items.Count, load.State!.Items.Count);
         Assert.Equal(90, LoadoutMath.Compute(load.State).LaserDamageMin);
         Assert.Equal(state.Skills.Xp, load.State.Skills.Xp);
-        Assert.Equal([ShipType.Starter], load.State.Ships);
+        Assert.Equal([ShipType.Starter], load.State.Ships.Select(owned => owned.Type));
     }
 }

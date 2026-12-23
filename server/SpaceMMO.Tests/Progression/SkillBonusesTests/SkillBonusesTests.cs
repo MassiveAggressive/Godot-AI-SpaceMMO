@@ -54,6 +54,7 @@ public class SkillBonusesTests
         var state = Fresh();
         state.Skills.Lines = [SkillLine.Drones];
         HangarRules.BuyDrone(state, DroneType.Spark);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyItem(state, ItemType.Laser1);
         Assert.True(HangarRules.EquipDrone(state, state.Items[^1].Id, state.Drones[0].Id).Ok);
         state.Skills.Set(SkillType.DroneSpark, 5);

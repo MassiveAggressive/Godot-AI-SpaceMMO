@@ -529,3 +529,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Çözüm: `PlayerHangar.Version` (sahip olunanlar ve seviyeler); pencereler yalnızca o değişince baştan kurulur, yoksa değişen yazılar yenilenir. Seyir defteri açıkken yalnızca yeni satırı ekler ve dosyasını 2 sn yerine 30 sn'de bir yazar.
 - Ölçüm (aynı deneme, beş pencere açık, savaş): betiklerin en uzun karesi 24,2 ms → 2,3 ms. Pencereler kapalıyken düzenli bir takılma ölçülmedi (uçuş, savaş, madencilik, editör hata ayıklayıcısına bağlı).
 - Araç: `--frame-probe` (`Core/Dev/FrameProbe`), `--pointer-test` için `--hold`.
+
+### Aynı gemiden birden fazla, dron ve pet gemi başına (2026-12-23)
+- Aynı modelden istenen kadar gemi alınır; her biri kendi dizilimiyle ayrı durur ("Mızrak", "Mızrak 2").
+- Yeni gemi dronsuz ve petsiz gelir. Dronlar ve pet hangara alınır, üs istasyonunda istenen gemiye eklenir ya da kaldırılır; aynı dron ve pet birden çok gemiye eklenebilir. Eski kayıtlarda bütün dronlar ve pet her gemiye ekli kalır.
+- Ölünce pet ancak kaybedilen gemiye ekliyse gider. En çok 50 dron (gemi başına 10), 100 gemi.
+- Protokol 48, kayıt sürümü 11. Testler: 365.

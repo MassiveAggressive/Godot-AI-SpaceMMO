@@ -27,6 +27,8 @@ public sealed class ShipEntity
     public int Id { get; }
     public EntityKind Kind { get; }
     public ShipType Type { get; internal set; }
+    /// <summary>Which of its pilot's ships it is (a pilot may have several of a model).</summary>
+    public ShipId ShipId { get; internal set; }
     public string Name { get; }
     /// <summary>For players, the catalog values plus equipment (<see cref="LoadoutMath"/>).</summary>
     public ShipStats Stats { get; internal set; }

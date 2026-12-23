@@ -88,6 +88,7 @@ public class MapSkillXpTests
     {
         var hangar = Fresh(SkillLine.Drones);
         HangarRules.BuyDrone(hangar, DroneType.Spark);
+        HangarRules.SetShipDrone(hangar, 0, true);
         HangarRules.BuyItem(hangar, ItemType.Laser1);
         Assert.True(HangarRules.EquipDrone(hangar, hangar.Items[^1].Id, hangar.Drones[0].Id).Ok);
         var map = NewMap(ShipType.Ikarus);
@@ -105,6 +106,7 @@ public class MapSkillXpTests
     {
         var hangar = Fresh(SkillLine.Pet);
         HangarRules.BuyPet(hangar);
+        HangarRules.SetShipPet(hangar, true);
         var map = NewMap(ShipType.Ikarus);
         map.Update(0);
         var npc = map.AliveShips.Single();

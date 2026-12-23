@@ -1,5 +1,5 @@
 using LiteNetLib.Utils;
-using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.Shared.Protocol;
 
@@ -11,7 +11,7 @@ namespace SpaceMMO.Shared.Protocol;
 /// Items that cannot go are skipped; the server answers with one <see cref="HangarPacket"/>.
 /// </summary>
 public readonly record struct HangarBulkPacket(HangarActionType Action, int Target, IReadOnlyList<int> ItemIds,
-    ShipType? Ship = null) : IPacket
+    ShipId? Ship = null) : IPacket
 {
     /// <summary>Most items in one packet.</summary>
     public const int MaxItems = 200;
@@ -24,7 +24,7 @@ public readonly record struct HangarBulkPacket(HangarActionType Action, int Targ
         writer.Put(Target);
         writer.Put((ushort)Math.Min(ItemIds.Count, MaxItems));
         for (var i = 0; i < ItemIds.Count && i < MaxItems; i++) writer.Put(ItemIds[i]);
-        writer.Put(Ship is { } ship ? (byte)ship : HangarActionPacket.NoShip);
+        writer.Put(Ship is { } ship ? ship.Value : HangarActionPacket.NoShip);
     }
 
     public static HangarBulkPacket Read(NetDataReader reader)

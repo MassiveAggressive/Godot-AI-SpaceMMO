@@ -3,9 +3,9 @@ namespace SpaceMMO.Shared.Protocol;
 /// <summary>What a <see cref="HangarActionPacket"/> asks for. Values are part of the protocol.</summary>
 public enum HangarActionType : byte
 {
-    /// <summary>Arg: ship type. Buying works anywhere, not only at the station.</summary>
+    /// <summary>Arg: ship type (also one more of a model owned already). Buying works anywhere, not only at the station.</summary>
     BuyShip = 1,
-    /// <summary>Arg: ship type.</summary>
+    /// <summary>Arg: ship id (<see cref="Economy.ShipId"/>).</summary>
     ActivateShip = 2,
     /// <summary>Arg: item type, Count: how many (0 means one).</summary>
     BuyItem = 3,
@@ -107,4 +107,11 @@ public enum HangarActionType : byte
     /// old place, and flies it; only at a base station.
     /// </summary>
     Rebuy = 46,
+    /// <summary>
+    /// Puts drone Arg (0: all there is room for) with the ship (Count 1) or takes it off (Count 0; 0: all); only at a base
+    /// station.
+    /// </summary>
+    SetShipDrone = 47,
+    /// <summary>Puts the pet with the ship (Count 1) or takes it off (Count 0); only at a base station.</summary>
+    SetShipPet = 48,
 }

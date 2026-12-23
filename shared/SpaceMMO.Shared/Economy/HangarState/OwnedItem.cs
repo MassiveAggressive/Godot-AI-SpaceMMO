@@ -18,41 +18,41 @@ public sealed class OwnedItem
     public List<ItemFit> Fits { get; set; } = [];
 
     /// <summary>Where the item is while <paramref name="ship"/> flies (null: not in use there).</summary>
-    public ItemFit? FitOn(ShipType ship) => Fits.Find(fit => fit.Ship == ship);
+    public ItemFit? FitOn(ShipId ship) => Fits.Find(fit => fit.Ship == ship);
 
     /// <summary>The ships the item is fitted to themselves (not to their drones or pets).</summary>
-    public List<ShipType> ShipsOn() => Fits.Where(fit => fit.OnShip).Select(fit => fit.Ship).ToList();
+    public List<ShipId> ShipsOn() => Fits.Where(fit => fit.OnShip).Select(fit => fit.Ship).ToList();
 
     /// <summary>Fitted to <paramref name="ship"/> itself.</summary>
-    public bool IsIn(ShipType ship) => FitOn(ship) is { OnShip: true };
+    public bool IsIn(ShipId ship) => FitOn(ship) is { OnShip: true };
 
     /// <summary>The drone it is on while <paramref name="ship"/> flies, if any.</summary>
-    public int? DroneIn(ShipType ship) => FitOn(ship) is { Drone: > 0 } fit ? fit.Drone : null;
+    public int? DroneIn(ShipId ship) => FitOn(ship) is { Drone: > 0 } fit ? fit.Drone : null;
 
-    public bool IsOnDrone(int droneId, ShipType ship) => DroneIn(ship) == droneId;
+    public bool IsOnDrone(int droneId, ShipId ship) => DroneIn(ship) == droneId;
 
     /// <summary>On the pet while <paramref name="ship"/> flies.</summary>
-    public bool IsOnPet(ShipType ship) => FitOn(ship) is { Pet: true };
+    public bool IsOnPet(ShipId ship) => FitOn(ship) is { Pet: true };
 
     /// <summary>
     /// Whether the item is used while <paramref name="ship"/> flies: on it, on a drone or on the pet. Such an item is
     /// not in that ship's inventory and cannot be fitted anywhere else for it.
     /// </summary>
-    public bool IsTakenIn(ShipType ship) => FitOn(ship) is not null;
+    public bool IsTakenIn(ShipId ship) => FitOn(ship) is not null;
 
     /// <summary>Fitted nowhere.</summary>
     [JsonIgnore]
     public bool IsStored => Fits.Count == 0;
 
     /// <summary>Puts the item on <paramref name="ship"/> itself (<paramref name="drone"/> 0, no pet), a drone or the pet, for that ship.</summary>
-    public void Place(ShipType ship, int drone = 0, bool pet = false)
+    public void Place(ShipId ship, int drone = 0, bool pet = false)
     {
         TakeOff(ship);
         Fits.Add(new ItemFit { Ship = ship, Drone = pet ? 0 : drone, Pet = pet });
     }
 
     /// <summary>Takes the item off wherever it is while <paramref name="ship"/> flies.</summary>
-    public bool TakeOff(ShipType ship) => Fits.RemoveAll(fit => fit.Ship == ship) > 0;
+    public bool TakeOff(ShipId ship) => Fits.RemoveAll(fit => fit.Ship == ship) > 0;
 
     /// <summary>Takes the item off drone <paramref name="droneId"/> for every ship (the drone was sold).</summary>
     public void TakeOffDrone(int droneId) => Fits.RemoveAll(fit => fit.Drone == droneId);

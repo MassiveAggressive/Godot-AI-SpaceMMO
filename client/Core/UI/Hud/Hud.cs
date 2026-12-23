@@ -275,6 +275,11 @@ public partial class Hud : Control
             ShowNotice("Petin yok. Mağazanın Pet bölümünden alabilirsin.");
             return;
         }
+        if (!_pet.Aboard)
+        {
+            ShowNotice(HangarRules.Message(HangarError.PetNotOnShip));
+            return;
+        }
         _pet.Launch(!pet.Out);
         ShowNotice(pet.Out ? "Pet uzaya çıkıyor." : "Pet geri çağrıldı.");
     }
@@ -324,7 +329,7 @@ public partial class Hud : Control
         var paid = $"{UiKit.Money(loss.InsuredCredits, Currency.Credits)}" +
                    (loss.InsuredEter > 0 ? $" ve {UiKit.Money(loss.InsuredEter, Currency.Eter)}" : "");
         _insured = $"\nSigorta ödedi: {paid}";
-        LogBookWindow.Add($"{ShipCatalog.Get(loss.Ship).Name} kaybedildi, sigorta {paid} ödedi", UiStyle.Bad);
+        LogBookWindow.Add($"{ShipCatalog.Get(loss.Type).Name} kaybedildi, sigorta {paid} ödedi", UiStyle.Bad);
     }
 
     private void UpdateDeath(bool inGame)

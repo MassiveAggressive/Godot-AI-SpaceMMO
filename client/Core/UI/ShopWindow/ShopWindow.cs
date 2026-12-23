@@ -461,7 +461,6 @@ public partial class ShopWindow : HudWindow
 
     private static string PriceText(HangarState state, ShopEntry entry) => entry.Section switch
     {
-        ShopSection.Ships when state.Owns((ShipType)entry.Type) => "Hangarında",
         ShopSection.Formations when state.OwnsFormation((FormationType)entry.Type) => "Sende",
         ShopSection.Pet when state.Pet is not null => "Sende",
         ShopSection.PetModules when state.Pet?.Modules.Contains((PetModule)entry.Type) == true => "Sende",
@@ -598,7 +597,8 @@ public partial class ShopWindow : HudWindow
                 if (ship.MiningBonus > 0) Stat("Maden verimi", $"+%{ship.MiningBonus * 100:0}");
                 Stat("Seviye başına", SkillBonuses.Text(SkillCatalog.Of((ShipType)entry.Type)));
                 Stat("Silah slotu", $"{ship.WeaponSlots} (lazer, roketatar ya da maden aracı)");
-                return ("Gemi", state.Owns(type) ? 0 : 1, 1);
+                if (state.CountShips(type) is > 0 and var own) Stat("Hangarında", $"{own} tane");
+                return ("Gemi", HangarRules.MaxShips - state.Ships.Count, 1);
             }
             case ShopSection.Drones:
             {
@@ -606,6 +606,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Slot", $"{drone.Slots} (lazer)");
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
                 Stat("Birlikte uçan", $"en fazla {Requirements.DroneLimit(state.Skills)}");
+                Stat("Kullanım", "Hangara gelir; gemiye hangarın Dronlar sekmesinden eklenir");
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
             }
             case ShopSection.Pet:
@@ -615,7 +616,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Slotlar", $"{PetCatalog.LaserSlots(state.PetLevel)} lazer, {PetCatalog.ModuleSlots(state.PetLevel)} modül");
                 Stat("Seviyesi", $"Pet Kontrolü yeteneğinin {PetCatalog.LevelsPerSkill} katı (en fazla {PetCatalog.MaxLevel}); slot açar, gövdeyi ve kalkanı artırır");
                 Stat("Yakıt", "Gerekmez");
-                Stat("Kullanım", "Pet penceresi (L) ve hızlı erişim çubuğu");
+                Stat("Kullanım", "Hangarın Pet sekmesinden gemiye eklenir; sonra Pet penceresi (L) ve hızlı erişim çubuğu");
                 return ("Seninle uçan yardımcı gemi", state.Pet is null ? 1 : 0, 1);
             }
             case ShopSection.PetModules:
@@ -719,7 +720,7 @@ public partial class ShopWindow : HudWindow
         else if (maxCount <= 0)
             why = entry.Section switch
             {
-                ShopSection.Ships => "Bu gemi zaten sende.",
+                ShopSection.Ships => $"En fazla {HangarRules.MaxShips} gemi.",
                 ShopSection.Formations => "Bu formasyon zaten sende.",
                 ShopSection.Pet => "Pet zaten sende.",
                 ShopSection.PetModules when state.Pet is null => "Önce pet almalısın.",

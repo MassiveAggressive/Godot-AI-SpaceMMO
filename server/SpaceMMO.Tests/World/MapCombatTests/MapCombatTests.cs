@@ -537,8 +537,8 @@ public class MapCombatTests
 
         var diedAt = RunUntil(map, 0, () => victim.IsDead);
         Assert.Single(_events.Log, entry => entry == $"ship lost {victim.Id} death:Lancer");
-        Assert.Equal([ShipType.Starter], hangar.Ships); // before it is back: leaving now does not help
-        Assert.Equal([ShipType.Starter], killer.Hangar!.Ships); // the winner keeps its own
+        Assert.Equal([ShipType.Starter], hangar.Ships.Select(owned => owned.Type)); // before it is back: leaving now does not help
+        Assert.Equal([ShipType.Starter], killer.Hangar!.Ships.Select(owned => owned.Type)); // the winner keeps its own
         Assert.DoesNotContain(_events.Log, entry => entry.StartsWith($"ship lost {killer.Id}"));
 
         Run(map, diedAt + TickMs, diedAt + WorldConfig.PlayerRespawnDelayMs);

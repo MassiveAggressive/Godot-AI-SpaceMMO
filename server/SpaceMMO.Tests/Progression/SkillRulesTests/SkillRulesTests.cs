@@ -123,6 +123,7 @@ public class SkillRulesTests
     {
         var state = Hangars.Veteran(credits: 100_000_000);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         HangarRules.BuyPetModule(state, PetModule.Defense);
         HangarRules.BuyPetModule(state, PetModule.Collect);
         HangarRules.SetPetModule(state, PetModule.Collect);

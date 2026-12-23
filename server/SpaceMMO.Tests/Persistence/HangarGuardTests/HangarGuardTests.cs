@@ -15,7 +15,9 @@ public class HangarGuardTests
         HangarRules.BuyShip(state, ShipType.Lancer);
         HangarRules.BuyItem(state, ItemType.Laser2, 3);
         HangarRules.BuyDrone(state, DroneType.Spark);
+        HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyPet(state);
+        HangarRules.SetShipPet(state, true);
         HangarRules.BuyFormation(state, FormationCatalog.All.First(type => type != FormationType.Default));
         HangarRules.BuyAmmo(state, AmmoType.Plasma, 100);
         state.Materials[MaterialType.Lumen] = 5;
@@ -43,7 +45,7 @@ public class HangarGuardTests
         Assert.Equal(0, load.SavedVersion);
         Assert.True(load.Reset);
         Assert.Equal(HangarState.StarterCredits, load.State!.Credits);
-        Assert.Equal([ShipType.Starter], load.State.Ships);
+        Assert.Equal([ShipType.Starter], load.State.Ships.Select(owned => owned.Type));
         Assert.Equal(3, load.State.Items.Count);
         Assert.Null(load.State.Pet);
 

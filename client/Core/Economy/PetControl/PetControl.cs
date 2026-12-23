@@ -24,6 +24,9 @@ public sealed class PetControl
 
     public OwnedPet? Pet => _hangar.State?.Pet;
 
+    /// <summary>Whether the pet goes with the ship flown (otherwise it waits in the hangar).</summary>
+    public bool Aboard => _hangar.State?.PetAboard == true;
+
     /// <summary>The pet was launched (by key or quick bar): the pet window opens.</summary>
     public event Action? Launched;
 
@@ -44,6 +47,11 @@ public sealed class PetControl
     private void Launch(bool launch, PetModule? module)
     {
         if (Pet is not { } pet) return;
+        if (!Aboard)
+        {
+            _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0); // the server says why not
+            return;
+        }
         pet.Out = launch;
         if (module is { } use && (use == PetModule.None || pet.Fitted.Contains(use))) pet.ActiveModule = use;
         _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0, module is { } chosen ? (int)chosen + 1 : 0);
