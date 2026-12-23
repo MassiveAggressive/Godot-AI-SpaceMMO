@@ -381,6 +381,7 @@ public sealed class Map
         ship.Type = hangar.ActiveType;
         ship.Stats = LoadoutMath.Compute(hangar);
         ship.Launchers = null;
+        ship.Volley = null;
         ship.Hull = newShip ? ship.Stats.MaxHull : Math.Min(ship.Hull, ship.Stats.MaxHull);
         ship.Shield = newShip ? ship.Stats.MaxShield : Math.Min(ship.Shield, ship.Stats.MaxShield);
         var moving = ship.Move.IsMovingAt(nowMs);
@@ -389,6 +390,20 @@ public sealed class Map
         _events.ShipChanged(ship);
         if (moving) _events.ShipMoved(ship);
         RefreshPet(ship);
+        RefreshWeapons(ship);
+    }
+
+    /// <summary>Tells the pilot again which weapons are on, after something else than a command may have changed them.</summary>
+    public void RefreshWeapons(ShipEntity ship)
+    {
+        if (ship.LaserSet is not null && LaserFire(ship).Lasers == 0) // all of those turned on were taken off
+        {
+            ship.Attacking = false;
+            ship.LaserSet = null;
+            ship.Volley = null;
+            _events.CombatStateChanged(ship);
+        }
+        if (ship.Fighting || ship.MineOreId != 0) _events.CombatStateChanged(ship);
     }
 
     // ---- Commands ----
@@ -429,7 +444,13 @@ public sealed class Map
     public void CollectOre(ShipEntity ship, int oreId, long nowMs)
     {
         if (ship.IsDead || !ship.IsPlayer) return;
-        if (oreId != 0 && oreId == ship.MineOreId) return; // the cycle goes on
+        if (oreId != 0 && oreId == ship.MineOreId) // the cycle goes on
+        {
+            if (ship.ToolSet is null) return;
+            ship.ToolSet = null; // all the tools now, not only some
+            _events.CombatStateChanged(ship);
+            return;
+        }
         StopMining(ship);
         if (_ores.Exists(ore => ore.Id == oreId))
         {
@@ -450,6 +471,7 @@ public sealed class Map
         if (ship.MineOreId == 0) return;
         BreakCycle(ship);
         ship.MineOreId = 0;
+        ship.ToolSet = null;
         _events.CombatStateChanged(ship);
     }
 
@@ -481,23 +503,25 @@ public sealed class Map
             return;
         }
         if (nowMs < ship.MineCycleEndMs) return;
-        if (!MiningMath.Tools(hangar).Any()) // looked at only between cycles
+        var tools = MiningMath.Tools(hangar).Where(tool => ship.ToolSet?.Contains(tool.Id) != false).ToList();
+        if (tools.Count == 0) // looked at only between cycles
         {
             StopMining(ship);
             return;
         }
         if (ship.MineCycleEndMs != 0)
         {
-            var broken = MiningMath.Yield(hangar, ore.Type);
+            var worked = ship.CycleTools.Where(tools.Contains).ToList(); // those on all the way
+            var broken = MiningMath.Yield(hangar, ore.Type, worked);
             // A part of a unit is a chance for a whole one.
-            var units = Math.Max(1, (int)broken + (Random.NextDouble() < broken - (int)broken ? 1 : 0));
+            var units = worked.Count == 0 ? 0 : Math.Max(1, (int)broken + (Random.NextDouble() < broken - (int)broken ? 1 : 0));
             units = Math.Min(units, Math.Min(ore.Amount, hangar.CargoRoom));
             if (units > 0)
             {
                 hangar.Materials[ore.Type] = hangar.Materials.GetValueOrDefault(ore.Type) + units;
                 ore.Amount -= units;
                 _events.MaterialsChanged(ship);
-                _skillXp.Mined(ship, ore.Type, units);
+                _skillXp.Mined(ship, ore.Type, units, worked);
                 Collected(ship, hangar, units, loot: false, byPet: false);
             }
             if (ore.Amount <= 0)
@@ -518,6 +542,7 @@ public sealed class Map
         }
         var cycleMs = MiningMath.CycleMs(hangar);
         ship.MineCycleEndMs = nowMs + cycleMs;
+        ship.CycleTools = tools;
         _events.Mining(ship, ore, cycleMs);
     }
 
@@ -545,8 +570,15 @@ public sealed class Map
     {
         if (ship.IsDead) return;
         var target = Find(ship.TargetId);
-        ship.Attacking = attacking && target is { IsDead: false } && MayAttack(ship, target);
-        if (!attacking) ship.RocketAttack = false;
+        if (!attacking) ship.CeaseFire();
+        else
+        {
+            ship.Attacking = target is { IsDead: false } && MayAttack(ship, target);
+            ship.Selective = false; // every laser, and the launchers join in
+            ship.LaserSet = null;
+            ship.Volley = null;
+            if (ship.Hangar?.AutoRockets == true) ship.LauncherSet = null;
+        }
         _events.CombatStateChanged(ship);
     }
 
@@ -560,7 +592,107 @@ public sealed class Map
         if (ship.IsDead) return;
         var target = Find(ship.TargetId);
         ship.RocketAttack = attacking && target is { IsDead: false } && MayAttack(ship, target) && HasRockets(ship);
+        ship.LauncherSet = null; // every launcher
         _events.CombatStateChanged(ship);
+    }
+
+    /// <summary>
+    /// Turns some of the ship's weapons on or off, one by one or in a group the pilot made, leaving the others as they are:
+    /// lasers and launchers at the locked target or, with <paramref name="oreId"/>, mining tools at that ore. What is not
+    /// fitted, does not work or is of the other sort is ignored. Lasers that are on fire together, at the ship's pace;
+    /// each launcher fires whenever it is loaded. Starting is refused like <see cref="SetAttacking"/>.
+    /// </summary>
+    public void SetWeapons(ShipEntity ship, IReadOnlyCollection<int> weapons, bool on, int oreId, long nowMs)
+    {
+        if (ship.IsDead || ship.Hangar is not { } hangar) return;
+        if (oreId != 0) SetTools(ship, hangar, weapons, on, oreId, nowMs);
+        else if (!on || Find(ship.TargetId) is { IsDead: false } target && MayAttack(ship, target))
+        {
+            if (!ship.Selective)
+            {
+                // From here on weapon by weapon: launchers that joined in are on as if turned on themselves.
+                if (RocketsJoinIn(ship, hangar) && HasRockets(ship)) ship.RocketAttack = true;
+                ship.Selective = true;
+            }
+            var allLasers = LoadoutMath.ShipLasers(hangar).Select(item => item.Id).ToHashSet();
+            if (LoadoutMath.DroneLasers(hangar).Any()) allLasers.Add(WeaponsPacket.Drones);
+            var allLaunchers = LoadoutMath.Launchers(hangar).Select(item => item.Id).ToHashSet();
+            (ship.Attacking, ship.LaserSet) = Switched(ship.Attacking, ship.LaserSet, allLasers, weapons, on);
+            (ship.RocketAttack, ship.LauncherSet) = Switched(ship.RocketAttack, ship.LauncherSet, allLaunchers, weapons, on && HasRockets(ship), on);
+            ship.Volley = null;
+            if (!ship.Fighting) ship.CeaseFire();
+        }
+        _events.CombatStateChanged(ship);
+    }
+
+    /// <summary>
+    /// What is on of one sort of weapon after <paramref name="weapons"/> were switched: whether any is, and which (null: all).
+    /// </summary>
+    private static (bool Any, HashSet<int>? Set) Switched(bool any, HashSet<int>? set, HashSet<int> all, IReadOnlyCollection<int> weapons,
+        bool on, bool? wanted = null)
+    {
+        var chosen = all.Where(weapons.Contains).ToList();
+        if (chosen.Count == 0 || (wanted == true && !on)) return (any, set); // none of these, or they cannot start
+        var now = any ? set is null ? new HashSet<int>(all) : new HashSet<int>(set) : [];
+        if (on) now.UnionWith(chosen);
+        else now.ExceptWith(chosen);
+        now.IntersectWith(all);
+        return now.Count == 0 ? (false, null) : (true, now);
+    }
+
+    private void SetTools(ShipEntity ship, HangarState hangar, IReadOnlyCollection<int> weapons, bool on, int oreId, long nowMs)
+    {
+        var all = MiningMath.Tools(hangar).Select(tool => tool.Id).ToHashSet();
+        var working = ship.MineOreId == oreId;
+        if (on && !working)
+        {
+            if (!all.Overlaps(weapons))
+            {
+                _events.NoMiningTool(ship);
+                return;
+            }
+            CollectOre(ship, oreId, nowMs);
+            if (ship.MineOreId != oreId) return; // refused: the ore is gone, the hold full
+        }
+        else if (!working) return;
+        var (any, set) = Switched(working, ship.ToolSet, all, weapons, on);
+        if (any) ship.ToolSet = set;
+        else StopMining(ship);
+    }
+
+    /// <summary>The launchers join the lasers' attack by themselves.</summary>
+    private static bool RocketsJoinIn(ShipEntity ship, HangarState hangar) => ship.Attacking && !ship.Selective && hangar.AutoRockets;
+
+    /// <summary>The weapons that are on, for the pilot (<see cref="CombatStatePacket.Weapons"/>).</summary>
+    internal static List<int> WeaponsOn(ShipEntity ship)
+    {
+        var on = new List<int>();
+        if (ship.Hangar is not { } hangar) return on;
+        void Add(IEnumerable<int> ids, HashSet<int>? set) => on.AddRange(ids.Where(id => set?.Contains(id) != false));
+        if (ship.MineOreId != 0) Add(MiningMath.Tools(hangar).Select(item => item.Id), ship.ToolSet);
+        if (ship.Attacking)
+        {
+            Add(LoadoutMath.ShipLasers(hangar).Select(item => item.Id), ship.LaserSet);
+            if (LoadoutMath.DroneLasers(hangar).Any()) Add([WeaponsPacket.Drones], ship.LaserSet);
+        }
+        if (ship.RocketAttack || RocketsJoinIn(ship, hangar)) Add(LoadoutMath.Launchers(hangar).Select(item => item.Id), ship.LauncherSet);
+        return on;
+    }
+
+    /// <summary>What the lasers that are on do: a shot of all of them, or of those the pilot turned on.</summary>
+    private static (int Min, int Max, int Lasers) LaserFire(ShipEntity ship)
+    {
+        if (ship.Hangar is not { } hangar) return (ship.Stats.LaserDamageMin, ship.Stats.LaserDamageMax, 0);
+        if (ship.LaserSet is not { } set)
+            return (ship.Stats.LaserDamageMin, ship.Stats.LaserDamageMax, LoadoutMath.LaserCount(hangar));
+        if (ship.Volley is null)
+        {
+            var lasers = hangar.ActiveItems.Where(item => ItemCatalog.Get(item.Type).IsLaser
+                && set.Contains(item.IsIn(hangar.ActiveShip) ? item.Id : WeaponsPacket.Drones)).ToList();
+            var stats = LoadoutMath.Compute(hangar.ActiveType, lasers, hangar, hangar.ActiveShip);
+            ship.Volley = new LaserVolley(stats.LaserDamageMin, stats.LaserDamageMax, lasers);
+        }
+        return (ship.Volley.DamageMin, ship.Volley.DamageMax, ship.Volley.Lasers.Count);
     }
 
     /// <summary>The ship has a launcher that works and a rocket for it.</summary>
@@ -624,7 +756,8 @@ public sealed class Map
 
         if (!ship.Attacking || nowMs < ship.NextFireMs) return;
         var stats = ship.Stats;
-        if (stats.LaserDamageMax <= 0) return; // no lasers fitted
+        var (damageMin, damageMax, lasers) = LaserFire(ship);
+        if (damageMax <= 0) return; // no lasers fitted
         if (Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) > stats.LaserRange)
             return; // keeps attacking; fires once back in range
         if (IsSheltered(ship, target, nowMs))
@@ -637,7 +770,6 @@ public sealed class Map
         if (ship.Hangar is { } hangar)
         {
             var before = (hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo));
-            var lasers = LoadoutMath.LaserCount(hangar);
             multiplier = HangarRules.ConsumeAmmo(hangar, lasers);
             if ((hangar.SelectedAmmo, hangar.AmmoCount(hangar.SelectedAmmo)) != before)
                 _events.AmmoChanged(ship, before.SelectedAmmo);
@@ -646,7 +778,7 @@ public sealed class Map
             if (multiplier <= 0f)
             {
                 // Out of laser ammunition: stops attacking (the target stays locked), unless rockets go on.
-                if ((hangar.AutoRockets || ship.RocketAttack) && HasRockets(ship)) return;
+                if ((RocketsJoinIn(ship, hangar) || ship.RocketAttack) && HasRockets(ship)) return;
                 ship.Attacking = false;
                 _events.CombatStateChanged(ship);
                 return;
@@ -658,7 +790,7 @@ public sealed class Map
         ship.Tally.Shots++;
         if (hit) ship.Tally.ShotHits++;
         var damage = hit
-            ? (int)MathF.Round(CombatMath.RollDamage(Random, stats.LaserDamageMin, stats.LaserDamageMax) * multiplier)
+            ? (int)MathF.Round(CombatMath.RollDamage(Random, damageMin, damageMax) * multiplier)
             : 0;
         _events.ShotFired(ship, target, damage, hit);
         if (hit) Damage(target, damage, ship, nowMs);
@@ -806,41 +938,59 @@ public sealed class Map
     /// A player's rocket launchers (<see cref="LoadoutMath.Launchers"/>) load together, fighting or not, and stay loaded.
     /// Loaded, they all fire at once, one of the selected rockets each (<see cref="HangarState.SelectedRocket"/>), at the
     /// target in <see cref="CombatMath.RocketRange"/> while the pilot attacks it with rockets
-    /// (<see cref="SetRocketAttack"/>) or, unless turned off (<see cref="HangarState.AutoRockets"/>), with lasers. Without rockets they wait. Their state goes to the pilot when it changes
+    /// (<see cref="SetRocketAttack"/>; only some of them with <see cref="SetWeapons"/>: then each fires whenever it is loaded itself) or, unless turned off (<see cref="HangarState.AutoRockets"/>), with lasers. Without rockets they wait. Their state goes to the pilot when it changes
     /// (<see cref="IMapEvents.LaunchersChanged"/>).
     /// </summary>
     private void FireRockets(ShipEntity ship, long nowMs)
     {
         if (ship.Hangar is not { } hangar) return;
-        var (launchers, reloadMs) = ship.Launchers ??= (LoadoutMath.Launchers(hangar).ToList(), LoadoutMath.LauncherReloadMs(hangar));
+        if (ship.Launchers is null)
+        {
+            ship.Launchers = (LoadoutMath.Launchers(hangar).ToList(), LoadoutMath.LauncherReloadMs(hangar));
+            ship.LaunchersMoved = true;
+        }
+        var (launchers, reloadMs) = ship.Launchers.Value;
         if (launchers.Count > 0)
         {
             if (hangar.PickRocketInStock()) _events.AmmoChanged(ship, hangar.SelectedRocket);
             // Other rockets chosen (or picked when the old ones ran out): the launchers load again from the start.
             if (ship.LoadedRocket is { } was && was != hangar.SelectedRocket) ship.NextRocketMs = nowMs + reloadMs;
             ship.LoadedRocket = hangar.SelectedRocket;
-            if ((ship.RocketAttack || (ship.Attacking && hangar.AutoRockets)) && nowMs >= ship.NextRocketMs
+            if ((ship.RocketAttack || RocketsJoinIn(ship, hangar))
                 && hangar.AmmoCount(hangar.SelectedRocket) > 0
+                && LoadedLaunchers(ship, launchers, nowMs) is { Count: > 0 } loaded
                 && Find(ship.TargetId) is { IsDead: false } target && MayAttack(ship, target)
                 && Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) <= CombatMath.RocketRange
                 && !IsSheltered(ship, target, nowMs)) // without a valid target Fire() clears the lock
             {
-                ship.NextRocketMs = nowMs + reloadMs;
-                Launch(ship, target, launchers, nowMs);
+                foreach (var launcher in loaded) ship.LoadRocket(launcher.Id, nowMs + reloadMs);
+                Launch(ship, target, loaded, nowMs);
             }
         }
-        if (ship.RocketAttack && !HasRockets(ship))
+        if (ship.RocketAttack && (!HasRockets(ship) || (ship.LauncherSet is { } set && !launchers.Exists(launcher => set.Contains(launcher.Id)))))
         {
             ship.RocketAttack = false; // the last one was fired, or the launchers were taken off
+            ship.LauncherSet = null;
             _events.CombatStateChanged(ship);
         }
+        if (!ship.LaunchersMoved) return;
+        ship.LaunchersMoved = false;
         var state = launchers.Count == 0
             ? default
-            : new LauncherPacket(ship.NextRocketMs, reloadMs, (byte)Math.Min(byte.MaxValue, launchers.Count));
+            : new LauncherPacket(reloadMs, launchers.OrderBy(launcher => launcher.Id)
+                .Select(launcher => new LauncherLoad(launcher.Id, ship.RocketReadyMs(launcher.Id))).ToArray());
         if (state == ship.LauncherState) return;
         ship.LauncherState = state;
         _events.LaunchersChanged(ship);
     }
+
+    /// <summary>
+    /// The launchers to fire now: all of them once the last is loaded or, turned on one by one, each that is loaded.
+    /// </summary>
+    private static List<OwnedItem> LoadedLaunchers(ShipEntity ship, List<OwnedItem> launchers, long nowMs) =>
+        ship.LauncherSet is { } set ? launchers.Where(launcher => set.Contains(launcher.Id) && nowMs >= ship.RocketReadyMs(launcher.Id)).ToList()
+        : launchers.TrueForAll(launcher => nowMs >= ship.RocketReadyMs(launcher.Id)) ? launchers.ToList()
+        : [];
 
     /// <summary>Fires one selected rocket from each launcher (the best ones first when there are fewer rockets).</summary>
     private void Launch(ShipEntity ship, ShipEntity target, List<OwnedItem> launchers, long nowMs)
@@ -1036,6 +1186,7 @@ public sealed class Map
         ship.Type = hangar.ActiveType;
         ship.Stats = LoadoutMath.Compute(hangar);
         ship.Launchers = null;
+        ship.Volley = null;
         _events.ShipLost(ship, result);
     }
 

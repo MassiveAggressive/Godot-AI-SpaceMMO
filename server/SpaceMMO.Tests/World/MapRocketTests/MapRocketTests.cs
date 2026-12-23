@@ -116,7 +116,8 @@ public class MapRocketTests
         Run(map, 0, 2950); // loaded from the start: the first three go at once
         Assert.Equal([(player.Id, 3)], _events.Rockets.Select(r => (r.attacker, r.count)).ToList());
         Assert.Equal(3, _events.RocketHits.Count);
-        Assert.Equal(new LauncherPacket(3000, 3000, 3), _events.Launchers[^1]);
+        Assert.Equal(3000, _events.Launchers[^1].ReloadMs);
+        Assert.Equal([3000L, 3000L, 3000L], _events.Launchers[^1].Launchers!.Select(launcher => launcher.ReadyMs));
 
         Run(map, 3000, 8950);
         Assert.Equal([3, 3], _events.Rockets.Skip(1).Select(r => r.count).ToList());

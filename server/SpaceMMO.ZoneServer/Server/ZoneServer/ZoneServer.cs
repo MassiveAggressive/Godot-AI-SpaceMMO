@@ -316,6 +316,10 @@ public sealed class ZoneServer
                     if (attack.Rockets) session.Host!.Map.SetRocketAttack(session.Ship!, attack.Enabled, NowMs);
                     else session.Host!.Map.SetAttacking(session.Ship!, attack.Enabled, NowMs);
                     break;
+                case PacketType.Weapons:
+                    var weapons = WeaponsPacket.Read(reader);
+                    session.Host!.Map.SetWeapons(session.Ship!, weapons.Weapons, weapons.On, weapons.OreId, NowMs);
+                    break;
                 case PacketType.HangarAction:
                     HandleHangarAction(session, HangarActionPacket.Read(reader));
                     break;
@@ -763,7 +767,10 @@ public sealed class ZoneServer
         else if (action.Action == HangarActionType.SelectFormation)
             result = HangarRules.SelectFormation(hangar, (FormationType)action.Arg);
         else if (action.Action == HangarActionType.SetAutomation)
+        {
             result = HangarRules.SetAutomation(hangar, action.Arg, action.Count != 0);
+            map.RefreshWeapons(ship);
+        }
         else if (action.Action == HangarActionType.BuyPet)
             result = HangarRules.BuyPet(hangar);
         else if (action.Action == HangarActionType.BuyPetModule)

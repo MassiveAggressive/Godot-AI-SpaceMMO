@@ -5,6 +5,8 @@ public enum QuickCategory
 {
     LaserAmmo,
     Rockets,
+    /// <summary>The weapons fitted to the ship, one by one, and the groups the player made of them.</summary>
+    Weapons,
     /// <summary>The ship's mining tools, which work together.</summary>
     Mining,
     /// <summary>The switch for the launchers joining in a laser attack.</summary>

@@ -21,6 +21,7 @@ public enum PacketType : byte
     CollectLoot = 12,
     // 13, 14 and 15 were LaunchRockets, LayMine and UseExtra: gone, never reused.
     CollectOre = 16,
+    Weapons = 17,
 
     // Server -> client: 100..199
     Welcome = 100,

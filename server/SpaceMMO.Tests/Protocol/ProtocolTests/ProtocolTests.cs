@@ -256,7 +256,7 @@ public class ProtocolTests
         var reward = new RewardPacket(50, 220, 10_000_000_000L, 20_000_000_000L);
         Assert.Equal(reward, RewardPacket.Read(RoundTrip(reward, PacketType.Reward)));
 
-        var state = new CombatStatePacket(12, false, RocketAttack: true, MineOreId: 70_000);
+        var state = new CombatStatePacket(12, false, RocketAttack: true, MineOreId: 70_000, Weapons: [3, WeaponsPacket.Drones]);
         Assert.Equal(state, CombatStatePacket.Read(RoundTrip(state, PacketType.CombatState)));
     }
 
@@ -330,7 +330,10 @@ public class ProtocolTests
         Assert.Equal(unlock, UnlockSellingPacket.Read(RoundTrip(unlock, PacketType.UnlockSelling)));
         var collect = new CollectLootPacket(12);
         Assert.Equal(collect, CollectLootPacket.Read(RoundTrip(collect, PacketType.CollectLoot)));
-        var launchers = new LauncherPacket(123_456_789_012, 3000, 5);
+        var weapons = new WeaponsPacket(true, 70_000, [4, 1200, WeaponsPacket.Drones]);
+        Assert.Equal(weapons, WeaponsPacket.Read(RoundTrip(weapons, PacketType.Weapons)));
+
+        var launchers = new LauncherPacket(3000, [new LauncherLoad(4, 123_456_789_012), new LauncherLoad(5, 0)]);
         Assert.Equal(launchers, LauncherPacket.Read(RoundTrip(launchers, PacketType.Launcher)));
         var automation = new HangarActionPacket(HangarActionType.SetAutomation, 2, 0);
         Assert.Equal(automation, HangarActionPacket.Read(RoundTrip(automation, PacketType.HangarAction)));

@@ -41,6 +41,6 @@ public static class MiningMath
                      + SkillBonuses.Total(state.Skills, crystal ? BonusKind.CrystalYield : BonusKind.RockYield, state.ActiveType));
     }
 
-    /// <summary>Units all the ship's tools break off in a cycle.</summary>
-    public static float Yield(HangarState state, MaterialType material) => Tools(state).Sum(tool => YieldOf(state, tool.Type, material));
+    /// <summary>Units all the ship's tools, or just <paramref name="tools"/>, break off in a cycle.</summary>
+    public static float Yield(HangarState state, MaterialType material, IEnumerable<OwnedItem>? tools = null) => (tools ?? Tools(state)).Sum(tool => YieldOf(state, tool.Type, material));
 }

@@ -7,7 +7,7 @@ namespace SpaceMMO.Client.UI;
 /// One square of the <see cref="QuickBar"/>: a slot of the bar (with its key in the corner), or an action in the
 /// open palette (<see cref="Index"/> -1). It draws the action's icon, its mark and what is left of it; a lit frame
 /// shows the loaded ammunition, a red one firing with it. The chosen rockets' slot shows small round boxes on a circle
-/// round its middle, one per launcher, all full once they are loaded (<see cref="SetCharge"/>). A press (released over it) uses it; actions are dragged
+/// round its middle, one per launcher, full once it is loaded (<see cref="SetCharge"/>). A press (released over it) uses it; actions are dragged
 /// from the palette onto the bar, between slots, and off the bar to empty a slot.
 /// </summary>
 [GlobalClass]
@@ -24,7 +24,7 @@ public partial class QuickSlot : Control
     public bool DragEnabled { get; set; }
 
     public event Action<QuickSlot>? Used;
-    /// <summary>A right press: the bar empties the slot (in the palette: a quick purchase is removed).</summary>
+    /// <summary>A right press: the bar empties the slot (in the palette: a quick purchase or a weapon group is removed).</summary>
     public event Action<QuickSlot>? Cleared;
     /// <summary>An action was dropped here: its id and the slot it came from (-1 from the palette).</summary>
     public event Action<QuickSlot, string, int>? Dropped;
@@ -38,7 +38,9 @@ public partial class QuickSlot : Control
     private bool _hovered;
     private bool _dragging;
     private int _boxes;
-    private bool _charged;
+    private int _loaded;
+    private bool _dim;
+    private bool _picked;
 
     public static QuickSlot Create(int index, string keyText)
     {
@@ -59,7 +61,11 @@ public partial class QuickSlot : Control
 
     public void SetAction(QuickAction? action)
     {
-        if (action != Action) _boxes = 0;
+        if (action != Action)
+        {
+            _boxes = 0;
+            _dim = _picked = false;
+        }
         Action = action;
         TooltipText = action is null
             ? Index >= 0 ? $"Boş slot ({_keyText})" : ""
@@ -77,12 +83,21 @@ public partial class QuickSlot : Control
         QueueRedraw();
     }
 
-    /// <summary>The boxes in the middle: <paramref name="boxes"/> of them (0 for none), all full or all empty.</summary>
-    public void SetCharge(int boxes, bool full)
+    /// <summary>The boxes in the middle: <paramref name="boxes"/> of them (0 for none); a bit of <paramref name="loaded"/> each, set when full.</summary>
+    public void SetCharge(int boxes, int loaded)
     {
-        if (boxes == _boxes && full == _charged) return;
+        if (boxes == _boxes && loaded == _loaded) return;
         _boxes = boxes;
-        _charged = full;
+        _loaded = loaded;
+        QueueRedraw();
+    }
+
+    /// <summary>Dim: the action cannot be used now (a weapon the ship does not have). Picked: chosen for a new weapon group.</summary>
+    public void SetMarks(bool dim, bool picked)
+    {
+        if (dim == _dim && picked == _picked) return;
+        _dim = dim;
+        _picked = picked;
         QueueRedraw();
     }
 
@@ -107,12 +122,14 @@ public partial class QuickSlot : Control
     public override void _Draw()
     {
         var rect = new Rect2(Vector2.Zero, Size);
-        var border = _firing ? FiringColor
+        var border = _picked ? UiStyle.Good
+            : _firing ? FiringColor
             : _lit ? UiStyle.Amber
             : _hovered ? UiStyle.Accent
             : UiStyle.Edge with { A = 0.55f };
         var back = Action is null ? EmptyBack : _hovered ? Back.Lightened(0.08f) : Back;
-        DrawStyleBox(UiStyle.Box(back, border, 1, 0), rect);
+        if (_picked) back = back.Lerp(UiStyle.Good, 0.25f);
+        DrawStyleBox(UiStyle.Box(back, border, _picked ? 2 : 1, 0), rect);
 
         var font = GetThemeDefaultFont();
         if (Action is not null)
@@ -121,9 +138,10 @@ public partial class QuickSlot : Control
             {
                 var side = Size.X * (Action.Formation is null ? 0.5f : 0.84f); // a formation's dots need room
                 DrawTextureRect(icon, new Rect2((Size - new Vector2(side, side)) / 2f - new Vector2(0, 2), new Vector2(side, side)),
-                    false, Action.Tint);
+                    false, _dim ? Action.Tint with { A = 0.3f } : Action.Tint);
             }
-            DrawString(font, new Vector2(3, 11), Action.Badge, HorizontalAlignment.Left, -1, 10, UiStyle.Amber);
+            DrawString(font, new Vector2(3, 11), Action.Badge, HorizontalAlignment.Left, -1, Action.Badge.Length > 3 ? 9 : 10,
+                _dim ? UiStyle.TextDim : UiStyle.Amber);
             DrawCharge();
             if (_count.Length > 0)
                 DrawString(font, new Vector2(3, Size.Y - 3), _count, HorizontalAlignment.Left, Size.X - 14, 9, UiStyle.Text);
@@ -134,7 +152,7 @@ public partial class QuickSlot : Control
 
     /// <summary>
     /// The boxes, small circles on a circle round the slot's centre: the first at the top and the others every 360°/n
-    /// clockwise (2: top and bottom, 3: a triangle, 4: a diamond). Full once the launchers are loaded, empty before: no
+    /// clockwise (2: top and bottom, 3: a triangle, 4: a diamond). Full once the launcher is loaded, empty before: no
     /// filling up. More than eight (large ships) are a little smaller and farther out.
     /// </summary>
     private void DrawCharge()
@@ -146,8 +164,11 @@ public partial class QuickSlot : Control
         for (var i = 0; i < _boxes; i++)
         {
             var angle = -Mathf.Pi / 2f + i * Mathf.Tau / _boxes;
-            var at = centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
-            DrawCircle(at, boxRadius, _charged ? UiStyle.Amber : new Color(0f, 0f, 0f, 0.75f), true, -1f, true);
+            // A single one stands at the right, clear of the weapon's name.
+            var at = _boxes == 1
+                ? new Vector2(Size.X - 6f, Size.Y / 2f)
+                : centre + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            DrawCircle(at, boxRadius, (_loaded & (1 << i)) != 0 ? UiStyle.Amber : new Color(0f, 0f, 0f, 0.75f), true, -1f, true);
             DrawArc(at, boxRadius, 0f, Mathf.Tau, 16, UiStyle.Edge with { A = 0.6f }, 0.6f, true);
         }
     }
@@ -163,7 +184,7 @@ public partial class QuickSlot : Control
                 AcceptEvent();
                 break;
             case MouseButton.Right when button.Pressed && Action is not null
-                                        && (Index >= 0 || Action.Category == QuickCategory.QuickBuy):
+                                        && (Index >= 0 || Action.Category == QuickCategory.QuickBuy || Action.Group is not null):
                 Cleared?.Invoke(this);
                 AcceptEvent();
                 break;
@@ -189,7 +210,12 @@ public partial class QuickSlot : Control
         return new Godot.Collections.Dictionary { ["quick"] = Action.Id, ["from"] = Index };
     }
 
-    public override bool _CanDropData(Vector2 atPosition, Variant data) => Index >= 0 && Dragged(data) is not null;
+    public override bool _CanDropData(Vector2 atPosition, Variant data) =>
+        Dragged(data) is { } dragged && (Index >= 0 || Groups(dragged.Id));
+
+    /// <summary>In the palette a weapon or group is dropped onto another to group them.</summary>
+    private bool Groups(string id) => Action is { Category: QuickCategory.Weapons } && Action.Id != id
+                                      && (id.StartsWith("weapon:") || id.StartsWith("group:"));
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {

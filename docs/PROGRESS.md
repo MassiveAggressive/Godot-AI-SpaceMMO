@@ -535,3 +535,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yeni gemi dronsuz ve petsiz gelir. Dronlar ve pet hangara alınır, üs istasyonunda istenen gemiye eklenir ya da kaldırılır; aynı dron ve pet birden çok gemiye eklenebilir. Eski kayıtlarda bütün dronlar ve pet her gemiye ekli kalır.
 - Ölünce pet ancak kaybedilen gemiye ekliyse gider. En çok 50 dron (gemi başına 10), 100 gemi.
 - Protokol 48, kayıt sürümü 11. Testler: 365.
+
+### Silahları tek tek ve gruplayarak ateşleme (2026-12-23)
+- Hızlı erişim çubuğunda "Silahlar" sekmesi: gemideki her silah yan yana, başta kurulan gruplar. Her biri 1–0 ve F1–F10 slotlarına konur; basınca yalnızca o silah ya da grup açılır, yeniden basınca durur.
+- Grup kurma: "Grup Kur" ile silahlar seçilir ya da bir silah öbürünün üstüne bırakılır; "Lazerler", "Roketler", "Hepsi" tek basışta kurar.
+- Tek tek ateşlenen roketatarlar ayrı ayrı dolar. Dronların lazerleri birlikte tek silahtır.
+- Protokol 49. Ayrı veritabanıyla gerçek istemcide grup kurma, slota sürükleme ve ateşleme denendi; maden araçlarının tek tek açılması yalnızca testlerle denendi. Testler: 373.

@@ -22,6 +22,7 @@ namespace SpaceMMO.Client.Dev;
 /// </para>
 /// <para>
 /// With <c>--autopilot=rockets</c> it hunts with its rockets alone (the ship needs a launcher), its lasers quiet.
+/// With <c>--autopilot=weapons</c> it hunts with a single laser turned on by itself, as a weapon slot of the quick bar does.
 /// </para>
 /// <para>
 /// With <c>--autopilot=ore</c> it mines (as <c>--autopilot=mine</c>; the ship needs a tool) and, at the outpost's
@@ -57,6 +58,8 @@ public partial class Autopilot : Node
     private bool _ore;
     private bool _mine;
     private bool _rockets;
+    /// <summary>Fires a single laser (<c>--autopilot=weapons</c>), the others stay silent.</summary>
+    private bool _weapons;
     private double _nextTradeLocalMs;
     private int _jumps;
     private double _travelFromLocalMs;
@@ -75,7 +78,8 @@ public partial class Autopilot : Node
         _ore = CommandLine.Value("autopilot") == "ore";
         _mine = CommandLine.Value("autopilot") == "mine";
         _rockets = CommandLine.Value("autopilot") == "rockets";
-        var enabled = CommandLine.Has("autopilot") || _rockets || _travel || _ore || _mine;
+        _weapons = CommandLine.Value("autopilot") == "weapons";
+        var enabled = CommandLine.Has("autopilot") || _rockets || _weapons || _travel || _ore || _mine;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -147,6 +151,12 @@ public partial class Autopilot : Node
             FlyTo(stop);
         }
         if (_rockets) Combat.SetRocketAttack(true);
+        else if (_weapons)
+        {
+            if (Combat.Fighting || Hangar.State is not { } state || LoadoutMath.ShipLasers(state).FirstOrDefault() is not { } laser) return;
+            Combat.SetWeapons([laser.Id], true);
+            GD.Print($"[Autopilot] Firing only weapon {laser.Id} ({laser.Type})");
+        }
         else if (!Combat.Attacking) Combat.SetAttack(true);
     }
 

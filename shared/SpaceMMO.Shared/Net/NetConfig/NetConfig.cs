@@ -17,7 +17,7 @@ public static class NetConfig
     /// <summary>
     /// Bumped whenever a packet changes. The server rejects a client whose version differs.
     /// </summary>
-    public const int ProtocolVersion = 48;
+    public const int ProtocolVersion = 49;
 
     /// <summary>Simulation ticks per second on the zone server.</summary>
     public const int TickRate = 20;

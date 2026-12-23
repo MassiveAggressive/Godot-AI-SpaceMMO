@@ -105,7 +105,27 @@ public sealed class ShipEntity
     {
         Attacking = false;
         RocketAttack = false;
+        Selective = false;
+        LaserSet = null;
+        LauncherSet = null;
+        Volley = null;
     }
+
+    // ---- Weapons turned on one by one (Map.SetWeapons) ----
+
+    /// <summary>
+    /// The pilot turned weapons on or off one by one: launchers then do not join the lasers by themselves. The sets hold
+    /// the ids of the items that are on (<see cref="WeaponsPacket.Drones"/> for the drones' lasers); null: all of them.
+    /// </summary>
+    internal bool Selective { get; set; }
+    /// <summary>The lasers that fire while <see cref="Attacking"/>.</summary>
+    internal HashSet<int>? LaserSet { get; set; }
+    /// <summary>The launchers that fire while <see cref="RocketAttack"/>.</summary>
+    internal HashSet<int>? LauncherSet { get; set; }
+    /// <summary>The tools that work while <see cref="MineOreId"/> is set.</summary>
+    internal HashSet<int>? ToolSet { get; set; }
+    /// <summary>What the lasers of <see cref="LaserSet"/> do, worked out once; cleared with it and whenever the loadout changes.</summary>
+    internal LaserVolley? Volley { get; set; }
     /// <summary>The loot box the player sent the ship to (0 none): collected once the ship is on it.</summary>
     public int CollectLootId { get; internal set; }
     /// <summary>
@@ -116,9 +136,33 @@ public sealed class ShipEntity
     /// <summary>The ore the player's mining tools are on (0 none), and when their cycle ends (0: out of range).</summary>
     public int MineOreId { get; internal set; }
     internal long MineCycleEndMs { get; set; }
+    /// <summary>The tools the running cycle started with: one turned on later joins the next one.</summary>
+    internal List<OwnedItem> CycleTools { get; set; } = [];
     internal long NextFireMs { get; set; }
-    /// <summary>When the rocket launchers are all loaded, and with which rockets (null: not known yet).</summary>
-    internal long NextRocketMs { get; set; }
+    private long _rocketsReadyMs;
+    private readonly Dictionary<int, long> _rocketReadyMs = new();
+    /// <summary>When the rocket launchers are all loaded; setting it loads them together. Another map gets only this (<see cref="ShipCarry"/>).</summary>
+    internal long NextRocketMs
+    {
+        get => _rocketReadyMs.Count == 0 ? _rocketsReadyMs : Math.Max(_rocketsReadyMs, _rocketReadyMs.Values.Max());
+        set
+        {
+            _rocketsReadyMs = value;
+            _rocketReadyMs.Clear();
+            LaunchersMoved = true;
+        }
+    }
+    /// <summary>When one launcher (by item id) is loaded.</summary>
+    internal long RocketReadyMs(int launcher) => Math.Max(_rocketsReadyMs, _rocketReadyMs.GetValueOrDefault(launcher));
+    /// <summary>A launcher fired: it is loaded again at <paramref name="readyMs"/>.</summary>
+    internal void LoadRocket(int launcher, long readyMs)
+    {
+        _rocketReadyMs[launcher] = readyMs;
+        LaunchersMoved = true;
+    }
+    /// <summary>The launchers or their loading changed since <see cref="LauncherState"/> was last worked out.</summary>
+    internal bool LaunchersMoved { get; set; } = true;
+    /// <summary>With which rockets they are loaded (null: not known yet).</summary>
     internal AmmoType? LoadedRocket { get; set; }
     /// <summary>
     /// The rocket launchers in use and how long they load, worked out once: <see cref="Map.ApplyLoadout"/> clears it

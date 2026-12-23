@@ -68,15 +68,23 @@ public static class LoadoutMath
     public static int LaserCount(HangarState state) =>
         state.ActiveItems.Count(item => ItemCatalog.Get(item.Type).IsLaser);
 
+    /// <summary>The lasers that work on the active ship itself (not on its drones).</summary>
+    public static IEnumerable<OwnedItem> ShipLasers(HangarState state) =>
+        state.ItemsOn(state.ActiveShip).Where(item => ItemCatalog.Get(item.Type).IsLaser && state.CanUse(item.Type));
+
+    /// <summary>The lasers that work on the active ship's drones, which fire together.</summary>
+    public static IEnumerable<OwnedItem> DroneLasers(HangarState state) =>
+        state.ActiveItems.Where(item => !item.IsIn(state.ActiveShip) && ItemCatalog.Get(item.Type).IsLaser);
+
     /// <summary>The rocket launchers in use (on the active ship).</summary>
     public static IEnumerable<OwnedItem> Launchers(HangarState state) =>
         state.ItemsOn(state.ActiveShip).Where(item => ItemCatalog.Get(item.Type).IsLauncher && state.CanUse(item.Type));
 
-    /// <summary>The share of the laser damage of the active ship that each kind of its drones does (empty without any).</summary>
-    public static IReadOnlyDictionary<DroneType, float> DroneShares(HangarState state)
+    /// <summary>The share of the damage of these lasers (all of the active ship's) that each kind of its drones does (empty without any).</summary>
+    public static IReadOnlyDictionary<DroneType, float> DroneShares(HangarState state, IEnumerable<OwnedItem>? lasers = null)
     {
         if (state.Drones.Count == 0) return new Dictionary<DroneType, float>();
-        return Shares(state, state.ActiveItems,
+        return Shares(state, lasers ?? state.ActiveItems,
             item => item.DroneIn(state.ActiveShip) is { } id ? state.FindDrone(id)?.Type : null);
     }
 

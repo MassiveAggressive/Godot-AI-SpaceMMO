@@ -55,12 +55,12 @@ internal sealed class SkillXp
         if (launcher is { } model)
             Master(pilot, model, xp);
         else if (source == DamageSource.Laser)
-            foreach (var (laser, share) in LoadoutMath.ModelShares(hangar, attacker.IsPet ? LoadoutMath.PetItems(hangar) : hangar.ActiveItems))
+            foreach (var (laser, share) in LoadoutMath.ModelShares(hangar, attacker.IsPet ? LoadoutMath.PetItems(hangar) : attacker.Volley?.Lasers ?? hangar.ActiveItems))
                 Master(pilot, laser, xp * share);
         if (attacker.IsPet)
             Add(pilot, SkillType.PetControl, xp);
         else if (source == DamageSource.Laser)
-            foreach (var (drone, share) in LoadoutMath.DroneShares(hangar))
+            foreach (var (drone, share) in LoadoutMath.DroneShares(hangar, attacker.Volley?.Lasers))
             {
                 Add(pilot, SkillType.DroneControl, xp * share);
                 Add(pilot, SkillCatalog.Of(drone), xp * share);
@@ -117,15 +117,15 @@ internal sealed class SkillXp
         if (loot || byPet) AddToShip(pilot, units);
     }
 
-    /// <summary>The pilot's tools broke <paramref name="units"/> off some ore: each model learns by its share.</summary>
-    public void Mined(ShipEntity pilot, MaterialType material, int units)
+    /// <summary>These of the pilot's tools broke <paramref name="units"/> off some ore: each model learns by its share.</summary>
+    public void Mined(ShipEntity pilot, MaterialType material, int units, List<OwnedItem> tools)
     {
         if (pilot.Hangar is not { } hangar) return;
         var xp = units * SkillCatalog.MiningXp(material);
         Learn(pilot, SkillType.Mining, xp);
         Add(pilot, MiningMath.IsCrystal(material) ? SkillType.CrystalCutting : SkillType.RockMining, xp);
-        var all = MiningMath.Yield(hangar, material);
-        foreach (var group in MiningMath.Tools(hangar).GroupBy(tool => tool.Type).ToList())
+        var all = MiningMath.Yield(hangar, material, tools);
+        foreach (var group in tools.GroupBy(tool => tool.Type))
             Master(pilot, group.Key, xp * group.Count() * MiningMath.YieldOf(hangar, group.Key, material) / all);
     }
 
