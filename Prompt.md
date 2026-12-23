@@ -9,3 +9,7 @@ hangarda artık aynı gemiden birden fazla satın alınabilecek.
 her gemide pet yada dron olmak zorunda olmayacak. pet ve dronları gemiye sonradan ekleyip düzenleyebileceğiz.
 
 oyuncuların savaşarak para kazanma yada madencilik ile para kazanma durumlarını, ikisinin saatlik kazandırdığı parayı simüle et ve rapor oluştur.
+
+yeni:
+
+silah grubu kurabildiğimiz gibi onları dağıtabilelimde. ayrıca grup kurma işini hızlı erişim çubuğunun üstünde çıkan butonlar ile değil. slotların üstüne sağ tıklayarak yapabilelim.
