@@ -521,7 +521,7 @@ public class MapCombatTests
     }
 
     [Fact]
-    public void Destroyed_player_loses_its_ships_at_once_and_respawns_in_the_starter_ship()
+    public void Destroyed_player_loses_its_ship_at_once_and_respawns_in_the_one_left()
     {
         var map = new Map(_events, new Random(5), definition: MapCatalog.Default with { PvpAllowed = true });
         var hangar = Hangars.Veteran(credits: 10_000_000);
@@ -536,10 +536,10 @@ public class MapCombatTests
         Attack(map, killer, victim, 0);
 
         var diedAt = RunUntil(map, 0, () => victim.IsDead);
-        Assert.Single(_events.Log, entry => entry.StartsWith($"fleet lost {victim.Id} death:Starter,Lancer"));
+        Assert.Single(_events.Log, entry => entry == $"ship lost {victim.Id} death:Lancer");
         Assert.Equal([ShipType.Starter], hangar.Ships); // before it is back: leaving now does not help
         Assert.Equal([ShipType.Starter], killer.Hangar!.Ships); // the winner keeps its own
-        Assert.DoesNotContain(_events.Log, entry => entry.StartsWith($"fleet lost {killer.Id}"));
+        Assert.DoesNotContain(_events.Log, entry => entry.StartsWith($"ship lost {killer.Id}"));
 
         Run(map, diedAt + TickMs, diedAt + WorldConfig.PlayerRespawnDelayMs);
         Assert.False(victim.IsDead);

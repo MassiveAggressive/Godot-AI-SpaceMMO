@@ -16,7 +16,8 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item><b>Ships</b> (the window opens on it): the ships the player owns as cards; the selected one's values with its
 /// own equipment, "Aktif Et" (fly it; greyed on the ship flown) and under it "Düzenle", which opens its equipment
-/// page (the ship need not be the one flown). The buttons never move.</item>
+/// page (the ship need not be the one flown). The buttons never move. Under the cards, the last ships lost, each with a
+/// button that buys it again with everything that was on it.</item>
 /// <item><b>Equipment</b> of the ship being edited, with a back button in the top left corner to the ships. Every
 /// ship has one layout of its own, its drones and pet included. On the left the equipment in three tabs: "Gemi", the
 /// ship's weapon slots, "Dronlar", one foldable section per drone with its slots (lasers) and a button to sell it (those
@@ -56,6 +57,8 @@ public partial class HangarWindow : HudWindow
     private Label _equipmentTitle = null!;
 
     private GridContainer _shipGrid = null!;
+    private Control _lossPanel = null!;
+    private VBoxContainer _lossRows = null!;
     private ShipType? _selectedShip;
     private Label _shipName = null!;
     private VBoxContainer _shipBonuses = null!;
@@ -367,8 +370,14 @@ public partial class HangarWindow : HudWindow
         _shipGrid.AddThemeConstantOverride("h_separation", 8);
         _shipGrid.AddThemeConstantOverride("v_separation", 8);
         var left = UiKit.Inset(UiKit.Scroll(_shipGrid));
-        left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        tab.AddChild(left);
+        left.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var ships = UiKit.Column(8);
+        ships.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        ships.AddChild(left);
+        _lossRows = UiKit.Column(6);
+        _lossPanel = UiKit.Inset(_lossRows, 10);
+        ships.AddChild(_lossPanel);
+        tab.AddChild(ships);
 
         var details = UiKit.Column(8);
         _shipName = UiKit.Label("", 20, UiStyle.Heading);
@@ -449,7 +458,12 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Depo", $"{shown.Cargo:N0} birim");
         UiKit.AddStat(_shipStats, "Uçan dron", $"{state.FlyingDrones.Count()} / {Requirements.DroneLimit(state.Skills)}");
 
+        var value = Insurance.ValueOf(HangarRules.PaidLossOf(state, selected));
+        UiKit.AddStat(_shipStats, "Kaybedilirse", MoneyText(value));
+        UiKit.AddStat(_shipStats, "Sigorta öder", MoneyText(Insurance.For(value)));
+
         FillShipBonuses(state, selected);
+        FillLosses(state);
 
         var isActive = state.ActiveShip == selected;
         _useShip.Text = isActive ? "✔ Etkin" : "Aktif Et";
@@ -458,6 +472,55 @@ public partial class HangarWindow : HudWindow
         _useShip.TooltipText = isActive ? "Şu an bu gemiyle uçuyorsun."
             : shipLock ?? (_shownDocked ? "" : "Gemi yalnızca üs istasyonunda değiştirilir.");
     }
+
+    private static string MoneyText(Payment amount) => amount.Eter == 0
+        ? UiKit.Money(amount.Credits, Currency.Credits)
+        : $"{UiKit.Money(amount.Credits, Currency.Credits)} + {UiKit.Money(amount.Eter, Currency.Eter)}";
+
+    /// <summary>The last ships lost, newest first, each with what was on it, its price and the button to buy it all again.</summary>
+    private void FillLosses(HangarState state)
+    {
+        UiKit.Clear(_lossRows);
+        _lossPanel.Visible = state.Losses.Count > 0;
+        if (state.Losses.Count == 0) return;
+        _lossRows.AddChild(UiKit.Label("Kaybedilenler", 15, UiStyle.Heading));
+        foreach (var loss in Enumerable.Reverse(state.Losses))
+        {
+            var price = HangarRules.RebuyPrice(state, loss);
+            var parts = new List<string>();
+            if (loss.Items.Count > 0) parts.Add($"{loss.Items.Count} silah");
+            if (loss.Drones.Count > 0) parts.Add($"{loss.Drones.Count} dron");
+            if (loss.Pet is not null) parts.Add("pet");
+            var row = UiKit.Row(8);
+            var text = UiKit.Column(0);
+            text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            text.AddChild(UiKit.Label($"{ShipCatalog.Get(loss.Ship).Name}{(parts.Count > 0 ? $" · {string.Join(", ", parts)}" : "")}", 14));
+            text.AddChild(UiKit.Label(MoneyText(price), 12, UiStyle.TextDim));
+            text.TooltipText = LossText(loss);
+            text.MouseFilter = MouseFilterEnum.Stop;
+            row.AddChild(text);
+            var poor = state.Credits < price.Credits || state.Eter < price.Eter;
+            var buy = UiKit.Button("Yeniden Al", () =>
+            {
+                _message.Text = "";
+                _selectedShip = loss.Ship;
+                _hangar.Rebuy(loss);
+            }, 34);
+            buy.Disabled = poor || !_shownDocked;
+            buy.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda alınır."
+                : poor ? $"Eksik: {MoneyText(new Payment(Math.Max(0, price.Credits - state.Credits), Math.Max(0, price.Eter - state.Eter)))}"
+                : "Hepsini satın alır, eski yerlerine takar ve bu gemiyi etkin eder.";
+            row.AddChild(buy);
+            _lossRows.AddChild(row);
+        }
+    }
+
+    /// <summary>Everything that was on a lost ship, a line for each kind.</summary>
+    private static string LossText(ShipLoss loss) => string.Join("\n",
+        new[] { ShipCatalog.Get(loss.Ship).Name }
+            .Concat(loss.Items.GroupBy(item => item.Type).Select(group => $"{group.Count()} × {ItemCatalog.Get(group.Key).Name}"))
+            .Concat(loss.Drones.GroupBy(drone => drone.Type).Select(group => $"{group.Count()} × {DroneCatalog.Get(group.Key).Name} dronu"))
+            .Concat(loss.Pet is { } pet ? pet.Modules.Select(PetCatalog.ModuleName).Prepend(PetCatalog.Name) : []));
 
     /// <summary>
     /// Under the values: what is special about the ship itself, what its own skill gives (per level and now), and what

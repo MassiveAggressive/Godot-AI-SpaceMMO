@@ -43,6 +43,9 @@ public partial class PlayerHangar : Node
     /// <summary>The mastery of an item model in use reached a level.</summary>
     public event Action<ItemType, int>? MasteryRaised;
 
+    /// <summary>The player's ship was destroyed and lost with all on it; the insurance paid what it says.</summary>
+    public event Action<ShipLoss>? ShipLost;
+
     /// <summary>The hangar changed (any field).</summary>
     public event Action? Changed;
 
@@ -170,6 +173,8 @@ public partial class PlayerHangar : Node
         var previous = State;
         State = packet.State;
         if (previous is not null) TellProgress(previous.Skills, previous.Quests, State.Skills, State.Quests);
+        if (previous is not null && State.Losses.LastOrDefault() is { } loss && loss.Id > (previous.Losses.LastOrDefault()?.Id ?? 0)
+            && loss.Id >= previous.NextItemId) ShipLost?.Invoke(loss);
         if (energy > 0) EnergyGained?.Invoke(energy);
         if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error, packet.Missing, State.Skills));
         Changed?.Invoke();
@@ -240,6 +245,9 @@ public partial class PlayerHangar : Node
             if (quests.IsComplete(id) && oldQuests.IsActive(id) && !oldQuests.IsComplete(id))
                 QuestCompleted?.Invoke(QuestCatalog.Find(id)!);
     }
+
+    /// <summary>Buys a lost ship again with everything that was on it.</summary>
+    public void Rebuy(ShipLoss loss) => Send(HangarActionType.Rebuy, loss.Id);
 
     /// <summary>Puts free XP into a skill.</summary>
     public void Invest(SkillType skill, int xp) => Send(HangarActionType.InvestXp, (int)skill, xp);

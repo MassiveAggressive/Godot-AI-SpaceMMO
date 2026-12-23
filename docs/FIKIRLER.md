@@ -28,6 +28,7 @@ Bunlar fikir değil, oyunun eksik kalan kararları; bir gün mutlaka verilmesi g
 ## Savaş ve gemiler
 
 - **Savunma gemisi hattı:** savaş ve madencilik hatlarının yanında dayanıklı gemilerden oluşan üçüncü bir hat.
+- **Enkazdan ganimet:** yok olan oyuncunun eşyalarının ve deposunun bir kısmı enkazda kalır, onu yok eden toplar (EVE'deki gibi).
 - **Dronların hasar alması:** bugün dronlar vurulamaz ve yok olmaz.
 - **Gemi görünüm farkları:** boyut ve renk dışında, gemiyi kişiselleştirme.
 

@@ -133,6 +133,7 @@ public partial class Hud : Control
         BoostWindow.Setup(Hangar);
         QuestWindow.Setup(Hangar, IsAtStation);
         SkillWindow.Setup(Hangar);
+        Hangar.ShipLost += OnShipLost;
         Hangar.QuestCompleted += quest =>
         {
             ShowNotice($"Görev tamamlandı: {quest.Title}. Ödülünü Görevler penceresinden ({KeyBindings.Label(KeyAction.Quests)}) al.");
@@ -198,6 +199,7 @@ public partial class Hud : Control
         Combat.Hinted -= ShowNotice;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
+        Hangar.ShipLost -= OnShipLost;
         Hangar.MaterialsGained -= OnMaterialsGained;
         Hangar.EnergyGained -= OnEnergyGained;
         NetworkClient.Instance.Noticed -= ShowNotice;
@@ -316,17 +318,30 @@ public partial class Hud : Control
         }
     }
 
+    /// <summary>The ship is gone: the death note and the log book tell what the insurance paid.</summary>
+    private void OnShipLost(ShipLoss loss)
+    {
+        var paid = $"{UiKit.Money(loss.InsuredCredits, Currency.Credits)}" +
+                   (loss.InsuredEter > 0 ? $" ve {UiKit.Money(loss.InsuredEter, Currency.Eter)}" : "");
+        _insured = $"\nSigorta ödedi: {paid}";
+        LogBookWindow.Add($"{ShipCatalog.Get(loss.Ship).Name} kaybedildi, sigorta {paid} ödedi", UiStyle.Bad);
+    }
+
     private void UpdateDeath(bool inGame)
     {
         DeathLabel.Visible = inGame && Combat.IsDead;
-        if (!DeathLabel.Visible) return;
+        if (!DeathLabel.Visible)
+        {
+            _insured = "";
+            return;
+        }
         var seconds = Mathf.Max(0.0, (Combat.RespawnAtLocalMs - NetworkClient.LocalNowMs) / 1000.0);
         var here = NetworkClient.Instance.CurrentMap;
         var faction = NetworkClient.Instance.Welcome?.Faction;
         var where = here is null || faction is not { } own || MapCatalog.RespawnMapFor(own, here.Id) == here.Id
             ? ""
             : $"{MapCatalog.Get(MapCatalog.RespawnMapFor(own, here.Id)).Name} üssünde ";
-        DeathLabel.Text = $"Gemin yok edildi\nBütün gemilerini ve silahlarını kaybettin\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
+        DeathLabel.Text = $"Gemin yok edildi\nÜstündeki her şeyle birlikte kaybettin{_insured}\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
     }
 
     /// <summary>The window bar and the windows show only in game; debug flags open some once the ship is there.</summary>
@@ -453,6 +468,8 @@ public partial class Hud : Control
         ShowNotice(next is { } other
             ? $"{AmmoCatalog.Get(type).Name} cephane bitti, {AmmoCatalog.Get(other).Name} cephaneye geçildi."
             : "Lazer cephanen bitti. Mağazanın Cephane bölümünden alabilirsin.");
+
+    private string _insured = "";
 
     private void ShowNotice(string text)
     {

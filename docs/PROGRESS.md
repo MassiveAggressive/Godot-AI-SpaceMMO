@@ -518,3 +518,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Ölünce kayıp ve test deneyimini geri alma (2026-12-23, dal `yetenek-sistemi`):
   - **Ölüm:** gemisi yok olan pilot bütün gemilerini ve bütün eşyalarını (lazer, roketatar, maden aracı; dronlardaki, petteki ve envanterdekiler dahil) o anda kaybeder, 3 LZ-1'li yeni bir Çaylak'la doğar. Krediler, Eter, dronlar, pet ve modülleri, formasyonlar, cephane, hammaddeler, yetenekler ve görevler kalır. Kaybedilenler `pilot_transactions`'a (`fleet_lost`), önceki hangar kayıt geçmişine yazılır.
   - **Test:** Yetenekler penceresinde verilen deneyim tek yetenekten ya da hepsinden serbest deneyime geri alınır, serbest deneyim de silinebilir.
+- EVE gibi ölüm, sigorta ve yeniden alma (2026-12-23, dal `yetenek-sistemi`): yukarıdaki "her şeyi kaybetme"nin yerine geçti.
+  - **Kayıp:** uçulan gemi, üstündeki her şey, uçan dronlar, pet ve depolardaki hammaddeler gider; hangardakiler güvendedir. Yedek gemi hazırsa pilot onunla, değilse Çaylak'la doğar.
+  - **Denge:** bedava sigorta kaybın ilk 100.000 kredisinin %80'ini, kalanının %50'sini öder. Kalanı kazanmak ideal avla: Mızrak ~2, Kale ~3, Şahin ~5, Titan ~8, Amiral ~4 dakika (`ShipLossTests`; madencilik gemileri hesaba katılmadı).
+  - **Yeniden Al:** son 3 kayıp hangarda listelenir; tek düğme gemiyi, silahları, dronları ve peti alıp eski yerlerine takar. Gemi ayrıntısında kaybedilirse ne gideceği ve sigortanın ne ödeyeceği yazar.
+  - Protokol 47, kayıt sürümü 10.

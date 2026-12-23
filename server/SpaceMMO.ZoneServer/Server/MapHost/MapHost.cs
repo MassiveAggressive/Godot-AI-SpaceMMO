@@ -91,7 +91,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
             Log.Info($"'{ship.Name}' was destroyed by '{killer?.Name ?? "?"}' on {Definition.Name}.");
     }
 
-    void IMapEvents.FleetLost(ShipEntity ship, string lost) => _server.OnFleetLost(ship, lost);
+    void IMapEvents.ShipLost(ShipEntity ship, HangarResult result) => _server.OnShipLost(ship, result);
 
     void IMapEvents.ShipRemoved(ShipEntity ship)
     {

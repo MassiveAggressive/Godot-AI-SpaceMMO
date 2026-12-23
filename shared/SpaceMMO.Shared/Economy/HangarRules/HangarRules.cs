@@ -68,18 +68,145 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// The pilot's ship was destroyed: every ship and every item (lasers, launchers, mining tools; those on the drones,
-    /// the pet, other ships and in storage too) is lost, and it goes on with a new starter ship
-    /// (<see cref="HangarState.StartFleetOver"/>). Currencies, drones, the pet and its modules, formations,
-    /// ammunition, materials, skills and quests stay. The reference names what was lost.
+    /// What would go with <paramref name="ship"/> (default: the active one) if it were destroyed now: the ship and
+    /// everything fitted to it, the drones that fly and the pet with what they carry. Changes nothing.
     /// </summary>
-    public static HangarResult LoseFleet(HangarState state)
+    public static ShipLoss LossOf(HangarState state, ShipType? ship = null)
     {
-        var lost = state.Ships.Select(ship => ship.ToString())
-            .Concat(state.Items.GroupBy(item => item.Type).Select(group => $"{group.Key}x{group.Count()}"));
-        var reference = $"death:{string.Join(',', lost)}";
-        state.StartFleetOver();
-        return new HangarResult(HangarError.None, Reference: reference, LoadoutChanged: true);
+        var on = ShipFor(state, ship);
+        var drones = state.FlyingDrones.ToList();
+        return new ShipLoss
+        {
+            Ship = on,
+            Drones = drones,
+            Items = state.Items.Where(item => item.IsIn(on) || item.IsOnPet(on)
+                || (item.DroneIn(on) is { } id && drones.Exists(drone => drone.Id == id))).ToList(),
+            Pet = state.Pet is { } pet
+                ? new OwnedPet { Modules = [.. pet.Modules], Fitted = [.. pet.Fitted], ActiveModule = pet.ActiveModule, CollectGroups = pet.CollectGroups }
+                : null,
+        };
+    }
+
+    /// <summary>
+    /// <see cref="LossOf"/> without the lasers <see cref="HangarState.GiveStarterShip"/> would replace for free: what
+    /// the pilot would really be short of, and the insurance counts.
+    /// </summary>
+    public static ShipLoss PaidLossOf(HangarState state, ShipType? ship = null)
+    {
+        var loss = LossOf(state, ship);
+        var left = state.Items.Except(loss.Items).ToList();
+        if (left.Exists(item => item.IsIn(ShipType.Starter))) return loss;
+        var spare = left.Count(item => ItemCatalog.Get(item.Type).IsLaser && state.CanUse(item.Type) && !item.IsTakenIn(ShipType.Starter));
+        RemoveReplaced(loss, HangarState.StarterLasers - spare);
+        return loss;
+    }
+
+    private static void RemoveReplaced(ShipLoss loss, int given)
+    {
+        for (; given > 0; given--)
+            if (loss.Items.Find(item => item.Type == ItemType.Laser1) is { } replaced) loss.Items.Remove(replaced);
+    }
+
+    /// <summary>
+    /// The active ship was destroyed: it is lost with everything on it (<see cref="LossOf"/>) and in its and the pet's
+    /// holds. Other ships, items not in use on it and drones that did not fly are safe in the hangar. The insurance pays
+    /// (<see cref="Insurance"/>), the loss is kept to buy again, and the pilot goes on with its strongest ship
+    /// that is armed, or a starter ship (<see cref="HangarState.GiveStarterShip"/>). The reference names what was lost.
+    /// </summary>
+    public static HangarResult LoseShip(HangarState state)
+    {
+        var loss = LossOf(state);
+        var reference = "death:" + string.Join(',', new[] { loss.Ship.ToString() }
+            .Concat(loss.Items.GroupBy(item => item.Type).Select(group => $"{group.Key}x{group.Count()}"))
+            .Concat(loss.Drones.GroupBy(drone => drone.Type).Select(group => $"{group.Key}x{group.Count()}"))
+            .Concat(loss.Pet is null ? [] : ["pet"]));
+        state.Ships.Remove(loss.Ship);
+        state.Items.RemoveAll(loss.Items.Contains);
+        state.Drones.RemoveAll(loss.Drones.Contains);
+        state.Pet = null;
+        state.Materials.Clear();
+
+        // Lasers given for free replace as many lost ones: those are neither paid nor to be bought again.
+        RemoveReplaced(loss, state.GiveStarterShip());
+        state.ActiveShip = state.Ships.Where(ship => IsReady(state, ship)).MaxBy(ship => ShipCatalog.Get(ship).Price);
+
+        var insured = Insurance.For(Insurance.ValueOf(loss));
+        if (!insured.IsNone)
+        {
+            state.Credits += insured.Credits;
+            state.Eter += insured.Eter;
+            loss.Id = state.NextItemId++;
+            loss.InsuredCredits = insured.Credits;
+            loss.InsuredEter = insured.Eter;
+            state.Losses.Add(loss);
+            if (state.Losses.Count > HangarState.MaxLosses) state.Losses.RemoveAt(0);
+        }
+        return new HangarResult(HangarError.None, -insured, reference, LoadoutChanged: true);
+    }
+
+    /// <summary>Whether a ship can go on after a loss: the pilot may fly it and it has a weapon that works (the starter always).</summary>
+    private static bool IsReady(HangarState state, ShipType ship) =>
+        ship == ShipType.Starter
+        || (Requirements.Meets(state.Skills, Requirements.For(ship))
+            && state.ItemsOn(ship).Any(item => state.CanUse(item.Type) && ItemCatalog.Get(item.Type) is { IsLaser: true } or { IsLauncher: true }));
+
+    /// <summary>The drones of a loss there is still room for.</summary>
+    private static List<OwnedDrone> DronesToRebuy(HangarState state, ShipLoss loss) =>
+        loss.Drones.Take(Math.Max(0, MaxDrones - state.Drones.Count)).ToList();
+
+    /// <summary>
+    /// What buying a loss again costs, at shop prices: all of it, but for the ship, the pet and its modules if the
+    /// pilot has them again already, and drones there is no more room for.
+    /// </summary>
+    public static Payment RebuyPrice(HangarState state, ShipLoss loss)
+    {
+        var pet = loss.Pet is not { } lost ? 0
+            : state.Pet is { } own ? lost.Modules.Except(own.Modules).Sum(PetCatalog.ModulePrice)
+            : Insurance.PetPrice(lost);
+        return Insurance.Sum(state.Owns(loss.Ship) ? 0 : ShipCatalog.Get(loss.Ship).Price, loss.Items, DronesToRebuy(state, loss), pet);
+    }
+
+    /// <summary>
+    /// Buys everything of a loss again and puts it back where it was: the ship, its items, drones and pet, all or nothing;
+    /// the ship is the one flown then. What was fitted to that ship meanwhile (on it or the pet) goes to the inventory;
+    /// places on other ships taken since stay as they are. That the ship is at a base station is the server's check.
+    /// </summary>
+    public static HangarResult Rebuy(HangarState state, int lossId)
+    {
+        if (state.Losses.Find(entry => entry.Id == lossId) is not { } loss) return HangarError.NotOwned;
+        var drones = DronesToRebuy(state, loss);
+        if (Locked(state, [.. Requirements.For(loss.Ship), .. loss.Items.SelectMany(item => Requirements.For(item.Type)),
+                .. drones.SelectMany(drone => Requirements.For(drone.Type)),
+                .. loss.Pet is null ? [] : Requirements.Pet]) is { } locked) return locked;
+        var price = RebuyPrice(state, loss);
+        if (state.Credits < price.Credits) return HangarError.NotEnoughCredits;
+        if (state.Eter < price.Eter) return HangarError.NotEnoughEter;
+        state.Credits -= price.Credits;
+        state.Eter -= price.Eter;
+        state.Losses.Remove(loss);
+
+        if (!state.Owns(loss.Ship)) state.Ships.Add(loss.Ship);
+        state.Drones.AddRange(drones);
+        if (loss.Pet is { } pet)
+        {
+            if (state.Pet is null) state.Pet = pet;
+            else state.Pet.Modules.AddRange(pet.Modules.Except(state.Pet.Modules).ToList());
+            state.Pet.TrimModules(state.PetLevel);
+        }
+        foreach (var item in state.Items.Where(item => item.IsIn(loss.Ship) || (loss.Pet is not null && item.IsOnPet(loss.Ship))))
+            item.TakeOff(loss.Ship);
+        foreach (var item in loss.Items)
+        {
+            var places = item.Fits;
+            item.Fits = [];
+            state.Items.Add(item);
+            foreach (var place in places) // refused where the ship, the drone or the slot is gone
+                _ = place.Pet ? EquipPet(state, item.Id, place.Ship)
+                    : place.Drone > 0 ? EquipDrone(state, item.Id, place.Drone, place.Ship)
+                    : Equip(state, item.Id, place.Ship);
+        }
+        state.ActiveShip = loss.Ship;
+        return new HangarResult(HangarError.None, price, $"rebuy:{loss.Ship}:{loss.Id}", LoadoutChanged: true);
     }
 
     /// <summary>Buys <paramref name="count"/> of an item into storage (0 counts as one).</summary>

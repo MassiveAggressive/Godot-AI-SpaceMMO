@@ -1,0 +1,185 @@
+using LiteNetLib.Utils;
+using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
+using SpaceMMO.ZoneServer;
+using Xunit.Abstractions;
+
+namespace SpaceMMO.Tests;
+
+public class ShipLossTests(ITestOutputHelper output)
+{
+    /// <summary>A Lancer flown with 2 LZ-2, a drone with one and a pet with one; the starter has its LZ-1s, one LZ-3 is spare.</summary>
+    private static HangarState Fleet()
+    {
+        var state = Hangars.Veteran(credits: 10_000_000);
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        HangarRules.ActivateShip(state, ShipType.Lancer);
+        HangarRules.BuyDrone(state, DroneType.Sentinel);
+        HangarRules.BuyPet(state);
+        HangarRules.BuyPetModule(state, PetModule.Defense);
+        HangarRules.BuyItem(state, ItemType.Laser2, 4);
+        HangarRules.BuyItem(state, ItemType.Laser3);
+        var lasers = state.Items.Where(item => item.Type == ItemType.Laser2).ToList();
+        HangarRules.Equip(state, lasers[0].Id);
+        HangarRules.Equip(state, lasers[1].Id);
+        HangarRules.EquipDrone(state, lasers[2].Id, state.Drones[0].Id);
+        HangarRules.EquipPet(state, lasers[3].Id);
+        state.Materials[MaterialType.Aegit] = 50;
+        state.Pet!.Materials[MaterialType.Aegit] = 20;
+        return state;
+    }
+
+    private const long FleetValue = 10_000 + 75_000 + 50_000 + 20_000 + 4 * 9_000;
+
+    [Fact]
+    public void The_ship_goes_with_everything_on_it_and_the_hangar_is_safe()
+    {
+        var state = Fleet();
+        var credits = state.Credits;
+        Assert.Equal(new Payment(Credits: FleetValue), Insurance.ValueOf(HangarRules.PaidLossOf(state)));
+        var ammo = state.AmmoCount(AmmoType.Standard);
+
+        var result = HangarRules.LoseShip(state);
+
+        Assert.Equal("death:Lancer,Laser2x4,Sentinelx1,pet", result.Reference);
+        Assert.Equal([ShipType.Starter], state.Ships);
+        Assert.Equal(ShipType.Starter, state.ActiveShip);
+        Assert.Equal([ItemType.Laser1, ItemType.Laser1, ItemType.Laser3], state.Items.Select(item => item.Type));
+        Assert.Empty(state.Drones);
+        Assert.Null(state.Pet);
+        Assert.Empty(state.Materials);
+        Assert.Equal(ammo, state.AmmoCount(AmmoType.Standard));
+
+        var insured = 80_000 + (FleetValue - 100_000) / 2;
+        Assert.Equal(credits + insured, state.Credits);
+        Assert.Equal(-insured, result.Spent.Credits);
+        Assert.Equal(insured, Assert.Single(state.Losses).InsuredCredits);
+    }
+
+    [Fact]
+    public void A_loss_is_bought_again_in_one_go_with_everything_in_its_place()
+    {
+        var state = Fleet();
+        var before = state.ActiveItems.Select(item => item.Id).ToList();
+        HangarRules.LoseShip(state);
+        var loss = state.Losses[0];
+        Assert.Equal(new Payment(Credits: FleetValue), HangarRules.RebuyPrice(state, loss));
+
+        state.Credits = FleetValue - 1;
+        Assert.Equal(HangarError.NotEnoughCredits, HangarRules.Rebuy(state, loss.Id).Error);
+        Assert.Single(state.Losses);
+        state.Credits = FleetValue;
+        Assert.True(HangarRules.Rebuy(state, loss.Id).Ok);
+
+        Assert.Equal(0, state.Credits);
+        Assert.Equal(ShipType.Lancer, state.ActiveShip);
+        Assert.Equal(before.Order(), state.ActiveItems.Select(item => item.Id).Order());
+        Assert.Single(state.ItemsOnPet(ShipType.Lancer));
+        Assert.Equal([PetModule.Defense], state.Pet!.Fitted);
+        Assert.Empty(state.Losses);
+        Assert.Equal(state.Items.Count, state.Items.Select(item => item.Id).Distinct().Count());
+        Assert.Equal(HangarError.NotOwned, HangarRules.Rebuy(state, loss.Id).Error);
+    }
+
+    [Fact]
+    public void What_the_pilot_has_again_is_not_paid_twice()
+    {
+        var state = Fleet();
+        HangarRules.LoseShip(state);
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        HangarRules.BuyPet(state);
+        for (var i = 0; i < 10; i++) HangarRules.BuyDrone(state, DroneType.Spark);
+        Assert.Equal(new Payment(Credits: 20_000 + 4 * 9_000), HangarRules.RebuyPrice(state, state.Losses[0]));
+        Assert.True(HangarRules.Rebuy(state, state.Losses[0].Id).Ok);
+        Assert.Equal(HangarRules.MaxDrones, state.Drones.Count);
+        Assert.Single(state.Items, item => item.Type == ItemType.Laser2 && item.IsStored); // its drone had no room
+    }
+
+    [Fact]
+    public void The_free_starter_kit_is_given_again_but_never_paid()
+    {
+        var state = HangarState.CreateStarter(credits: 100);
+        Assert.True(Insurance.ValueOf(HangarRules.PaidLossOf(state)).IsNone);
+        for (var i = 0; i < 5; i++) Assert.True(HangarRules.LoseShip(state).Spent.IsNone);
+        Assert.Equal(100, state.Credits);
+        Assert.Empty(state.Losses);
+        Assert.Equal([ShipType.Starter], state.Ships);
+        Assert.Equal(HangarState.StarterLasers, state.ActiveItems.Count());
+    }
+
+    [Fact]
+    public void The_strongest_armed_ship_left_flies_next_and_a_lost_starter_comes_back()
+    {
+        var state = Hangars.Veteran(credits: 10_000_000);
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        HangarRules.BuyShip(state, ShipType.Titan); // unarmed
+        HangarRules.BuyItem(state, ItemType.Laser2);
+        HangarRules.Equip(state, state.Items[^1].Id, ShipType.Lancer);
+        HangarRules.LoseShip(state);
+        Assert.Equal(ShipType.Lancer, state.ActiveShip);
+        Assert.True(state.Owns(ShipType.Starter));
+        Assert.True(state.ItemsOn(ShipType.Starter).Any());
+    }
+
+    [Fact]
+    public void Only_the_last_losses_are_kept_and_they_survive_the_database_and_the_wire()
+    {
+        var state = Fleet();
+        for (var i = 0; i < 4; i++)
+        {
+            HangarRules.LoseShip(state);
+            HangarRules.BuyShip(state, ShipType.Lancer);
+            HangarRules.ActivateShip(state, ShipType.Lancer);
+        }
+        Assert.Equal(HangarState.MaxLosses, state.Losses.Count);
+        Assert.True(state.Losses[0].Id < state.Losses[1].Id);
+
+        state = Fleet();
+        HangarRules.LoseShip(state);
+        var writer = new NetDataWriter();
+        state.Serialize(writer);
+        var reader = new NetDataReader(writer);
+        var sent = HangarState.Read(reader);
+        Assert.Equal(0, reader.AvailableBytes);
+        var load = HangarJson.Load(HangarJson.Write(state), state.Credits);
+        Assert.Empty(load.Losses);
+        foreach (var copy in new[] { sent, load.State! })
+        {
+            Assert.Equal(state.Losses[0].InsuredCredits, copy.Losses[0].InsuredCredits);
+            Assert.True(HangarRules.Rebuy(copy, state.Losses[0].Id).Ok);
+            Assert.Equal(4, copy.Items.Count(item => item.Type == ItemType.Laser2 && item.IsTakenIn(ShipType.Lancer)));
+        }
+    }
+
+    /// <summary>
+    /// The balance: what the insurance leaves to be earned again takes minutes, not hours, hunting what such a ship hunts
+    /// (15 s between kills, plain ammunition's multiplier given, no skill bonuses).
+    /// </summary>
+    [Theory]
+    [InlineData(ShipType.Lancer, ItemType.Laser2, 2, DroneType.Spark, 1, ShipType.Hermes)]
+    [InlineData(ShipType.Bastion, ItemType.Laser3, 3, DroneType.Spark, 2, ShipType.Atalanta)]
+    [InlineData(ShipType.Falcon, ItemType.Laser5, 4, DroneType.Sentinel, 2, ShipType.Attila)]
+    [InlineData(ShipType.Titan, ItemType.Laser6, 6, DroneType.Sentinel, 3, ShipType.Fenrir)]
+    [InlineData(ShipType.Admiral, ItemType.Laser4, 10, DroneType.Guardian, 3, ShipType.Ymir)]
+    public void Earning_a_lost_ship_again_takes_minutes(ShipType ship, ItemType laser, int drones, DroneType drone, int ammo, ShipType prey)
+    {
+        var lasers = ShipCatalog.Get(ship).WeaponSlots + drones * DroneCatalog.Get(drone).Slots;
+        var loss = new ShipLoss
+        {
+            Ship = ship,
+            Items = Enumerable.Range(0, lasers).Select(i => new OwnedItem { Id = i + 1, Type = laser }).ToList(),
+            Drones = Enumerable.Range(0, drones).Select(i => new OwnedDrone { Id = 100 + i, Type = drone }).ToList(),
+            Pet = ship == ShipType.Lancer ? null : new OwnedPet { Modules = [PetModule.Defense] },
+        };
+        var value = Insurance.ValueOf(loss);
+        var paid = Insurance.For(value);
+        var (item, npc) = (ItemCatalog.Get(laser), ShipCatalog.Get(prey));
+        var damage = lasers * (item.DamageMin + item.DamageMax) / 2.0 * ammo * 0.85;
+        var killMinutes = ((npc.MaxHull + npc.MaxShield) / damage + 15) / 60;
+        var minutes = killMinutes * Math.Max((value.Credits - paid.Credits) / (double)npc.CreditReward,
+            (value.Eter - paid.Eter) / (double)Math.Max(1, npc.EterReward));
+        output.WriteLine($"{ship}: worth {value.Credits:N0} + {value.Eter:N0} Eter, insured {paid.Credits:N0} + {paid.Eter:N0} Eter, {minutes:0.0} min");
+        Assert.InRange(minutes, 1, 15);
+    }
+}

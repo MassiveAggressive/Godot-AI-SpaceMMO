@@ -1,3 +1,1 @@
-oyunda gemimiz patladığında hiçbir şey kaybetmeden oyuna aynı gemi ve silahlarla devam edebiliyoruz. ama bu artık değişecek. oyunda yok olursak elimizdeki bütün gemi ve silahları kaybedeceğiz. aynı gemi ve silahlarla oynamak istersek her şeyi baştan satın alacağız.
-
-test amaçlı verdiğim deneyim puanlarını geri alma sistemini getir.
+oyundayken gemimiz patlarsa her şeyi kaybedeceğiz. pet ve dronlar dahil. gerçekçi olsun istiyorum. eve gibi her şeyi kaybedelim istiyorum. ama kaybedilen şeyleri yerine geri koymak o kadar da zor olmasın istiyorum. denge unsuru olmalı. bir denge oturtulmalı ve oyuncular ne aşırı sıkılmalı ne de aşırı zorlanmalı.

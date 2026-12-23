@@ -102,4 +102,9 @@ public enum HangarActionType : byte
     /// the free XP; Arg 0: all the XP of every skill.
     /// </summary>
     DevTakeBackXp = 45,
+    /// <summary>
+    /// Buys a lost ship again with everything that was on it (Arg: <see cref="Economy.ShipLoss.Id"/>), each item in its
+    /// old place, and flies it; only at a base station.
+    /// </summary>
+    Rebuy = 46,
 }

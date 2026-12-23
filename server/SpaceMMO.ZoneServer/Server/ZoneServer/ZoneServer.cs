@@ -833,6 +833,7 @@ public sealed class ZoneServer
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Ship),
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Ship),
                 HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
+                HangarActionType.Rebuy => HangarRules.Rebuy(hangar, action.Arg),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Ship),
                 HangarActionType.FitPetModule => HangarRules.FitPetModule(hangar, (PetModule)action.Arg, action.Count != 0),
                 HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Ship),
@@ -1156,12 +1157,13 @@ public sealed class ZoneServer
     }
 
     /// <summary>The player's pet was destroyed: its hangar (the pet no longer out) goes to the client.</summary>
-    /// <summary>The pilot was destroyed and lost its ships and items: it sees the new hangar, saved at once.</summary>
-    internal void OnFleetLost(ShipEntity ship, string lost)
+    /// <summary>The pilot was destroyed and lost its ship and all on it: it sees the new hangar, saved at once.</summary>
+    internal void OnShipLost(ShipEntity ship, HangarResult result)
     {
         if (SessionOf(ship) is not { } owner) return;
-        Log.Info($"'{owner.PlayerName}' lost its ships and items ({lost}).");
-        owner.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.FleetLost, default(Payment),
+        var (lost, insured) = (result.Reference, -result.Spent);
+        Log.Info($"'{owner.PlayerName}' lost its ship ({lost}); the insurance paid {insured.Credits} credits, {insured.Eter} Eter.");
+        owner.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.ShipLost, insured,
             lost.Length <= MaxReferenceLength ? lost : lost[..MaxReferenceLength]));
         owner.HangarDirty = true;
         Enqueue(owner, new HangarPacket(HangarError.None, owner.Hangar));
