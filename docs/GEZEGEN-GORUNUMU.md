@@ -1,6 +1,6 @@
 # Gezegenlerin Uzaydaki Görünüşü (plan)
 
-Durum: 1. adım (1-1 ve iki uydusu) kodlandı (2026-12-24), kullanıcı daha gerçekçi istedi, yüzeyler yeniden yapıldı ve gaz devi (1-3) eklendi; yeni görünüşü ve FPS'i onay bekliyor. `YILDIZ-SISTEMLERI.md`'deki 4. adımın ayrıntısıdır. Çizimli hâli: https://claude.ai/artifact/9D6ruii4cTSXUiApSKFPTP
+Durum: 1. adım (1-1 ve iki uydusu) kodlandı (2026-12-24), kullanıcı daha gerçekçi istedi, yüzeyler yeniden yapıldı ve gaz devi (1-3) eklendi. Kullanıcının isteğiyle on gezegen türü (1-1..1-10) ve üç uydu türü ayrı ayrı çizildi; görünüşleri ve FPS onay bekliyor. `YILDIZ-SISTEMLERI.md`'deki 4. adımın ayrıntısıdır. Çizimli hâli: https://claude.ai/artifact/9D6ruii4cTSXUiApSKFPTP
 
 ## Özet
 
@@ -78,15 +78,15 @@ Kamera her zaman aşağı bakar ve ufku hiç görmez. Bu yüzden her şey gemile
 - **İstemci, sunucusuz:** `shared/` ve `server/` değişmez, protokol ve kayıt sürümü aynı kalır.
 - **`Core/Space/PlanetLook`:** harita kimliğinden görünüş (tür, renkler, desen tohumu, hava, boyut). 2. adımda `StarSystemMap.LookOf` da buradan okur. Sistemlerin ışık ve bulutsu renkleri `StarLook`'tadır.
 - **`Core/Space/SpaceSky`:** haritaya girince gök cisimlerini kurar. Her cisim kameraya bakan bir karedir; küre, yüzey, bulut, gece yüzü ve atmosfer gölgelendiricide piksel başına hesaplanır. Işığı sahneden değil kendi yön parametresinden alır, çünkü sahnenin güneşi kameranın arkasındadır ve gezegeni dümdüz aydınlatırdı.
-- **`Core/Space/PlanetMaps`:** haritaya girince cismin renk, kabartma ve bulut dokularını ekran kartında bir kez boyar (`PlanetMap.gdshader`); genişlikleri ekrandaki boya göre 256–4096 piksel. Her karede yalnızca dokular okunur, bu yüzden yüzey istenen kadar ayrıntılı olabilir.
+- **`Core/Space/PlanetMaps`:** haritaya girince cismin renk, kabartma ve bulut dokularını ekran kartında bir kez boyar (`PlanetMap.gdshaderinc`); genişlikleri ekrandaki boya göre 256–4096 piksel. Her karede yalnızca dokular okunur, bu yüzden yüzey istenen kadar ayrıntılı olabilir.
 - **Bulutsu:** haritaya girince bir kez dokuya çizilir (16 bit, renk basamağı olmasın diye), sonra kamerayla gider.
 - **Derinlik:** cisimler derinliğin en uzak ucuna yazılır; kameranın `far`'ı değişmez.
 - **Test:** 84 haritanın her birinin bir görünüşü olduğu denetlenir. Görünüş istemcidedir ve test projesi istemciyi görmez, bu yüzden denetim debug derlemede açılışta yapılır.
 
 ## Yapım adımları
 
-1. ✅ **Deneme haritası (1-1):** Dünya benzeri gezegen, iki uydusu ve arka plan; ardından gaz devi (1-3). Ekran görüntüleri ve FPS testi; burada durup onayını beklerim.
-2. **Bütün gezegenler:** on fraksiyon türü üç renk takımıyla, Kesişim'in ve Kızıl Pus'un altışar gezegeni.
+1. ✅ **Deneme haritası (1-1):** Dünya benzeri gezegen, iki uydusu ve arka plan; ardından gaz devi (1-3) ve öbür türlerin birer örneği (1-2..1-10, 1-4-1, 5-2-1). Ekran görüntüleri ve FPS testi; burada durup onayını beklerim.
+2. **Bütün gezegenler:** on fraksiyon türü (çizimleri hazır) öbür iki fraksiyonun renkleriyle, Kesişim'in ve Kızıl Pus'un altışar gezegeni.
 3. **Uydu haritaları:** 42 uydunun yüzeyi, arkalarında gezegenleri.
 4. **Sistem ışıkları ve ayar:** sekiz sistemin ışığı ve bulutsu rengi, "Uzay ayrıntısı" ayarı, bütün türlerde okunurluk denemesi.
 

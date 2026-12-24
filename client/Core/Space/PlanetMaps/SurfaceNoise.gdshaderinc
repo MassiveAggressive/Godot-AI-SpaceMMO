@@ -51,6 +51,30 @@ float noise1(vec3 p, uint salt) {
 	return slope_noise(p, salt).x;
 }
 
+// The nearest of scattered points: how far it is, how much farther the next one is (0 on the border between two cells),
+// and a random number of its cell.
+vec3 cells(vec3 p, uint salt, out vec3 to) {
+	ivec3 cell = ivec3(floor(p));
+	float near = 9.0;
+	float next = 9.0;
+	float id = 0.0;
+	to = vec3(0.0);
+	for (int z = -1; z <= 1; z++)
+	for (int y = -1; y <= 1; y++)
+	for (int x = -1; x <= 1; x++) {
+		ivec3 at = cell + ivec3(x, y, z);
+		vec3 there = p - vec3(at) - random3(at, salt);
+		float far = length(there);
+		if (far < near) {
+			next = near;
+			near = far;
+			id = random3(at, salt + 9u).x;
+			to = there;
+		} else next = min(next, far);
+	}
+	return vec3(near, next - near, id);
+}
+
 const mat3 TURN = mat3(vec3(0.0, 0.8, 0.6), vec3(-0.8, 0.36, -0.48), vec3(-0.6, -0.48, 0.64));
 
 float layers(vec3 p, int count, float keep, uint salt) {

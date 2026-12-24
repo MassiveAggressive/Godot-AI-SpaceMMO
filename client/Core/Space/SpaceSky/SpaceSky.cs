@@ -18,24 +18,23 @@ public partial class SpaceSky : Node3D
 {
     /// <summary>How far below the horizon the map's planet or moon stands, seen from the map's centre, in degrees: in
     /// view from anywhere on the map at every zoom.</summary>
-    private const float Depression = 40f;
+    public const float Depression = 40f;
     /// <summary>Share of the star's colour in the light on the ships: their own colours must stay recognisable.</summary>
     private const float SunTint = 0.4f;
     private const int StarCount = 3200;
-    /// <summary>The camera's height of view, in degrees.</summary>
-    private const float FieldOfView = 50f;
     private static readonly Vector2I NebulaSize = new(2048, 1280);
     /// <summary>Nothing here is culled by its place: the shaders move it.</summary>
     private static readonly Aabb Everywhere = new(Vector3.One * -100_000f, Vector3.One * 200_000f);
 
     [Export] public DirectionalLight3D? Sun { get; set; }
     [Export] public Shader PlanetShader { get; set; } = null!;
-    [Export] public Shader MapShader { get; set; } = null!;
     [Export] public Shader NebulaShader { get; set; } = null!;
     [Export] public Shader BackdropShader { get; set; } = null!;
     [Export] public Shader FarStarsShader { get; set; } = null!;
     /// <summary>Follows the map the server puts the player on; off in the FPS test, which calls <see cref="Show"/>.</summary>
     [Export] public bool FollowPlayer { get; set; } = true;
+    /// <summary>Only the map's own planet or moon, without the others around it (the planet gallery).</summary>
+    [Export] public bool Alone { get; set; }
 
     private Color _plainSun;
     private int _shown;
@@ -71,6 +70,11 @@ public partial class SpaceSky : Node3D
         AddFarStars(map.Planet ?? map.Id);
 
         // Seen from the map's centre: degrees right of straight ahead and below the horizon, and the size in degrees.
+        if (Alone)
+        {
+            AddBody(map, look, star, 0f, Depression, look.AngularRadius, distance: 2f);
+            return;
+        }
         if (map.Planet is { } planet)
         {
             AddBody(map, look, star, -9f, Depression, look.AngularRadius, distance: 2f);
@@ -102,16 +106,23 @@ public partial class SpaceSky : Node3D
         var side = Vector3.Up.Cross(toCamera).Normalized();
         var material = new ShaderMaterial { Shader = PlanetShader, RenderPriority = -10 };
         // About a texel to a pixel where the body faces the camera, finer on large screens.
-        var pixels = GetViewport().GetVisibleRect().Size.Y / FieldOfView * radius * Mathf.Tau;
-        PlanetMaps.Paint(this, MapShader, look, material, Mathf.Clamp(Mathf.NearestPo2((int)pixels), 256, 4096));
+        var pixels = GetViewport().GetVisibleRect().Size.Y / (GetViewport().GetCamera3D()?.Fov ?? 50f) * radius * Mathf.Tau;
+        PlanetMaps.Paint(this, look, material, Mathf.Clamp(Mathf.NearestPo2((int)pixels), 256, 4096));
         material.SetShaderParameter("kind", (int)look.Kind);
         // A giant's bands are seen from the side, a little tilted, not from above its pole.
         if (look.Kind == PlanetKind.GasGiant)
-            material.SetShaderParameter("axis", (toCamera.Cross(side) + side * 0.32f + toCamera * 0.16f).Normalized());
+            material.SetShaderParameter("axis", (toCamera.Cross(side) + side * 0.32f + toCamera * (look.Ring is null ? 0.16f : 0.42f)).Normalized());
         material.SetShaderParameter("air", look.Air.A);
         material.SetShaderParameter("air_color", look.Air with { A = 1f });
         material.SetShaderParameter("sun_direction", ((Sun?.GlobalBasis.Z ?? toCamera) + side * 0.5f).Normalized());
         material.SetShaderParameter("sun_color", star.Light);
+        if (look.Kind == PlanetKind.Crystal) material.SetShaderParameter("light_color", look.Accent);
+        if (look.Ring is { } ring)
+        {
+            material.SetShaderParameter("ring", 0.9f);
+            material.SetShaderParameter("ring_color", ring);
+            material.SetShaderParameter("margin", 2.4f);
+        }
         AddDisc(material, At(map, right, down, distance), radius, distance * map.Width);
     }
 

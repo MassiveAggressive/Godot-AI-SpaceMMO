@@ -7,7 +7,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 #include "SkyDisc.gdshaderinc"
 
 uniform sampler2D colors : filter_linear, repeat_enable; // square root of the colour; alpha: open water
-uniform sampler2D relief : filter_linear, repeat_enable; // where the ground faces; alpha: city lights
+uniform sampler2D relief : filter_linear, repeat_enable; // where the ground faces; alpha: its own light
 uniform sampler2D clouds : filter_linear, repeat_enable, hint_default_black;
 uniform int kind = 0; // PlanetKind
 uniform float air = 1.0; // density of the atmosphere; 0 for a bare moon
@@ -18,12 +18,18 @@ uniform float brightness = 0.85;
 uniform vec3 axis = vec3(-0.35, 0.9, 0.12);
 uniform float turns_per_hour = 3.0; // whole numbers only: TIME starts over every hour
 
-const float MARGIN = 1.1;
+uniform vec3 light_color : source_color = vec3(1.0, 0.8, 0.55); // of cities and crystals
+uniform float ring = 0.0; // the ring's density; 0 for none
+uniform vec3 ring_color : source_color = vec3(0.9, 0.8, 0.6);
+uniform float margin = 1.1; // how far the square reaches, in radii: room for the air or the ring
+
+const float RING_IN = 1.32;
+const float RING_OUT = 2.25;
 
 varying flat vec3 center_view;
 
 void vertex() {
-	center_view = place_disc(VERTEX, POSITION, MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, MARGIN);
+	center_view = place_disc(VERTEX, POSITION, MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, margin);
 }
 
 // From the world to the turning body, whose poles lie on y.
@@ -41,6 +47,24 @@ vec2 chart(vec3 p) {
 	return vec2(atan(p.x, p.z) / TAU + 0.5, 0.5 - asin(clamp(p.y, -1.0, 1.0)) / PI);
 }
 
+float hash1(float x) {
+	return fract(sin(x * 127.1) * 43758.5453);
+}
+
+float wave1(float x) {
+	float f = fract(x);
+	return mix(hash1(floor(x)), hash1(floor(x) + 1.0), f * f * (3.0 - 2.0 * f));
+}
+
+// How much of the light the ring stops at this distance from the planet's middle; blur is a pixel's width there.
+float ring_at(float r, float blur) {
+	float fine = 1.0 - smoothstep(0.004, 0.02, blur);
+	float bands = 0.42 + 0.55 * wave1(r * 11.0) + 0.35 * (wave1(r * 47.0) - 0.5) + 0.35 * (wave1(r * 170.0) - 0.5) * fine;
+	bands *= smoothstep(RING_IN, RING_IN + 0.16, r) * 0.6 + 0.4;
+	float gap = smoothstep(0.012, 0.03, abs(r - 1.93)) * (1.0 - 0.7 * smoothstep(0.02, 0.0, abs(r - 2.16)));
+	return clamp(bands, 0.04, 1.0) * gap * smoothstep(RING_IN, RING_IN + 0.02, r) * smoothstep(RING_OUT, RING_OUT - 0.02, r) * ring;
+}
+
 void fragment() {
 	vec3 ray = normalize(VERTEX);
 	vec3 nearest = ray * dot(ray, center_view) - center_view;
@@ -54,6 +78,7 @@ void fragment() {
 	vec3 n = to_world * normalize(nearest - ray * sqrt(max(1.0 - off * off, 0.0)));
 	float facing = max(dot(n, to_eye), 0.0);
 	float height_of_sun = dot(n, sun);
+	vec3 pole = normalize(axis);
 
 	vec3 surface = vec3(0.0);
 	if (inside > 0.0) {
@@ -88,15 +113,24 @@ void fragment() {
 		vec3 rough = normalize(faces * ground_turn); // back to the world
 		float lit = max(dot(rough, sun), 0.0) * smoothstep(-0.06, 0.06, height_of_sun);
 
+		if (ring > 0.0) {
+			// The ring's shadow.
+			float reach = -dot(n, pole) / dot(sun, pole);
+			if (reach > 0.0) {
+				float shadow = 1.0 - 0.8 * ring_at(length(n + sun * reach), 0.01);
+				color *= shadow;
+			}
+		}
 		if (kind == 2) {
 			// Clouds all the way down: soft towards the night, darker and browner towards the edge.
 			float day = smoothstep(-0.08, 1.0, height_of_sun) * 0.6 + 0.55 * max(height_of_sun, 0.0);
-			surface = pow(color, vec3(1.0, 1.0, 1.0) + vec3(0.05, 0.16, 0.30) * pow(1.0 - facing, 2.0)) * mix(vec3(1.0), sun_color, 0.12)
+			surface = pow(color, vec3(1.0, 1.0, 1.0) + (color.r > color.b ? vec3(0.05, 0.16, 0.30) : vec3(0.30, 0.14, 0.05)) * pow(1.0 - facing, 2.0)) * mix(vec3(1.0), sun_color, 0.12)
 				* day * pow(facing + 0.02, 0.28) * 1.12;
 			surface += air_color * air * pow(1.0 - facing, 4.0) * max(height_of_sun, 0.0) * 0.25;
 		} else if (air < 0.01) {
 			// Bare dust sends light back evenly: the disc does not darken towards its edge, as on our own Moon.
 			surface = color * mix(vec3(1.0), sun_color, 0.3) * lit / (lit + facing + 0.12) * 1.3;
+			surface += light_color * towns * 0.5;
 		} else {
 			// Low sun shines through more air and turns red.
 			float path = 1.0 / (max(height_of_sun, 0.0) + 0.07);
@@ -107,21 +141,38 @@ void fragment() {
 			vec3 ground = (color * lit * 1.35 + water * shine * smoothstep(0.0, 0.2, height_of_sun)) * light * (1.0 - 0.6 * shade);
 			// Thick cloud is bright on the side that looks at the sun.
 			float thicker = textureLod(clouds, chart(cloud_turn * normalize(n + sun * 0.006)), 0.0).r;
-			float puff = clamp(1.0 + (cover - thicker) * 1.6, 0.55, 1.35);
+			float puff = clamp(1.0 + (cover - thicker) * 1.1, 0.6, 1.3);
 			vec3 cloud = vec3(0.80) * puff * light * smoothstep(-0.08, 0.95, height_of_sun);
 			surface = mix(ground, cloud, cover * cover * (3.0 - 2.0 * cover) * 0.96);
-			surface += vec3(1.0, 0.62, 0.28) * towns * (1.0 - cover * 0.85) * smoothstep(0.02, -0.16, height_of_sun) * 1.1;
+			// Lava glows by day as well: dull red where it cools, yellow where it is hottest.
+			surface += kind == 4 ? vec3(1.25, 0.36 * towns + 0.05, 0.10 * towns * towns) * towns * 1.15
+				: light_color * towns * (1.0 - cover * 0.85) * max(smoothstep(0.02, -0.16, height_of_sun) * 1.1, kind == 6 ? smoothstep(0.7, 0.0, height_of_sun) * 0.7 : 0.0);
 			// The air itself: a blue veil, thick towards the edge.
-			vec3 through = exp(-vec3(0.28, 0.55, 1.15) * 0.10 * air / (facing + 0.06));
+			vec3 through = exp(-(0.2 + air_color * 0.95) * 0.10 * air / (facing + 0.06));
 			float day = smoothstep(-0.18, 0.55, height_of_sun);
 			surface = surface * through + (1.0 - through) * mix(vec3(0.9, 0.45, 0.25), air_color, smoothstep(-0.12, 0.22, height_of_sun)) * day * 0.8;
 		}
 	}
 	// The thin bright line of the air beyond the edge, fading with height.
 	float height = max(off - 1.0, 0.0);
-	float halo = air * (exp(-height / 0.011) * 0.75 + exp(-height / 0.03) * 0.16) * smoothstep(MARGIN - 1.0, 0.03, height)
+	float halo = air * (exp(-height / 0.011) * 0.75 + exp(-height / 0.03) * 0.16) * smoothstep(0.1, 0.03, height)
 		* smoothstep(-0.22, 0.5, height_of_sun) * (1.0 - inside);
 	vec3 glow = mix(vec3(0.95, 0.5, 0.3), air_color * 1.1, smoothstep(-0.15, 0.15, height_of_sun));
-	ALPHA = clamp(inside + halo, 0.0, 1.0);
-	ALBEDO = dithered((surface * inside + glow * halo) / max(ALPHA, 0.001) * brightness, FRAGCOORD.xy);
+	vec4 shown = vec4(surface * inside + glow * halo, clamp(inside + halo, 0.0, 1.0)); // times its alpha
+	if (ring > 0.0) {
+		vec3 plane = transpose(to_world) * pole;
+		float away = dot(center_view, plane) / dot(ray, plane);
+		vec3 spot = to_world * (ray * away - center_view);
+		float r = length(spot);
+		float stops = ring_at(r, fwidth(r)) * step(0.0, away);
+		// Dark where the planet stands between it and the star.
+		float before = dot(spot, sun);
+		float lit_ring = before > 0.0 ? 1.0 : smoothstep(0.985, 1.02, length(spot - sun * before));
+		vec3 tone = ring_color * (0.72 + 0.4 * wave1(r * 23.0)) * (0.02 + 0.95 * lit_ring);
+		float front = dot(ray, center_view) - sqrt(max(1.0 - off * off, 0.0));
+		if (away < front || off > 1.0) shown = vec4(tone * stops, stops) + shown * (1.0 - stops);
+		else shown += vec4(tone * stops, stops) * (1.0 - shown.a);
+	}
+	ALPHA = clamp(shown.a, 0.0, 1.0);
+	ALBEDO = dithered(shown.rgb / max(ALPHA, 0.001) * brightness, FRAGCOORD.xy);
 }
