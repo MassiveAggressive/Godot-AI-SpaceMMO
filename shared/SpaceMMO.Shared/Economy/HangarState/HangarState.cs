@@ -23,7 +23,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 12;
+    public const int CurrentSchemaVersion = 13;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -117,22 +117,33 @@ public sealed class HangarState
 
     /// <summary>
     /// Makes sure the pilot can always fly and fight: a starter ship if it has none, and when nothing is fitted to it,
-    /// lasers from the inventory in its slots, or new LZ-1 up to <see cref="StarterLasers"/>. Returns how many LZ-1 were given.
+    /// lasers from the inventory in its slots, as strong as leave power and CPU for the others (<see cref="Fitting.PickFor"/>), or
+    /// new LZ-1 up to <see cref="StarterLasers"/>. Returns how many LZ-1 were given.
     /// </summary>
     internal int GiveStarterShip()
     {
         var starters = Ships.Where(owned => owned.Type == ShipType.Starter).ToList();
         if (starters.Exists(owned => ItemsOn(owned.Id).Any())) return 0;
         var ship = (starters.FirstOrDefault() ?? AddShip(ShipType.Starter)).Id;
-        var fitted = 0;
-        foreach (var item in Items.Where(item => ItemCatalog.Get(item.Type).IsLaser && CanUse(item.Type) && !item.IsTakenIn(ship))
-                     .OrderByDescending(item => ItemCatalog.Get(item.Type).DamageMax).Take(StarterLasers).ToList())
-        {
-            item.Place(ship);
-            fitted++;
-        }
-        for (var i = fitted; i < StarterLasers; i++) AddItem(ItemType.Laser1).Place(ship);
-        return StarterLasers - fitted;
+        var own = StarterPicks(Items.Where(item => !item.IsTakenIn(ship)));
+        foreach (var item in own) Fit(item, ship);
+        for (var i = own.Count; i < StarterLasers; i++) Fit(AddItem(ItemType.Laser1), ship);
+        return StarterLasers - own.Count;
+    }
+
+    /// <summary>Which of <paramref name="items"/> would arm an empty starter ship.</summary>
+    internal List<OwnedItem> StarterPicks(IEnumerable<OwnedItem> items) =>
+        Fitting.PickFor(ShipType.Starter, items.Where(item => ItemCatalog.Get(item.Type).IsLaser && CanUse(item.Type)),
+            StarterLasers, ItemType.Laser1);
+
+    /// <summary>
+    /// Fits <paramref name="item"/> to <paramref name="ship"/>: on the ship itself as the last thing fitted there (it gets
+    /// what the others leave of the power and CPU, <see cref="Fitting"/>), on one of its drones or on the pet.
+    /// </summary>
+    internal void Fit(OwnedItem item, ShipId ship, int drone = 0, bool pet = false)
+    {
+        var order = drone > 0 || pet ? 0 : ItemsOn(ship).Select(other => other.FitOn(ship)!.Order).DefaultIfEmpty(0).Max() + 1;
+        item.Place(ship, drone, pet, order);
     }
 
     /// <summary>
@@ -194,13 +205,15 @@ public sealed class HangarState
 
     /// <summary>
     /// The items that work while <paramref name="ship"/> flies: on it and on the drones that fly
-    /// (<see cref="FlyingDronesOf"/>), as far as the pilot's skills allow them; the others do nothing.
+    /// (<see cref="FlyingDronesOf"/>), as far as the pilot's skills allow them and, on the ship itself, its power and CPU
+    /// feed them (<see cref="Fitting"/>); the others do nothing.
     /// </summary>
     public IEnumerable<OwnedItem> WorkingItems(ShipId ship)
     {
         var flying = FlyingDronesOf(ship).Select(drone => drone.Id).ToHashSet();
-        return Items.Where(item => (item.IsIn(ship) || (item.DroneIn(ship) is { } drone && flying.Contains(drone)))
-                                   && CanUse(item.Type));
+        var online = Fitting.Of(this, ship).Online;
+        return Items.Where(item => online.Contains(item.Id)
+                                   || (item.DroneIn(ship) is { } drone && flying.Contains(drone) && CanUse(item.Type)));
     }
 
     /// <summary>The items in use: those that work on the active ship and its drones.</summary>
@@ -312,6 +325,7 @@ public sealed class HangarState
         }
         Losses.RemoveAll(loss => !ShipCatalog.IsPlayerShip(loss.Type));
         NormalizeShips();
+        NormalizeOrder();
         foreach (var loss in Losses)
         {
             loss.Items.RemoveAll(item => !ItemCatalog.IsKnown(item.Type));
@@ -352,6 +366,21 @@ public sealed class HangarState
         foreach (var id in Ships.Select(ship => ship.Id).Concat(Losses.Select(loss => loss.Ship)))
             NextShipId = Math.Max(NextShipId, id.Value + 1);
         NextShipId = Math.Max(NextShipId, FirstShipId);
+    }
+
+    /// <summary>
+    /// Items fitted before there was power and CPU come after those with an order, the strongest first: if the ship cannot
+    /// feed them all, the weakest stay offline.
+    /// </summary>
+    private void NormalizeOrder()
+    {
+        foreach (var ship in Ships)
+        {
+            var next = Fitting.Fitted(this, ship.Id).Max(item => (int?)item.FitOn(ship.Id)!.Order) ?? 0;
+            foreach (var item in ItemsOn(ship.Id).Where(item => item.FitOn(ship.Id)!.Order <= 0)
+                         .OrderByDescending(item => ItemCatalog.Get(item.Type).Power).ThenBy(item => item.Id).ToList())
+                item.FitOn(ship.Id)!.Order = ++next;
+        }
     }
 
     /// <summary>
@@ -615,6 +644,7 @@ public sealed class HangarState
             writer.Put(fit.Ship.Value);
             writer.Put(fit.Drone);
             writer.Put(fit.Pet);
+            writer.Put(fit.Order);
         }
     }
 
@@ -623,7 +653,7 @@ public sealed class HangarState
         int count = reader.GetUShort();
         var fits = new List<ItemFit>(count);
         for (var i = 0; i < count; i++)
-            fits.Add(new ItemFit { Ship = new ShipId(reader.GetInt()), Drone = reader.GetInt(), Pet = reader.GetBool() });
+            fits.Add(new ItemFit { Ship = new ShipId(reader.GetInt()), Drone = reader.GetInt(), Pet = reader.GetBool(), Order = reader.GetInt() });
         return fits;
     }
 }

@@ -18,7 +18,7 @@ public sealed class ShipWeapons
     /// <summary>One fitted weapon.</summary>
     /// <param name="ItemId">What the server knows it by (<see cref="WeaponsPacket.Weapons"/>).</param>
     /// <param name="Type">Its model (null: the drones' lasers).</param>
-    /// <param name="Works">Whether the pilot's skills allow it.</param>
+    /// <param name="Works">Whether the pilot's skills allow it and the ship's power and CPU feed it (<see cref="Fitting"/>).</param>
     public readonly record struct Weapon(string Key, int ItemId, ItemType? Type, ItemCategory Category, bool Works)
     {
         public bool IsLaser => Category == ItemCategory.Laser;
@@ -41,13 +41,14 @@ public sealed class ShipWeapons
     public static ShipWeapons Of(HangarState state)
     {
         var all = new List<Weapon>();
+        var online = Fitting.Of(state, state.ActiveShip);
         var models = state.ItemsOn(state.ActiveShip).GroupBy(item => item.Type)
             .OrderBy(model => Order(ItemCatalog.Get(model.Key).Category)).ThenByDescending(model => Strength(model.Key));
         foreach (var model in models)
         {
             var number = 0;
             foreach (var item in model.OrderBy(item => item.Id))
-                all.Add(new Weapon($"{item.Type}#{++number}", item.Id, item.Type, ItemCatalog.Get(item.Type).Category, state.CanUse(item.Type)));
+                all.Add(new Weapon($"{item.Type}#{++number}", item.Id, item.Type, ItemCatalog.Get(item.Type).Category, online.IsOnline(item)));
         }
         if (LoadoutMath.DroneLasers(state).Any())
             all.Add(new Weapon(DronesKey, WeaponsPacket.Drones, null, ItemCategory.Laser, true));

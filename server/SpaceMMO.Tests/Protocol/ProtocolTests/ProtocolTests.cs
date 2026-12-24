@@ -188,7 +188,7 @@ public class ProtocolTests
         state.Pet.Materials[MaterialType.Quartz] = 12;
         HangarRules.EquipPet(state, state.Items[2].Id);
         state.Items[0].Place(ShipType.Starter);
-        state.Items[0].Place(ShipType.Lancer);
+        state.Items[0].Place(ShipType.Lancer, order: 7);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         HangarRules.SetShipDrone(state, 0, true);
         state.Items[1].Place(ShipType.Starter, state.Drones[0].Id);
@@ -209,6 +209,7 @@ public class ProtocolTests
         Assert.True(read.State.Items[2].IsOnPet(ShipType.Starter));
         Assert.Null(HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, Hangars.Veteran()), PacketType.Hangar)).State.Pet);
         Assert.Equal([ShipType.Starter, ShipType.Lancer], read.State.Items[0].ShipsOn());
+        Assert.Equal(7, read.State.Items[0].FitOn(ShipType.Lancer)!.Order); // which items are online depends on it
         Assert.Empty(read.State.Items[1].ShipsOn());
         Assert.Equal(state.Drones[0].Id, read.State.Items[1].DroneIn(ShipType.Starter));
         Assert.Equal(DroneType.Sentinel, read.State.Drones[0].Type);

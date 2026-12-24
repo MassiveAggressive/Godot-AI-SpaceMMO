@@ -4,7 +4,10 @@ namespace SpaceMMO.Shared.Gameplay;
 /// Values of every ship type. Client and server read the same table; the server's values are the ones that count.
 /// Player ships are listed with their own hull, shield and speed and without weapons (see <see cref="ShipStats"/>).
 /// Balance notes: the starter ship with 2 LZ-1 kills an Ikarus in about 10 s and a Spartakus in about 50 s. Shields and
-/// speeds are about those of the ships half fitted when generators still gave them.
+/// speeds are about those of the ships half fitted when generators still gave them. A ship's power and CPU
+/// (<see cref="Economy.Fitting"/>) feed its slots full of the lasers of its own class (Mızrak LZ-2, Kale LZ-3 … Amiral
+/// EL-1) with little to spare: of stronger ones it feeds fewer, and launchers want more CPU than a warship full of
+/// them has. Mining ships have CPU for the tools and little power for weapons.
 /// <para>
 /// Every NPC kind also has a boss (<see cref="ShipRank.Boss"/>, a few on each map) and an uber
 /// (<see cref="ShipRank.Uber"/>, only on map 4-5): the same ship made stronger and paying more (<see cref="Ranked"/>).
@@ -15,49 +18,49 @@ public static class ShipCatalog
     private static readonly ShipStats Starter = new(
         Name: "Çaylak", MaxHull: 4000, MaxShield: 3000, Speed: 38f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 3, Price: 0, Cargo: 500, XpReward: 1250);
+        WeaponSlots: 3, Power: 100, Cpu: 100, Price: 0, Cargo: 500, XpReward: 1250);
 
     private static readonly ShipStats Lancer = new(
         Name: "Mızrak", MaxHull: 8000, MaxShield: 6000, Speed: 43f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 5, Price: 10_000, Cargo: 800, XpReward: 3000);
+        WeaponSlots: 5, Power: 150, Cpu: 150, Price: 10_000, Cargo: 800, XpReward: 3000);
 
     private static readonly ShipStats Bastion = new(
         Name: "Kale", MaxHull: 16_000, MaxShield: 10_000, Speed: 39f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 7, Price: 50_000, Cargo: 1200, XpReward: 7500);
+        WeaponSlots: 7, Power: 250, Cpu: 250, Price: 50_000, Cargo: 1200, XpReward: 7500);
 
     private static readonly ShipStats Falcon = new(
         Name: "Şahin", MaxHull: 24_000, MaxShield: 16_000, Speed: 46f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 9, Price: 150_000, Cargo: 1400, XpReward: 16_000);
+        WeaponSlots: 9, Power: 380, Cpu: 375, Price: 150_000, Cargo: 1400, XpReward: 16_000);
 
     private static readonly ShipStats Titan = new(
         Name: "Titan", MaxHull: 40_000, MaxShield: 28_000, Speed: 40f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 11, Price: 400_000, Cargo: 1800, XpReward: 22_000);
+        WeaponSlots: 11, Power: 540, Cpu: 530, Price: 400_000, Cargo: 1800, XpReward: 22_000);
 
     private static readonly ShipStats Admiral = new(
         Name: "Amiral", MaxHull: 60_000, MaxShield: 40_000, Speed: 36f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 13, Price: 1_000_000, Cargo: 2400, XpReward: 30_000);
+        WeaponSlots: 13, Power: 720, Cpu: 700, Price: 1_000_000, Cargo: 2400, XpReward: 30_000);
 
     // The mining line: slow, with the biggest holds by far, and tools that bring 3.5 times as much: even the smallest,
     // with 4 slots, mines more than the 13 slots of an Admiral.
     private static readonly ShipStats Mole = new(
         Name: "Köstebek", MaxHull: 7000, MaxShield: 4500, Speed: 36f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 4, Price: 15_000, Cargo: 8000, XpReward: 2500, MiningBonus: 2.5f);
+        WeaponSlots: 4, Power: 90, Cpu: 145, Price: 15_000, Cargo: 8000, XpReward: 2500, MiningBonus: 2.5f);
 
     private static readonly ShipStats Mule = new(
         Name: "Katır", MaxHull: 18_000, MaxShield: 11_000, Speed: 34f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 6, Price: 100_000, Cargo: 22_000, XpReward: 7500, MiningBonus: 2.5f);
+        WeaponSlots: 6, Power: 160, Cpu: 260, Price: 100_000, Cargo: 22_000, XpReward: 7500, MiningBonus: 2.5f);
 
     private static readonly ShipStats Mammoth = new(
         Name: "Mamut", MaxHull: 45_000, MaxShield: 28_000, Speed: 32f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 9, Price: 500_000, Cargo: 50_000, XpReward: 20_000, MiningBonus: 2.5f);
+        WeaponSlots: 9, Power: 290, Cpu: 460, Price: 500_000, Cargo: 50_000, XpReward: 20_000, MiningBonus: 2.5f);
 
     /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
     private static readonly ShipStats Pet = new(

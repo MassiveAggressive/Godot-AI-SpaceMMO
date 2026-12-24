@@ -597,6 +597,8 @@ public partial class ShopWindow : HudWindow
                 if (ship.MiningBonus > 0) Stat("Maden verimi", $"+%{ship.MiningBonus * 100:0}");
                 Stat("Seviye başına", SkillBonuses.Text(SkillCatalog.Of((ShipType)entry.Type)));
                 Stat("Silah slotu", $"{ship.WeaponSlots} (lazer, roketatar ya da maden aracı)");
+                Stat("Güç", $"{ship.Power:N0}");
+                Stat("CPU", $"{ship.Cpu:N0}");
                 if (state.CountShips(type) is > 0 and var own) Stat("Hangarında", $"{own} tane");
                 return ("Gemi", HangarRules.MaxShips - state.Ships.Count, 1);
             }
@@ -669,6 +671,8 @@ public partial class ShopWindow : HudWindow
                         Stat("Kullanım", $"Bir madene ya da asteroide basınca gemi menzile girip kazar; {(ore ? "kristallerde" : "madenlerde")} yarı verimle çalışır");
                         break;
                 }
+                Stat("Güç ihtiyacı", $"{item.Power}");
+                Stat("CPU ihtiyacı", $"{item.Cpu}");
                 Stat("Ustalığın", UiKit.MasteryText(state.Skills, type));
                 var kind = item.IsMiningTool ? "Maden aracı" : item.IsLauncher ? "Silah · Roketatar" : "Silah · Lazer";
                 return (kind, HangarRules.MaxItemsPerPurchase, 1);

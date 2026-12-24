@@ -550,5 +550,12 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 
 ### Üretimin temeli: istasyon deposu ve rafineri (2026-12-24, dal `claude/project-thread-84th8p`)
 - Üretim penceresi (U): üs istasyonunda hammadde gemiden sınırsız depoya konur ve geri alınır; rafineri depodaki hammaddeyi altı parçadan birine çevirir (%30 kayıp). Depo iki üste ortaktır, gemi kaybedilince güvendedir.
-- Parçalar henüz bir işe yaramaz: planlar ve işler, `eve-fitting` `main`'e uyarlandıktan sonra gelir.
+- Parçalar henüz bir işe yaramaz: planlar ve işler sonraki adımda gelir.
 - Protokol 50, kayıt sürümü 12. Testler: 380. Ayrı veritabanıyla gerçek istemcide depoya koyma, geri alma ve rafine etme denendi.
+
+### Güç ve CPU: `eve-fitting`'in uyarlanması (2026-12-24, dal `claude/project-thread-rbvohj`)
+- `eve-fitting`'deki (21 Aralık) EVE tarzı donanım güncel `main`'e taşındı: her geminin gücü ve CPU'su, her silahın güç ve CPU ihtiyacı var. Silahlar takılma sırasıyla açılır; sığmayan takılı kalır ama "KAPALI"dır, başka bir silah çıkarılınca açılır.
+- O daldan alınmayanlar: üç gemiye inme, dron ve petin kaldırılması, gemi başına tek roketatar türü. `main`'deki dokuz gemi, dronlar, pet, yetenekler ve üretim aynen duruyor. Dronlar ve pet kendi gücüyle çalışır.
+- Hangarda güç ve CPU çubukları ve kapalı silah işareti, Gemi penceresinde güç ve CPU, mağazada gemilerin verdiği ve silahların istediği değerler. Kapalı silah hızlı erişimde soluktur, basınca nedeni yazar.
+- Eski kayıtlarda takılı silahlar en güçlüden başlayarak sıraya girer. Gelir simülasyonunun sonucu eskisiyle birebir aynı: standart dizilimler gemilerin gücüne sığıyor.
+- Protokol 51, kayıt sürümü 13. Testler: 399. Ayrı veritabanıyla gerçek istemcide hangar, mağaza, Gemi penceresi ve hızlı erişim görüntülendi; elle takıp çıkarma ve savaş yalnızca testlerle denendi. Değerler dengelenecek.

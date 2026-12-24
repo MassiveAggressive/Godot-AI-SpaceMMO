@@ -459,7 +459,8 @@ public partial class QuickBar : VBoxContainer
         if (working.Count == 0)
         {
             var type = fitted[0].Type!.Value; // drones' lasers always work
-            _notify($"{ItemCatalog.Get(type).Name}: {UiKit.LockText(state.Skills, Requirements.For(type))}.");
+            var why = UiKit.LockText(state.Skills, Requirements.For(type)) ?? "kapalı, geminin gücü ya da CPU'su yetmiyor";
+            _notify($"{ItemCatalog.Get(type).Name}: {why}.");
             return;
         }
         var ore = _combat.Ore is not null;

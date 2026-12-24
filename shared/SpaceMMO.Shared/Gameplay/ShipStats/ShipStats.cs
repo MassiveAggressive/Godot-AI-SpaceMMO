@@ -9,7 +9,8 @@ namespace SpaceMMO.Shared.Gameplay;
 /// (<see cref="Progression.SkillCatalog.DamageShare"/>; a player's ship about as much as the NPCs of its class). <see cref="EterReward"/> is paid only on maps of tier 5 and beyond. <see cref="ShieldAbsorb"/>: the
 /// share of each hit the shield takes while it has points left.
 /// <see cref="Cargo"/>: how many units of raw materials a player ship holds. <see cref="MiningBonus"/>: how much more its mining tools
-/// bring (a share; mining ships only).
+/// bring (a share; mining ships only). <see cref="Power"/>, <see cref="Cpu"/>: what a player ship has to feed the items fitted to
+/// it (<see cref="Economy.Fitting"/>).
 /// </para>
 /// </summary>
 public sealed record ShipStats(
@@ -31,7 +32,9 @@ public sealed record ShipStats(
     int EterReward = 0,
     float ShieldAbsorb = Combat.CombatMath.DefaultShieldAbsorb,
     int Cargo = 0,
-    float MiningBonus = 0f)
+    float MiningBonus = 0f,
+    int Power = 0,
+    int Cpu = 0)
 {
     /// <summary>Slots of one kind.</summary>
     public int SlotsOf(Economy.SlotKind kind) => kind == Economy.SlotKind.Weapon ? WeaponSlots : 0;

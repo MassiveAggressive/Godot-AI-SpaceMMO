@@ -14,7 +14,8 @@ namespace SpaceMMO.Client.UI;
 /// what a cell takes and does the move in <see cref="Accepted"/>. A cell may hold a pet module instead of an item
 /// (<see cref="Module"/>, <see cref="CreateModule"/>): it looks the same and moves the same way. Drags carry keys
 /// (<see cref="Key"/>): an item's id, or a module as <see cref="ModuleKey"/> (negative), so items and modules can
-/// be dragged together. While Shift is held no drag starts (Shift and a drag draw a box in the hangar).
+/// be dragged together. An item the ship's power or CPU does not feed is <see cref="Offline"/>: faint, in a red frame.
+/// While Shift is held no drag starts (Shift and a drag draw a box in the hangar).
 /// </summary>
 [GlobalClass]
 public partial class ItemCell : Control
@@ -62,6 +63,17 @@ public partial class ItemCell : Control
             QueueRedraw();
         }
     }
+    /// <summary>Fitted, but the ship's power or CPU does not feed it (<see cref="Fitting"/>): it does nothing until other items come off.</summary>
+    public bool Offline
+    {
+        get => _offline;
+        set
+        {
+            _offline = value;
+            if (value) TooltipText += "\nKapalı: geminin gücü ya da CPU'su yetmiyor. Açmak için başka bir eşyayı çıkar.";
+            QueueRedraw();
+        }
+    }
     /// <summary>Whether the item may be dragged out (the hangar works only at the station).</summary>
     public bool DragEnabled { get; set; }
 
@@ -81,6 +93,7 @@ public partial class ItemCell : Control
     private bool _hovered;
     private bool _selected;
     private string? _lockText;
+    private bool _offline;
 
     public static ItemCell Create(CellZone zone, OwnedItem? item)
     {
@@ -90,7 +103,7 @@ public partial class ItemCell : Control
         if (item is not null)
         {
             var stats = ItemCatalog.Get(item.Type);
-            cell.TooltipText = stats.Name;
+            cell.TooltipText = $"{stats.Name}\nGüç {stats.Power}, CPU {stats.Cpu}";
             cell.MouseDefaultCursorShape = CursorShape.PointingHand;
         }
         return cell;
@@ -135,7 +148,8 @@ public partial class ItemCell : Control
     public override void _Draw()
     {
         var rect = new Rect2(Vector2.Zero, Size);
-        var border = Selected ? UiStyle.Amber : _hovered && IsFilled ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f };
+        var border = Selected ? UiStyle.Amber : _hovered && IsFilled ? UiStyle.Accent
+            : Offline ? UiStyle.Bad with { A = 0.8f } : UiStyle.Edge with { A = 0.55f };
         DrawStyleBox(UiStyle.Box(IsFilled ? Back : EmptyBack, border, Selected ? 2 : 1, 3), rect);
         var font = GetThemeDefaultFont();
         DrawContent(font);
@@ -164,6 +178,7 @@ public partial class ItemCell : Control
 
         var stats = ItemCatalog.Get(Item.Type);
         var tint = UiStyle.TierColor(Item.Type);
+        if (Offline) tint = tint with { A = 0.3f };
         if (UiStyle.ItemIcon(stats.Category) is { } icon)
         {
             var side = Size.X * 0.56f;
@@ -171,9 +186,10 @@ public partial class ItemCell : Control
         }
 
         var code = stats.Name.Split(' ')[0];
-        DrawString(font, new Vector2(4, Size.Y - 5), code, HorizontalAlignment.Center, Size.X - 8, 11, UiStyle.Text);
+        DrawString(font, new Vector2(4, Size.Y - 5), code, HorizontalAlignment.Center, Size.X - 8, 11, Offline ? UiStyle.TextDim : UiStyle.Text);
         if (Mastery > 0)
             DrawString(font, new Vector2(4, 13), $"{Mastery}", HorizontalAlignment.Right, Size.X - 8, 11, UiStyle.Amber);
+        if (Offline) DrawString(font, new Vector2(4, 13), "KAPALI", HorizontalAlignment.Left, Size.X - 8, 9, UiStyle.Bad);
     }
 
     public override void _GuiInput(InputEvent @event)

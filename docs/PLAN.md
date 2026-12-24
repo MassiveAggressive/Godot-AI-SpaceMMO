@@ -344,6 +344,9 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 ### Yetenek sistemi: kullandıkça gelişme (planlanıyor)
 - Her şeyi almak ve kullanmak bir yetenek seviyesi ister; yetenekler kullanarak gelişir (5 seviye, pasif bonuslar, model ustalığı parayla yükseltmenin yerine). Roketatarlar silah yuvasında, çoklu roketatar ve mayın kalkıyor. Roketatar, dron, pet ve madencilik oyunda kalır ama ilk açılışları sonra belirlenecek. İlk işler: konfigürasyonların, jeneratörlerin ve ekstra yuvalarının kalkması, sonra yeni haritalar (bölüm 22). Plan, kararlar ve yol haritası: `docs/YETENEK-SISTEMI.md`. Sonraya bırakılan fikirler: `docs/FIKIRLER.md`.
 
+### Güç ve CPU: EVE tarzı donanım (yapıldı, 2026-12-24)
+- Her geminin gücü ve CPU'su, her silahın güç ve CPU ihtiyacı var. Silahlar takılma sırasıyla açılır, sığmayanlar takılı ama kapalı durur; açmak için başka bir silah çıkarılır. Dronlar ve pet geminin gücünü kullanmaz. Değerler `CLAUDE.md`'de (Ekonomi) ve kataloglarda.
+
 ---
 
 ## 8. Kararlar ve ertelenenler

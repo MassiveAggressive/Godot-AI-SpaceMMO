@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Industry;
@@ -49,6 +50,31 @@ public class HangarJsonTests
         Assert.Equal(1200, load.State!.DepotCount(MaterialType.Iron));
         Assert.Equal(7, load.State.PartCount(PartType.HullPlate));
         Assert.True(HangarJson.SameOwnership(before, json));
+    }
+
+    [Fact]
+    public void Items_fitted_before_there_was_power_come_online_strongest_first()
+    {
+        var state = Hangars.Veteran(credits: 10_000_000);
+        HangarRules.BuyShip(state, ShipType.Lancer);
+        HangarRules.BuyItem(state, ItemType.Laser1);
+        HangarRules.BuyItem(state, ItemType.Laser6, 4);
+        var items = state.Items.TakeLast(5).ToList();
+        foreach (var item in items) HangarRules.Equip(state, item.Id, ShipType.Lancer);
+        var node = JsonNode.Parse(HangarJson.Write(state))!;
+        node[nameof(HangarState.SchemaVersion)] = 12;
+        foreach (var fit in node[nameof(HangarState.Items)]!.AsArray().SelectMany(item => item![nameof(OwnedItem.Fits)]!.AsArray()))
+            fit!.AsObject().Remove(nameof(ItemFit.Order));
+
+        var load = HangarJson.Load(node.ToJsonString(), credits: 0);
+        Assert.Empty(load.Losses);
+        Assert.False(load.Reset);
+        Assert.Equal([.. items.Skip(1).Select(item => item.Id), items[0].Id],
+            Fitting.Fitted(load.State!, ShipType.Lancer).Select(item => item.Id));
+        Assert.Equal(items.Skip(1).Take(3).Select(item => item.Id), Fitting.Of(load.State!, ShipType.Lancer).Online.Order());
+        // Once saved again the order stays.
+        var again = HangarJson.Load(HangarJson.Write(load.State!), credits: 0).State!;
+        Assert.Equal(items[0].Id, Fitting.Fitted(again, ShipType.Lancer)[^1].Id);
     }
 
     [Fact]

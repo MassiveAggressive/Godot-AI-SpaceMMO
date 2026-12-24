@@ -45,6 +45,7 @@ internal sealed record Stage(int Level, bool Miner, ShipType Ship, ItemType Weap
         var slots = ShipCatalog.Get(Ship).WeaponSlots;
         Check(HangarRules.BuyItem(state, Weapon, slots));
         foreach (var item in state.Items.ToList()) Check(HangarRules.Equip(state, item.Id));
+        if (Fitting.Of(state, state.ActiveShip).AnyOffline) throw new InvalidOperationException($"{Name}: the ship cannot feed them all");
         if (Drones > 0)
         {
             Check(HangarRules.BuyDrone(state, Drone, Drones));

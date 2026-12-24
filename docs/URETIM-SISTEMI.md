@@ -2,7 +2,7 @@
 
 Pilotlar kazdıkları cevheri ve yaratıklardan düşen hammaddeyi parçaya, parçaları da silah, gemi, dron, pet ve cephaneye çevirir. Her ürün bir plan (EVE'deki blueprint) ister, üretim gerçek saatle sürer ve oyundan çıkınca da devam eder.
 
-Durum (2026-12-24): istasyon deposu ve rafineri yapıldı; gerisi taslak. Çizimli hâli: [Claude Doc](https://claude.ai/artifact/9Md3qYgNBSKyobaVqtBkHZ). Tarifler `main`'deki değerlere göre hazırlandı; `eve-fitting` birleşince eşya ve gemi tarifleri gözden geçirilir. Bütün sayılar ilk denemelerden sonra ayarlanır.
+Durum (2026-12-24): istasyon deposu ve rafineri yapıldı; gerisi taslak. Çizimli hâli: [Claude Doc](https://claude.ai/artifact/9Md3qYgNBSKyobaVqtBkHZ). Güç ve CPU sistemi (eski `eve-fitting`) 24 Aralık 2026'da güncel temele uyarlandı; eşya, gemi ve fiyatlar değişmediği için aşağıdaki tarifler geçerli. Bütün sayılar ilk denemelerden sonra ayarlanır.
 
 ## Nasıl işler
 

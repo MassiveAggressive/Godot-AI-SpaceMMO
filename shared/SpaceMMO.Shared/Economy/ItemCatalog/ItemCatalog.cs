@@ -2,32 +2,34 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// Every item the shop sells, each line from its weakest model up (one for every level of the line's skill, the last for
-/// Eter). Client and server read the same table.
+/// Eter). Client and server read the same table. On a ship every item needs some of its power and CPU
+/// (<see cref="Fitting"/>), the stronger the more: a laser about as much power for the damage whatever its model, launchers and
+/// mining tools more CPU than power.
 /// </summary>
 public static class ItemCatalog
 {
     private static readonly Dictionary<ItemType, ItemStats> Items = new()
     {
-        [ItemType.Laser1] = new("LZ-1 Lazer", ItemCategory.Laser, 2_000, DamageMin: 45, DamageMax: 65),
-        [ItemType.Laser2] = new("LZ-2 Lazer", ItemCategory.Laser, 9_000, DamageMin: 60, DamageMax: 85),
-        [ItemType.Laser3] = new("LZ-3 Lazer", ItemCategory.Laser, 30_000, DamageMin: 75, DamageMax: 105),
-        [ItemType.Laser5] = new("LZ-4 Lazer", ItemCategory.Laser, 80_000, DamageMin: 88, DamageMax: 122),
-        [ItemType.Laser6] = new("LZ-5 Lazer", ItemCategory.Laser, 200_000, DamageMin: 100, DamageMax: 140),
-        [ItemType.Laser4] = new("EL-1 Eter Lazeri", ItemCategory.Laser, 600, DamageMin: 116, DamageMax: 160,
+        [ItemType.Laser1] = new("LZ-1 Lazer", ItemCategory.Laser, 2_000, Power: 20, Cpu: 20, DamageMin: 45, DamageMax: 65),
+        [ItemType.Laser2] = new("LZ-2 Lazer", ItemCategory.Laser, 9_000, Power: 25, Cpu: 25, DamageMin: 60, DamageMax: 85),
+        [ItemType.Laser3] = new("LZ-3 Lazer", ItemCategory.Laser, 30_000, Power: 32, Cpu: 30, DamageMin: 75, DamageMax: 105),
+        [ItemType.Laser5] = new("LZ-4 Lazer", ItemCategory.Laser, 80_000, Power: 38, Cpu: 35, DamageMin: 88, DamageMax: 122),
+        [ItemType.Laser6] = new("LZ-5 Lazer", ItemCategory.Laser, 200_000, Power: 45, Cpu: 41, DamageMin: 100, DamageMax: 140),
+        [ItemType.Laser4] = new("EL-1 Eter Lazeri", ItemCategory.Laser, 600, Power: 52, Cpu: 46, DamageMin: 116,
+            DamageMax: 160, Currency: Currency.Eter),
+        [ItemType.RocketLauncher1] = new("RA-1 Roketatar", ItemCategory.RocketLauncher, 5_000, Power: 25, Cpu: 30, ReloadMs: 3000),
+        [ItemType.RocketLauncher2] = new("RA-2 Roketatar", ItemCategory.RocketLauncher, 20_000, Power: 32, Cpu: 38, ReloadMs: 2700),
+        [ItemType.RocketLauncher4] = new("RA-3 Roketatar", ItemCategory.RocketLauncher, 60_000, Power: 39, Cpu: 46, ReloadMs: 2400),
+        [ItemType.RocketLauncher5] = new("RA-4 Roketatar", ItemCategory.RocketLauncher, 150_000, Power: 46, Cpu: 54, ReloadMs: 2100),
+        [ItemType.RocketLauncher3] = new("ER-1 Eter Roketatarı", ItemCategory.RocketLauncher, 900, Power: 53, Cpu: 62, ReloadMs: 1800,
             Currency: Currency.Eter),
-        [ItemType.RocketLauncher1] = new("RA-1 Roketatar", ItemCategory.RocketLauncher, 5_000, ReloadMs: 3000),
-        [ItemType.RocketLauncher2] = new("RA-2 Roketatar", ItemCategory.RocketLauncher, 20_000, ReloadMs: 2700),
-        [ItemType.RocketLauncher4] = new("RA-3 Roketatar", ItemCategory.RocketLauncher, 60_000, ReloadMs: 2400),
-        [ItemType.RocketLauncher5] = new("RA-4 Roketatar", ItemCategory.RocketLauncher, 150_000, ReloadMs: 2100),
-        [ItemType.RocketLauncher3] = new("ER-1 Eter Roketatarı", ItemCategory.RocketLauncher, 900, ReloadMs: 1800,
-            Currency: Currency.Eter),
-        [ItemType.MiningLaser1] = new("ML-1 Maden Lazeri", ItemCategory.MiningLaser, 2_500, Yield: 12),
-        [ItemType.MiningLaser2] = new("ML-2 Maden Lazeri", ItemCategory.MiningLaser, 12_000, Yield: 16),
-        [ItemType.MiningLaser3] = new("ML-3 Maden Lazeri", ItemCategory.MiningLaser, 60_000, Yield: 20),
-        [ItemType.MiningLaser4] = new("ML-4 Maden Lazeri", ItemCategory.MiningLaser, 200_000, Yield: 28),
-        [ItemType.CrystalCutter1] = new("KK-1 Kristal Kesici", ItemCategory.CrystalCutter, 30_000, Yield: 8),
-        [ItemType.CrystalCutter2] = new("KK-2 Kristal Kesici", ItemCategory.CrystalCutter, 100_000, Yield: 12),
-        [ItemType.CrystalCutter3] = new("KK-3 Kristal Kesici", ItemCategory.CrystalCutter, 300_000, Yield: 16),
+        [ItemType.MiningLaser1] = new("ML-1 Maden Lazeri", ItemCategory.MiningLaser, 2_500, Power: 15, Cpu: 25, Yield: 12),
+        [ItemType.MiningLaser2] = new("ML-2 Maden Lazeri", ItemCategory.MiningLaser, 12_000, Power: 19, Cpu: 32, Yield: 16),
+        [ItemType.MiningLaser3] = new("ML-3 Maden Lazeri", ItemCategory.MiningLaser, 60_000, Power: 23, Cpu: 39, Yield: 20),
+        [ItemType.MiningLaser4] = new("ML-4 Maden Lazeri", ItemCategory.MiningLaser, 200_000, Power: 28, Cpu: 47, Yield: 28),
+        [ItemType.CrystalCutter1] = new("KK-1 Kristal Kesici", ItemCategory.CrystalCutter, 30_000, Power: 20, Cpu: 32, Yield: 8),
+        [ItemType.CrystalCutter2] = new("KK-2 Kristal Kesici", ItemCategory.CrystalCutter, 100_000, Power: 25, Cpu: 40, Yield: 12),
+        [ItemType.CrystalCutter3] = new("KK-3 Kristal Kesici", ItemCategory.CrystalCutter, 300_000, Power: 30, Cpu: 48, Yield: 16),
     };
 
     /// <summary>All items, in shop order.</summary>

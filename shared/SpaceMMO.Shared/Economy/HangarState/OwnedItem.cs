@@ -44,11 +44,14 @@ public sealed class OwnedItem
     [JsonIgnore]
     public bool IsStored => Fits.Count == 0;
 
-    /// <summary>Puts the item on <paramref name="ship"/> itself (<paramref name="drone"/> 0, no pet), a drone or the pet, for that ship.</summary>
-    public void Place(ShipId ship, int drone = 0, bool pet = false)
+    /// <summary>
+    /// Puts the item on <paramref name="ship"/> itself (<paramref name="drone"/> 0, no pet), a drone or the pet, for that ship.
+    /// <see cref="HangarState.Fit"/> does it on the ship as the last thing fitted there (<paramref name="order"/>).
+    /// </summary>
+    public void Place(ShipId ship, int drone = 0, bool pet = false, int order = 0)
     {
         TakeOff(ship);
-        Fits.Add(new ItemFit { Ship = ship, Drone = pet ? 0 : drone, Pet = pet });
+        Fits.Add(new ItemFit { Ship = ship, Drone = pet ? 0 : drone, Pet = pet, Order = order });
     }
 
     /// <summary>Takes the item off wherever it is while <paramref name="ship"/> flies.</summary>

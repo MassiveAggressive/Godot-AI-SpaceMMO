@@ -70,6 +70,22 @@ public class MapWeaponsTests
     }
 
     [Fact]
+    public void A_weapon_the_ship_has_no_power_for_neither_fires_nor_turns_on()
+    {
+        // 150 power and CPU: three LZ-5 (45 each); the fourth and the launcher stay offline.
+        var (map, player, _, hangar, ids) = Setup(ItemType.Laser6, ItemType.Laser6, ItemType.Laser6, ItemType.Laser6, ItemType.RocketLauncher1);
+        map.SetWeapons(player, ids[3..], true, 0, 0);
+        Assert.False(player.Fighting);
+        map.SetAttacking(player, true, 0);
+        Assert.Equal(ids[..3], Map.WeaponsOn(player).Order());
+        var rounds = LaserRounds(hangar);
+        map.Update(TickMs);
+        Assert.Equal(3, rounds - LaserRounds(hangar));
+        Run(map, 100, 5000);
+        Assert.Empty(_events.Rockets);
+    }
+
+    [Fact]
     public void Turning_the_last_weapon_off_ends_the_attack()
     {
         var (map, player, _, _, ids) = Setup(ItemType.Laser1, ItemType.Laser1);

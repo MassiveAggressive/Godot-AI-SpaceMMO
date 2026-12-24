@@ -102,9 +102,8 @@ public static class HangarRules
         var left = state.Items.Except(loss.Items).ToList();
         var starters = state.Ships.Where(owned => owned.Type == ShipType.Starter && owned.Id != loss.Ship).ToList();
         if (starters.Exists(starter => left.Exists(item => item.IsIn(starter.Id)))) return loss;
-        var spare = left.Count(item => ItemCatalog.Get(item.Type).IsLaser && state.CanUse(item.Type)
-                                       && (starters.Count == 0 || !item.IsTakenIn(starters[0].Id)));
-        RemoveReplaced(loss, HangarState.StarterLasers - spare);
+        var spare = state.StarterPicks(left.Where(item => starters.Count == 0 || !item.IsTakenIn(starters[0].Id)));
+        RemoveReplaced(loss, HangarState.StarterLasers - spare.Count);
         return loss;
     }
 
@@ -159,7 +158,7 @@ public static class HangarRules
     private static bool IsReady(HangarState state, OwnedShip ship) =>
         ship.Type == ShipType.Starter
         || (Requirements.Meets(state.Skills, Requirements.For(ship.Type))
-            && state.ItemsOn(ship.Id).Any(item => state.CanUse(item.Type) && ItemCatalog.Get(item.Type) is { IsLaser: true } or { IsLauncher: true }));
+            && state.WorkingItems(ship.Id).Any(item => item.IsIn(ship.Id) && ItemCatalog.Get(item.Type) is { IsLaser: true } or { IsLauncher: true }));
 
     /// <summary>The drones of a loss there is still room for.</summary>
     private static List<OwnedDrone> DronesToRebuy(HangarState state, ShipLoss loss) =>
@@ -209,22 +208,29 @@ public static class HangarRules
         }
         foreach (var item in state.Items.Where(item => item.IsIn(loss.Ship) || (loss.Pet is not null && item.IsOnPet(loss.Ship))))
             item.TakeOff(loss.Ship);
+        var places = InFitOrder(loss.Items.SelectMany(item => item.Fits.Select(fit => (item, fit))));
         foreach (var item in loss.Items)
         {
-            var places = item.Fits;
             item.Fits = [];
             state.Items.Add(item);
-            foreach (var place in places) // refused where the ship, the drone or the slot is gone
-            {
-                PutAlong(state, place);
-                _ = place.Pet ? EquipPet(state, item.Id, place.Ship)
-                    : place.Drone > 0 ? EquipDrone(state, item.Id, place.Drone, place.Ship)
-                    : Equip(state, item.Id, place.Ship);
-            }
+        }
+        foreach (var (item, place) in places) // refused where the ship, the drone or the slot is gone
+        {
+            PutAlong(state, place);
+            _ = place.Pet ? EquipPet(state, item.Id, place.Ship)
+                : place.Drone > 0 ? EquipDrone(state, item.Id, place.Drone, place.Ship)
+                : Equip(state, item.Id, place.Ship);
         }
         state.ActiveShip = loss.Ship;
         return new HangarResult(HangarError.None, price, $"rebuy:{loss.Type}:{loss.Id}", LoadoutChanged: true);
     }
+
+    /// <summary>
+    /// Kept places in the order they were fitted, so that putting the items back leaves the same ones online; those kept
+    /// before there was an order the strongest first.
+    /// </summary>
+    private static List<(OwnedItem Item, ItemFit Fit)> InFitOrder(IEnumerable<(OwnedItem Item, ItemFit Fit)> places) =>
+        places.OrderBy(place => place.Fit.Order).ThenByDescending(place => ItemCatalog.Get(place.Item.Type).Power).ToList();
 
     /// <summary>Puts the drone or the pet an item was on with that ship again, if it is owned and there is room.</summary>
     private static void PutAlong(HangarState state, ItemFit place)
@@ -315,7 +321,7 @@ public static class HangarRules
 
     /// <summary>
     /// Fits an item to <paramref name="ship"/> (default: the active ship),
-    /// in a free slot of its kind. Other ships do not matter; on that ship's drones or pet it is in use and refused
+    /// in a free slot of its kind; one the ship's power or CPU does not feed stays offline there (<see cref="Fitting"/>). Other ships do not matter; on that ship's drones or pet it is in use and refused
     /// (an item is used once per ship).
     /// </summary>
     public static HangarResult Equip(HangarState state, int itemId, ShipId? ship = null)
@@ -327,7 +333,7 @@ public static class HangarRules
         if (Locked(state, Requirements.For(item.Type)) is { } locked) return locked;
         var stats = ItemCatalog.Get(item.Type);
         if (UsedSlots(state, on, stats) >= SlotsFor(state.TypeOf(on), stats)) return HangarError.NoFreeSlot;
-        item.Place(on);
+        state.Fit(item, on);
         return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on));
     }
 
@@ -349,7 +355,7 @@ public static class HangarRules
         if (Locked(state, [.. Requirements.For(drone.Type), .. Requirements.For(item.Type)]) is { } locked) return locked;
         if (state.ItemsOnDrone(droneId, on).Count() >= DroneCatalog.Get(drone.Type).Slots)
             return HangarError.NoFreeSlot;
-        item.Place(on, droneId);
+        state.Fit(item, on, droneId);
         return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on));
     }
 
@@ -429,20 +435,16 @@ public static class HangarRules
     {
         if (state.SavedLayout is not { } saved) return HangarError.NothingSaved;
         var places = saved.GroupBy(place => place.Id).ToDictionary(group => group.Key, group => group.First());
-        foreach (var item in state.Items)
+        foreach (var item in state.Items) item.Fits.Clear();
+        foreach (var (item, fit) in InFitOrder(state.Items.Where(item => places.ContainsKey(item.Id))
+                     .SelectMany(item => places[item.Id].Fits.Select(fit => (item, fit)))))
         {
-            places.TryGetValue(item.Id, out var place);
-            item.Fits.Clear();
-            if (place is null) continue;
-            foreach (var fit in place.Fits)
-            {
-                // One place per ship; ships, drones and the pet no longer owned leave it in the inventory.
-                if (!state.Owns(fit.Ship) || item.FitOn(fit.Ship) is not null) continue;
-                PutAlong(state, fit);
-                if (fit.Drone > 0 && !state.DronesOf(fit.Ship).Any(drone => drone.Id == fit.Drone)) continue;
-                if (fit.Pet && !state.HasPet(fit.Ship)) continue;
-                item.Place(fit.Ship, fit.Drone, fit.Pet);
-            }
+            // One place per ship; ships, drones and the pet no longer owned leave it in the inventory.
+            if (!state.Owns(fit.Ship) || item.FitOn(fit.Ship) is not null) continue;
+            PutAlong(state, fit);
+            if (fit.Drone > 0 && !state.DronesOf(fit.Ship).Any(drone => drone.Id == fit.Drone)) continue;
+            if (fit.Pet && !state.HasPet(fit.Ship)) continue;
+            state.Fit(item, fit.Ship, fit.Drone, fit.Pet);
         }
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
@@ -824,7 +826,7 @@ public static class HangarRules
         if (Locked(state, [.. Requirements.Pet, .. Requirements.For(item.Type)]) is { } locked) return locked;
         var used = state.ItemsOnPet(on).Count(other => ItemCatalog.Get(other.Type).Category == category);
         if (used >= PetCatalog.SlotsFor(category, state.PetLevel)) return HangarError.NoFreeSlot;
-        item.Place(on, pet: true);
+        state.Fit(item, on, pet: true);
         return HangarError.None;
     }
 

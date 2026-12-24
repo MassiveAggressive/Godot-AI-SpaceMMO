@@ -20,7 +20,8 @@ namespace SpaceMMO.Client.UI;
 /// button that buys it again with everything that was on it.</item>
 /// <item><b>Equipment</b> of the ship being edited, with a back button in the top left corner to the ships. Every
 /// ship has one layout of its own, its drones and pet included. On the left the equipment in three tabs: "Gemi", the
-/// ship's weapon slots, "Dronlar", one foldable section per drone put with this ship, with its slots (lasers) and
+/// ship's weapon slots in the order they were filled, under bars of the power and CPU in use: items come online in that
+/// order while the ship feeds them, the rest are marked offline and do nothing (<see cref="Fitting"/>); "Dronlar", one foldable section per drone put with this ship, with its slots (lasers) and
 /// buttons to take it off the ship or sell it (those drone control does not let fly are marked), and under them the other drones in the hangar, to put with it, and "Pet",
 /// where the pet is put with this ship or taken off (a ship needs neither drones nor the pet), with the pet's laser slots and its module slots, which look like any other slot but take only pet modules (modules move like items: dragged, double pressed
 /// or picked and the button). Above them "Tümünü Çıkar" empties the ship
@@ -89,6 +90,11 @@ public partial class HangarWindow : HudWindow
     private const int DroneEquipmentTab = 1;
     private const int PetEquipmentTab = 2;
     private Label _inventoryTitle = null!;
+    private Control _fittingPanel = null!;
+    private ProgressBar _powerBar = null!;
+    private Label _powerText = null!;
+    private ProgressBar _cpuBar = null!;
+    private Label _cpuText = null!;
     /// <summary>
     /// What is picked in the grids, in the order picked, by <see cref="ItemCell.Key"/>: item ids, and pet modules as
     /// negative keys.
@@ -459,6 +465,11 @@ public partial class HangarWindow : HudWindow
         UiKit.AddStat(_shipStats, "Lazer hasarı", $"{stats.LaserDamageMin}-{stats.LaserDamageMax}");
         UiKit.AddStat(_shipStats, "Menzil", $"{stats.LaserRange:F0} m");
         UiKit.AddStat(_shipStats, "Silah slotu", $"{equipped.Count} / {shown.WeaponSlots}");
+        var fitting = Fitting.Of(state, selected);
+        UiKit.AddStat(_shipStats, "Güç", $"{fitting.PowerUsed:N0} / {fitting.Power:N0}");
+        UiKit.AddStat(_shipStats, "CPU", $"{fitting.CpuUsed:N0} / {fitting.Cpu:N0}");
+        if (equipped.Count(item => state.CanUse(item.Type) && !fitting.IsOnline(item)) is > 0 and var offline)
+            UiKit.AddStat(_shipStats, "Kapalı silah", $"{offline} (güç ya da CPU yetmiyor)");
         UiKit.AddStat(_shipStats, "Depo", $"{shown.Cargo:N0} birim");
         UiKit.AddStat(_shipStats, "Dron", state.DronesOf(selected).Count() is > 0 and var drones
             ? $"{drones} ekli, {state.FlyingDronesOf(selected).Count()} uçuyor" : "Yok");
@@ -634,6 +645,7 @@ public partial class HangarWindow : HudWindow
         _equipmentTabs.AddTab("Pet");
         _equipmentTabs.TabChanged += _ => Refresh();
         left.AddChild(_equipmentTabs);
+        left.AddChild(_fittingPanel = BuildFittingBars());
         _sections = UiKit.Column(6);
         _sectionsScroll = UiKit.Scroll(_sections);
         left.AddChild(_sectionsScroll);
@@ -675,6 +687,39 @@ public partial class HangarWindow : HudWindow
         return tab;
     }
 
+    /// <summary>The ship's power and CPU: what its online items use of what it has.</summary>
+    private Control BuildFittingBars()
+    {
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 8);
+        grid.AddThemeConstantOverride("v_separation", 4);
+        (_powerBar, _powerText) = UiKit.TextBar(UiStyle.Amber with { A = 0.8f });
+        (_cpuBar, _cpuText) = UiKit.TextBar(UiStyle.Accent with { A = 0.8f });
+        foreach (var (name, bar) in new[] { ("Güç", _powerBar), ("CPU", _cpuBar) })
+        {
+            var label = UiKit.Label(name, 13, UiStyle.TextDim);
+            label.VerticalAlignment = VerticalAlignment.Center;
+            grid.AddChild(label);
+            bar.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            bar.TooltipText = "Çalışan silahların kullandığı / geminin verdiği. Silahlar takılma sırasıyla açılır; güç ya da CPU " +
+                              "yetmeyince kalanlar kapalı durur. Dronlar ve pet kendi gücüyle çalışır.";
+            grid.AddChild(bar);
+        }
+        return grid;
+    }
+
+    /// <summary>Fills the power and CPU bars; while an item is offline they also say what all fitted items would need.</summary>
+    private void ShowFitting(FittingState fitting)
+    {
+        UiKit.SetBar(_powerBar, fitting.PowerUsed, fitting.Power);
+        UiKit.SetBar(_cpuBar, fitting.CpuUsed, fitting.Cpu);
+        _powerText.Text = Text(fitting.PowerUsed, fitting.Power, fitting.PowerFitted);
+        _cpuText.Text = Text(fitting.CpuUsed, fitting.Cpu, fitting.CpuFitted);
+
+        static string Text(int used, int has, int needed) =>
+            needed > used ? $"{used:N0} / {has:N0}   (hepsi için {needed:N0})" : $"{used:N0} / {has:N0}";
+    }
+
     private void FillEquipment(HangarState state)
     {
         if (_editShip is { } wanted && !state.Owns(wanted)) _editShip = null;
@@ -683,7 +728,9 @@ public partial class HangarWindow : HudWindow
         var shipName = state.ShipName(edited);
         _equipmentTitle.Text = edited == state.ActiveShip ? $"Ekipman: {shipName}" : $"Ekipman: {shipName} (etkin değil)";
 
-        var onShip = Strongest(state.ItemsOn(edited)).ToList();
+        // In the order they were fitted: the first come online first.
+        var onShip = Fitting.Fitted(state, edited);
+        var fitting = Fitting.Of(state, edited);
         _picked.RemoveAll(key => key > 0 ? state.FindItem(key) is null
             : state.Pet is not { } owner || !owner.Modules.Contains((PetModule)(-key)));
 
@@ -698,6 +745,8 @@ public partial class HangarWindow : HudWindow
             : "Eşyaları kaydedilen yerlerine geri takar (bütün gemiler, dronları ve petleri).";
 
         UiKit.Clear(_sections);
+        _fittingPanel.Visible = _equipmentTabs.CurrentTab == ShipEquipmentTab;
+        ShowFitting(fitting);
         _equipmentTabs.SetTabTitle(0, $"Gemi: {shipName}");
         _equipmentTabs.SetTabTitle(1, state.DronesOf(edited).Count() is > 0 and var with
             ? $"Dronlar ({state.FlyingDronesOf(edited).Count()}/{with} uçuyor)" : "Dronlar");
@@ -705,7 +754,12 @@ public partial class HangarWindow : HudWindow
         if (showsPet)
             AddPetSections(state);
         else if (_equipmentTabs.CurrentTab == ShipEquipmentTab)
-            AddSection("Silahlar", CellZone.Weapons, ship.WeaponSlots, Strongest(onShip).ToList());
+        {
+            AddSection("Silahlar", CellZone.Weapons, ship.WeaponSlots, onShip, fitting: fitting);
+            if (fitting.AnyOffline)
+                _sections.AddChild(UiKit.Label("Kırmızı çerçeveli silahlar kapalı: geminin gücü ya da CPU'su onlara yetmiyor. " +
+                                               "Açmak için başka bir silahı çıkar.", 12, UiStyle.TextDim, wrap: true));
+        }
         else
             AddDroneSections(state);
 
@@ -1082,7 +1136,8 @@ public partial class HangarWindow : HudWindow
         _ => category.ToString(),
     };
 
-    private void AddSection(string title, CellZone zone, int slots, List<OwnedItem> items, int? foldKey = null)
+    /// <param name="fitting">On the ship itself: marks the items its power and CPU do not feed.</param>
+    private void AddSection(string title, CellZone zone, int slots, List<OwnedItem> items, int? foldKey = null, FittingState? fitting = null)
     {
         var section = foldKey is { } key
             ? Foldable($"{title}   ({items.Count}/{slots})", _foldedDrones.Contains(key), folded => Remember(_foldedDrones, key, folded))
@@ -1091,7 +1146,11 @@ public partial class HangarWindow : HudWindow
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
         for (var i = 0; i < Math.Max(slots, items.Count); i++)
-            grid.AddChild(MakeCell(zone, i < items.Count ? items[i] : null));
+        {
+            var cell = MakeCell(zone, i < items.Count ? items[i] : null);
+            cell.Offline = cell is { Item: { } item, LockText: null } && fitting?.IsOnline(item) == false;
+            grid.AddChild(cell);
+        }
         section.AddChild(grid);
         _sections.AddChild(section);
     }
@@ -1363,9 +1422,10 @@ public partial class HangarWindow : HudWindow
             var stats = ItemCatalog.Get(item.Type);
             var mastery = Mastery.Level(state.Skills, item.Type);
             _itemName.Text = stats.Name;
-            _itemInfo.Text = UiKit.LockText(state.Skills, Requirements.For(item.Type)) is { } locked
-                ? $"{ItemEffect(stats, mastery)}\n{locked}"
-                : $"{ItemEffect(stats, mastery)}\n{UiKit.MasteryText(state.Skills, item.Type)}";
+            var effect = $"{ItemEffect(stats, mastery)} · güç {stats.Power}, CPU {stats.Cpu}";
+            _itemInfo.Text = UiKit.LockText(state.Skills, Requirements.For(item.Type)) is { } locked ? $"{effect}\n{locked}"
+                : item.IsIn(_shownShip) && !Fitting.Of(state, _shownShip).IsOnline(item) ? $"{effect}\nKapalı: geminin gücü ya da CPU'su yetmiyor"
+                : $"{effect}\n{UiKit.MasteryText(state.Skills, item.Type)}";
         }
         else if (count == 1)
         {
@@ -1375,7 +1435,8 @@ public partial class HangarWindow : HudWindow
         else
         {
             _itemName.Text = $"{count} eşya seçili";
-            _itemInfo.Text = "";
+            _itemInfo.Text = picked.Count == 0 ? ""
+                : $"Toplam güç {picked.Sum(i => ItemCatalog.Get(i.Type).Power)}, CPU {picked.Sum(i => ItemCatalog.Get(i.Type).Cpu)}";
         }
 
         var used = picked.Count(i => InUse(state, i)) + modules.Count(m => pet!.Fitted.Contains(m));

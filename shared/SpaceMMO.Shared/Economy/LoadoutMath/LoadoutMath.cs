@@ -6,7 +6,7 @@ namespace SpaceMMO.Shared.Economy;
 /// <summary>
 /// A player ship's values with its equipment and its drones' (the active ship's layout): hull, shield and speed are the
 /// ship's own (<see cref="ShipCatalog"/>), laser damage is the sum of the lasers the pilot's
-/// skills allow (<see cref="HangarState.WorkingItems"/>), each as strong as the pilot's mastery of its model makes it
+/// skills allow and the ship's power and CPU feed (<see cref="HangarState.WorkingItems"/>), each as strong as the pilot's mastery of its model makes it
 /// (<see cref="Mastery"/>). The skills' bonuses (<see cref="SkillBonuses"/>) come on top of it all. While Aegit or Velox is put in
 /// (<see cref="HangarState.BoostEndsMs"/>), the shield or the speed grows by <see cref="MaterialCatalog.BoostFactor"/>.
 /// </summary>
@@ -70,7 +70,7 @@ public static class LoadoutMath
 
     /// <summary>The lasers that work on the active ship itself (not on its drones).</summary>
     public static IEnumerable<OwnedItem> ShipLasers(HangarState state) =>
-        state.ItemsOn(state.ActiveShip).Where(item => ItemCatalog.Get(item.Type).IsLaser && state.CanUse(item.Type));
+        state.ActiveItems.Where(item => item.IsIn(state.ActiveShip) && ItemCatalog.Get(item.Type).IsLaser);
 
     /// <summary>The lasers that work on the active ship's drones, which fire together.</summary>
     public static IEnumerable<OwnedItem> DroneLasers(HangarState state) =>
@@ -78,7 +78,7 @@ public static class LoadoutMath
 
     /// <summary>The rocket launchers in use (on the active ship).</summary>
     public static IEnumerable<OwnedItem> Launchers(HangarState state) =>
-        state.ItemsOn(state.ActiveShip).Where(item => ItemCatalog.Get(item.Type).IsLauncher && state.CanUse(item.Type));
+        state.ActiveItems.Where(item => item.IsIn(state.ActiveShip) && ItemCatalog.Get(item.Type).IsLauncher);
 
     /// <summary>The share of the damage of these lasers (all of the active ship's) that each kind of its drones does (empty without any).</summary>
     public static IReadOnlyDictionary<DroneType, float> DroneShares(HangarState state, IEnumerable<OwnedItem>? lasers = null)
