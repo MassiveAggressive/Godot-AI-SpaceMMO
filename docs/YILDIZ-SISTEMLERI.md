@@ -122,7 +122,7 @@ Bugün iki kat maden alanı çıkmaz olduğu için x-4'tedir (`MapContents.Quiet
 1. ✅ **Gezegenler:** sistemler, yörüngeler, yeni bağlantılar, testler, protokol (arkadaş listesi düzeltmesiyle).
 2. ✅ **Uydular:** 42 yeni harita, içerikleri, gezegenlerindeki kapılar; sunucu yükü ve gelir (`SpaceMMO.EconomySim`) yeniden ölçülür.
 3. **Pencere ve adlar:** galaksi ve sistem görünümü ✅ (tek yakınlaşan çizim), kapılarda sistem adları ✅ ve uydular ✅.
-4. **Görünüm:** gezegenler, uydular, sisteme göre ışık.
+4. **Görünüm:** gezegenler, uydular, sisteme göre ışık. Ayrıntılı plan: `GEZEGEN-GORUNUMU.md`.
 
 Her adım tek başına oynanabilir durumda biter.
 
