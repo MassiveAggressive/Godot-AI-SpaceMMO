@@ -15,6 +15,7 @@ public enum SkillType : byte
     PetControl = 16,
     Looting = 17,
     Mining = 18,
+    Production = 19,
 
     // Support skills: 20..29
     FireControl = 20,

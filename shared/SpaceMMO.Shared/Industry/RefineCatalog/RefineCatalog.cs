@@ -35,6 +35,9 @@ public static class RefineCatalog
     public static IEnumerable<(MaterialType Material, long Units)> Cost(PartType type, int count) =>
         Get(type).Inputs.Select(input => (input.Material, ((long)input.Units * count * 100 + YieldPercent - 1) / YieldPercent));
 
+    /// <summary>What the materials in one part sell for, without the waste.</summary>
+    public static long ValueOf(PartType type) => Get(type).Inputs.Sum(input => MaterialCatalog.Get(input.Material).SellPrice * input.Units);
+
     /// <summary>How many of a part <paramref name="materials"/> are enough for.</summary>
     public static int MaxParts(PartType type, IReadOnlyDictionary<MaterialType, int> materials) =>
         (int)Math.Min(int.MaxValue, Get(type).Inputs.Min(input =>

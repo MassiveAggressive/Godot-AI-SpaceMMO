@@ -25,6 +25,7 @@ public static class SkillBonuses
         [SkillType.Mining] = [new(BonusKind.MiningSpeed, 3)],
         [SkillType.RockMining] = [new(BonusKind.RockYield, 5)],
         [SkillType.CrystalCutting] = [new(BonusKind.CrystalYield, 5)],
+        [SkillType.Production] = [new(BonusKind.ProductionTime, 4)],
         [SkillType.ShipStarter] = [new(BonusKind.LaserDamage, 2), new(BonusKind.Speed, 2)],
         [SkillType.ShipLancer] = [new(BonusKind.LaserDamage, 2), new(BonusKind.Speed, 2)],
         [SkillType.ShipBastion] = [new(BonusKind.Shield, 3), new(BonusKind.Hull, 3)],
@@ -92,6 +93,7 @@ public static class SkillBonuses
         BonusKind.MiningYield => $"madenlerden ve kristallerden +%{percent} birim",
         BonusKind.RockYield => $"madenlerden +%{percent} birim",
         BonusKind.CrystalYield => $"kristallerden +%{percent} birim",
+        BonusKind.ProductionTime => $"üretim %{percent} kısa sürer",
         _ => "",
     };
 }

@@ -1,5 +1,6 @@
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 
 namespace SpaceMMO.Shared.Progression;
 
@@ -176,6 +177,9 @@ public static class Requirements
         names.AddRange(Modules.Where(pair => pair.Value.Contains(need)).Select(pair => PetCatalog.ModuleName(pair.Key)));
         names.AddRange(Formations.Where(pair => pair.Value.Contains(need)).Select(pair => $"{FormationCatalog.Get(pair.Key).Name} formasyonu"));
         names.AddRange(Supports.Where(pair => pair.Value.Contains(need)).Select(pair => $"{SkillCatalog.Get(pair.Key).Name} yeteneği"));
+        if (skill == SkillType.Production)
+            names.AddRange(BlueprintCatalog.All.Where(product => BlueprintCatalog.Get(product).Tier == level)
+                .Select(product => $"{BlueprintCatalog.Name(product)} üretimi"));
         if (skill == SkillType.DroneControl) names.Add($"{DroneLimits[Math.Clamp(level, 0, SkillCatalog.MaxLevel)]} dron uçar");
         if (skill == SkillType.PetControl && level > 0)
         {

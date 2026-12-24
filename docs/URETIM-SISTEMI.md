@@ -2,7 +2,7 @@
 
 Pilotlar kazdıkları cevheri ve yaratıklardan düşen hammaddeyi parçaya, parçaları da silah, gemi, dron, pet ve cephaneye çevirir. Her ürün bir plan (EVE'deki blueprint) ister, üretim gerçek saatle sürer ve oyundan çıkınca da devam eder.
 
-Durum (2026-12-24): istasyon deposu ve rafineri yapıldı; gerisi taslak. Çizimli hâli: [Claude Doc](https://claude.ai/artifact/9Md3qYgNBSKyobaVqtBkHZ). Güç ve CPU sistemi (eski `eve-fitting`) 24 Aralık 2026'da güncel temele uyarlandı; eşya, gemi ve fiyatlar değişmediği için aşağıdaki tarifler geçerli. Bütün sayılar ilk denemelerden sonra ayarlanır.
+Durum (2026-12-24): 1. adım (temel üretim) yapıldı; gerisi taslak. Çizimli hâli: [Claude Doc](https://claude.ai/artifact/9Md3qYgNBSKyobaVqtBkHZ). Güç ve CPU sistemi (eski `eve-fitting`) 24 Aralık 2026'da güncel temele uyarlandı; eşya, gemi ve fiyatlar değişmediği için aşağıdaki tarifler geçerli. Bütün ürünlerin tarifleri, süreleri ve kademeleri `Shared/Industry/BlueprintCatalog`'da; aşağıdaki tablo ondan örneklerdir. Bütün sayılar ilk denemelerden sonra ayarlanır.
 
 ## Nasıl işler
 
@@ -113,7 +113,7 @@ Yeni **Üretim penceresi**, U tuşu ve sol üstte bir düğme (Yükseltme pencer
 
 - **Üret:** solda planlar, sağda seçilen ürünün malzemeleri (eldeki / gereken), adet, süre ve ücret.
 - **İşler:** çalışan işler, kalan süre, bitenler için tek düğmeyle “Hepsini Teslim Al”.
-- **Planlar:** özgün ve kopya planlar, araştırma ve kopyalama.
+- **Planlar (2. adımda):** kopya planlar, araştırma ve kopyalama. Şimdilik özgün plan Üret sekmesinden satın alınır.
 - **Rafineri:** cevheri parçaya çevirme, eşya sökme; sonuç basmadan önce görünür.
 - **Depo:** istasyon deposu; gemiyle aktarma Hammaddeler penceresindeki pet aktarması gibi çalışır.
 
@@ -134,7 +134,7 @@ Biten iş ekranda ve Seyir Defteri'nde yazar.
 
 Her adımın sonunda oyun oynanabilir ve panelden denenebilir.
 
-1. **Temel üretim.** İstasyon deposu ve rafineri (yapıldı), özgün planlar, işler, Üretim yeteneği ve penceresi. Silah, maden aracı, gemi, dron, pet ve cephane üretilir. Mağaza aynen kalır.
+1. **Temel üretim.** (Yapıldı, 24 Aralık 2026.) İstasyon deposu ve rafineri, özgün planlar, işler, Üretim yeteneği ve penceresi. Silah, maden aracı, gemi, dron, pet ve cephane üretilir. Mağaza aynen kalır.
 2. **Plan geliştirme.** Araştırma, kopyalama, yaratıklardan düşen kopya planlar, üç destek yeteneği, eşya sökme.
 3. **Mağazanın daralması.** Üst modeller mağazadan kalkar, istasyon cevher satar, Yeniden Al ve sigorta uyarlanır. Gelir simülasyonuna üretici pilot eklenir ve sayılar onunla ayarlanır.
 4. **Oyuncu pazarı.** Eşya, parça, cevher ve kopya plan alım satımı; vergi para bolluğunu azaltır.
@@ -153,7 +153,7 @@ Her adımın sonunda oyun oynanabilir ve panelden denenebilir.
 4. İstasyon deposu sınırsızdır, iki üste ortaktır (EVE'de her istasyonun deposu ayrıdır).
 5. Üretim hattı baştan açıktır. Madencilik hattı bugün gerçek oyunda kapalı ve açılış kuralı yok; öneri: Çaylak 1 olunca açılması. Açılmazsa üretim cevhersiz kalır.
 6. Sigortanın %80'lik payı 3. adımda %55'e iner.
-7. Formasyonlar yalnızca görünüş olduğu için üretilmez, mağazada kalır.
+7. Formasyonlar yalnızca görünüş olduğu için, pet modülleri ise bir kez alındığı için üretilmez, mağazada kalır. Çaylak zaten bedava verilir.
 
 ## Kaynaklar
 

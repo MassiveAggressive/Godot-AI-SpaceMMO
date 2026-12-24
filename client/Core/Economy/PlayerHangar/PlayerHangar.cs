@@ -6,6 +6,7 @@ using Godot;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 
@@ -36,6 +37,14 @@ public partial class PlayerHangar : Node
 
     /// <summary>A quest taken reached its target (its reward waits in the quest window).</summary>
     public event Action<QuestDefinition>? QuestCompleted;
+
+    /// <summary>A production job finished (it waits at a base station); told once, also for one found finished on joining.</summary>
+    public event Action<IndustryJob>? JobFinished;
+
+    /// <summary>What a production job built came into the hangar.</summary>
+    public event Action<IndustryJob>? JobCollected;
+
+    private readonly HashSet<int> _toldJobs = new();
 
     /// <summary>A skill reached a level (every level passed, one by one).</summary>
     public event Action<SkillType, int>? SkillRaised;
@@ -75,6 +84,13 @@ public partial class PlayerHangar : Node
         net.MaterialsChanged += OnMaterials;
         net.SellLockChanged += OnSellLock;
         net.ProgressChanged += OnProgress;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (State is not { Jobs.Count: > 0 } state) return;
+        foreach (var job in state.Jobs)
+            if (job.IsDone && _toldJobs.Add(job.Id)) JobFinished?.Invoke(job);
     }
 
     public override void _ExitTree()
@@ -186,6 +202,13 @@ public partial class PlayerHangar : Node
         if (previous is not null) TellProgress(previous.Skills, previous.Quests, State.Skills, State.Quests);
         if (previous is not null && State.Losses.LastOrDefault() is { } loss && loss.Id > (previous.Losses.LastOrDefault()?.Id ?? 0)
             && loss.Id >= previous.NextItemId) ShipLost?.Invoke(loss);
+        if (previous is not null)
+            foreach (var job in previous.Jobs)
+            {
+                // Gone without its parts coming back: collected, not called off.
+                if (State.Jobs.Exists(other => other.Id == job.Id)) continue;
+                if (job.Parts.All(part => State.PartCount(part.Key) == previous.PartCount(part.Key))) JobCollected?.Invoke(job);
+            }
         if (energy > 0) EnergyGained?.Invoke(energy);
         if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error, packet.Missing, State.Skills));
         Changed?.Invoke();
@@ -282,6 +305,7 @@ public partial class PlayerHangar : Node
     private void OnConnectionLost()
     {
         State = null;
+        _toldJobs.Clear();
         SellUnlocked = false;
         Changed?.Invoke();
     }

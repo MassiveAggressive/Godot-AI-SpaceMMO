@@ -559,3 +559,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Hangarda güç ve CPU çubukları ve kapalı silah işareti, Gemi penceresinde güç ve CPU, mağazada gemilerin verdiği ve silahların istediği değerler. Kapalı silah hızlı erişimde soluktur, basınca nedeni yazar.
 - Eski kayıtlarda takılı silahlar en güçlüden başlayarak sıraya girer. Gelir simülasyonunun sonucu eskisiyle birebir aynı: standart dizilimler gemilerin gücüne sığıyor.
 - Protokol 51, kayıt sürümü 13. Testler: 399. Ayrı veritabanıyla gerçek istemcide hangar, mağaza, Gemi penceresi ve hızlı erişim görüntülendi; elle takıp çıkarma ve savaş yalnızca testlerle denendi. Değerler dengelenecek.
+
+### Temel üretim: planlar, işler ve Üretim yeteneği (2026-12-24, dal `claude/project-thread-84th8p`)
+- Üretim penceresine (U) iki sekme geldi. Üret: 34 üründen (silah, maden aracı, cephane, gemi, dron, pet) biri seçilir, planı satın alınır, parçaları hazırsa iş başlatılır. İşler: süren iş, kalan süresi, teslim alma ve iptal.
+- İşler gerçek saatle sürer, oyundan çıkınca da devam eder. Şimdilik aynı anda bir iş yapılır.
+- Yeni Üretim yeteneği teslim alınan işlerle gelişir: üst modellerin üretimini açar, süreyi seviye başına %4 kısaltır.
+- Panel sunucularında işler 60 kat hızlıdır. Mağaza değişmedi.
+- Protokol 52, kayıt sürümü 14. Testler: 413. Ayrı veritabanıyla gerçek istemcide plan alma, rafine etme, iş başlatma, çevrimdışıyken sürme, teslim alma ve iptal denendi. Değerler dengelenecek.

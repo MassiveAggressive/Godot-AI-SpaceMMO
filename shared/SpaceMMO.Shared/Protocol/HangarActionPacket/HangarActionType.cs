@@ -127,4 +127,12 @@ public enum HangarActionType : byte
     Refine = 51,
     /// <summary>Development servers only (testing): Arg units of every material into the depot.</summary>
     DevGrantMaterials = 52,
+    /// <summary>Buys the original blueprint of a product (Arg: <see cref="Industry.Product.ToId"/>); anywhere.</summary>
+    BuyBlueprint = 53,
+    /// <summary>Starts building Count runs with blueprint Arg; this and the next two only at a base station.</summary>
+    StartJob = 54,
+    /// <summary>Collects finished job Arg (0: every finished one).</summary>
+    CollectJobs = 55,
+    /// <summary>Calls job Arg off: the parts come back, the fee does not.</summary>
+    CancelJob = 56,
 }

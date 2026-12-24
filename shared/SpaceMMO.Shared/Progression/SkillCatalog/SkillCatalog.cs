@@ -70,6 +70,8 @@ public static class SkillCatalog
             "Maden araçlarıyla kazılan her birim; değerli olanlar daha çok."),
         [SkillType.RockMining] = Support("Asteroit Kazısı", SkillGroup.Mining, SkillLine.Mining, "Madenlerden kazılan birimler."),
         [SkillType.CrystalCutting] = Support("Kristal Kesimi", SkillGroup.Mining, SkillLine.Mining, "Kristallerden kesilen birimler."),
+        [SkillType.Production] = new("Üretim", SkillGroup.Industry, SkillKind.Main, SkillLine.Open, 1,
+            "Teslim alınan her iş; malzemesi değerli olanlar daha çok."),
         [SkillType.ShipStarter] = Ship(ShipType.Starter, 0.5),
         [SkillType.ShipLancer] = Ship(ShipType.Lancer, 1),
         [SkillType.ShipBastion] = Ship(ShipType.Bastion, 2),

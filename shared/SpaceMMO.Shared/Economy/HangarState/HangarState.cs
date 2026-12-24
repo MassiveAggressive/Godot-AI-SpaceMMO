@@ -23,7 +23,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 13;
+    public const int CurrentSchemaVersion = 14;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -64,6 +64,12 @@ public sealed class HangarState
     public Dictionary<MaterialType, int> Depot { get; set; } = new();
     /// <summary>Parts made by the refinery; they stay in the depot.</summary>
     public Dictionary<PartType, int> Parts { get; set; } = new();
+    /// <summary>Blueprints bought, and what is being built with them now.</summary>
+    public List<OwnedBlueprint> Blueprints { get; set; } = [];
+    public List<IndustryJob> Jobs { get; set; } = [];
+    /// <summary>Development servers build faster for testing (times this); not saved.</summary>
+    [JsonIgnore]
+    public double JobSpeed { get; set; } = 1;
     /// <summary>
     /// When (real time, Unix ms UTC) each boost of the shield or the speed paid for with titanium or xenon runs out: it runs in real
     /// time, played or not.
@@ -256,6 +262,7 @@ public sealed class HangarState
 
     public int DepotCount(MaterialType type) => Depot.GetValueOrDefault(type);
     public int PartCount(PartType type) => Parts.GetValueOrDefault(type);
+    public OwnedBlueprint? BlueprintFor(Product product) => Blueprints.Find(owned => owned.Product == product);
 
     /// <summary>Units of raw materials in the hold.</summary>
     [JsonIgnore]
@@ -310,6 +317,13 @@ public sealed class HangarState
             Depot.Remove(type);
         foreach (var type in Parts.Keys.Where(type => !RefineCatalog.IsKnown(type) || Parts[type] <= 0).ToList())
             Parts.Remove(type);
+        Blueprints ??= [];
+        Blueprints.RemoveAll(owned => !BlueprintCatalog.IsKnown(owned.Product));
+        Jobs ??= [];
+        Jobs.RemoveAll(job => !BlueprintCatalog.IsKnown(job.Product) || job.Count <= 0);
+        foreach (var job in Jobs)
+            foreach (var type in job.Parts.Keys.Where(type => !RefineCatalog.IsKnown(type)).ToList()) job.Parts.Remove(type);
+        foreach (var id in Blueprints.Select(owned => owned.Id).Concat(Jobs.Select(job => job.Id))) NextItemId = Math.Max(NextItemId, id + 1);
         if (Pet is { } petHold)
             foreach (var type in petHold.Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || petHold.Materials[type] <= 0).ToList())
                 petHold.Materials.Remove(type);
@@ -465,6 +479,15 @@ public sealed class HangarState
             writer.Put((byte)type);
             writer.Put(count);
         }
+        writer.Put(JobSpeed);
+        writer.Put((byte)Blueprints.Count);
+        foreach (var blueprint in Blueprints)
+        {
+            writer.Put(blueprint.Id);
+            writer.Put(blueprint.Product.ToId());
+        }
+        writer.Put((byte)Jobs.Count);
+        foreach (var job in Jobs) job.Serialize(writer);
         Skills.Serialize(writer);
         Quests.Serialize(writer);
         writer.Put(SavedLayout is not null);
@@ -564,6 +587,12 @@ public sealed class HangarState
         for (var i = 0; i < depot; i++) state.Depot[(MaterialType)reader.GetByte()] = reader.GetInt();
         int parts = reader.GetByte();
         for (var i = 0; i < parts; i++) state.Parts[(PartType)reader.GetByte()] = reader.GetInt();
+        state.JobSpeed = reader.GetDouble();
+        int blueprints = reader.GetByte();
+        for (var i = 0; i < blueprints; i++)
+            state.Blueprints.Add(new OwnedBlueprint { Id = reader.GetInt(), Product = Product.FromId(reader.GetInt()) });
+        int jobs = reader.GetByte();
+        for (var i = 0; i < jobs; i++) state.Jobs.Add(IndustryJob.Read(reader));
         state.Skills = SkillState.Read(reader);
         state.Quests = QuestState.Read(reader);
         if (!reader.GetBool()) return state;

@@ -10,10 +10,11 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Production (U), so far its two foundations: the station depot (a row for each material held or stored, moved between
-/// the holds and the depot by the amount set) and the refinery (a row for each part: what the amount set takes, what the
-/// depot has of it, "Rafine Et"). It opens anywhere, to look; the buttons work only at a base station (the server checks
-/// it too).
+/// Production (U), in four tabs: what can be built (<see cref="IndustryBuildPanel"/>), the jobs running
+/// (<see cref="IndustryJobsPanel"/>), the refinery (a row for each part: what the amount set takes, what the depot has of
+/// it, "Rafine Et") and the station depot (a row for each material held or stored, moved between the holds and the depot
+/// by the amount set). It opens anywhere, to look; but for buying blueprints the buttons work only at a base station (the
+/// server checks it too).
 /// </summary>
 [GlobalClass]
 public partial class IndustryWindow : HudWindow
@@ -25,8 +26,13 @@ public partial class IndustryWindow : HudWindow
     private PlayerHangar _hangar = null!;
     private Func<bool> _atBase = () => false;
     private double _untilRefresh;
+    private int _shownVersion;
+    private bool _refused;
 
     private TabContainer _tabs = null!;
+    private Label _message = null!;
+    private readonly IndustryBuildPanel _build = new();
+    private readonly IndustryJobsPanel _jobs = new();
     private Label _where = null!;
     private GridContainer _depotRows = null!;
     private Label _depotEmpty = null!;
@@ -42,17 +48,22 @@ public partial class IndustryWindow : HudWindow
     public override void _Ready()
     {
         base._Ready();
-        CustomMinimumSize = new Vector2(Math.Max(CustomMinimumSize.X, 600), Math.Max(CustomMinimumSize.Y, 320));
+        CustomMinimumSize = new Vector2(Math.Max(CustomMinimumSize.X, 640), Math.Max(CustomMinimumSize.Y, 440));
         var column = UiKit.Column(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
         Frame.GetNode<Control>("Body").AddChild(column);
 
-        _where = Note("Depo ve rafineri yalnızca üs istasyonunda çalışır.", UiStyle.Amber);
+        _where = Note("Üretim, rafineri ve depo yalnızca üs istasyonunda çalışır; plan her yerde alınır.", UiStyle.Amber);
         column.AddChild(_where);
         _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         column.AddChild(_tabs);
-        AddTab("Depo", BuildDepot());
+        AddTab("Üret", _build);
+        AddTab("İşler", _jobs);
         AddTab("Rafineri", BuildRefinery());
+        AddTab("Depo", BuildDepot());
+        _message = UiKit.Label("", 13, UiStyle.Bad);
+        _message.CustomMinimumSize = new Vector2(0, 18);
+        column.AddChild(_message);
         if (OS.IsDebugBuild())
             column.AddChild(UiKit.Button($"Test: depoya her hammaddeden +{DevGrantUnits:N0}",
                 () => _hangar.Send(HangarActionType.DevGrantMaterials, DevGrantUnits), 28));
@@ -139,23 +150,47 @@ public partial class IndustryWindow : HudWindow
     {
         _hangar = hangar;
         _atBase = atBase;
-        _hangar.Changed += Refresh;
+        _build.Setup(hangar);
+        _jobs.Setup(hangar);
+        _hangar.Changed += OnChanged;
+        _hangar.Refused += OnRefused;
+    }
+
+    private void OnRefused(string message)
+    {
+        _message.Text = message;
+        _refused = true;
+    }
+
+    private void OnChanged()
+    {
+        // An answer of the server: the refusal it brought (told just before) stays, an older one goes.
+        if (_hangar.Version != _shownVersion && !_refused) _message.Text = "";
+        _shownVersion = _hangar.Version;
+        _refused = false;
+        Refresh();
     }
 
     public override void _ExitTree()
     {
         base._ExitTree();
-        if (_hangar is not null) _hangar.Changed -= Refresh;
+        if (_hangar is null) return;
+        _hangar.Changed -= OnChanged;
+        _hangar.Refused -= OnRefused;
     }
 
-    /// <summary>Opens the window on a tab (0 depot, 1 refinery).</summary>
+    /// <summary>Opens the window on a tab (0 build, 1 jobs, 2 refinery, 3 depot).</summary>
     public void OpenTab(int tab)
     {
         if (tab >= 0 && tab < _tabs.GetTabCount()) _tabs.CurrentTab = tab;
         Open();
     }
 
-    protected override void OnOpened() => Refresh();
+    protected override void OnOpened()
+    {
+        _message.Text = "";
+        Refresh();
+    }
 
     public override void _Process(double delta)
     {
@@ -171,6 +206,8 @@ public partial class IndustryWindow : HudWindow
         if (!Visible || _hangar?.State is not { } state) return;
         var atBase = _atBase();
         _where.Visible = !atBase;
+        _build.Refresh(state, atBase);
+        _jobs.Refresh(state, atBase);
         RefreshDepot(state, atBase);
         RefreshRefinery(state, atBase);
     }

@@ -1,0 +1,67 @@
+using System.Text.Json.Serialization;
+using LiteNetLib.Utils;
+using SpaceMMO.Shared.Economy;
+
+namespace SpaceMMO.Shared.Industry;
+
+/// <summary>
+/// Something being built. It runs in real time, played or not: nothing counts down, the end is a time on the real clock
+/// (<see cref="HangarState.UtcNowMs"/>) looked at when the pilot collects. The parts are gone from the depot since the start and are
+/// kept here, so calling the job off gives back just what it took, also if the recipe changed since.
+/// </summary>
+public sealed class IndustryJob
+{
+    public int Id { get; set; }
+    /// <summary>The <see cref="OwnedBlueprint"/> it is built with.</summary>
+    public int Blueprint { get; set; }
+    public Product Product { get; set; }
+    public int Runs { get; set; }
+    /// <summary>How much it delivers (runs times the batch when it was started).</summary>
+    public int Count { get; set; }
+    public Dictionary<PartType, int> Parts { get; set; } = new();
+    /// <summary>Real time, Unix ms UTC.</summary>
+    public long EndsMs { get; set; }
+    /// <summary>How long it takes in all (ms).</summary>
+    public long DurationMs { get; set; }
+
+    /// <summary>Real time (ms) left; 0 once it can be collected.</summary>
+    [JsonIgnore]
+    public long LeftMs => Math.Max(0, EndsMs - HangarState.UtcNowMs());
+
+    [JsonIgnore]
+    public bool IsDone => LeftMs == 0;
+
+    public void Serialize(NetDataWriter writer)
+    {
+        writer.Put(Id);
+        writer.Put(Blueprint);
+        writer.Put(Product.ToId());
+        writer.Put(Runs);
+        writer.Put(Count);
+        writer.Put((byte)Parts.Count);
+        foreach (var (type, count) in Parts)
+        {
+            writer.Put((byte)type);
+            writer.Put(count);
+        }
+        writer.Put(LeftMs); // the time left, so the reader's clock may differ from this one
+        writer.Put(DurationMs);
+    }
+
+    public static IndustryJob Read(NetDataReader reader)
+    {
+        var job = new IndustryJob
+        {
+            Id = reader.GetInt(),
+            Blueprint = reader.GetInt(),
+            Product = Product.FromId(reader.GetInt()),
+            Runs = reader.GetInt(),
+            Count = reader.GetInt(),
+        };
+        int parts = reader.GetByte();
+        for (var i = 0; i < parts; i++) job.Parts[(PartType)reader.GetByte()] = reader.GetInt();
+        job.EndsMs = HangarState.UtcNowMs() + reader.GetLong();
+        job.DurationMs = reader.GetLong();
+        return job;
+    }
+}

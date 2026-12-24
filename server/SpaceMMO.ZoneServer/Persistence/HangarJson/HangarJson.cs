@@ -188,6 +188,8 @@ public static class HangarJson
                             + (state.Pet?.Materials.Count(pair => pair.Value > 0) ?? 0),
         ["depodaki hammadde türü"] = state.Depot.Count(pair => pair.Value > 0),
         ["parça türü"] = state.Parts.Count(pair => pair.Value > 0),
+        ["plan"] = state.Blueprints.Count,
+        ["üretim işi"] = state.Jobs.Count,
         ["pet"] = state.Pet is null ? 0 : 1,
         ["pet modülü"] = state.Pet?.Modules.Distinct().Count() ?? 0,
         ["yetenek seviyeleri"] = state.Skills?.Xp.Keys.Where(SkillCatalog.IsKnown).Sum(state.Skills.Level) ?? 0,

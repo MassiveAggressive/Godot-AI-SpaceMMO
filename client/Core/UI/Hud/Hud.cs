@@ -143,6 +143,13 @@ public partial class Hud : Control
             ShowNotice($"Görev tamamlandı: {quest.Title}. Ödülünü Görevler penceresinden ({KeyBindings.Label(KeyAction.Quests)}) al.");
             LogBookWindow.Add($"Görev tamamlandı: {quest.Title}", UiStyle.Good);
         };
+        Hangar.JobFinished += job =>
+        {
+            var text = $"Üretim bitti: {IndustryBuildPanel.Text(job.Product, job.Count)}";
+            ShowNotice($"{text}. Üssünde Üretim penceresinden ({KeyBindings.Label(KeyAction.Industry)}) teslim al.");
+            LogBookWindow.Add(text, UiStyle.Good);
+        };
+        Hangar.JobCollected += job => Gain($"Teslim alındı: {IndustryBuildPanel.Text(job.Product, job.Count)}", UiStyle.Good);
         Hangar.SkillRaised += OnSkillRaised;
         Hangar.MasteryRaised += (type, level) => Gain($"{ItemCatalog.Get(type).Name} ustalığı {level}. seviyeye çıktı (hasar +%{(Mastery.FactorAt(level) - 1f) * 100:0})", UiStyle.Good);
         Hangar.MaterialsGained += OnMaterialsGained;

@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://k0d2ayayfs75" path="res://Core/UI/IndustryWindow/IndustryWindow.cs" id="1_window"]
 
 [node name="IndustryWindow" type="PanelContainer"]
-offset_right = 660.0
-offset_bottom = 490.0
+offset_right = 680.0
+offset_bottom = 580.0
 script = ExtResource("1_window")
 Title = "Üretim"
 IconName = "Industry"

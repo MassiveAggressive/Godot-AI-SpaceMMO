@@ -276,6 +276,7 @@ public sealed class DevProcesses
                      "--log-file", ZoneLogPath(zone), "--stop-file", Path.Combine(DevDir, zone.StopFile),
                      "--dev", // test credits, test XP and every line open
                      "--xp-factor", "10", // skills rise faster while testing (docs/TEST-NOTLARI.md)
+                     "--job-speed", "60", // an hour of production takes a minute
                  })
             start.ArgumentList.Add(arg);
 

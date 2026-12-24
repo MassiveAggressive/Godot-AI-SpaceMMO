@@ -4,7 +4,7 @@ using SpaceMMO.ZoneServer;
 
 // Usage: SpaceMMO.ZoneServer [--port 7777] [--maps 101,102,401] [--public-host 127.0.0.1] [--name zone]
 //                            [--max-players 2000] [--log-file path] [--stop-file path] [--dev]
-//                            [--xp-factor 10]
+//                            [--xp-factor 10] [--job-speed 60]
 // --maps: the maps this process hosts (default: all). Each map must be hosted by exactly one running server; they
 //   find each other through the map directory in the database.
 // --public-host: the address clients reach this server at (written to the map directory with the port).
@@ -12,6 +12,7 @@ using SpaceMMO.ZoneServer;
 // --dev: development server (free test credits and XP for players who ask, the closed lines open; the editor panel
 //   starts it like this).
 // --xp-factor: with --dev, skill XP is multiplied by this (default 1).
+// --job-speed: with --dev, production jobs go this much faster (default 1).
 // Ctrl+C, or creating the stop file, shuts the server down cleanly: every online pilot is saved first. The stop
 // file is for launchers that run the server without a console (the editor panel).
 var port = ReadIntArg(args, "--port", NetConfig.DefaultZonePort);
@@ -44,7 +45,8 @@ Console.CancelKeyPress += (_, e) =>
 using var stopFileWatch = ReadArg(args, "--stop-file") is { } stopFile ? WatchStopFile(stopFile, stop) : null;
 
 var options = new ZoneServerOptions(port, maxPlayers, maps, publicHost, name ?? "zone", args.Contains("--dev"),
-    args.Contains("--dev") ? Math.Clamp(ReadIntArg(args, "--xp-factor", 1), 1, 1000) : 1);
+    args.Contains("--dev") ? Math.Clamp(ReadIntArg(args, "--xp-factor", 1), 1, 1000) : 1,
+    args.Contains("--dev") ? Math.Clamp(ReadIntArg(args, "--job-speed", 1), 1, 10_000) : 1);
 return new ZoneServer(options).Run(stop.Token) ? 0 : 1;
 
 static Timer WatchStopFile(string path, CancellationTokenSource stop)

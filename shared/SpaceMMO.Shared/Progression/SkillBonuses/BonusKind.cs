@@ -29,4 +29,6 @@ public enum BonusKind : byte
     MiningYield = 16,
     RockYield = 17,
     CrystalYield = 18,
+    /// <summary>How much shorter jobs take.</summary>
+    ProductionTime = 19,
 }

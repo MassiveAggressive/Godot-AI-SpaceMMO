@@ -53,6 +53,27 @@ public class HangarJsonTests
     }
 
     [Fact]
+    public void Blueprints_and_jobs_are_saved_and_count_as_owned()
+    {
+        var state = Hangars.Veteran(credits: 1_000_000);
+        var before = HangarJson.Write(state);
+        Assert.True(IndustryRules.BuyBlueprint(state, ItemType.Laser1).Ok);
+        var bought = HangarJson.Write(state);
+        Assert.False(HangarJson.SameOwnership(before, bought));
+        state.Parts[PartType.CableLoom] = state.Parts[PartType.PowerCell] = 100;
+        Assert.True(IndustryRules.StartJob(state, state.Blueprints[0].Id, 4).Ok);
+        var json = HangarJson.Write(state);
+        Assert.False(HangarJson.SameOwnership(bought, json));
+
+        var load = HangarJson.Load(json, credits: 0);
+        Assert.Empty(load.Losses);
+        var job = Assert.Single(load.State!.Jobs);
+        Assert.Equal((ItemType.Laser1, 4, state.Jobs[0].EndsMs, 20), ((ItemType)job.Product.Type, job.Count, job.EndsMs, job.Parts[PartType.CableLoom]));
+        Assert.Equal(state.Blueprints[0].Id, load.State.BlueprintFor(ItemType.Laser1)!.Id);
+        Assert.True(load.State.NextItemId > job.Id);
+    }
+
+    [Fact]
     public void Items_fitted_before_there_was_power_come_online_strongest_first()
     {
         var state = Hangars.Veteran(credits: 10_000_000);

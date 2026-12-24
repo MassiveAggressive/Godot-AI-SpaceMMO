@@ -443,9 +443,22 @@ public class ProtocolTests
         // The station depot and the parts go with the whole hangar.
         state.Depot[MaterialType.Iron] = 1_000_000;
         state.Parts[Shared.Industry.PartType.ReactorCore] = 9;
+        state.JobSpeed = 60;
+        state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 501, Product = ItemType.Laser6 });
+        state.Jobs.Add(new Shared.Industry.IndustryJob
+        {
+            Id = 502, Blueprint = 501, Product = ItemType.Laser6, Runs = 3, Count = 3, DurationMs = 7_200_000,
+            EndsMs = HangarState.UtcNowMs() + 3_600_000, Parts = { [Shared.Industry.PartType.FocusLens] = 270 },
+        });
         read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
         Assert.Equal(1_000_000, read.DepotCount(MaterialType.Iron));
         Assert.Equal(9, read.PartCount(Shared.Industry.PartType.ReactorCore));
+        Assert.Equal(60, read.JobSpeed);
+        Assert.Equal(501, read.BlueprintFor(ItemType.Laser6)!.Id);
+        var job = Assert.Single(read.Jobs);
+        Assert.Equal((502, 501, (Shared.Industry.Product)ItemType.Laser6, 3, 3, 7_200_000L), (job.Id, job.Blueprint, job.Product, job.Runs, job.Count, job.DurationMs));
+        Assert.InRange(job.LeftMs, 3_590_000, 3_600_000);
+        Assert.Equal(270, job.Parts[Shared.Industry.PartType.FocusLens]);
         Assert.Equal(state.Skills.Xp.Count, read.Skills.Xp.Count); // what follows them is still read right
     }
 

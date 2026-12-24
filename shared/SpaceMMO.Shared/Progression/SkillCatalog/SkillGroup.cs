@@ -11,4 +11,5 @@ public enum SkillGroup : byte
     Ships = 6,
     Collecting = 7,
     Mining = 8,
+    Industry = 9,
 }

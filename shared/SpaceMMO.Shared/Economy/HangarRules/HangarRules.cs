@@ -24,7 +24,7 @@ public static class HangarRules
     public const float DroneSellShare = 0.5f;
 
     /// <summary>The refusal when the pilot's skills do not meet <paramref name="needs"/> (null: they do).</summary>
-    private static HangarResult? Locked(HangarState state, IReadOnlyList<Requirement> needs) =>
+    internal static HangarResult? Locked(HangarState state, IReadOnlyList<Requirement> needs) =>
         Requirements.Missing(state.Skills, needs) is { } missing
             ? new HangarResult(HangarError.SkillTooLow, Missing: missing)
             : null;
@@ -883,8 +883,15 @@ public static class HangarRules
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetTooFar => $"Hammadde aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.",
         HangarError.HoldFull => "Aktarılacak depoda yer yok.",
-        HangarError.NoDepot => "Bu istasyonda depo ve rafineri yok; ikisi de üslerde.",
+        HangarError.NoDepot => "Bu istasyonda depo, rafineri ve üretim yok; hepsi üslerde.",
         HangarError.NotEnoughMaterials => "İstasyon deposundaki hammadde buna yetmiyor.",
+        HangarError.NoBlueprint => "Bunun planı sende yok.",
+        HangarError.BlueprintInUse => "Bu planla zaten üretim yapılıyor.",
+        HangarError.NoJobSlot => "Başka iş başlatamazsın; önce süren işi bitir ve teslim al.",
+        HangarError.NotEnoughParts => "Depodaki parçalar buna yetmiyor.",
+        HangarError.NoSuchJob => "Böyle bir iş yok.",
+        HangarError.JobNotDone => "İş henüz bitmedi.",
+        HangarError.AmmoFull => $"Bir cephaneden en fazla {MaxAmmo:N0} taşınır.",
         HangarError.QuestUnavailable => $"Bu görev alınamaz (en fazla {Progression.QuestCatalog.MaxActive} görev birden alınır, biten görev yeniden alınmaz).",
         HangarError.QuestNotActive => "Bu görevi almamışsın.",
         HangarError.QuestNotDone => "Görev henüz tamamlanmadı.",

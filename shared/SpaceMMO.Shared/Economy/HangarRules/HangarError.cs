@@ -81,4 +81,16 @@ public enum HangarError : byte
     NoDepot = 50,
     /// <summary>The depot does not hold what the parts take.</summary>
     NotEnoughMaterials = 51,
+    /// <summary>The pilot does not have that blueprint.</summary>
+    NoBlueprint = 52,
+    /// <summary>A job is being built with that blueprint already.</summary>
+    BlueprintInUse = 53,
+    /// <summary>As many jobs as the pilot can run are there (finished ones count until collected).</summary>
+    NoJobSlot = 54,
+    /// <summary>The depot does not hold the parts the job takes.</summary>
+    NotEnoughParts = 55,
+    NoSuchJob = 56,
+    JobNotDone = 57,
+    /// <summary>More than <see cref="HangarRules.MaxAmmo"/> of one ammunition.</summary>
+    AmmoFull = 58,
 }

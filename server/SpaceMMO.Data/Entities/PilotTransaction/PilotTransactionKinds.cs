@@ -16,6 +16,8 @@ public static class PilotTransactionKinds
     /// the insurance paid.
     /// </summary>
     public const string ShipLost = "ship_lost";
+    /// <summary>A production job collected or called off (the reference says which and what); no money moves.</summary>
+    public const string Production = "production";
     /// <summary>Free credits or Eter on a development server.</summary>
     public const string DevGrant = "dev_grant";
 }

@@ -568,7 +568,7 @@ public partial class HangarWindow : HudWindow
         foreach (var skill in SkillCatalog.All)
         {
             var stats = SkillCatalog.Get(skill);
-            if (stats.Kind == SkillKind.Ship || state.Skills.Level(skill) is not (> 0 and var reached)) continue;
+            if (stats.Kind == SkillKind.Ship || stats.Group == SkillGroup.Industry || state.Skills.Level(skill) is not (> 0 and var reached)) continue;
             if (SkillBonuses.Text(skill, reached) is not { Length: > 0 } text) continue;
             Line($"{stats.Name} {reached}: {text}", UiStyle.Good);
             any = true;
