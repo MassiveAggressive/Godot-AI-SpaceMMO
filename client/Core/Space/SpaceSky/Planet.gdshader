@@ -9,6 +9,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 uniform sampler2D colors : filter_linear, repeat_enable; // square root of the colour; alpha: open water
 uniform sampler2D relief : filter_linear, repeat_enable; // where the ground faces; alpha: city lights
 uniform sampler2D clouds : filter_linear, repeat_enable, hint_default_black;
+uniform int kind = 0; // PlanetKind
 uniform float air = 1.0; // density of the atmosphere; 0 for a bare moon
 uniform vec3 air_color : source_color = vec3(0.35, 0.6, 1.0);
 uniform vec3 sun_direction = vec3(1.0, 0.0, 0.0); // from the planet to its star, world space
@@ -87,7 +88,13 @@ void fragment() {
 		vec3 rough = normalize(faces * ground_turn); // back to the world
 		float lit = max(dot(rough, sun), 0.0) * smoothstep(-0.06, 0.06, height_of_sun);
 
-		if (air < 0.01) {
+		if (kind == 2) {
+			// Clouds all the way down: soft towards the night, darker and browner towards the edge.
+			float day = smoothstep(-0.08, 1.0, height_of_sun) * 0.6 + 0.55 * max(height_of_sun, 0.0);
+			surface = pow(color, vec3(1.0, 1.0, 1.0) + vec3(0.05, 0.16, 0.30) * pow(1.0 - facing, 2.0)) * mix(vec3(1.0), sun_color, 0.12)
+				* day * pow(facing + 0.02, 0.28) * 1.12;
+			surface += air_color * air * pow(1.0 - facing, 4.0) * max(height_of_sun, 0.0) * 0.25;
+		} else if (air < 0.01) {
 			// Bare dust sends light back evenly: the disc does not darken towards its edge, as on our own Moon.
 			surface = color * mix(vec3(1.0), sun_color, 0.3) * lit / (lit + facing + 0.12) * 1.3;
 		} else {

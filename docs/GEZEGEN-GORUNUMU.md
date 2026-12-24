@@ -1,10 +1,10 @@
 # Gezegenlerin Uzaydaki Görünüşü (plan)
 
-Durum: 1. adım (1-1 ve iki uydusu) kodlandı (2026-12-24), kullanıcı daha gerçekçi istedi, yüzeyler yeniden yapıldı; yeni görünüşü ve FPS'i onay bekliyor. `YILDIZ-SISTEMLERI.md`'deki 4. adımın ayrıntısıdır. Çizimli hâli: https://claude.ai/artifact/9D6ruii4cTSXUiApSKFPTP
+Durum: 1. adım (1-1 ve iki uydusu) kodlandı (2026-12-24), kullanıcı daha gerçekçi istedi, yüzeyler yeniden yapıldı ve gaz devi (1-3) eklendi; yeni görünüşü ve FPS'i onay bekliyor. `YILDIZ-SISTEMLERI.md`'deki 4. adımın ayrıntısıdır. Çizimli hâli: https://claude.ai/artifact/9D6ruii4cTSXUiApSKFPTP
 
 ## Özet
 
-Her haritada geminin altında o haritanın gök cismi 3D olarak durur: gezegen haritasında gezegen ve uyduları, uydu haritasında uydu ve arkasında gezegeni. En arkadaki yıldızlar ve bulutsu sabit görseldir. Sistemin yıldızı uzakta parlak bir disk olarak görünür, rengi gemilere ve gezegene vurur.
+Her haritada geminin altında o haritanın gök cismi 3D olarak durur: gezegen haritasında gezegen ve uyduları, uydu haritasında uydu ve arkasında gezegeni. En arkadaki yıldızlar ve bulutsu sabit görseldir. Sistemin yıldızı görünmez, ışığının rengi gemilere ve gezegene vurur.
 
 - **Yalnızca görüntü:** çarpışma, iniş ve sunucu değişikliği yok; savaş, hareket ve protokol aynı kalır.
 - **Hareket:** gezegen kendi çevresinde yavaşça döner, bulutları biraz daha hızlı. Haritayı baştan başa uçunca gezegen ekranda genişliğin yaklaşık üçte biri kadar kayar, böylece uzaklığı hissedilir.
@@ -19,7 +19,7 @@ Kamera her zaman aşağı bakar ve ufku hiç görmez. Bu yüzden her şey gemile
 | Kamera | +6 … +52 m | bugünkü gibi |
 | Gemiler, lazerler, kutular | 0 m | bugünkü gibi |
 | İstasyon, kapılar, toz | −4 … −90 m | bugünkü gibi |
-| Gezegen, uydular, yıldız | −1.800 … −5.100 m (haritanın boyuna göre) | yeni, 3D |
+| Gezegen, uydular | −1.800 … −5.100 m (haritanın boyuna göre) | yeni, 3D |
 | Uzak yıldızlar, bulutsu | sonsuz | yeni, sabit görsel; sisteme göre renklenir |
 
 - **Uzaklık:** gök cismi haritanın genişliğinin iki katı uzakta, ufkun 40° altında durur. Hesapladığım bütün konumlarda (haritanın köşeleri, kenarları ve ortası; en yakın ve en uzak yakınlaştırma) merkezi ekranda kalıyor.
@@ -32,7 +32,6 @@ Kamera her zaman aşağı bakar ve ufku hiç görmez. Bu yüzden her şey gemile
 | Uydu (kendi haritasında) | 14° | %13 |
 | Gezegen (uydusunun haritasında) | 5–7° | %2–3 |
 | Uydular (gezegenin haritasında) | 1–2,5° | %1'den az |
-| Yıldız | 1,5–4°, iç yörüngede büyük | %1'den az |
 
 ## Gezegen ve uydu türleri
 
@@ -60,17 +59,17 @@ Kamera her zaman aşağı bakar ve ufku hiç görmez. Bu yüzden her şey gemile
 
 ## Işık, okunurluk ve performans
 
-**Işık.** Her sistemin yıldız rengi pencerede zaten var (Aurelia sarı, Kızıl Pus kırmızı). Gemilere vuran ışık bu renge kısmen kayar, geminin kendi renkleri tanınır kalır. Gezegen yıldızın durduğu yandan aydınlanır, öbür yanı karanlıktır.
+**Işık.** Her sistemin yıldız rengi pencerede zaten var (Aurelia sarı, Kızıl Pus kırmızı). Gemilere vuran ışık bu renge kısmen kayar, geminin kendi renkleri tanınır kalır. Gezegen gemilerle aynı yandan, sağ üstten ve kameranın arkasından aydınlanır; sol kenarı gecedir.
 
 **Okunurluk.** Savaş her zaman gezegenden önce gelir:
 
-- Gezegenler koyu ve soluk tutulur, parlama (glow) eşiğinin altında kalır. Yalnızca yıldız parlar.
+- Gezegenler koyu ve soluk tutulur, parlama (glow) eşiğinin altında kalır.
 - Kızıl gezegenin üstünde kırmızı lazer, açık renkli buzun üstünde isim ve can çubuğu ayrıca denenir.
 - Desenler iri tutulur; küçük, keskin ayrıntı gemi ve maden sanılabilir.
 
 **Performans.** Hedef, 1080p'de kare başına en fazla 1 ms ek ekran kartı süresidir. Bu bir hedeftir, henüz ölçülmedi: bulut makinesinde ekran kartı yok, ölçüm senin bilgisayarında paneldeki FPS testiyle yapılır.
 
-- Haritada en fazla bir büyük cisim, üç uydu ve bir yıldız çizilir.
+- Haritada en fazla bir büyük cisim, üç uydu çizilir.
 - Ayarlar ▸ Grafik'e "Uzay ayrıntısı" gelir: Düşük'te bulut ve atmosfer kapanır. Mobil için de bu kullanılır.
 - Gölgelendiriciler oyun açılırken hazırlanır ki haritaya girişte takılma olmasın.
 
@@ -86,13 +85,13 @@ Kamera her zaman aşağı bakar ve ufku hiç görmez. Bu yüzden her şey gemile
 
 ## Yapım adımları
 
-1. ✅ **Deneme haritası (1-1):** Dünya benzeri gezegen, iki uydusu, Aurelia'nın yıldızı ve arka plan. Ekran görüntüleri ve FPS testi; burada durup onayını beklerim.
+1. ✅ **Deneme haritası (1-1):** Dünya benzeri gezegen, iki uydusu ve arka plan; ardından gaz devi (1-3). Ekran görüntüleri ve FPS testi; burada durup onayını beklerim.
 2. **Bütün gezegenler:** on fraksiyon türü üç renk takımıyla, Kesişim'in ve Kızıl Pus'un altışar gezegeni.
 3. **Uydu haritaları:** 42 uydunun yüzeyi, arkalarında gezegenleri.
 4. **Sistem ışıkları ve ayar:** sekiz sistemin ışığı ve bulutsu rengi, "Uzay ayrıntısı" ayarı, bütün türlerde okunurluk denemesi.
 
 Her adım tek başına oynanabilir durumda biter.
 
-## Senin kararın
+## Kararlar
 
-**Yıldız uzayda görünsün mü?** Önerim görünsün: küçük bir disk olarak, iç gezegenlerde daha büyük. Kamera aşağı baktığı için yıldız da gemilerin altında durur, oysa gemiler daha iyi seçilsin diye yukarıdan aydınlanmaya devam eder. Bu küçük tutarsızlık istenmezse yıldız çizilmez, yalnızca ışığının rengi görülür. İkisi de 1-1'de denenebilir.
+**Yıldız uzayda görünmez** (kullanıcının kararı, 2026-12-24): 1-1'de denendi, ışık kameranın arkasından gelirken yıldızın önde durması yanlış görünüyordu. Gezegenler gemilerle aynı yandan aydınlanır; yıldızın yalnızca ışığının rengi görülür.

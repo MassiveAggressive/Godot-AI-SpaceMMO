@@ -8,8 +8,8 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// What lies far below the ships of the current map (the camera never sees the horizon, so the sky is down there):
-/// its planet with its moons, or its moon with the planet behind it, the system's star, and a nebula and stars that
-/// never move. Purely visual. Bodies stand at real places, about twice the map's width away, so they drift slowly as
+/// its planet with its moons, or its moon with the planet behind it, and a nebula and stars that never move. The
+/// system's own star is not shown: it shines from behind the camera, on the ships and the planets alike. Purely visual. Bodies stand at real places, about twice the map's width away, so they drift slowly as
 /// the ship crosses the map. Also tints the scene's sun with the star's light. Maps without a
 /// <see cref="PlanetLook"/> keep the plain space.
 /// </summary>
@@ -31,7 +31,6 @@ public partial class SpaceSky : Node3D
     [Export] public DirectionalLight3D? Sun { get; set; }
     [Export] public Shader PlanetShader { get; set; } = null!;
     [Export] public Shader MapShader { get; set; } = null!;
-    [Export] public Shader StarShader { get; set; } = null!;
     [Export] public Shader NebulaShader { get; set; } = null!;
     [Export] public Shader BackdropShader { get; set; } = null!;
     [Export] public Shader FarStarsShader { get; set; } = null!;
@@ -72,8 +71,6 @@ public partial class SpaceSky : Node3D
         AddFarStars(map.Planet ?? map.Id);
 
         // Seen from the map's centre: degrees right of straight ahead and below the horizon, and the size in degrees.
-        var orbit = system.OrbitOf(map.Planet ?? map.Id);
-        AddStar(map, star, right: 27f, down: 25f, radius: Mathf.Lerp(1.5f, 0.7f, (orbit - 1) / 5f));
         if (map.Planet is { } planet)
         {
             AddBody(map, look, star, -9f, Depression, look.AngularRadius, distance: 2f);
@@ -99,27 +96,22 @@ public partial class SpaceSky : Node3D
 
     private void AddBody(MapDefinition map, PlanetLook look, StarLook star, float right, float down, float radius, float distance)
     {
-        // Lit from the star's side (the right), partly from the front: lit from where the star really stands, behind
-        // them, planets would be thin crescents.
+        // Lit from the same side as the ships, a little more from the side: straight from behind the camera a planet
+        // would have no night at all and look flat.
         var toCamera = -Direction(right, down);
         var side = Vector3.Up.Cross(toCamera).Normalized();
-        var above = toCamera.Cross(side);
         var material = new ShaderMaterial { Shader = PlanetShader, RenderPriority = -10 };
         // About a texel to a pixel where the body faces the camera, finer on large screens.
         var pixels = GetViewport().GetVisibleRect().Size.Y / FieldOfView * radius * Mathf.Tau;
         PlanetMaps.Paint(this, MapShader, look, material, Mathf.Clamp(Mathf.NearestPo2((int)pixels), 256, 4096));
+        material.SetShaderParameter("kind", (int)look.Kind);
+        // A giant's bands are seen from the side, a little tilted, not from above its pole.
+        if (look.Kind == PlanetKind.GasGiant)
+            material.SetShaderParameter("axis", (toCamera.Cross(side) + side * 0.32f + toCamera * 0.16f).Normalized());
         material.SetShaderParameter("air", look.Air.A);
         material.SetShaderParameter("air_color", look.Air with { A = 1f });
-        material.SetShaderParameter("sun_direction", (side * 0.8f + above * 0.4f + toCamera * 0.45f).Normalized());
+        material.SetShaderParameter("sun_direction", ((Sun?.GlobalBasis.Z ?? toCamera) + side * 0.5f).Normalized());
         material.SetShaderParameter("sun_color", star.Light);
-        AddDisc(material, At(map, right, down, distance), radius, distance * map.Width);
-    }
-
-    private void AddStar(MapDefinition map, StarLook star, float right, float down, float radius)
-    {
-        const float distance = 5f; // farther than the planets, so it drifts less
-        var material = new ShaderMaterial { Shader = StarShader, RenderPriority = -11 };
-        material.SetShaderParameter("light_color", star.Light);
         AddDisc(material, At(map, right, down, distance), radius, distance * map.Width);
     }
 

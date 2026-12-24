@@ -172,7 +172,80 @@ vec4 moon_color(vec3 p) {
 	return vec4(color, 0.0);
 }
 
+// ---- A gas giant ----
+
+const int STORMS = 14;
+
+// The first storm is the great one, the rest small ovals strung along a few latitudes. Size in w.
+vec4 storm(int i) {
+	vec3 r = random3(ivec3(i, int(seed * 10.0), 7), 401u);
+	float latitude = i == 0 ? -0.36 : (i % 3 == 0 ? 0.62 : i % 3 == 1 ? -0.58 : -0.80) + 0.05 * (r.y - 0.5);
+	float longitude = i == 0 ? sin(seed * 7.0) * PI : r.x * TAU;
+	return vec4(cos(latitude) * sin(longitude), sin(latitude), cos(latitude) * cos(longitude), i == 0 ? 0.17 : 0.03 + 0.035 * r.z * r.z);
+}
+
+// How far a point is from a storm's heart, 1 on its edge; storms are wider than they are tall.
+float storm_reach(vec3 p, vec4 s) {
+	vec3 to = p - s.xyz;
+	to.y *= 1.55;
+	return length(to) / s.w;
+}
+
+// The wind at a point: jets that blow east and west by turns, eddies between them, and the storms' own spin.
+vec3 wind(vec3 p, vec4 storms_here[STORMS]) {
+	float still = 1.0;
+	vec3 spin = vec3(0.0);
+	for (int i = 0; i < STORMS; i++) {
+		vec4 s = storms_here[i];
+		float reach = storm_reach(p, s);
+		if (reach > 3.0) continue;
+		still *= smoothstep(0.85, 1.4, reach);
+		// Along the oval, so that a storm keeps its shape however long it turns.
+		vec3 around = cross(s.xyz, p) * vec3(1.55, 1.0 / 1.55, 1.55);
+		spin -= around * exp(-reach * reach * 0.8) * sign(s.y) * 0.13 / s.w;
+	}
+	float jet = sin(p.y * 21.0 + 0.9 * sin(p.y * 7.3 + seed) + 0.6 * sin(p.y * 12.1 + seed * 3.0)) * smoothstep(1.0, 0.7, abs(p.y));
+	vec3 squeeze = vec3(1.0, 1.7, 1.0);
+	vec3 slope = slope_noise(p * squeeze * 7.0 + seed, 421u).yzw * squeeze * 0.16
+		+ slope_noise(p * squeeze * 16.0 + seed, 422u).yzw * squeeze * 0.17
+		+ slope_noise(p * squeeze * 37.0 + seed, 423u).yzw * squeeze * 0.13;
+	// Rougher in some belts than in others.
+	float rough = 1.0 + 0.3 * sin(p.y * 9.0 + seed * 5.0) + 0.2 * sin(p.y * 23.0 + seed);
+	return vec3(p.z, 0.0, -p.x) * jet * still + cross(p, slope) * rough * still + spin;
+}
+
+vec4 gas_color(vec3 p) {
+	// Follow the wind back to where this gas came from: that winds plain bands into filaments and curls.
+	vec4 all[STORMS];
+	for (int i = 0; i < STORMS; i++) all[i] = storm(i);
+	vec3 q = p;
+	for (int i = 0; i < 44; i++) q = normalize(q - wind(q, all) * 0.016);
+
+	float y = q.y + 0.012 * noise1(q * 5.0 + seed, 441u);
+	float tone = 0.5 + 1.15 * layers(vec3(seed, y * 7.5, seed * 2.0), 5, 0.62, 451u);
+	float hue = layers(vec3(seed * 3.0, y * 5.0, 2.0), 4, 0.6, 461u);
+	vec3 color = mix(low_color, high_color, smoothstep(0.22, 0.78, tone));
+	color = mix(color, low_color * vec3(0.62, 0.45, 0.36), smoothstep(0.12, 0.55, hue) * smoothstep(0.75, 0.35, tone) * 0.85);
+	color = mix(color, high_color * vec3(0.72, 0.82, 0.98), smoothstep(0.1, 0.5, -hue) * 0.45);
+	color *= 1.0 + 0.22 * layers(q * vec3(5.0, 46.0, 5.0) + seed, 5, 0.65, 471u);
+	// Dull and bluish towards the poles.
+	color = mix(color, mix(low_color, high_color, 0.4) * vec3(0.62, 0.72, 0.85), smoothstep(0.62, 0.95, abs(p.y)) * 0.7);
+	for (int i = 0; i < STORMS; i++) {
+		vec4 s = all[i];
+		float reach = storm_reach(q, s);
+		if (reach > 2.0) continue;
+		vec3 tint = i == 0 ? low_color * vec3(1.0, 0.50, 0.34) : high_color * 1.08;
+		float ring = i == 0 ? smoothstep(0.75, 1.0, reach) * smoothstep(1.35, 1.05, reach) : 0.0;
+		// The wind has wound this noise into a spiral.
+		float curl = i == 0 ? 1.0 + 0.55 * layers(q * vec3(16.0, 26.0, 16.0) + seed, 5, 0.6, 481u) - 0.18 * smoothstep(0.5, 0.0, reach) : 1.0;
+		color = mix(color, tint * curl, smoothstep(1.03, 0.84, reach) * 0.9);
+		color = mix(color, high_color, ring * 0.7);
+	}
+	return vec4(color, 0.0);
+}
+
 float height_at(vec3 p) {
+	if (kind == 2) return 0.0;
 	float ignored;
 	return kind == 0 ? earth_height(p) * 0.022 : moon_height(p, ignored) * 0.9;
 }
@@ -182,7 +255,7 @@ void fragment() {
 	float latitude = (0.5 - UV.y) * PI;
 	vec3 p = vec3(cos(latitude) * sin(longitude), sin(latitude), cos(latitude) * cos(longitude));
 	if (layer == 0) {
-		vec4 color = kind == 0 ? earth_color(p) : moon_color(p);
+		vec4 color = kind == 0 ? earth_color(p) : kind == 1 ? moon_color(p) : gas_color(p);
 		COLOR = vec4(sqrt(clamp(color.rgb, 0.0, 1.0)), color.a); // the square root spends the 8 bits where eyes see
 	} else if (layer == 1) {
 		vec3 east = normalize(vec3(p.z, 0.0, -p.x) + vec3(1e-6, 0.0, 0.0));

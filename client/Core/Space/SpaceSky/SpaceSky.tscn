@@ -2,7 +2,6 @@
 
 [ext_resource type="Script" uid="uid://cgeajt2jjlv80" path="res://Core/Space/SpaceSky/SpaceSky.cs" id="1_sky"]
 [ext_resource type="Shader" uid="uid://djxejoh3tun11" path="res://Core/Space/SpaceSky/Planet.gdshader" id="2_planet"]
-[ext_resource type="Shader" uid="uid://db3axs2cfx8ea" path="res://Core/Space/SpaceSky/Star.gdshader" id="3_star"]
 [ext_resource type="Shader" uid="uid://ro8blhw63x7o" path="res://Core/Space/SpaceSky/Nebula.gdshader" id="4_nebula"]
 [ext_resource type="Shader" uid="uid://c8bdb8gseutea" path="res://Core/Space/SpaceSky/Backdrop.gdshader" id="5_backdrop"]
 [ext_resource type="Shader" uid="uid://cqw6fg2c1wl7s" path="res://Core/Space/SpaceSky/FarStars.gdshader" id="6_farstars"]
@@ -12,7 +11,6 @@
 script = ExtResource("1_sky")
 PlanetShader = ExtResource("2_planet")
 MapShader = ExtResource("7_map")
-StarShader = ExtResource("3_star")
 NebulaShader = ExtResource("4_nebula")
 BackdropShader = ExtResource("5_backdrop")
 FarStarsShader = ExtResource("6_farstars")
