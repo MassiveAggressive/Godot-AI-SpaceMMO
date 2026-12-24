@@ -1,27 +1,26 @@
 shader_type canvas_item;
+render_mode unshaded;
 
-// Paints the nebula once into a texture (SpaceSky draws that far behind everything).
-uniform sampler3D noise : filter_linear, repeat_enable;
+// Paints the far background once into a texture (SpaceSky draws that behind everything): the band of the galaxy with
+// its dark dust lanes, tinted with the system's colours, and faint gas around it.
+#include "../PlanetMaps/SurfaceNoise.gdshaderinc"
+
 uniform vec3 color_a : source_color;
 uniform vec3 color_b : source_color;
 uniform float seed = 0.0;
 
-float layered(vec3 p, int layers) {
-	float sum = 0.0;
-	float weight = 0.5;
-	for (int i = 0; i < layers; i++) {
-		sum += textureLod(noise, p, 0.0).r * weight;
-		p = p.yzx * 2.03 + 0.37;
-		weight *= 0.52;
-	}
-	return sum;
-}
-
 void fragment() {
-	vec3 p = vec3((UV - 0.5) * vec2(3.2, 2.0) * 0.12, seed);
-	vec3 bent = p + 0.12 * vec3(layered(p + 0.2, 4), layered(p + 0.7, 4), 0.0);
-	float gas = smoothstep(-0.12, 0.5, layered(bent, 6));
-	float dust = smoothstep(0.0, 0.35, layered(bent * 1.7 + 0.5, 6));
-	float mixing = smoothstep(-0.2, 0.25, layered(p * 0.8 + 0.3, 3));
-	COLOR = vec4(mix(color_a, color_b, mixing) * gas * (1.0 - 0.75 * dust), 1.0);
+	vec2 at = (UV - 0.5) * vec2(3.2, 2.0);
+	vec3 p = vec3(at, seed * 10.0);
+	float tilt = 0.5 + seed;
+	float across = dot(at - vec2(0.1, 0.15), vec2(sin(tilt), cos(tilt))) + 0.16 * layers(p * 1.3, 4, 0.5, 1u);
+	float band = exp(-across * across * 5.5);
+	float cloudy = 0.55 + 0.9 * layers(p * 2.2, 9, 0.6, 11u);
+	float core = exp(-dot(at - vec2(0.5, 0.0), at - vec2(0.5, 0.0)) * 1.6);
+	float lanes = smoothstep(0.05, 0.62, eroded(p * 1.6 + 3.0, 9, 21u) * 0.62 - 0.32 + 0.5 * layers(p * 1.1, 4, 0.5, 31u)) * exp(-across * across * 16.0);
+	vec3 light = mix(color_a, color_b, smoothstep(-0.3, 0.5, layers(p * 0.9 + 5.0, 4, 0.5, 41u) + core * 0.4));
+	vec3 color = light * max(cloudy, 0.0) * (band * (0.7 + 0.8 * core) + 0.10) * (1.0 - 0.88 * lanes);
+	// Countless stars too faint to tell apart.
+	float grain = pow(max(noise1(p * 260.0, 51u), 0.0), 3.0) * 2.5 * band;
+	COLOR = vec4(color + vec3(0.8, 0.85, 1.0) * grain * 0.25 * (1.0 - lanes), 1.0);
 }

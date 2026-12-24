@@ -590,4 +590,5 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 ### 3D gezegenler, 1. adım: 1-1 denemesi (2026-12-24, dal `claude/project-thread-amyneh`)
 - 1-1'in altında Dünya benzeri gezegen (okyanus, kıta, bulut, gece ışıkları, atmosfer), iki uydusu, Aurelia'nın yıldızı, bulutsu ve uzak yıldızlar; 1-1-1 ve 1-1-2'de uydunun kendisi ve arkasında gezegeni. Aurelia'nın ışığı gemilere vuruyor. Öbür haritalar aynı kaldı.
 - Yalnızca istemci: protokol, kayıt ve sunucu değişmedi. Testler: 436. Gerçek istemcide 1-1'de avlanırken, haritanın köşesinde ve iki uyduda denendi.
-- FPS testine üç aşama eklendi (düz uzay, gezegenli uzay, gezegenli uzayda 150 gemi). Gerçek ekran kartında henüz ölçülmedi. Gürültünün üretilmesi açılışta bir kez ~90 ms sürüyor (bulut makinesinde).
+- FPS testine üç aşama eklendi (düz uzay, gezegenli uzay, gezegenli uzayda 150 gemi). Gerçek ekran kartında henüz ölçülmedi.
+- Kullanıcının isteğiyle yeniden yapıldı: yakın toz artık gezegenin önünde görünmüyor; yüzeyler haritaya girince yüksek çözünürlükte boyanıyor (dağlar, iklim kuşakları, buzul, fırtına, krater ve ay denizleri), bulut gölgesi, ince atmosfer, güneş yansıması, parlak yıldız ve Samanyolu gibi soluk bulutsu eklendi. `NoiseVolume` kaldırıldı.

@@ -4,7 +4,7 @@
 [ext_resource type="Shader" uid="uid://b68aq67yq1n08" path="res://Core/Space/SpaceDust/SpaceDust.gdshader" id="2_shader"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_dust"]
-render_priority = -1
+render_priority = -15
 shader = ExtResource("2_shader")
 
 [node name="SpaceDust" type="MultiMeshInstance3D"]

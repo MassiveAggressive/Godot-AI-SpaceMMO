@@ -12,7 +12,7 @@ public sealed record StarLook(Color Light, Color Nebula, Color NebulaAccent)
 {
     private static readonly Dictionary<StarSystemDefinition, StarLook> Looks = new()
     {
-        [StarSystemCatalog.All[0]] = new(new Color("ffd98a"), new Color("2a4a78"), new Color("8a5a2c")), // Aurelia
+        [StarSystemCatalog.All[0]] = new(new Color("ffd98a"), new Color("3a4f78"), new Color("7a6a58")), // Aurelia
         [StarSystemCatalog.All[1]] = new(new Color("ff9d5c"), new Color("5a2f2a"), new Color("8a6a2c")), // Halkyon
         [StarSystemCatalog.All[2]] = new(new Color("d9c2ff"), new Color("3a2a6a"), new Color("2a5a7a")), // Noktis
         [StarSystemCatalog.All[3]] = new(new Color("b58cff"), new Color("46246e"), new Color("7a2a5a")), // Umbra

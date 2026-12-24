@@ -18,9 +18,9 @@ public sealed record PlanetLook(PlanetKind Kind, float Seed, Color Low, Color Hi
 {
     private static readonly Dictionary<int, PlanetLook> Looks = new()
     {
-        [MapCatalog.IdOf(1, 1)] = new(PlanetKind.Earthlike, 3.7f, new Color("14406e"), new Color("5c7040"), new Color(0.35f, 0.6f, 1f, 0.8f), 12f),
-        [MapCatalog.MoonIdOf(MapCatalog.IdOf(1, 1), 1)] = new(PlanetKind.Cratered, 1.3f, new Color("4c4e56"), new Color("92969f"), Colors.Transparent, 14f),
-        [MapCatalog.MoonIdOf(MapCatalog.IdOf(1, 1), 2)] = new(PlanetKind.Cratered, 6.1f, new Color("4a443c"), new Color("8c8476"), Colors.Transparent, 14f),
+        [MapCatalog.IdOf(1, 1)] = new(PlanetKind.Earthlike, 3.7f, new Color("0c3052"), new Color("5c7040"), new Color(0.32f, 0.56f, 1f, 1f), 12f),
+        [MapCatalog.MoonIdOf(MapCatalog.IdOf(1, 1), 1)] = new(PlanetKind.Cratered, 1.3f, new Color("4a4a4c"), new Color("a3a19c"), Colors.Transparent, 14f),
+        [MapCatalog.MoonIdOf(MapCatalog.IdOf(1, 1), 2)] = new(PlanetKind.Cratered, 6.1f, new Color("51483d"), new Color("a89a86"), Colors.Transparent, 14f),
     };
 
     /// <summary>The look of a map's planet or moon, or null if it has none yet.</summary>

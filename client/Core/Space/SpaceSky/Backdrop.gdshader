@@ -3,7 +3,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, shadows_disabl
 
 // The painted nebula, infinitely far: it follows the camera's place but not its tilt.
 uniform sampler2D nebula : filter_linear, repeat_disable;
-uniform float brightness = 0.12;
+uniform float brightness = 0.10;
 
 #include "SkyDisc.gdshaderinc"
 

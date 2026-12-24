@@ -1,126 +1,120 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled, fog_disabled, skip_vertex_transform;
 
-// A planet or moon: a perfect sphere worked out per pixel (no mesh, so no edges), with its surface, clouds, night side
-// and atmosphere. The surface comes from the repeating noise volume read on the sphere itself. It lights itself from
-// sun_direction, because the scene's sun stands behind the camera and would show every planet full.
+// A planet or moon: a perfect sphere worked out per pixel (no mesh, so no edges), wrapped in its painted maps
+// (PlanetMaps), with relief, sun glint, clouds and their shadows, city lights and the air around it. It lights itself
+// from sun_direction, because the scene's sun stands behind the camera and would show every planet full.
 #include "SkyDisc.gdshaderinc"
 
-uniform sampler3D noise : filter_linear, repeat_enable;
-uniform int kind = 0; // PlanetKind
-uniform float seed = 0.0;
-uniform vec3 low_color : source_color = vec3(0.1, 0.25, 0.45);
-uniform vec3 high_color : source_color = vec3(0.4, 0.45, 0.3);
-uniform vec4 air_color : source_color = vec4(0.35, 0.6, 1.0, 0.8);
+uniform sampler2D colors : filter_linear, repeat_enable; // square root of the colour; alpha: open water
+uniform sampler2D relief : filter_linear, repeat_enable; // where the ground faces; alpha: city lights
+uniform sampler2D clouds : filter_linear, repeat_enable, hint_default_black;
+uniform float air = 1.0; // density of the atmosphere; 0 for a bare moon
+uniform vec3 air_color : source_color = vec3(0.35, 0.6, 1.0);
 uniform vec3 sun_direction = vec3(1.0, 0.0, 0.0); // from the planet to its star, world space
 uniform vec3 sun_color : source_color = vec3(1.0);
-uniform float brightness = 0.5; // kept low: ships and lasers must stand out in front of it
-uniform vec3 axis = vec3(-0.45, 0.8, -0.4);
+uniform float brightness = 0.85;
+uniform vec3 axis = vec3(-0.35, 0.9, 0.12);
 uniform float turns_per_hour = 3.0; // whole numbers only: TIME starts over every hour
 
-varying flat vec3 center_view;
+const float MARGIN = 1.1;
 
-const float MARGIN = 1.12;
+varying flat vec3 center_view;
 
 void vertex() {
 	center_view = place_disc(VERTEX, POSITION, MODEL_MATRIX, VIEW_MATRIX, PROJECTION_MATRIX, MARGIN);
 }
 
-vec3 spun(vec3 p, float turns) {
+// From the world to the turning body, whose poles lie on y.
+mat3 body(float turns) {
 	float angle = TIME / 3600.0 * TAU * turns;
-	vec3 a = normalize(axis);
-	return p * cos(angle) + cross(a, p) * sin(angle) + a * dot(a, p) * (1.0 - cos(angle));
+	vec3 y = normalize(axis);
+	vec3 x0 = normalize(cross(y, vec3(0.0, 0.0, 1.0)));
+	vec3 z0 = cross(x0, y);
+	vec3 x = x0 * cos(angle) + z0 * sin(angle);
+	vec3 z = cross(x, y);
+	return transpose(mat3(x, y, z));
 }
 
-float layered(vec3 p, int layers) {
-	float sum = 0.0;
-	float weight = 0.5;
-	for (int i = 0; i < layers; i++) {
-		sum += textureLod(noise, p, 0.0).r * weight;
-		p = p.yzx * 2.03 + 0.37;
-		weight *= 0.52;
-	}
-	return sum;
-}
-
-vec3 earthlike(vec3 p, vec3 n, float facing, vec3 to_eye, float lit, out float night_light) {
-	vec3 q = p * 0.14 + seed;
-	float height = layered(q, 6) + 0.12 * textureLod(noise, q * 0.6, 0.0).g;
-	float land = smoothstep(0.03, 0.055, height);
-	float latitude = abs(dot(p, normalize(axis)));
-	float dry = smoothstep(-0.25, 0.3, textureLod(noise, q * 1.7 + 0.5, 0.0).g + 0.35 - latitude);
-	vec3 ground = mix(high_color, vec3(0.42, 0.31, 0.17), dry * 0.75);
-	ground = mix(ground, ground * 0.55, smoothstep(0.1, 0.35, height));
-	vec3 sea = mix(low_color * 0.55, low_color * 1.5, smoothstep(-0.18, 0.04, height));
-	vec3 color = mix(sea, ground, land);
-	float ice = smoothstep(0.90, 0.94, latitude + height * 0.3);
-	color = mix(color, vec3(0.75, 0.82, 0.9), ice);
-
-	vec3 glint = normalize(sun_direction + to_eye);
-	color += sun_color * pow(max(dot(n, glint), 0.0), 60.0) * 0.35 * (1.0 - land) * (1.0 - ice);
-
-	vec3 c = spun(p, 1.0) * 0.2 + seed * 1.7;
-	vec3 swirl = vec3(textureLod(noise, c * 0.9, 0.0).r, textureLod(noise, c * 0.9 + 0.3, 0.0).g, 0.0) * 0.07;
-	float cloud = smoothstep(0.06, 0.38, layered(c * vec3(1.0, 1.7, 1.0) + swirl, 5));
-	color = mix(color, vec3(0.72, 0.77, 0.85), cloud * 0.8);
-
-	// Cities: specks on the low land of the night side.
-	float towns = smoothstep(0.45, 0.1, textureLod(noise, q * 37.0, 0.0).b) * smoothstep(-0.05, 0.3, textureLod(noise, q * 7.3, 0.0).g);
-	night_light = towns * land * (1.0 - ice) * (1.0 - cloud) * smoothstep(0.02, -0.12, lit);
-	return color;
-}
-
-// How the ground rises in and around craters of one size: a bowl with a raised rim.
-float craters(vec3 p) {
-	float d = textureLod(noise, p, 0.0).b;
-	return smoothstep(0.42, 0.30, d) * (smoothstep(0.0, 0.34, d) - 1.0) + 0.35 * smoothstep(0.09, 0.0, abs(d - 0.36));
-}
-
-float moon_height(vec3 q) {
-	return craters(q) + 0.5 * craters(q * 2.3 + 0.2) + 0.25 * craters(q * 5.1 + 0.6);
-}
-
-vec3 cratered(vec3 p, inout float lit, vec3 sun) {
-	vec3 q = p * 0.16 + seed;
-	float height = moon_height(q);
-	// Slopes that face the star are brighter: the height a small step towards it tells the slope.
-	float slope = height - moon_height(q + sun * 0.006);
-	lit += clamp(slope * 1.6, -0.35, 0.35) * smoothstep(-0.1, 0.15, lit);
-	float plains = smoothstep(-0.12, 0.16, layered(q * 0.8 + 0.4, 4));
-	return mix(low_color, high_color, plains) * (0.9 + 0.3 * layered(q * 6.0, 2));
+vec2 chart(vec3 p) {
+	return vec2(atan(p.x, p.z) / TAU + 0.5, 0.5 - asin(clamp(p.y, -1.0, 1.0)) / PI);
 }
 
 void fragment() {
 	vec3 ray = normalize(VERTEX);
-	float along = dot(ray, center_view);
-	vec3 nearest = ray * along - center_view;
+	vec3 nearest = ray * dot(ray, center_view) - center_view;
 	float off = length(nearest); // 0 in the middle of the disc, 1 on its edge
-	float inside = 1.0 - smoothstep(1.0 - fwidth(off) * 1.5, 1.0, off);
+	float pixel = max(fwidth(off), 1e-5);
+	float inside = 1.0 - smoothstep(1.0 - pixel * 1.5, 1.0, off);
 
 	mat3 to_world = mat3(INV_VIEW_MATRIX);
 	vec3 sun = normalize(sun_direction);
 	vec3 to_eye = to_world * -ray;
 	vec3 n = to_world * normalize(nearest - ray * sqrt(max(1.0 - off * off, 0.0)));
-	float lit = dot(n, sun);
 	float facing = max(dot(n, to_eye), 0.0);
+	float height_of_sun = dot(n, sun);
 
 	vec3 surface = vec3(0.0);
 	if (inside > 0.0) {
-		vec3 p = spun(n, turns_per_hour);
-		float night_light = 0.0;
-		if (kind == 0) surface = earthlike(p, n, facing, to_eye, lit, night_light);
-		else surface = cratered(p, lit, spun(sun, turns_per_hour));
-		float soft = air_color.a * 0.18; // air carries some light past the edge of the day
-		float day = smoothstep(-soft, 1.0, lit) * 0.985 + 0.015;
-		surface *= day * mix(vec3(1.0), sun_color, 0.5);
-		surface += vec3(1.0, 0.68, 0.32) * night_light * 0.5;
-		// Air seen edge-on.
-		float haze = pow(1.0 - facing, 3.0) * air_color.a;
-		surface = mix(surface, air_color.rgb, haze * 0.75 * smoothstep(-0.25, 0.5, lit));
+		mat3 ground_turn = body(turns_per_hour);
+		mat3 cloud_turn = body(turns_per_hour + 1.0);
+		vec3 across = to_world * normalize(cross(ray, vec3(0.0, 1.0, 0.0)));
+		vec3 upward = cross(to_eye, across);
+		vec3 color = vec3(0.0);
+		vec3 faces = vec3(0.0);
+		float water = 0.0;
+		float towns = 0.0;
+		float cover = 0.0;
+		// Four reads inside the pixel: the maps are finer than the screen and must not shimmer as they turn.
+		for (int i = 0; i < 4; i++) {
+			vec2 step_in = (vec2(float(i & 1), float(i >> 1)) - 0.5 + (i == 0 || i == 3 ? vec2(0.12, -0.12) : vec2(-0.12, -0.12))) * pixel;
+			vec3 at = to_world * nearest + across * step_in.x + upward * step_in.y;
+			at += to_eye * sqrt(max(1.0 - dot(at, at), 0.0));
+			at = normalize(at);
+			vec2 uv = chart(ground_turn * at);
+			vec4 c = textureLod(colors, uv, 0.0);
+			vec4 r = textureLod(relief, uv, 0.0);
+			color += c.rgb * c.rgb;
+			water += c.a;
+			faces += r.rgb * 2.0 - 1.0;
+			towns += r.a * r.a;
+			cover += textureLod(clouds, chart(cloud_turn * at), 0.0).r;
+		}
+		color *= 0.25;
+		water *= 0.25;
+		towns *= 0.25;
+		cover *= 0.25 * step(0.01, air);
+		vec3 rough = normalize(faces * ground_turn); // back to the world
+		float lit = max(dot(rough, sun), 0.0) * smoothstep(-0.06, 0.06, height_of_sun);
+
+		if (air < 0.01) {
+			// Bare dust sends light back evenly: the disc does not darken towards its edge, as on our own Moon.
+			surface = color * mix(vec3(1.0), sun_color, 0.3) * lit / (lit + facing + 0.12) * 1.3;
+		} else {
+			// Low sun shines through more air and turns red.
+			float path = 1.0 / (max(height_of_sun, 0.0) + 0.07);
+			vec3 light = mix(vec3(1.0), sun_color, 0.15) * exp(-vec3(0.012, 0.028, 0.062) * path) * 1.2;
+			float shade = textureLod(clouds, chart(cloud_turn * normalize(n + sun * 0.012)), 0.0).r;
+			vec3 glint = normalize(sun + to_eye);
+			float shine = pow(max(dot(n, glint), 0.0), 180.0) * 0.55 + pow(max(dot(n, glint), 0.0), 24.0) * 0.09;
+			vec3 ground = (color * lit * 1.35 + water * shine * smoothstep(0.0, 0.2, height_of_sun)) * light * (1.0 - 0.6 * shade);
+			// Thick cloud is bright on the side that looks at the sun.
+			float thicker = textureLod(clouds, chart(cloud_turn * normalize(n + sun * 0.006)), 0.0).r;
+			float puff = clamp(1.0 + (cover - thicker) * 1.6, 0.55, 1.35);
+			vec3 cloud = vec3(0.80) * puff * light * smoothstep(-0.08, 0.95, height_of_sun);
+			surface = mix(ground, cloud, cover * cover * (3.0 - 2.0 * cover) * 0.96);
+			surface += vec3(1.0, 0.62, 0.28) * towns * (1.0 - cover * 0.85) * smoothstep(0.02, -0.16, height_of_sun) * 1.1;
+			// The air itself: a blue veil, thick towards the edge.
+			vec3 through = exp(-vec3(0.28, 0.55, 1.15) * 0.10 * air / (facing + 0.06));
+			float day = smoothstep(-0.18, 0.55, height_of_sun);
+			surface = surface * through + (1.0 - through) * mix(vec3(0.9, 0.45, 0.25), air_color, smoothstep(-0.12, 0.22, height_of_sun)) * day * 0.8;
+		}
 	}
-	// The thin glow of the air beyond the edge.
-	float halo = air_color.a * smoothstep(MARGIN, 1.0, off) * smoothstep(MARGIN, 1.0, off) * 0.5 * smoothstep(-0.3, 0.6, lit);
-	halo *= 1.0 - inside;
-	ALPHA = inside + halo;
-	ALBEDO = dithered((surface * inside + air_color.rgb * halo) / max(ALPHA, 0.001) * brightness, FRAGCOORD.xy);
+	// The thin bright line of the air beyond the edge, fading with height.
+	float height = max(off - 1.0, 0.0);
+	float halo = air * (exp(-height / 0.011) * 0.75 + exp(-height / 0.03) * 0.16) * smoothstep(MARGIN - 1.0, 0.03, height)
+		* smoothstep(-0.22, 0.5, height_of_sun) * (1.0 - inside);
+	vec3 glow = mix(vec3(0.95, 0.5, 0.3), air_color * 1.1, smoothstep(-0.15, 0.15, height_of_sun));
+	ALPHA = clamp(inside + halo, 0.0, 1.0);
+	ALBEDO = dithered((surface * inside + glow * halo) / max(ALPHA, 0.001) * brightness, FRAGCOORD.xy);
 }

@@ -21,13 +21,16 @@ public partial class SpaceSky : Node3D
     private const float Depression = 40f;
     /// <summary>Share of the star's colour in the light on the ships: their own colours must stay recognisable.</summary>
     private const float SunTint = 0.4f;
-    private const int StarCount = 1400;
-    private static readonly Vector2I NebulaSize = new(1024, 640);
+    private const int StarCount = 3200;
+    /// <summary>The camera's height of view, in degrees.</summary>
+    private const float FieldOfView = 50f;
+    private static readonly Vector2I NebulaSize = new(2048, 1280);
     /// <summary>Nothing here is culled by its place: the shaders move it.</summary>
     private static readonly Aabb Everywhere = new(Vector3.One * -100_000f, Vector3.One * 200_000f);
 
     [Export] public DirectionalLight3D? Sun { get; set; }
     [Export] public Shader PlanetShader { get; set; } = null!;
+    [Export] public Shader MapShader { get; set; } = null!;
     [Export] public Shader StarShader { get; set; } = null!;
     [Export] public Shader NebulaShader { get; set; } = null!;
     [Export] public Shader BackdropShader { get; set; } = null!;
@@ -70,7 +73,7 @@ public partial class SpaceSky : Node3D
 
         // Seen from the map's centre: degrees right of straight ahead and below the horizon, and the size in degrees.
         var orbit = system.OrbitOf(map.Planet ?? map.Id);
-        AddStar(map, star, right: 27f, down: 25f, radius: Mathf.Lerp(2.5f, 1.1f, (orbit - 1) / 5f));
+        AddStar(map, star, right: 27f, down: 25f, radius: Mathf.Lerp(1.5f, 0.7f, (orbit - 1) / 5f));
         if (map.Planet is { } planet)
         {
             AddBody(map, look, star, -9f, Depression, look.AngularRadius, distance: 2f);
@@ -102,12 +105,11 @@ public partial class SpaceSky : Node3D
         var side = Vector3.Up.Cross(toCamera).Normalized();
         var above = toCamera.Cross(side);
         var material = new ShaderMaterial { Shader = PlanetShader, RenderPriority = -10 };
-        material.SetShaderParameter("noise", NoiseVolume.Texture);
-        material.SetShaderParameter("kind", (int)look.Kind);
-        material.SetShaderParameter("seed", look.Seed);
-        material.SetShaderParameter("low_color", look.Low);
-        material.SetShaderParameter("high_color", look.High);
-        material.SetShaderParameter("air_color", look.Air);
+        // About a texel to a pixel where the body faces the camera, finer on large screens.
+        var pixels = GetViewport().GetVisibleRect().Size.Y / FieldOfView * radius * Mathf.Tau;
+        PlanetMaps.Paint(this, MapShader, look, material, Mathf.Clamp(Mathf.NearestPo2((int)pixels), 256, 4096));
+        material.SetShaderParameter("air", look.Air.A);
+        material.SetShaderParameter("air_color", look.Air with { A = 1f });
         material.SetShaderParameter("sun_direction", (side * 0.8f + above * 0.4f + toCamera * 0.45f).Normalized());
         material.SetShaderParameter("sun_color", star.Light);
         AddDisc(material, At(map, right, down, distance), radius, distance * map.Width);
@@ -130,7 +132,6 @@ public partial class SpaceSky : Node3D
     private void AddBackdrop(StarLook star, int planet)
     {
         var paint = new ShaderMaterial { Shader = NebulaShader };
-        paint.SetShaderParameter("noise", NoiseVolume.Texture);
         paint.SetShaderParameter("color_a", star.Nebula);
         paint.SetShaderParameter("color_b", star.NebulaAccent);
         paint.SetShaderParameter("seed", planet * 0.137f % 1f);
@@ -167,8 +168,8 @@ public partial class SpaceSky : Node3D
             stars.SetInstanceTransform(i, new Transform3D(Basis.Identity, Direction(random.RandfRange(-62f, 62f), random.RandfRange(2f, 78f))));
             // Few bright ones among many faint, some warm and some cold.
             var bright = Mathf.Pow(random.Randf(), 6f);
-            var color = new Color(1f, 0.82f, 0.62f).Lerp(new Color(0.68f, 0.82f, 1f), random.Randf()) * (0.12f + 0.6f * bright);
-            stars.SetInstanceCustomData(i, new Color(color.R, color.G, color.B, 2.4f + 2.6f * bright));
+            var color = new Color(1f, 0.82f, 0.62f).Lerp(new Color(0.68f, 0.82f, 1f), random.Randf()) * (0.10f + 0.8f * bright);
+            stars.SetInstanceCustomData(i, new Color(color.R, color.G, color.B, 1.5f + 2.2f * bright));
         }
         AddMesh(new MultiMeshInstance3D { Multimesh = stars, MaterialOverride = new ShaderMaterial { Shader = FarStarsShader, RenderPriority = -19 } });
     }
