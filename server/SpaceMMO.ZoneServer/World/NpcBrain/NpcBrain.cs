@@ -40,10 +40,11 @@ public sealed class NpcBrain(NpcSpawner home)
     /// <summary>The NPC only re-positions when farther than this share of its range.</summary>
     private const float ApproachRangeShare = 0.9f;
     /// <summary>
-    /// How far it sees the target it is after: as far as players see ships (<see cref="InterestSettings.ViewRadius"/>).
-    /// It follows a target within it anywhere on the map and leaves one beyond it.
+    /// How far it sees the target it is after: about as far as the farthest corner of a player's screen fully zoomed
+    /// out, so it does not turn back while on screen. It follows a target within it anywhere on the map and leaves one
+    /// beyond it. Must stay well above every aggro radius, or it would pick the target it just left again.
     /// </summary>
-    public const float SightDistance = 260f;
+    public const float SightDistance = 150f;
     /// <summary>It re-positions once this share of its range away from its place on the ring.</summary>
     private const float PlaceToleranceShare = 0.25f;
     /// <summary>Once in range it takes a place on the ring up to this far round (radians) from where it came in.</summary>

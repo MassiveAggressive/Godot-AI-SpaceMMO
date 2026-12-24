@@ -418,8 +418,8 @@ public class MapCombatTests
         var aggro = ShipCatalog.Get(ShipType.Spartakus).AggroRadius;
         var (map, player, spartakus) = PlayerAtGateNextTo(NpcBrain.GateKeepOut + 10);
         var gate = player.PositionAt(0);
-        // Beyond the gate: the NPC's way to it leads through the gate.
-        Place(player, gate - Vector2.Normalize(spartakus.PositionAt(0) - gate) * (WorldConfig.GateRange + 15), 0);
+        // Just beyond the gate, still in the NPC's sight: its way to the player leads into the gate.
+        Place(player, gate - Vector2.Normalize(spartakus.PositionAt(0) - gate) * 5, 0);
         player.Stats = player.Stats with { LaserRange = 300 };
         Attack(map, player, spartakus, 0);
 
