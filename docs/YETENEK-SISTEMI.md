@@ -450,6 +450,8 @@ Bugün 30 harita var, yeni dünyada **42** olur:
 
 Üsler x-1 ve x-10'dadır (x-8'deki üs taşınır). x-5'e kadar ölen pilot x-1'de, ötesinde x-10'da yeniden doğar; tarafsız ve korsan haritalarda kademeye bakılır (bugünkü kural).
 
+> 2026-12-24: Aşağıdaki bağlantılar artık geçerli değil; güncel hâli `docs/YILDIZ-SISTEMLERI.md`'de.
+
 **Bağlantılar** (kullanıcı Claude'a bıraktı; toplam 57, bugün 42):
 
 ```

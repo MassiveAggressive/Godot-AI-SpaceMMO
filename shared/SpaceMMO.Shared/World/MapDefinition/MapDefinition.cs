@@ -37,7 +37,7 @@ public sealed record MapDefinition(
     /// </summary>
     public bool Outpost { get; init; }
 
-    /// <summary>A pirate map (5-1 .. 5-6): reached only through 4-6 and one way.</summary>
+    /// <summary>A pirate map (5-1 .. 5-6): reached only through 4-1, and one way beyond 5-1.</summary>
     public bool Pirate { get; init; }
 
     public float Width { get; init; } = WorldConfig.DefaultMapWidth;

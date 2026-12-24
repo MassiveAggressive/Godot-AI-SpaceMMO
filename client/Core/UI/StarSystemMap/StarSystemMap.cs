@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Gameplay;
@@ -7,55 +8,67 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The whole star system on one chart (in the <see cref="StarSystemWindow"/>): every map of <see cref="MapCatalog"/>
-/// as a hexagon with its code, a line for every pair of linked maps. Each faction has a band of its own (Helion at
-/// the top, Vanta in the middle, Kestrel at the bottom) with f-1..f-5 on the left and f-6..f-10 on the right; the
-/// shared maps are the larger hexagons: 4-1 between the two halves, the mining maps 4-2 and 4-3 between the bands,
-/// 4-4..4-6 on the far right; the pirate maps (5-1 .. 5-6) lie below those, their one-way links drawn as arrows.
-/// Bases carry the hangar mark, the current map is lit and
-/// hovering a map tells what it is.
-/// <para>The wheel zooms around the pointer, dragging (any button) moves the chart, and the buttons in the corner
-/// do the same for touch. The chart may be moved past the maps on every side, where later maps will go.</para>
+/// The galaxy on one chart (in the <see cref="StarSystemWindow"/>): the star systems of <see cref="StarSystemCatalog"/>,
+/// each a star with its maps as planets, every planet on its own orbit, and a line for every pair of linked maps.
+/// Links between systems are thicker, with a ring at both ends; the pirates' one-way links are arrows. Bases carry the
+/// hangar mark, the current map is ringed in green and hovering a map tells what it is.
+/// <para>It opens on the system the player is in. The wheel zooms around the pointer, dragging (any button) moves the
+/// chart, pressing a system from afar shows that system, and the buttons in the corner do the same for touch. From
+/// afar only the systems are named, up close the maps.</para>
 /// <para>While <see cref="Picking"/> (the test jump of debug builds), a press on a map other than the current one (released
 /// without dragging) selects it (<see cref="Selected"/>, ringed in amber; <see cref="SelectionChanged"/>).</para>
 /// </summary>
 [GlobalClass]
 public partial class StarSystemMap : Control
 {
-    private const float HexRadius = 0.5f; // in layout units
-    private const float SharedHexRadius = 0.78f;
-    private const float PirateHexRadius = 0.6f;
-    private static readonly Color PirateColor = new(0.9f, 0.3f, 0.25f);
-    /// <summary>Room around the maps the chart can be moved into (for maps added later).</summary>
-    private const float Room = 3f;
-    private const float MinZoom = 0.6f;
-    private const float MaxZoom = 4f;
+    /// <summary>Where a system's star is and, from the innermost planet outward, each orbit's radius and the planet's
+    /// angle on it (degrees, clockwise from the right), in layout units.</summary>
+    private sealed record Chart(Vector2 Star, Color Light, (float Orbit, float Angle)[] Planets)
+    {
+        public float Radius => Planets[^1].Orbit;
+    }
+
+    private const float StarRadius = 26f;
+    /// <summary>Room around a system for its name and its outermost planet.</summary>
+    private const float SystemMargin = 62f;
+    /// <summary>Pixels per layout unit from which the maps are named and a press picks maps rather than systems.</summary>
+    private const float CloseScale = 0.42f;
+    private const float MaxScale = 4f;
     private const float ZoomStep = 1.2f;
-    private static readonly Color LineColor = new(0.3f, 0.75f, 0.95f, 0.7f);
+    private static readonly Color PirateColor = new(0.94f, 0.34f, 0.29f);
     private static readonly Color SharedColor = new(0.72f, 0.74f, 0.8f);
-    private static readonly Color UberColor = new(1f, 0.35f, 0.85f);
-    private static readonly Color MiningColor = new(1f, 0.85f, 0.35f);
     private static readonly Color HereColor = new(0.4f, 1f, 0.55f);
-    private static readonly Color Background = new(0.03f, 0.09f, 0.13f, 0.85f);
-    private static readonly Color GridColor = new(0.3f, 0.6f, 0.8f, 0.06f);
+    private static readonly Color SelectedColor = new(1f, 0.75f, 0.25f);
+    private static readonly Color Background = new(0.016f, 0.027f, 0.05f, 0.94f);
+
+    private static readonly Dictionary<StarSystemDefinition, Chart> Charts = Layout();
 
     /// <summary>Where each map sits, in layout units (x right, y down).</summary>
-    private static readonly Dictionary<int, Vector2> Places = Layout();
+    private static readonly Dictionary<int, Vector2> Places = Charts.SelectMany(pair => pair.Key.Planets.Select((id, i) =>
+        (id, At: pair.Value.Star + Vector2.Right.Rotated(Mathf.DegToRad(pair.Value.Planets[i].Angle)) * pair.Value.Planets[i].Orbit)))
+        .ToDictionary(p => p.id, p => p.At);
 
-    // The maps' extent, with room for the hexagons, and how far the chart may be moved.
-    private static readonly Rect2 Content = Extent();
-    private static readonly Rect2 World = Content.Grow(Room);
+    private static readonly Rect2 Galaxy = Charts.Values.Select(FrameOf).Aggregate((a, b) => a.Merge(b)).Grow(20f);
+
+    /// <summary>Maps whose name goes beside (or above) their planet, because a link leaves it below.</summary>
+    private static readonly Dictionary<int, Vector2> NameSides = new()
+    {
+        [MapCatalog.Crossing] = Vector2.Left,
+        [MapCatalog.PirateGate] = Vector2.Right,
+        [MapCatalog.IdOf(3, 5)] = Vector2.Up,
+        [MapCatalog.IdOf(3, 6)] = Vector2.Up,
+    };
 
     private int _hovered;
     private int _shownMap;
-    /// <summary>Zoom over the fitted view (1 shows every map).</summary>
-    private float _zoom = 1f;
+    /// <summary>Pixels per layout unit.</summary>
+    private float _scale = 1f;
     /// <summary>The layout point at the middle of the control.</summary>
-    private Vector2 _center = Content.GetCenter();
+    private Vector2 _center = Galaxy.GetCenter();
+    /// <summary>What the view was last fitted to, until it is moved by hand; refitted when the window changes size.</summary>
+    private Rect2? _fitted;
     private bool _dragging;
     private float _dragged;
-
-    private static readonly Color SelectedColor = new(1f, 0.75f, 0.25f);
 
     /// <summary>The selected map changed (only while <see cref="Picking"/>).</summary>
     public event System.Action? SelectionChanged;
@@ -91,9 +104,16 @@ public partial class StarSystemMap : Control
         MouseFilter = MouseFilterEnum.Stop;
         ClipContents = true;
         AddControls();
+        VisibilityChanged += OnVisibilityChanged;
+        ShowHere();
     }
 
-    /// <summary>Zoom in, zoom out and show everything, in the top right corner.</summary>
+    private void OnVisibilityChanged()
+    {
+        if (IsVisibleInTree()) ShowHere();
+    }
+
+    /// <summary>The view buttons in the top right corner.</summary>
     private void AddControls()
     {
         var row = UiKit.Row(4);
@@ -101,9 +121,10 @@ public partial class StarSystemMap : Control
         row.GrowHorizontal = GrowDirection.Begin;
         row.OffsetRight = -6;
         row.OffsetTop = 6;
+        row.AddChild(CornerButton("Burası", "Bulunduğun sistemi göster", ShowHere));
+        row.AddChild(CornerButton("Galaksi", "Bütün sistemleri göster", () => Fit(Galaxy)));
         row.AddChild(CornerButton("+", "Yakınlaştır (fare tekerleği)", () => ZoomAt(Size / 2f, ZoomStep)));
         row.AddChild(CornerButton("−", "Uzaklaştır (fare tekerleği)", () => ZoomAt(Size / 2f, 1f / ZoomStep)));
-        row.AddChild(CornerButton("⌂", "Hepsini göster", ShowAll));
         AddChild(row);
     }
 
@@ -116,26 +137,42 @@ public partial class StarSystemMap : Control
         return button;
     }
 
-    private void ShowAll()
+    /// <summary>Shows the system the player is in (the whole galaxy before joining).</summary>
+    private void ShowHere() =>
+        Fit(NetworkClient.Instance.CurrentMap is { } map ? FrameOf(Charts[StarSystemCatalog.Of(map.Id)]) : Galaxy);
+
+    /// <summary>Makes the view as large as shows all of <paramref name="area"/>.</summary>
+    private void Fit(Rect2 area)
     {
-        _zoom = 1f;
-        _center = Content.GetCenter();
+        _fitted = area;
+        _center = area.GetCenter();
+        _scale = FitScale(area);
         QueueRedraw();
     }
+
+    private float FitScale(Rect2 area) => Mathf.Max(0.01f, Mathf.Min(Size.X / area.Size.X, Size.Y / area.Size.Y));
+
+    /// <summary>A system with its orbits and its name.</summary>
+    private static Rect2 FrameOf(Chart chart) => new Rect2(chart.Star, Vector2.Zero).Grow(chart.Radius + SystemMargin);
 
     public override void _Process(double delta)
     {
         if (!IsVisibleInTree()) return;
         var here = NetworkClient.Instance.CurrentMap?.Id ?? 0;
         if (here == _shownMap) return;
+        // Follow the player into another system, unless the chart was moved by hand.
+        var moved = here != 0 && (_shownMap == 0 || StarSystemCatalog.Of(here) != StarSystemCatalog.Of(_shownMap));
         _shownMap = here;
         if (Selected == here) Select(0); // arrived there
+        if (moved && _fitted is not null) ShowHere();
         QueueRedraw();
     }
 
     public override void _Notification(int what)
     {
-        if (what == NotificationResized) QueueRedraw();
+        if (what != NotificationResized) return;
+        if (_fitted is { } area) Fit(area);
+        QueueRedraw();
     }
 
     public override void _GuiInput(InputEvent @event)
@@ -152,16 +189,14 @@ public partial class StarSystemMap : Control
                 break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle or MouseButton.Right } button:
                 if (button.Pressed) _dragged = 0f;
-                else if (_picking && button.ButtonIndex == MouseButton.Left && _dragged < 6f
-                         && MapAt(button.Position) is var picked and not 0 && picked != _shownMap)
-                    Select(picked);
+                else if (button.ButtonIndex == MouseButton.Left && _dragged < 6f) Press(button.Position);
                 _dragging = button.Pressed;
                 UpdateCursor();
                 AcceptEvent();
                 break;
             case InputEventMouseMotion motion when _dragging:
                 _dragged += motion.Relative.Length();
-                if (_dragged >= 6f || !_picking) MoveBy(motion.Relative);
+                if (_dragged >= 6f) MoveBy(motion.Relative);
                 AcceptEvent();
                 break;
             case InputEventMouseMotion motion:
@@ -174,9 +209,26 @@ public partial class StarSystemMap : Control
         }
     }
 
+    /// <summary>From afar a press shows the system under it; up close it selects the map under it.</summary>
+    private void Press(Vector2 at)
+    {
+        if (_scale < CloseScale)
+        {
+            var point = ToLayout(at);
+            foreach (var chart in Charts.Values)
+                if (chart.Star.DistanceTo(point) <= chart.Radius + SystemMargin / 2f)
+                {
+                    Fit(FrameOf(chart));
+                    return;
+                }
+        }
+        else if (_picking && MapAt(at) is var picked and not 0 && picked != _shownMap) Select(picked);
+    }
+
     private void MoveBy(Vector2 pixels)
     {
-        _center -= pixels / Scale();
+        _fitted = null;
+        _center -= pixels / _scale;
         ClampCenter();
         QueueRedraw();
     }
@@ -199,200 +251,241 @@ public partial class StarSystemMap : Control
     /// <summary>Zooms by <paramref name="factor"/>, keeping the layout point under <paramref name="at"/> in place.</summary>
     private void ZoomAt(Vector2 at, float factor)
     {
+        _fitted = null;
         var before = ToLayout(at);
-        _zoom = Mathf.Clamp(_zoom * factor, MinZoom, MaxZoom);
+        var smallest = FitScale(Galaxy) * 0.8f;
+        _scale = Mathf.Clamp(_scale * factor, smallest, Mathf.Max(smallest, MaxScale));
         _center += before - ToLayout(at);
         ClampCenter();
         QueueRedraw();
     }
 
-    /// <summary>Keeps the view within the maps and the room around them.</summary>
-    private void ClampCenter()
-    {
-        var half = Size / 2f / Scale();
-        static float Clamp(float value, float min, float max, float halfView) =>
-            max - min <= halfView * 2 ? (min + max) / 2f : Mathf.Clamp(value, min + halfView, max - halfView);
-        _center = new Vector2(
-            Clamp(_center.X, World.Position.X, World.End.X, half.X),
-            Clamp(_center.Y, World.Position.Y, World.End.Y, half.Y));
-    }
+    /// <summary>Keeps the middle of the view within the galaxy.</summary>
+    private void ClampCenter() => _center = _center.Clamp(Galaxy.Position, Galaxy.End);
 
     public override void _Draw()
     {
         DrawRect(new Rect2(Vector2.Zero, Size), Background);
-        DrawGrid();
         var font = GetThemeDefaultFont();
+        foreach (var (system, chart) in Charts)
+        {
+            var star = ToScreen(chart.Star);
+            var color = ColorOf(system);
+            DrawCircle(star, (chart.Radius + 24f) * _scale, color with { A = 0.05f });
+            foreach (var (orbit, _) in chart.Planets)
+                DrawArc(star, orbit * _scale, 0f, Mathf.Tau, 96, color with { A = 0.24f }, 1f, true);
+        }
+        DrawLinks();
+        foreach (var chart in Charts.Values)
+        {
+            var star = ToScreen(chart.Star);
+            for (var i = 4; i >= 1; i--) DrawCircle(star, StarRadius * _scale * (1f + i * 0.35f), chart.Light with { A = 0.08f });
+            DrawCircle(star, StarRadius * _scale, chart.Light, antialiased: true);
+            DrawCircle(star, StarRadius * _scale * 0.6f, chart.Light.Lightened(0.7f), antialiased: true);
+        }
+        foreach (var map in MapCatalog.All) DrawPlanet(map);
+        if (_scale >= CloseScale)
+            foreach (var map in MapCatalog.All) DrawName(font, map);
+        foreach (var (system, chart) in Charts)
+            DrawText(font, system.Name, ToScreen(chart.Star + new Vector2(0f, NameBelow(system, chart) * (chart.Radius + 34f))),
+                _scale < CloseScale ? 15 : 18, ColorOf(system));
+    }
 
-        var drawn = new HashSet<(int, int)>();
+    /// <summary>1 (below the system) if its exit planet with its links lies at the top, otherwise -1 (above it).</summary>
+    private static int NameBelow(StarSystemDefinition system, Chart chart) =>
+        Places[system.ExitPlanet].Y < chart.Star.Y - chart.Radius * 0.9f ? 1 : -1;
+
+    private void DrawLinks()
+    {
         foreach (var map in MapCatalog.All)
         foreach (var gate in map.Gates)
         {
-            var pair = map.Id < gate.TargetMapId ? (map.Id, gate.TargetMapId) : (gate.TargetMapId, map.Id);
-            if (!drawn.Add(pair)) continue;
-            var back = MapCatalog.Get(gate.TargetMapId).FindGate(gate.TargetGateId);
-            if (gate.ExitOnly || back is { ExitOnly: true })
+            if (gate.ExitOnly) continue; // drawn from the side that jumps
+            var target = MapCatalog.Get(gate.TargetMapId);
+            var oneWay = target.FindGate(gate.TargetGateId) is { ExitOnly: true };
+            if (!oneWay && map.Id > target.Id) continue; // once a pair
+            var far = StarSystemCatalog.LeavesSystem(map.Id, gate);
+            var color = oneWay || target.Pirate ? PirateColor : ColorOf(StarSystemCatalog.Of(map.Id));
+            var a = Places[map.Id];
+            var b = Places[target.Id];
+            // The arrow from 5-5 would run over the star's inner planets: it bends around them.
+            var bend = map.Id == MapCatalog.PirateFields ? new Vector2(-10f, 795f) : (a + b) / 2f;
+            var from = ToScreen(a + (bend - a).Normalized() * (RadiusOf(map) + 5f));
+            var to = ToScreen(b + (bend - b).Normalized() * (RadiusOf(target) + 5f));
+            var middle = ToScreen(bend);
+            var points = Enumerable.Range(0, 17).Select(i => i / 16f)
+                .Select(t => from.Lerp(middle, t).Lerp(middle.Lerp(to, t), t)).ToArray();
+            DrawPolyline(points, color with { A = far || oneWay ? 0.95f : 0.6f }, far ? 3f : 1.5f, true);
+            if (oneWay)
             {
-                // One way: an arrow from the map whose gate jumps.
-                var (from, to) = gate.ExitOnly ? (gate.TargetMapId, map.Id) : (map.Id, gate.TargetMapId);
-                DrawOneWay(MapCatalog.Get(from), MapCatalog.Get(to));
+                var direction = (to - middle).Normalized();
+                var head = Mathf.Clamp(15f * _scale, 6f, 18f);
+                var side = direction.Orthogonal() * head * 0.45f;
+                DrawColoredPolygon([to, to - direction * head + side, to - direction * head - side], color);
             }
-            else DrawLine(ToScreen(Places[pair.Item1]), ToScreen(Places[pair.Item2]), LineColor, 1.5f, true);
+            else if (far)
+                foreach (var (end, toward) in new[] { (from, middle), (to, middle) })
+                {
+                    var ring = Mathf.Max(3f, 6f * _scale);
+                    var at = end + (toward - end).Normalized() * ring;
+                    DrawCircle(at, ring, Background with { A = 1f });
+                    DrawArc(at, ring, 0f, Mathf.Tau, 24, color, 2f, true);
+                }
         }
+    }
 
-        var station = UiStyle.Icon("Hangar");
-        foreach (var map in MapCatalog.All)
+    /// <summary>A planet lit from its star's side, with its marks (current, selected, under the pointer).</summary>
+    private void DrawPlanet(MapDefinition map)
+    {
+        var center = ToScreen(Places[map.Id]);
+        var radius = Mathf.Max(RadiusOf(map) * _scale, 3.5f);
+        var (surface, ring) = LookOf(map);
+        DrawCircle(center, radius, surface, antialiased: true);
+        if (radius > 6f)
         {
-            var center = ToScreen(Places[map.Id]);
-            var radius = RadiusOf(map) * Scale();
-            var color = ColorOf(map);
-            var here = map.Id == _shownMap;
-            var hovered = map.Id == _hovered;
-            DrawColoredPolygon(Hexagon(center, radius), color.Darkened(0.72f) with { A = 0.95f });
-            DrawColoredPolygon(Hexagon(center + new Vector2(0, -radius * 0.12f), radius * 0.78f),
-                color.Darkened(0.55f) with { A = 0.5f });
-            if (here) DrawPolyline(Hexagon(center, radius + 4f, closed: true), HereColor, 3f, true);
-            if (map.Id == Selected) DrawPolyline(Hexagon(center, radius + 4f, closed: true), SelectedColor, 3f, true);
-            DrawPolyline(Hexagon(center, radius, closed: true), hovered ? Colors.White : color, hovered ? 2.5f : 1.5f, true);
-
-            var size = Mathf.Clamp((int)(radius * 0.42f), 9, 22);
-            var width = font.GetStringSize(map.Name, HorizontalAlignment.Left, -1, size).X;
-            var nameAt = center + new Vector2(-width / 2f, map.HasStation ? -radius * 0.02f : size * 0.36f);
-            DrawString(font, nameAt, map.Name, HorizontalAlignment.Left, -1, size, here ? HereColor : Colors.White);
-            if (map.HasStation && station is not null)
+            // The night side: the half away from the star, bounded by a curved edge.
+            var away = (Places[map.Id] - Charts[StarSystemCatalog.Of(map.Id)].Star).Angle();
+            var night = new List<Vector2>();
+            for (var i = 0; i <= 16; i++) night.Add(center + Vector2.Right.Rotated(away - Mathf.Pi / 2f + Mathf.Pi * i / 16f) * radius);
+            for (var i = 15; i > 0; i--)
             {
-                var icon = size * 0.95f;
-                DrawTextureRect(station, new Rect2(center + new Vector2(-icon / 2f, radius * 0.16f), new Vector2(icon, icon)),
-                    false, color.Lightened(0.3f));
+                var across = Mathf.Pi / 2f - Mathf.Pi * i / 16f;
+                night.Add(center + new Vector2(-Mathf.Cos(across) * 0.3f, -Mathf.Sin(across)).Rotated(away) * radius);
             }
+            DrawColoredPolygon(night.ToArray(), new Color(0.01f, 0.015f, 0.04f, 0.62f));
+            if (ring is { } color)
+                DrawPolyline(Enumerable.Range(0, 33).Select(i => Mathf.Tau * (i / 32f * 0.62f - 0.06f))
+                    .Select(t => center + new Vector2(Mathf.Cos(t) * 1.75f, Mathf.Sin(t) * 0.5f).Rotated(-0.35f) * radius).ToArray(),
+                    color, Mathf.Max(1.5f, radius * 0.22f), true);
         }
+        void Mark(Color color, float gap) => DrawArc(center, radius + gap, 0f, Mathf.Tau, 48, color, 2.5f, true);
+        if (map.Id == _hovered) Mark(Colors.White, 4f);
+        if (map.Id == Selected) Mark(SelectedColor, 4f);
+        if (map.Id == _shownMap) Mark(HereColor, 4f);
     }
 
-    /// <summary>A one-way link: a line from hexagon edge to hexagon edge with an arrowhead at <paramref name="to"/>.</summary>
-    private void DrawOneWay(MapDefinition from, MapDefinition to)
+    private void DrawName(Font font, MapDefinition map)
     {
-        var a = ToScreen(Places[from.Id]);
-        var b = ToScreen(Places[to.Id]);
-        var direction = (b - a).Normalized();
-        var start = a + direction * RadiusOf(from) * Scale() * 0.9f;
-        var tip = b - direction * RadiusOf(to) * Scale() * 0.9f;
-        var color = PirateColor with { A = 0.85f };
-        DrawLine(start, tip, color, 1.5f, true);
-        var head = Mathf.Clamp(Scale() * 0.16f, 6f, 16f);
-        var side = new Vector2(-direction.Y, direction.X) * head * 0.5f;
-        DrawColoredPolygon([tip, tip - direction * head + side, tip - direction * head - side], color);
+        var size = Mathf.Clamp((int)(17f * Mathf.Sqrt(_scale)), 12, 24);
+        var side = NameSides.GetValueOrDefault(map.Id, Vector2.Down);
+        var reach = RadiusOf(map) * _scale + 4f;
+        var at = ToScreen(Places[map.Id]) + side * new Vector2(reach + size, reach + size * 0.7f);
+        var width = DrawText(font, map.Name, at, size, map.Id == _shownMap ? HereColor : Colors.White);
+        if (map.HasStation && UiStyle.Icon("Hangar") is { } station)
+            DrawTextureRect(station, new Rect2(at + new Vector2(width / 2f + 4f, -size / 2f), new Vector2(size, size)), false,
+                ColorOf(StarSystemCatalog.Of(map.Id)).Lightened(0.3f));
     }
 
-    /// <summary>A faint square grid over the whole movable area, so moving the chart shows.</summary>
-    private void DrawGrid()
+    /// <summary>Outlined text centred on <paramref name="at"/>; returns its width.</summary>
+    private float DrawText(Font font, string text, Vector2 at, int size, Color color)
     {
-        for (var x = Mathf.Ceil(World.Position.X); x <= World.End.X; x++)
-            DrawLine(ToScreen(new Vector2(x, World.Position.Y)), ToScreen(new Vector2(x, World.End.Y)), GridColor);
-        for (var y = Mathf.Ceil(World.Position.Y); y <= World.End.Y; y++)
-            DrawLine(ToScreen(new Vector2(World.Position.X, y)), ToScreen(new Vector2(World.End.X, y)), GridColor);
+        var width = font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
+        var start = at + new Vector2(-width / 2f, size * 0.36f);
+        DrawStringOutline(font, start, text, HorizontalAlignment.Left, -1, size, 5, Background);
+        DrawString(font, start, text, HorizontalAlignment.Left, -1, size, color);
+        return width;
     }
 
-    /// <summary>A flat-topped hexagon's corners (closed repeats the first one, for an outline).</summary>
-    private static Vector2[] Hexagon(Vector2 center, float radius, bool closed = false)
-    {
-        var points = new Vector2[closed ? 7 : 6];
-        for (var i = 0; i < points.Length; i++)
-        {
-            var angle = Mathf.Tau / 6f * (i % 6);
-            points[i] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
-        }
-        return points;
-    }
-
+    /// <summary>A planet's size on the chart: the gas giants and the shared system's wide maps are larger.</summary>
     private static float RadiusOf(MapDefinition map) =>
-        map.Pirate ? PirateHexRadius : map.Owner is null ? SharedHexRadius : HexRadius;
+        map.Owner is not null && MapCatalog.NumberOf(map.Id) is 3 or 8 ? 25f : map.Owner is null && !map.Pirate ? 20f : 17f;
 
-    /// <summary>The map whose hexagon is under <paramref name="point"/>, or 0.</summary>
+    /// <summary>The map whose planet is under <paramref name="point"/>, or 0.</summary>
     private int MapAt(Vector2 point)
     {
         foreach (var map in MapCatalog.All)
-            if (ToScreen(Places[map.Id]).DistanceTo(point) <= RadiusOf(map) * Scale() * 0.92f) return map.Id;
+            if (ToScreen(Places[map.Id]).DistanceTo(point) <= RadiusOf(map) * _scale + 5f) return map.Id;
         return 0;
     }
 
-    /// <summary>Pixels per layout unit: the scale that shows every map, times the zoom.</summary>
-    private float Scale() => Mathf.Min(Size.X / Content.Size.X, Size.Y / Content.Size.Y) * _zoom;
+    private Vector2 ToScreen(Vector2 place) => Size / 2f + (place - _center) * _scale;
 
-    private Vector2 ToScreen(Vector2 place) => Size / 2f + (place - _center) * Scale();
+    private Vector2 ToLayout(Vector2 screen) => _center + (screen - Size / 2f) / _scale;
 
-    private Vector2 ToLayout(Vector2 screen) => _center + (screen - Size / 2f) / Scale();
-
-    private static Color ColorOf(MapDefinition map) => map.Owner switch
+    private static Color ColorOf(StarSystemDefinition system) => system.Owner switch
     {
         Faction.Helion => new Color(1f, 0.72f, 0.3f),
         Faction.Vanta => new Color(0.72f, 0.48f, 1f),
         Faction.Kestrel => new Color(0.35f, 0.9f, 0.8f),
-        _ => map.Pirate ? PirateColor : map.Id == MapCatalog.UberMap ? UberColor
-            : map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap ? MiningColor : SharedColor,
+        _ => system == StarSystemCatalog.Pirates ? PirateColor : SharedColor,
     };
+
+    /// <summary>A planet's colour on the chart, and that of its ring if it has one.</summary>
+    private static (Color Surface, Color? Ring) LookOf(MapDefinition map)
+    {
+        if (map.Owner is not null)
+            return MapCatalog.NumberOf(map.Id) switch
+            {
+                1 => (new Color("2f6fb8"), null), // earthlike
+                2 => (new Color("b8512f"), null), // red desert
+                3 => (new Color("d3a56e"), null), // gas giant
+                4 => (new Color("6b4a3c"), null), // volcanic
+                5 => (new Color("67c3d8"), null), // ice giant
+                6 => (new Color("cfe2ec"), null), // ice
+                7 => (new Color("cbb482"), new Color("e6cf9a")), // ringed
+                8 => (new Color("5568b8"), null), // stormy gas giant
+                9 => (new Color("d1502a"), null), // lava
+                _ => (new Color("8a94a6"), null), // city lights, metal
+            };
+        return map.Id switch
+        {
+            MapCatalog.Crossing => (new Color("a08c67"), null),
+            MapCatalog.MiningMap => (new Color("917a5f"), new Color("a8937c")),
+            MapCatalog.RichMiningMap => (new Color("b8963f"), new Color("d8b45a")),
+            MapCatalog.OuterCrossing => (new Color("5c6590"), null),
+            MapCatalog.UberMap => (new Color("c04bb0"), null),
+            MapCatalog.DeepMap => (new Color("4a4b5c"), null),
+            MapCatalog.PirateFields => (new Color("9a6fd0"), null),
+            MapCatalog.PirateOutpost => (new Color("8a94a6"), null),
+            _ => (new Color("a84a35"), null),
+        };
+    }
 
     /// <summary>What the tooltip says about a map.</summary>
     private static string Describe(MapDefinition map)
     {
-        var lines = new List<string> { map.Name };
+        var system = StarSystemCatalog.Of(map.Id);
+        var lines = new List<string> { $"{map.Name} · {system.Name}" };
         if (map.Owner is { } owner) lines.Add(Factions.Name(owner));
-        else lines.Add(map.Pirate ? "Korsan bölgesi: yalnızca 4-6'dan, tek yönlü" : "Ortak bölge");
+        else lines.Add(map.Pirate ? "Korsan bölgesi: içerideki kapılar tek yönlü" : "Ortak bölge");
         if (map.HomeOf is not null) lines.Add("Ana üs: yeni pilotlar burada başlar");
         else if (map.Outpost) lines.Add("Karakol: güvenli bölge ve mağaza, hangar yok; kristaller burada Enerjiye çevrilir");
         else if (map.HasStation) lines.Add("Üs: istasyon, hangar ve güvenli bölge");
-        if (map.Id == MapCatalog.PirateFields) lines.Add("Kristal alanları; çıkış kapısı 4-6'ya");
-        if (map.Id == MapCatalog.UberMap) lines.Add("Bütün uber yaratıklar yalnızca burada");
-        else if (map.Id == MapCatalog.DeepMap) lines.Add("En güçlü bosslar; korsanlara giden kapı");
+        if (map.Id == MapCatalog.PirateFields) lines.Add("Kristal alanları");
+        else if (map.Id == MapCatalog.UberMap) lines.Add("Bütün uber yaratıklar yalnızca burada");
+        else if (map.Id == MapCatalog.DeepMap) lines.Add("En güçlü bosslar");
         else if (map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap) lines.Add("Madencilik haritası: değerli madenler");
-        else if (map.Id == MapCatalog.PirateLair) lines.Add("En güçlü korsanlar; çıkış kapısı 4-5'e");
+        else if (map.Id == MapCatalog.PirateLair) lines.Add("En güçlü korsanlar");
+        if (map.Id == system.ExitPlanet)
+            lines.Add("Sistemin dış portalı: " + string.Join(", ", map.Gates.Where(gate => StarSystemCatalog.LeavesSystem(map.Id, gate))
+                .Select(gate => $"{MapCatalog.Get(gate.TargetMapId).Name} ({StarSystemCatalog.Of(gate.TargetMapId).Name})")));
         lines.Add($"Kademe {map.Tier}");
         if (map.Id == NetworkClient.Instance.CurrentMap?.Id) lines.Add("Buradasın");
         return string.Join("\n", lines);
     }
 
-    private static Dictionary<int, Vector2> Layout()
+    /// <summary>
+    /// Helion's systems lie at the top left, the shared one on the left with the pirates below it, Vanta's at the top
+    /// right and Kestrel's below them; every exit planet faces the system it leads to.
+    /// </summary>
+    private static Dictionary<StarSystemDefinition, Chart> Layout()
     {
-        // Three bands (Helion on top, Vanta in the middle, Kestrel below): the starting maps on the left, 4-1, the high maps,
-        // 4-4 on the right; the mining maps 4-2 and 4-3 lie between the bands, the pirates below the far right.
-        const float band = 4.6f;
-        const float middle = 1f + band;
-        var places = new Dictionary<int, Vector2>
+        // Angles of a faction's planets from the exit planet's, by orbit, and the side they are laid out to.
+        static (float, float)[] Planets(float exit, int side) =>
+            [(80f, exit + side * 180f), (130f, exit + side * 60f), (180f, exit - side * 60f), (235f, exit + side * 25f), (290f, exit)];
+        var systems = StarSystemCatalog.All;
+        return new Dictionary<StarSystemDefinition, Chart>
         {
-            [MapCatalog.Crossing] = new(5f, middle),
-            [MapCatalog.MiningMap] = new(8.6f, middle - band / 2f),
-            [MapCatalog.RichMiningMap] = new(8.6f, middle + band / 2f),
-            [MapCatalog.OuterCrossing] = new(12.4f, middle),
-            [MapCatalog.UberMap] = new(14.6f, middle),
-            [MapCatalog.DeepMap] = new(16.9f, middle),
-            [MapCatalog.PirateGate] = new(18.4f, middle + 1.7f),
-            [MapCatalog.PirateNorth] = new(18.7f, middle + 3.5f),
-            [MapCatalog.PirateSouth] = new(17.1f, middle + 2.7f),
-            [MapCatalog.PirateOutpost] = new(17.2f, middle + 4.4f),
-            [MapCatalog.PirateFields] = new(15.6f, middle + 2.6f),
-            [MapCatalog.PirateLair] = new(14.8f, middle + 4.2f),
+            [systems[0]] = new(new Vector2(-660f, -640f), new Color("ffd98a"), Planets(55f, -1)),
+            [systems[1]] = new(new Vector2(100f, -640f), new Color("ff9d5c"), Planets(125f, 1)),
+            [systems[2]] = new(new Vector2(1510f, -400f), new Color("d9c2ff"), Planets(100f, 1)),
+            [systems[3]] = new(new Vector2(760f, -400f), new Color("b58cff"), Planets(100f, 1)),
+            [systems[4]] = new(new Vector2(1510f, 400f), new Color("e8fff4"), Planets(-100f, -1)),
+            [systems[5]] = new(new Vector2(760f, 400f), new Color("8fd4ff"), Planets(-100f, -1)),
+            [StarSystemCatalog.Crossing] = new(new Vector2(-330f, 0f), new Color("fff3d6"),
+                [(80f, 15f), (130f, -60f), (180f, 185f), (230f, 95f), (280f, -105f), (330f, 0f)]),
+            [StarSystemCatalog.Pirates] = new(new Vector2(-260f, 690f), new Color("ff5a45"),
+                [(60f, 180f), (100f, 48f), (140f, 102f), (180f, -85f), (220f, 190f), (265f, -40f)]),
         };
-        var spots = new Dictionary<int, Vector2>
-        {
-            [1] = new(0f, 1f), [2] = new(1.2f, 0.3f), [3] = new(1.2f, 1.7f), [4] = new(2.6f, 0.3f), [5] = new(2.6f, 1.7f),
-            [6] = new(7.2f, 1f), [7] = new(8.4f, 0.3f), [8] = new(8.4f, 1.7f), [9] = new(9.9f, 0.3f), [10] = new(9.9f, 1.7f),
-        };
-        for (var i = 0; i < Factions.All.Count; i++)
-        {
-            var region = MapCatalog.RegionOf(Factions.All[i]);
-            foreach (var (number, at) in spots)
-                places[MapCatalog.IdOf(region, number)] = at + new Vector2(0, band * i);
-        }
-        return places;
-    }
-
-    private static Rect2 Extent()
-    {
-        var first = true;
-        var rect = new Rect2();
-        foreach (var place in Places.Values)
-        {
-            rect = first ? new Rect2(place, Vector2.Zero) : rect.Expand(place);
-            first = false;
-        }
-        return rect.Grow(SharedHexRadius + 0.3f);
     }
 }

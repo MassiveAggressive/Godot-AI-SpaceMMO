@@ -40,7 +40,7 @@ public partial class MapView : Node3D
         {
             var gate = GateScene.Instantiate<JumpGate>();
             AddChild(gate);
-            gate.Setup(definition);
+            gate.Setup(map.Id, definition);
             _gates.Add(gate);
         }
         Station.Place(map);

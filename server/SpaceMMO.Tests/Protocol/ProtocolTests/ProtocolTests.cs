@@ -75,7 +75,7 @@ public class ProtocolTests
         var sent = new SocialState
         {
             GroupLeader = "Ayşe",
-            Group = { new SocialMember("Ayşe", true, 4), new SocialMember("Ali", false, 0) },
+            Group = { new SocialMember("Ayşe", true, 401), new SocialMember("Ali", false, 0) },
             ClanName = "Demir Kartallar",
             ClanTag = "DK",
             ClanRole = ClanRole.Leader,

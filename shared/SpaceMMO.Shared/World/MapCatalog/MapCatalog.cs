@@ -4,41 +4,42 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.World;
 
 /// <summary>
-/// The maps of the world: 42 of them. Each faction (1 Helion, 2 Vanta, 3 Kestrel) has ten, "f-1" .. "f-10", with a
-/// base station on f-1 (its home, where new pilots start) and on f-10. f-1 .. f-5 are the starting maps, f-6 .. f-10
-/// the high ones; the way from one to the other goes through the shared 4-1. The six shared maps (4-1 .. 4-6) are
-/// twice as wide: 4-1 is where the factions meet, 4-2 and 4-3 are the mining maps, 4-4 is the second crossing
-/// (every f-9 leads there too), 4-5 (<see cref="UberMap"/>) alone holds the uber NPCs and 4-6 (<see cref="DeepMap"/>)
+/// The maps of the world: 42 of them, the planets of eight star systems (<see cref="StarSystemCatalog"/>). Each faction
+/// (1 Helion, 2 Vanta, 3 Kestrel) has ten, "f-1" .. "f-10", with a base station on f-1 (its home, where new pilots
+/// start) and on f-10. f-1 .. f-5 are its home system, f-6 .. f-10 the neighbouring one; the bases lie innermost and
+/// the way out of a system is only on its outermost planet: f-5 leads to f-6, f-6 also to the shared 4-1. The six
+/// shared maps (4-1 .. 4-6) are twice as wide: 4-1 is where the factions meet, 4-2 and 4-3 are the mining maps, 4-4
+/// joins their ways, 4-5 (<see cref="UberMap"/>) alone holds the uber NPCs and 4-6 (<see cref="DeepMap"/>), innermost,
 /// the strongest bosses. Players may fight players of other factions everywhere (stations' safe zones aside). Anyone
-/// may visit any map. The links are drawn in docs/YETENEK-SISTEMI.md, 22.4.
+/// may visit any map. The links are listed in docs/YILDIZ-SISTEMLERI.md.
 /// <para>
-/// From 4-6 a one-way gate leads to the pirate maps (<see cref="Pirate"/>, region 5): 5-1, then 5-2 or 5-3, both to
-/// 5-4 (an outpost station, <see cref="MapDefinition.Outpost"/>), then 5-5 (back out to 4-6) or 5-6 (out to 4-5).
-/// Every link there goes one way only: the gate on the far side is <see cref="GateDefinition.ExitOnly"/>.
+/// 4-1 also leads to the pirate maps (<see cref="Pirate"/>, region 5) and back: to 5-1, from there 5-2 or 5-3, both to
+/// 5-4 (an outpost station, <see cref="MapDefinition.Outpost"/>), then 5-5 or 5-6, both back to 5-1. The links between
+/// the pirate maps go one way only: the gate on the far side is <see cref="GateDefinition.ExitOnly"/>.
 /// </para>
 /// </summary>
 public static class MapCatalog
 {
     /// <summary>How many maps a faction has.</summary>
     public const int FactionMaps = 10;
-    /// <summary>The last of a faction's starting maps (f-1 .. f-5); pilots come back at f-1 up to here, at f-10 beyond.</summary>
+    /// <summary>The last map of a faction's home system (f-1 .. f-5); pilots come back at f-1 up to here, at f-10 beyond.</summary>
     public const int LastStartingTier = 5;
 
-    /// <summary>4-1, where the factions meet between their starting and their high maps.</summary>
+    /// <summary>4-1, where the factions meet: the shared system's only way in and out.</summary>
     public const int Crossing = 401;
     /// <summary>4-2, a mining map.</summary>
     public const int MiningMap = 402;
     /// <summary>4-3, the richer and more dangerous mining map.</summary>
     public const int RichMiningMap = 403;
-    /// <summary>4-4, the second crossing.</summary>
+    /// <summary>4-4, where the ways through the mining maps meet.</summary>
     public const int OuterCrossing = 404;
     /// <summary>4-5: the only map with the uber NPCs.</summary>
     public const int UberMap = 405;
-    /// <summary>4-6: the bosses' map, and the way to the pirates.</summary>
+    /// <summary>4-6: the bosses' map, innermost of its system.</summary>
     public const int DeepMap = 406;
     /// <summary>The pirates' region in map codes (5-1 .. 5-6).</summary>
     public const int PirateRegion = 5;
-    /// <summary>5-1, reached one way from 4-6.</summary>
+    /// <summary>5-1, the pirates' only way in (from 4-1) and out.</summary>
     public const int PirateGate = 501;
     /// <summary>5-2, one of the two ways on.</summary>
     public const int PirateNorth = 502;
@@ -46,9 +47,9 @@ public static class MapCatalog
     public const int PirateSouth = 503;
     /// <summary>5-4, the outpost: a station without hangar, where ore is traded for energy.</summary>
     public const int PirateOutpost = 504;
-    /// <summary>5-5, the crystal fields; its gate leads out to 4-6.</summary>
+    /// <summary>5-5, the crystal fields; its gate leads back to 5-1.</summary>
     public const int PirateFields = 505;
-    /// <summary>5-6, the strongest pirates; its gate leads out to 4-5.</summary>
+    /// <summary>5-6, the strongest pirates; its gate leads back to 5-1.</summary>
     public const int PirateLair = 506;
 
     // Gate spots, as shares of the map's width and height, away from the station in the middle.
@@ -62,54 +63,54 @@ public static class MapCatalog
     private static readonly Vector2 SouthWest = new(0.1f, 0.86f);
 
     /// <summary>
-    /// Where each map of a faction has its gate to another (map numbers; above 100, a shared map): each on the side its
-    /// map lies on in the star system.
+    /// Where each map of a faction has its gate to another (map numbers; above 100, a shared map): in the home system the
+    /// inner planets lie to the west, in the outer one, entered from its outermost planet, to the east.
     /// </summary>
     private static readonly Dictionary<int, (int To, Vector2 At)[]> FactionGates = new()
     {
         [1] = [(2, NorthEast), (3, SouthEast)],
-        [2] = [(1, West), (3, South), (4, East)],
-        [3] = [(1, West), (2, North), (5, East)],
-        [4] = [(2, West)],
-        [5] = [(3, West), (Crossing, East)],
-        [6] = [(Crossing, West), (7, NorthEast), (8, SouthEast)],
+        [2] = [(1, West), (3, East)],
+        [3] = [(1, West), (2, North), (4, NorthEast), (5, East)],
+        [4] = [(3, West), (5, East)],
+        [5] = [(3, West), (4, North), (6, East)],
+        [6] = [(5, NorthWest), (Crossing, SouthWest), (7, NorthEast), (8, SouthEast)],
         [7] = [(6, West), (8, South)],
         [8] = [(6, West), (7, North), (9, NorthEast), (10, East)],
-        [9] = [(8, SouthWest), (10, South), (OuterCrossing, East)],
+        [9] = [(8, SouthWest), (10, South)],
         [10] = [(8, West), (9, North)],
     };
 
-    /// <summary>The gates between the shared maps; those to the factions' maps are added by <see cref="SideOf"/>.</summary>
+    /// <summary>The two-way gates of the shared maps and 5-1; 4-1's to the factions' maps are added by <see cref="SideOf"/>.</summary>
     private static readonly Dictionary<int, (int To, Vector2 At)[]> SharedGates = new()
     {
-        [Crossing] = [(MiningMap, North), (RichMiningMap, South)],
+        [Crossing] = [(MiningMap, North), (RichMiningMap, South), (PirateGate, East)],
         [MiningMap] = [(Crossing, West), (OuterCrossing, East)],
         [RichMiningMap] = [(Crossing, West), (OuterCrossing, East)],
         [OuterCrossing] = [(MiningMap, North), (RichMiningMap, South), (UberMap, East)],
         [UberMap] = [(OuterCrossing, West), (DeepMap, East)],
         [DeepMap] = [(UberMap, West)],
+        [PirateGate] = [(Crossing, West)],
     };
 
     /// <summary>The pirates' one-way links: from (its gate) to (where ships come out).</summary>
     private static readonly (int From, Vector2 At, int To, Vector2 ExitAt)[] OneWayLinks =
     [
-        (DeepMap, East, PirateGate, West),
         (PirateGate, NorthEast, PirateNorth, West),
         (PirateGate, SouthEast, PirateSouth, West),
         (PirateNorth, East, PirateOutpost, NorthWest),
         (PirateSouth, East, PirateOutpost, SouthWest),
         (PirateOutpost, NorthEast, PirateFields, West),
         (PirateOutpost, SouthEast, PirateLair, West),
-        (PirateFields, East, DeepMap, South),
-        (PirateLair, East, UberMap, South),
+        (PirateFields, East, PirateGate, North),
+        (PirateLair, East, PirateGate, South),
     ];
 
-    /// <summary>On 4-1 and 4-4 Helion's gates lie in the north, Vanta's in the middle, Kestrel's in the south.</summary>
-    private static Vector2 SideOf(Faction faction, bool west) => faction switch
+    /// <summary>On 4-1 Helion's gate lies in the northwest, Vanta's in the west, Kestrel's in the southwest.</summary>
+    private static Vector2 SideOf(Faction faction) => faction switch
     {
-        Faction.Helion => west ? NorthWest : NorthEast,
-        Faction.Vanta => west ? West : East,
-        _ => west ? SouthWest : SouthEast,
+        Faction.Helion => NorthWest,
+        Faction.Vanta => West,
+        _ => SouthWest,
     };
 
     public static readonly IReadOnlyList<MapDefinition> All = Build();
@@ -148,14 +149,14 @@ public static class MapCatalog
 
     /// <summary>
     /// Where a pilot of <paramref name="faction"/> destroyed on <paramref name="mapId"/> comes back: at the map's own
-    /// station if it is one of the faction's bases, otherwise at the nearer of its two bases (f-1 up to tier
-    /// <see cref="LastStartingTier"/>, f-10 beyond).
+    /// station if it is one of the faction's bases, otherwise at the nearer of its two bases: f-1 within a faction's home
+    /// system (up to tier <see cref="LastStartingTier"/>), f-10 everywhere else.
     /// </summary>
     public static int RespawnMapFor(Faction faction, int mapId)
     {
         var map = Find(mapId);
         if (map is { HasStation: true } && map.Owner == faction) return map.Id;
-        return IdOf(RegionOf(faction), map is { Tier: > LastStartingTier } ? FactionMaps : 1);
+        return IdOf(RegionOf(faction), map is null or { Owner: not null, Tier: <= LastStartingTier } ? 1 : FactionMaps);
     }
 
     /// <summary>
@@ -174,7 +175,7 @@ public static class MapCatalog
     }
 
     /// <summary>A gate's id: its map's id and the id of the map it leads to (unique: two maps share one link).</summary>
-    private static int GateId(int from, int to) => from * 1000 + to;
+    private static int GateId(int from, int to) => from * 10000 + to;
 
     private static MapDefinition[] Build()
     {
@@ -222,13 +223,7 @@ public static class MapCatalog
             foreach (var (to, at) in FactionGates[NumberOf(map.Id)])
                 Add(to > 100 ? to : IdOf(RegionOf(owner), to), at);
         if (map.Id == Crossing)
-            foreach (var faction in Factions.All)
-            {
-                Add(IdOf(RegionOf(faction), 5), SideOf(faction, west: true));
-                Add(IdOf(RegionOf(faction), 6), SideOf(faction, west: false));
-            }
-        if (map.Id == OuterCrossing)
-            foreach (var faction in Factions.All) Add(IdOf(RegionOf(faction), 9), SideOf(faction, west: true));
+            foreach (var faction in Factions.All) Add(IdOf(RegionOf(faction), 6), SideOf(faction));
         foreach (var (to, at) in SharedGates.GetValueOrDefault(map.Id, [])) Add(to, at);
         foreach (var link in OneWayLinks)
         {

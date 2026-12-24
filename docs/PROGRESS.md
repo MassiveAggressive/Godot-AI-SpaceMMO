@@ -573,3 +573,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Üç destek yeteneği: Rafine (verim %70'ten %90'a), Seri Üretim (aynı anda 6 üretime kadar), Araştırma (araştırma ve kopyalama %25'e kadar kısa).
 - Araştırma ve kopyalama üretimden ayrı tek bir yer tutar, böylece uzun araştırma üretimi durdurmaz.
 - Protokol 53, kayıt sürümü 15. Testler: 430. Ayrı veritabanıyla gerçek istemcide araştırma, kopyalama, kopyayla üretim, sökme, kopya silme ve ganimetten kopya bulma denendi (bulma, düşme şansı geçici olarak yükseltilerek). Değerler dengelenecek.
+
+### Yıldız sistemleri, 1. adım: gezegenler (2026-12-24, dal `claude/project-thread-amyneh`)
+- 42 harita sekiz yıldız sisteminin gezegenleri oldu (`StarSystemCatalog`). Üsler en iç yörüngede, sistemden çıkış yalnızca en dış gezegenden: x-5 ↔ x-6, x-6 ↔ 4-1, 4-1 ↔ 5-1.
+- x-5 ↔ 4-1, x-9 ↔ 4-4 ve x-2 ↔ x-4 kapıları kalktı; x-4 artık x-3 ve x-5'e bağlı. Korsanlara 4-1'den girilir, 5-5 ve 5-6'dan 5-1'e dönülür. 4-1'de ölen x-10'da doğar.
+- Yıldız Sistemi penceresi (Y) galaksiyi çiziyor: bulunulan sistemle açılır, sisteme basınca yaklaşır. Sistemler arası kapıların üstünde sistemin adı da yazar.
+- Arkadaş, klan ve grup listesinde 3-x, 4-x ve 5-x haritalarının adı artık görünüyor (kimlik tek bayt gönderiliyordu).
+- Protokol 54, kayıt sürümü aynı. Testler: 434. Ayrı veritabanı ve iki sunucuyla gerçek istemcide pencere, test ışınlanması, kapılardan geçiş ve 3-6 → 4-1 sunucu geçişi denendi. Gelir simülasyonu uydulardan sonra yeniden çalıştırılacak.

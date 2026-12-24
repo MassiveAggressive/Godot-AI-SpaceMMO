@@ -1,6 +1,6 @@
 # Yıldız Sistemleri (plan)
 
-Durum: plan, kullanıcının onayını bekliyor (2026-12-24). Çizimli hâli: https://claude.ai/artifact/Y6WqQzGX1ob8PWMAntJ2XP. Etkileşimli galaksi haritası (84 harita, bilgi, rota): https://claude.ai/artifact/1HeQu4M3ACK55K2Q4yjXUR
+Durum: kullanıcı onayladı (2026-12-24). 1. adım (gezegenler) ve 3. adımın Yıldız Sistemi penceresi ile kapı adları kodlandı; sıradaki 2. adım (uydular). Çizimli hâli: https://claude.ai/artifact/Y6WqQzGX1ob8PWMAntJ2XP. Etkileşimli galaksi haritası (84 harita, bilgi, rota): https://claude.ai/artifact/1HeQu4M3ACK55K2Q4yjXUR
 
 Bugünkü 42 harita sekiz yıldız sisteminin gezegenleri olur, bunlara 42 yeni uydu haritası eklenir: toplam 84 harita. Her fraksiyonun iki komşu sistemi vardır: ana sistem (x-1..x-5) ve dış sistem (x-6..x-10). Bugünkü haritaların kodları ve kimlikleri, kademeleri, yaratıkları ve kayıtlar değişmez; değişen, bağlantılar, 4-1'de ölenin doğduğu üs, görünüm ve yeni uydulardır.
 
@@ -119,14 +119,14 @@ Bugün iki kat maden alanı çıkmaz olduğu için x-4'tedir (`MapContents.Quiet
 
 ## 5. Yapım sırası
 
-1. **Gezegenler:** sistemler, yörüngeler, yeni bağlantılar, testler, protokol (arkadaş listesi düzeltmesiyle).
+1. ✅ **Gezegenler:** sistemler, yörüngeler, yeni bağlantılar, testler, protokol (arkadaş listesi düzeltmesiyle).
 2. **Uydular:** 42 yeni harita, içerikleri, gezegenlerindeki kapılar; sunucu yükü ve gelir (`SpaceMMO.EconomySim`) yeniden ölçülür.
-3. **Pencere ve adlar:** galaksi ve sistem görünümü, kapılarda ve küçük haritada sistem adları.
+3. **Pencere ve adlar:** galaksi ve sistem görünümü ✅ (tek yakınlaşan çizim), kapılarda sistem adları ✅; uydular pencereye 2. adımda eklenir.
 4. **Görünüm:** gezegenler, uydular, sisteme göre ışık.
 
 Her adım tek başına oynanabilir durumda biter.
 
-## 6. Onay bekleyen seçimler
+## 6. Öneri olarak uygulanan seçimler (istenirse değişir)
 
 - x-6'da iki portal (x-5'e ve 4-1'e): tek portalı olsa fraksiyonun iki sistemi galaksinin kalanından kopardı.
 - 5-1'in portalı iki yönlü: korsanlara giren oradan hemen geri dönebilir (bugün ancak 5-5 ya da 5-6'dan çıkılıyor).

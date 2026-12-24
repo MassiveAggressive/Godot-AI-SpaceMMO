@@ -61,7 +61,7 @@ public sealed class SocialState
         {
             writer.Put(member.Name);
             writer.Put(member.Online);
-            writer.Put((byte)member.MapId);
+            writer.Put((ushort)member.MapId);
             writer.Put((byte)member.Role);
         }
     }
@@ -71,7 +71,7 @@ public sealed class SocialState
         int count = reader.GetUShort();
         var members = new List<SocialMember>(count);
         for (var i = 0; i < count; i++)
-            members.Add(new SocialMember(reader.GetString(64), reader.GetBool(), reader.GetByte(),
+            members.Add(new SocialMember(reader.GetString(64), reader.GetBool(), reader.GetUShort(),
                 (ClanRole)reader.GetByte()));
         return members;
     }

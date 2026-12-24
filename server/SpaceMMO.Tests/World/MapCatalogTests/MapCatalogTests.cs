@@ -77,7 +77,7 @@ public class MapCatalogTests
     }
 
     [Fact]
-    public void Every_map_is_reached_from_every_home_and_the_far_base_is_six_jumps_away()
+    public void Every_map_is_reached_from_every_home_and_the_far_base_is_five_jumps_away()
     {
         foreach (var faction in Factions.All)
         {
@@ -88,7 +88,7 @@ public class MapCatalogTests
                 foreach (var gate in MapCatalog.Get(id).Gates.Where(g => !g.ExitOnly))
                     if (jumps.TryAdd(gate.TargetMapId, jumps[id] + 1)) queue.Enqueue(gate.TargetMapId);
             Assert.Equal(MapCatalog.All.Count, jumps.Count);
-            Assert.Equal(6, jumps[MapCatalog.IdOf(MapCatalog.RegionOf(faction), 10)]);
+            Assert.Equal(5, jumps[MapCatalog.IdOf(MapCatalog.RegionOf(faction), 10)]);
         }
     }
 
@@ -102,38 +102,38 @@ public class MapCatalogTests
         foreach (var f in new[] { 1, 2, 3 })
         {
             Assert.Equal([$"{f}-2", $"{f}-3"], Links($"{f}-1"));
-            Assert.Equal([$"{f}-1", $"{f}-3", $"{f}-4"], Links($"{f}-2"));
-            Assert.Equal([$"{f}-1", $"{f}-2", $"{f}-5"], Links($"{f}-3"));
-            Assert.Equal([$"{f}-2"], Links($"{f}-4"));
-            Assert.Equal([$"{f}-3", "4-1"], Links($"{f}-5"));
-            Assert.Equal(["4-1", $"{f}-7", $"{f}-8"], Links($"{f}-6"));
+            Assert.Equal([$"{f}-1", $"{f}-3"], Links($"{f}-2"));
+            Assert.Equal([$"{f}-1", $"{f}-2", $"{f}-4", $"{f}-5"], Links($"{f}-3"));
+            Assert.Equal([$"{f}-3", $"{f}-5"], Links($"{f}-4"));
+            Assert.Equal([$"{f}-3", $"{f}-4", $"{f}-6"], Links($"{f}-5"));
+            Assert.Equal(["4-1", $"{f}-5", $"{f}-7", $"{f}-8"], Links($"{f}-6"));
             Assert.Equal([$"{f}-6", $"{f}-8"], Links($"{f}-7"));
             Assert.Equal([$"{f}-6", $"{f}-7", $"{f}-9", $"{f}-10"], Links($"{f}-8"));
-            Assert.Equal([$"{f}-8", $"{f}-10", "4-4"], Links($"{f}-9"));
+            Assert.Equal([$"{f}-8", $"{f}-10"], Links($"{f}-9"));
             Assert.Equal([$"{f}-8", $"{f}-9"], Links($"{f}-10"));
         }
-        Assert.Equal(["1-5", "2-5", "3-5", "1-6", "2-6", "3-6", "4-2", "4-3"], Links("4-1"));
+        Assert.Equal(["1-6", "2-6", "3-6", "4-2", "4-3", "5-1"], Links("4-1"));
         Assert.Equal(["4-1", "4-4"], Links("4-2"));
         Assert.Equal(["4-1", "4-4"], Links("4-3"));
-        Assert.Equal(["1-9", "2-9", "3-9", "4-2", "4-3", "4-5"], Links("4-4"));
-        Assert.Equal(["4-4", "4-6", "5-6"], Links("4-5"));
-        Assert.Equal(["4-5", "5-1", "5-5"], Links("4-6"));
+        Assert.Equal(["4-2", "4-3", "4-5"], Links("4-4"));
+        Assert.Equal(["4-4", "4-6"], Links("4-5"));
+        Assert.Equal(["4-5"], Links("4-6"));
     }
 
     [Fact]
-    public void The_pirate_maps_go_one_way_from_4_6_with_two_choices_and_out_again()
+    public void The_pirate_maps_open_from_4_1_and_go_round_one_way_back_to_5_1()
     {
         static string Code(int id) => MapCatalog.Get(id).Name;
         static string[] Jumps(string code) => MapCatalog.All.Single(m => m.Name == code).Gates
             .Where(g => !g.ExitOnly).Select(g => Code(g.TargetMapId)).Order().ToArray();
 
-        Assert.Equal(["4-5", "5-1"], Jumps("4-6"));
-        Assert.Equal(["5-2", "5-3"], Jumps("5-1"));
+        Assert.Equal(["1-6", "2-6", "3-6", "4-2", "4-3", "5-1"], Jumps("4-1"));
+        Assert.Equal(["4-1", "5-2", "5-3"], Jumps("5-1"));
         Assert.Equal(["5-4"], Jumps("5-2"));
         Assert.Equal(["5-4"], Jumps("5-3"));
         Assert.Equal(["5-5", "5-6"], Jumps("5-4"));
-        Assert.Equal(["4-6"], Jumps("5-5"));
-        Assert.Equal(["4-5"], Jumps("5-6"));
+        Assert.Equal(["5-1"], Jumps("5-5"));
+        Assert.Equal(["5-1"], Jumps("5-6"));
         for (var id = MapCatalog.PirateGate; id <= MapCatalog.PirateLair; id++)
         {
             var map = MapCatalog.Get(id);
@@ -158,23 +158,22 @@ public class MapCatalogTests
     [Fact]
     public void An_exit_only_gate_is_where_ships_come_out_and_cannot_be_jumped_through()
     {
-        var pirates = MapCatalog.Get(MapCatalog.PirateGate);
-        var exit = pirates.Gates.Single(g => g.ExitOnly);
-        Assert.Equal(MapCatalog.DeepMap, exit.TargetMapId);
-        Assert.Null(pirates.GateInRange(exit.Position));
+        var north = MapCatalog.Get(MapCatalog.PirateNorth);
+        var exit = north.Gates.Single(g => g.ExitOnly);
+        Assert.Equal(MapCatalog.PirateGate, exit.TargetMapId);
+        Assert.Null(north.GateInRange(exit.Position));
 
-        var deep = MapCatalog.Get(MapCatalog.DeepMap);
-        var way = deep.Gates.Single(g => g.TargetMapId == MapCatalog.PirateGate);
+        var gate = MapCatalog.Get(MapCatalog.PirateGate);
+        var way = gate.Gates.Single(g => g.TargetMapId == MapCatalog.PirateNorth);
         Assert.False(way.ExitOnly);
-        Assert.Equal(way, deep.GateInRange(way.Position));
-        Assert.Equal((MapCatalog.PirateGate, exit.Position), MapCatalog.Arrival(way));
+        Assert.Equal(way, gate.GateInRange(way.Position));
+        Assert.Equal((MapCatalog.PirateNorth, exit.Position), MapCatalog.Arrival(way));
 
-        // Out of 5-5 to 4-6, onto a gate there that does not lead back.
-        var fields = MapCatalog.Get(MapCatalog.PirateFields);
-        var homeward = fields.Gates.Single(g => !g.ExitOnly);
+        // Out of 5-5 to 5-1, onto a gate there that does not lead back.
+        var homeward = MapCatalog.Get(MapCatalog.PirateFields).Gates.Single(g => !g.ExitOnly);
         var (mapId, at) = MapCatalog.Arrival(homeward);
-        Assert.Equal(MapCatalog.DeepMap, mapId);
-        Assert.Null(deep.GateInRange(at));
+        Assert.Equal(MapCatalog.PirateGate, mapId);
+        Assert.Null(gate.GateInRange(at));
     }
 
     [Fact]
@@ -197,7 +196,7 @@ public class MapCatalogTests
         Assert.Equal(101, MapCatalog.RespawnMapFor(Faction.Helion, 101));
         Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, 110));
         Assert.Equal(101, MapCatalog.RespawnMapFor(Faction.Helion, 105));
-        Assert.Equal(101, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.Crossing));
+        Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.Crossing)); // 3 jumps away, 1-1 is 4
         Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, 106));
         Assert.Equal(201, MapCatalog.RespawnMapFor(Faction.Vanta, 101)); // not at an enemy base
         Assert.Equal(210, MapCatalog.RespawnMapFor(Faction.Vanta, 307));

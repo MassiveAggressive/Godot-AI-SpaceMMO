@@ -4,7 +4,8 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// A jump gate on the map: a glowing ring with the name of the map it leads to. The faint circle on the ground marks
+/// A jump gate on the map: a glowing ring with the name of the map it leads to, and of its star system if it
+/// is another one. The faint circle on the ground marks
 /// <see cref="WorldConfig.GateRange"/>: inside it the HUD offers the jump. Like everything that does not move, it sits
 /// below the ships' plane (<see cref="Depth"/>), so ships and drones pass over it and never into it.
 /// <para>An exit-only gate (the far end of a one-way link) is dimmed and says where ships come from; it cannot be
@@ -24,12 +25,13 @@ public partial class JumpGate : Node3D
 
     public GateDefinition? Gate { get; private set; }
 
-    public void Setup(GateDefinition gate)
+    public void Setup(int mapId, GateDefinition gate)
     {
         Gate = gate;
         Name = $"Gate{gate.Id}";
         Position = WorldCoords.ToGodot(gate.Position, -Depth);
         var other = MapCatalog.Get(gate.TargetMapId).Name;
+        if (StarSystemCatalog.LeavesSystem(mapId, gate)) other += $" · {StarSystemCatalog.Of(gate.TargetMapId).Name}";
         Label.Text = gate.ExitOnly ? $"Çıkış ({other} yönünden)" : $"Kapı: {other}";
         if (gate.ExitOnly)
         {

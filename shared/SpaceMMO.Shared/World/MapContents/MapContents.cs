@@ -34,7 +34,7 @@ public static class MapContents
     /// <summary>The shared and the pirate maps, each its own.</summary>
     private static readonly Dictionary<int, (ShipType Type, int Count)[]> ByMap = new()
     {
-        // The crossing, between f-5 and f-6.
+        // The crossing, beyond every f-6.
         [MapCatalog.Crossing] =
             [(ShipType.Spartakus, 12), (ShipType.Atalanta, 18), (ShipType.Attila, 12), (ShipType.BossAtalanta, 2), (ShipType.BossAttila, 1)],
         // The mining maps: guards around the ore.
@@ -79,7 +79,7 @@ public static class MapContents
 
     // Where ore regions lie, as shares of the map's size: clear of the station in the middle and of the gates.
     private static readonly Vector2[] OreSpots = [new(0.32f, 0.5f), new(0.68f, 0.5f)];
-    /// <summary>f-4 is a dead end, off everyone's way: twice the ore.</summary>
+    /// <summary>f-4 has twice the ore (until the mining moons come and take that over).</summary>
     private static readonly Vector2[] QuietOreSpots = [new(0.32f, 0.5f), new(0.68f, 0.5f), new(0.5f, 0.2f), new(0.5f, 0.8f)];
     private static readonly Vector2[] MiningOreSpots =
     [

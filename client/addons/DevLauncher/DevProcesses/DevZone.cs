@@ -14,7 +14,7 @@ namespace SpaceMMO.Client.DevLauncher;
 public sealed record DevZone(string Kind, int Port, string Maps, string Name, string LogFile, string StopFile)
 {
     /// <summary>
-    /// Two processes: B runs Kestrel's maps (3-1 .. 3-10), A all the others, so a jump between 4-1 and 3-5 or 3-6
+    /// Two processes: B runs Kestrel's maps (3-1 .. 3-10), A all the others, so a jump between 4-1 and 3-6
     /// changes server while the other jumps stay inside one.
     /// </summary>
     public static readonly IReadOnlyList<DevZone> All =
