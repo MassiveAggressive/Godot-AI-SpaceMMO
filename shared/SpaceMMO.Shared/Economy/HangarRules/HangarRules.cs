@@ -565,7 +565,7 @@ public static class HangarRules
     }
 
     /// <summary>Takes up to <paramref name="units"/> of a material from a hold; returns how many it still lacked.</summary>
-    private static int Take(Dictionary<MaterialType, int> hold, MaterialType type, int units)
+    internal static int Take(Dictionary<MaterialType, int> hold, MaterialType type, int units)
     {
         var held = hold.GetValueOrDefault(type);
         var taken = Math.Min(held, units);
@@ -881,6 +881,8 @@ public static class HangarRules
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetTooFar => $"Hammadde aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.",
         HangarError.HoldFull => "Aktarılacak depoda yer yok.",
+        HangarError.NoDepot => "Bu istasyonda depo ve rafineri yok; ikisi de üslerde.",
+        HangarError.NotEnoughMaterials => "İstasyon deposundaki hammadde buna yetmiyor.",
         HangarError.QuestUnavailable => $"Bu görev alınamaz (en fazla {Progression.QuestCatalog.MaxActive} görev birden alınır, biten görev yeniden alınmaz).",
         HangarError.QuestNotActive => "Bu görevi almamışsın.",
         HangarError.QuestNotDone => "Görev henüz tamamlanmadı.",

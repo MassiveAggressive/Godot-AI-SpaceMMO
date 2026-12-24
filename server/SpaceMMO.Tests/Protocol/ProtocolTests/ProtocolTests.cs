@@ -438,6 +438,14 @@ public class ProtocolTests
         Assert.Equal(15, materials.MaterialCount(MaterialType.Quartz));
         var transfer = new HangarActionPacket(HangarActionType.PetTransfer, (int)MaterialType.Quartz, 5, 1);
         Assert.Equal(transfer, HangarActionPacket.Read(RoundTrip(transfer, PacketType.HangarAction)));
+
+        // The station depot and the parts go with the whole hangar.
+        state.Depot[MaterialType.Iron] = 1_000_000;
+        state.Parts[Shared.Industry.PartType.ReactorCore] = 9;
+        read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
+        Assert.Equal(1_000_000, read.DepotCount(MaterialType.Iron));
+        Assert.Equal(9, read.PartCount(Shared.Industry.PartType.ReactorCore));
+        Assert.Equal(state.Skills.Xp.Count, read.Skills.Xp.Count); // what follows them is still read right
     }
 
     [Fact]

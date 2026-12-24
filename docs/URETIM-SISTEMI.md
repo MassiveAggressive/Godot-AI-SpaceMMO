@@ -2,7 +2,7 @@
 
 Pilotlar kazdıkları cevheri ve yaratıklardan düşen hammaddeyi parçaya, parçaları da silah, gemi, dron, pet ve cephaneye çevirir. Her ürün bir plan (EVE'deki blueprint) ister, üretim gerçek saatle sürer ve oyundan çıkınca da devam eder.
 
-Durum: taslak (2026-12-24), kod yazılmadı. Çizimli hâli: [Claude Doc](https://claude.ai/artifact/9Md3qYgNBSKyobaVqtBkHZ). `yetenek-sistemi` dalındaki son hâle göre hazırlandı. Bütün sayılar ilk denemelerden sonra ayarlanır.
+Durum (2026-12-24): istasyon deposu ve rafineri yapıldı; gerisi taslak. Çizimli hâli: [Claude Doc](https://claude.ai/artifact/9Md3qYgNBSKyobaVqtBkHZ). Tarifler `main`'deki değerlere göre hazırlandı; `eve-fitting` birleşince eşya ve gemi tarifleri gözden geçirilir. Bütün sayılar ilk denemelerden sonra ayarlanır.
 
 ## Nasıl işler
 
@@ -134,7 +134,7 @@ Biten iş ekranda ve Seyir Defteri'nde yazar.
 
 Her adımın sonunda oyun oynanabilir ve panelden denenebilir.
 
-1. **Temel üretim.** İstasyon deposu, rafineri, özgün planlar, işler, Üretim yeteneği ve penceresi. Silah, maden aracı, gemi, dron, pet ve cephane üretilir. Mağaza aynen kalır.
+1. **Temel üretim.** İstasyon deposu ve rafineri (yapıldı), özgün planlar, işler, Üretim yeteneği ve penceresi. Silah, maden aracı, gemi, dron, pet ve cephane üretilir. Mağaza aynen kalır.
 2. **Plan geliştirme.** Araştırma, kopyalama, yaratıklardan düşen kopya planlar, üç destek yeteneği, eşya sökme.
 3. **Mağazanın daralması.** Üst modeller mağazadan kalkar, istasyon cevher satar, Yeniden Al ve sigorta uyarlanır. Gelir simülasyonuna üretici pilot eklenir ve sayılar onunla ayarlanır.
 4. **Oyuncu pazarı.** Eşya, parça, cevher ve kopya plan alım satımı; vergi para bolluğunu azaltır.

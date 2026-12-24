@@ -185,7 +185,7 @@ public partial class MaterialsWindow : HudWindow
         MaterialUse.Rocket => "Tanesi bir roketi %10 güçlendirir.",
         MaterialUse.Shield => $"Tanesi kalkanı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
         MaterialUse.Speed => $"Tanesi hızı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
-        _ when MaterialCatalog.Get(type).Ore => "Maden: hiçbir şeyi güçlendirmez, istasyonlarda satılır.",
+        _ when MaterialCatalog.Get(type).Ore => "Maden: hiçbir şeyi güçlendirmez; istasyonlarda satılır ya da üste parçaya rafine edilir.",
         _ => "Korsan hammaddesi: hiçbir şeyi güçlendirmez, 5-4'teki karakolda Enerjiye çevrilir.",
     };
 

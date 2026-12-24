@@ -114,4 +114,17 @@ public enum HangarActionType : byte
     SetShipDrone = 47,
     /// <summary>Puts the pet with the ship (Count 1) or takes it off (Count 0); only at a base station.</summary>
     SetShipPet = 48,
+    /// <summary>
+    /// Puts Count units (0: all) of material Arg (0: of every one) from the ship's and the pet's holds into the station
+    /// depot; only at a base station.
+    /// </summary>
+    DepotStore = 49,
+    /// <summary>Takes Count units (0: all) of material Arg from the depot into the ship's hold; only at a base station.</summary>
+    DepotTake = 50,
+    /// <summary>
+    /// Refines materials in the depot into Count of part Arg (<see cref="Industry.PartType"/>); only at a base station.
+    /// </summary>
+    Refine = 51,
+    /// <summary>Development servers only (testing): Arg units of every material into the depot.</summary>
+    DevGrantMaterials = 52,
 }

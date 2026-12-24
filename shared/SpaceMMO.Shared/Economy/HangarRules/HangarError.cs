@@ -77,4 +77,8 @@ public enum HangarError : byte
     DroneNotOnShip = 48,
     /// <summary>The pet is not put with that ship.</summary>
     PetNotOnShip = 49,
+    /// <summary>The outpost has no depot and no refinery.</summary>
+    NoDepot = 50,
+    /// <summary>The depot does not hold what the parts take.</summary>
+    NotEnoughMaterials = 51,
 }

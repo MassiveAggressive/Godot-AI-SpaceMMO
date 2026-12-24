@@ -1,5 +1,6 @@
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.Tests;
@@ -32,6 +33,22 @@ public class HangarJsonTests
         Assert.DoesNotContain("IsStored", json);
         Assert.DoesNotContain("AllLinesOpen", json);
         Assert.Equal(state.NextItemId, read.NextItemId);
+    }
+
+    [Fact]
+    public void The_depot_and_the_parts_are_kept_but_count_as_changing_all_the_time()
+    {
+        var state = Hangars.Veteran();
+        var before = HangarJson.Write(state);
+        state.Depot[MaterialType.Iron] = 1200;
+        state.Parts[PartType.HullPlate] = 7;
+        var json = HangarJson.Write(state);
+
+        var load = HangarJson.Load(json, credits: 0);
+        Assert.Empty(load.Losses);
+        Assert.Equal(1200, load.State!.DepotCount(MaterialType.Iron));
+        Assert.Equal(7, load.State.PartCount(PartType.HullPlate));
+        Assert.True(HangarJson.SameOwnership(before, json));
     }
 
     [Fact]

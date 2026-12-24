@@ -1,0 +1,25 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://k0d2ayayfs75" path="res://Core/UI/IndustryWindow/IndustryWindow.cs" id="1_window"]
+
+[node name="IndustryWindow" type="PanelContainer"]
+offset_right = 660.0
+offset_bottom = 490.0
+script = ExtResource("1_window")
+Title = "Üretim"
+IconName = "Industry"
+ShortcutText = "U"
+BackgroundAlpha = 0.95
+Resizable = true
+metadata/_custom_type_script = "uid://k0d2ayayfs75"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 10

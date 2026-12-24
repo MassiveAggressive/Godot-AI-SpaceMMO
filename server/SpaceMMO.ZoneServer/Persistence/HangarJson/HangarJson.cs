@@ -33,6 +33,7 @@ public static class HangarJson
         nameof(HangarState.ActiveShip), nameof(HangarState.Ammo), nameof(HangarState.SelectedAmmo),
         nameof(HangarState.SelectedRocket),
         nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs),
+        nameof(HangarState.Depot), nameof(HangarState.Parts),
         nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
         nameof(HangarState.ActiveFormation), nameof(HangarState.AutoRockets),
         // Worked out from the rest, but written too.
@@ -185,6 +186,8 @@ public static class HangarJson
         ["cephane türü"] = state.Ammo.Count(pair => pair.Value > 0),
         ["hammadde türü"] = state.Materials.Count(pair => pair.Value > 0)
                             + (state.Pet?.Materials.Count(pair => pair.Value > 0) ?? 0),
+        ["depodaki hammadde türü"] = state.Depot.Count(pair => pair.Value > 0),
+        ["parça türü"] = state.Parts.Count(pair => pair.Value > 0),
         ["pet"] = state.Pet is null ? 0 : 1,
         ["pet modülü"] = state.Pet?.Modules.Distinct().Count() ?? 0,
         ["yetenek seviyeleri"] = state.Skills?.Xp.Keys.Where(SkillCatalog.IsKnown).Sum(state.Skills.Level) ?? 0,

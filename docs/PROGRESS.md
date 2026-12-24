@@ -547,3 +547,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 
 ### Yetenek sistemi `main`'de (2026-12-24)
 - `yetenek-sistemi` dalı `main`'e birleştirildi (çatışmasız, ileri sarma). Yeni işler güncel `main`'den açılan dallarda ilerler. Testler: 373.
+
+### Üretimin temeli: istasyon deposu ve rafineri (2026-12-24, dal `claude/project-thread-84th8p`)
+- Üretim penceresi (U): üs istasyonunda hammadde gemiden sınırsız depoya konur ve geri alınır; rafineri depodaki hammaddeyi altı parçadan birine çevirir (%30 kayıp). Depo iki üste ortaktır, gemi kaybedilince güvendedir.
+- Parçalar henüz bir işe yaramaz: planlar ve işler, `eve-fitting` `main`'e uyarlandıktan sonra gelir.
+- Protokol 50, kayıt sürümü 12. Testler: 380. Ayrı veritabanıyla gerçek istemcide depoya koyma, geri alma ve rafine etme denendi.

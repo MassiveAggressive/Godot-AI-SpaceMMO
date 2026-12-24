@@ -15,6 +15,7 @@ public enum KeyAction
     LogBook,
     Quests,
     Skills,
+    Industry,
     PetWindow,
     PetLaunch,
     Jump,

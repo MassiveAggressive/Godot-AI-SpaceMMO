@@ -5,6 +5,7 @@ using LiteNetLib.Utils;
 using SpaceMMO.Data;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
@@ -752,6 +753,8 @@ public sealed class ZoneServer
             result = DevGrantXp(session, action.Arg);
         else if (action.Action == HangarActionType.DevTakeBackXp)
             result = DevTakeBackXp(session, action.Arg, action.Count);
+        else if (action.Action == HangarActionType.DevGrantMaterials)
+            result = DevGrantMaterials(session, action.Arg);
         else if (action.Action == HangarActionType.DevOpenLines)
             result = DevOpenLines(session, action.Count != 0);
         else if (ship.IsDead)
@@ -831,10 +834,15 @@ public sealed class ZoneServer
         else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
             result = HangarError.NotDocked;
         else if (map.Definition.Outpost)
-            result = HangarError.NoHangar;
+            result = action.Action is HangarActionType.DepotStore or HangarActionType.DepotTake or HangarActionType.Refine
+                ? HangarError.NoDepot
+                : HangarError.NoHangar;
         else
             result = action.Action switch
             {
+                HangarActionType.DepotStore => IndustryRules.Store(hangar, (MaterialType)action.Arg, action.Count),
+                HangarActionType.DepotTake => IndustryRules.Withdraw(hangar, (MaterialType)action.Arg, action.Count),
+                HangarActionType.Refine => IndustryRules.Refine(hangar, (PartType)action.Arg, action.Count),
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, new ShipId(action.Arg)),
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Ship),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Ship),
@@ -971,6 +979,18 @@ public sealed class ZoneServer
         session.Hangar.Eter += eter;
         session.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.DevGrant, new Payment(Eter: eter), "dev"));
         Log.Info($"Development grant: '{session.PlayerName}' +{eter} Eter.");
+        return HangarError.None;
+    }
+
+    /// <summary>Development servers only: that many units of every material into the station depot, wherever the ship is.</summary>
+    private HangarResult DevGrantMaterials(Session session, int units)
+    {
+        if (!_options.DevMode) return HangarError.NotAllowed;
+        if (units < 1 || units > MaxDevGrant) return HangarError.InvalidCount;
+        var hangar = session.Hangar;
+        foreach (var type in MaterialCatalog.All)
+            hangar.Depot[type] = (int)Math.Min(int.MaxValue, (long)hangar.DepotCount(type) + units);
+        Log.Info($"Development grant: '{session.PlayerName}' +{units} of every material.");
         return HangarError.None;
     }
 

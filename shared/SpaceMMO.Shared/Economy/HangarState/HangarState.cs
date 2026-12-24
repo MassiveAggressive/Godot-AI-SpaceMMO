@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using LiteNetLib.Utils;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Shared.Economy;
@@ -22,7 +23,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 11;
+    public const int CurrentSchemaVersion = 12;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -59,6 +60,10 @@ public sealed class HangarState
     public List<ItemPlacement>? SavedLayout { get; set; }
     /// <summary>Raw materials in the ship's hold (at most <see cref="CargoCapacity"/> units in all).</summary>
     public Dictionary<MaterialType, int> Materials { get; set; } = new();
+    /// <summary>Raw materials in the station depot (no limit, the same at both bases; <see cref="IndustryRules"/>). Safe when a ship is lost.</summary>
+    public Dictionary<MaterialType, int> Depot { get; set; } = new();
+    /// <summary>Parts made by the refinery; they stay in the depot.</summary>
+    public Dictionary<PartType, int> Parts { get; set; } = new();
     /// <summary>
     /// When (real time, Unix ms UTC) each boost of the shield or the speed paid for with titanium or xenon runs out: it runs in real
     /// time, played or not.
@@ -236,6 +241,9 @@ public sealed class HangarState
 
     public int MaterialCount(MaterialType type) => Materials.GetValueOrDefault(type);
 
+    public int DepotCount(MaterialType type) => Depot.GetValueOrDefault(type);
+    public int PartCount(PartType type) => Parts.GetValueOrDefault(type);
+
     /// <summary>Units of raw materials in the hold.</summary>
     [JsonIgnore]
     public int MaterialsHeld => Materials.Values.Sum();
@@ -285,6 +293,10 @@ public sealed class HangarState
         if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
         foreach (var type in Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Materials[type] <= 0).ToList())
             Materials.Remove(type);
+        foreach (var type in Depot.Keys.Where(type => !MaterialCatalog.IsKnown(type) || Depot[type] <= 0).ToList())
+            Depot.Remove(type);
+        foreach (var type in Parts.Keys.Where(type => !RefineCatalog.IsKnown(type) || Parts[type] <= 0).ToList())
+            Parts.Remove(type);
         if (Pet is { } petHold)
             foreach (var type in petHold.Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || petHold.Materials[type] <= 0).ToList())
                 petHold.Materials.Remove(type);
@@ -412,6 +424,18 @@ public sealed class HangarState
         writer.Put((byte)Losses.Count);
         foreach (var loss in Losses) loss.Serialize(writer);
         SerializeMaterials(writer);
+        writer.Put((byte)Depot.Count);
+        foreach (var (type, count) in Depot)
+        {
+            writer.Put((byte)type);
+            writer.Put(count);
+        }
+        writer.Put((byte)Parts.Count);
+        foreach (var (type, count) in Parts)
+        {
+            writer.Put((byte)type);
+            writer.Put(count);
+        }
         Skills.Serialize(writer);
         Quests.Serialize(writer);
         writer.Put(SavedLayout is not null);
@@ -507,6 +531,10 @@ public sealed class HangarState
         int losses = reader.GetByte();
         for (var i = 0; i < losses; i++) state.Losses.Add(ShipLoss.Read(reader));
         state.ReadMaterials(reader);
+        int depot = reader.GetByte();
+        for (var i = 0; i < depot; i++) state.Depot[(MaterialType)reader.GetByte()] = reader.GetInt();
+        int parts = reader.GetByte();
+        for (var i = 0; i < parts; i++) state.Parts[(PartType)reader.GetByte()] = reader.GetInt();
         state.Skills = SkillState.Read(reader);
         state.Quests = QuestState.Read(reader);
         if (!reader.GetBool()) return state;

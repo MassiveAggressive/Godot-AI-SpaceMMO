@@ -73,6 +73,7 @@ public partial class Hud : Control
     [Export] public LogBookWindow LogBookWindow { get; set; } = null!;
     [Export] public QuestWindow QuestWindow { get; set; } = null!;
     [Export] public SkillWindow SkillWindow { get; set; } = null!;
+    [Export] public IndustryWindow IndustryWindow { get; set; } = null!;
 
     private float _noticeTimeLeft;
     /// <summary>Frames per second in the bottom right corner, when the settings ask for it.</summary>
@@ -103,6 +104,8 @@ public partial class Hud : Control
     /// <summary>Debug builds with <c>--open-progress[=skills]</c> open the quest (or skill) window once in game.</summary>
     private bool _openProgress;
     private bool _openSkills;
+    /// <summary>Debug builds with <c>--open-industry[=tab]</c> open the production window once in game.</summary>
+    private int _openIndustryTab = -1;
 
     public override void _Ready()
     {
@@ -133,6 +136,7 @@ public partial class Hud : Control
         BoostWindow.Setup(Hangar);
         QuestWindow.Setup(Hangar, IsAtStation);
         SkillWindow.Setup(Hangar);
+        IndustryWindow.Setup(Hangar, IsDocked);
         Hangar.ShipLost += OnShipLost;
         Hangar.QuestCompleted += quest =>
         {
@@ -146,7 +150,7 @@ public partial class Hud : Control
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
         Bar.Setup(HangarWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
-            LogBookWindow, QuestWindow, SkillWindow, SettingsWindow);
+            LogBookWindow, QuestWindow, SkillWindow, IndustryWindow, SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -190,6 +194,8 @@ public partial class Hud : Control
         _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
         _openProgress = OS.IsDebugBuild() && (CommandLine.Has("open-progress") || CommandLine.Value("open-progress") is not null);
         _openSkills = CommandLine.Value("open-progress") == "skills";
+        if (OS.IsDebugBuild() && (CommandLine.Has("open-industry") || CommandLine.Value("open-industry") is not null))
+            _openIndustryTab = int.TryParse(CommandLine.Value("open-industry"), out var industryTab) ? industryTab : 0;
     }
 
     public override void _ExitTree()
@@ -256,6 +262,9 @@ public partial class Hud : Control
             case KeyAction.Skills:
                 SkillWindow.Toggle();
                 break;
+            case KeyAction.Industry:
+                IndustryWindow.Toggle();
+                break;
             case KeyAction.Settings:
                 SettingsWindow.Toggle();
                 break;
@@ -300,6 +309,7 @@ public partial class Hud : Control
         LogBookWindow.ShortcutText = KeyBindings.Label(KeyAction.LogBook);
         QuestWindow.ShortcutText = KeyBindings.Label(KeyAction.Quests);
         SkillWindow.ShortcutText = KeyBindings.Label(KeyAction.Skills);
+        IndustryWindow.ShortcutText = KeyBindings.Label(KeyAction.Industry);
         SettingsWindow.ShortcutText = KeyBindings.Label(KeyAction.Settings);
     }
 
@@ -406,6 +416,11 @@ public partial class Hud : Control
             if (_openSkills) SkillWindow.Open();
             else QuestWindow.Open();
             _openProgress = false;
+        }
+        if (_openIndustryTab >= 0)
+        {
+            IndustryWindow.OpenTab(_openIndustryTab);
+            _openIndustryTab = -1;
         }
         if (_openPet)
         {
