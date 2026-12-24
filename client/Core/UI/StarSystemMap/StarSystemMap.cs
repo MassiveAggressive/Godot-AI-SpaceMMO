@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using SpaceMMO.Client.Net;
+using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.World;
 
@@ -24,7 +25,7 @@ public partial class StarSystemMap : Control
 {
     /// <summary>Where a system's star is and, from the innermost planet outward, each orbit's radius and the planet's
     /// angle on it (degrees, clockwise from the right), in layout units.</summary>
-    private sealed record Chart(Vector2 Star, Color Light, (float Orbit, float Angle)[] Planets)
+    private sealed record Chart(Vector2 Star, (float Orbit, float Angle)[] Planets)
     {
         public float Radius => Planets[^1].Orbit;
     }
@@ -279,12 +280,13 @@ public partial class StarSystemMap : Control
                 DrawArc(star, orbit * _scale, 0f, Mathf.Tau, 96, color with { A = 0.24f }, 1f, true);
         }
         DrawLinks();
-        foreach (var chart in Charts.Values)
+        foreach (var (system, chart) in Charts)
         {
             var star = ToScreen(chart.Star);
-            for (var i = 4; i >= 1; i--) DrawCircle(star, StarRadius * _scale * (1f + i * 0.35f), chart.Light with { A = 0.08f });
-            DrawCircle(star, StarRadius * _scale, chart.Light, antialiased: true);
-            DrawCircle(star, StarRadius * _scale * 0.6f, chart.Light.Lightened(0.7f), antialiased: true);
+            var light = StarLook.Of(system).Light;
+            for (var i = 4; i >= 1; i--) DrawCircle(star, StarRadius * _scale * (1f + i * 0.35f), light with { A = 0.08f });
+            DrawCircle(star, StarRadius * _scale, light, antialiased: true);
+            DrawCircle(star, StarRadius * _scale * 0.6f, light.Lightened(0.7f), antialiased: true);
         }
         foreach (var map in MapCatalog.All) DrawPlanet(map);
         if (_scale >= CloseScale)
@@ -538,15 +540,15 @@ public partial class StarSystemMap : Control
         var systems = StarSystemCatalog.All;
         return new Dictionary<StarSystemDefinition, Chart>
         {
-            [systems[0]] = new(new Vector2(-660f, -640f), new Color("ffd98a"), Planets(55f, -1)),
-            [systems[1]] = new(new Vector2(100f, -640f), new Color("ff9d5c"), Planets(125f, 1)),
-            [systems[2]] = new(new Vector2(1510f, -400f), new Color("d9c2ff"), Planets(100f, 1)),
-            [systems[3]] = new(new Vector2(760f, -400f), new Color("b58cff"), Planets(100f, 1)),
-            [systems[4]] = new(new Vector2(1510f, 400f), new Color("e8fff4"), Planets(-100f, -1)),
-            [systems[5]] = new(new Vector2(760f, 400f), new Color("8fd4ff"), Planets(-100f, -1)),
-            [StarSystemCatalog.Crossing] = new(new Vector2(-330f, 0f), new Color("fff3d6"),
+            [systems[0]] = new(new Vector2(-660f, -640f), Planets(55f, -1)),
+            [systems[1]] = new(new Vector2(100f, -640f), Planets(125f, 1)),
+            [systems[2]] = new(new Vector2(1510f, -400f), Planets(100f, 1)),
+            [systems[3]] = new(new Vector2(760f, -400f), Planets(100f, 1)),
+            [systems[4]] = new(new Vector2(1510f, 400f), Planets(-100f, -1)),
+            [systems[5]] = new(new Vector2(760f, 400f), Planets(-100f, -1)),
+            [StarSystemCatalog.Crossing] = new(new Vector2(-330f, 0f),
                 [(80f, 15f), (130f, -60f), (180f, 185f), (230f, 95f), (280f, -105f), (330f, 0f)]),
-            [StarSystemCatalog.Pirates] = new(new Vector2(-260f, 690f), new Color("ff5a45"),
+            [StarSystemCatalog.Pirates] = new(new Vector2(-260f, 690f),
                 [(60f, 180f), (100f, 48f), (140f, 102f), (180f, -85f), (220f, 190f), (265f, -40f)]),
         };
     }

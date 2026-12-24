@@ -19,6 +19,7 @@
 [ext_resource type="Script" uid="uid://c6rfep0i8vbsr" path="res://Core/Dev/ModelShowroom/ModelShowroom.cs" id="17_showroom"]
 [ext_resource type="Script" uid="uid://cdbb4lpu0etpw" path="res://Core/Space/SpaceRenderer/SpaceRenderer.cs" id="18_renderer"]
 [ext_resource type="Script" uid="uid://bqkvidn4kmt1u" path="res://Core/Space/SpaceOverlay/SpaceOverlay.cs" id="19_overlay"]
+[ext_resource type="PackedScene" path="res://Core/Space/SpaceSky/SpaceSky.tscn" id="20_sky"]
 
 [sub_resource type="Environment" id="Environment_space"]
 background_mode = 1
@@ -50,6 +51,9 @@ transform = Transform3D(-0.9359, 0.0526, -0.3483, 0.0000, 0.9888, 0.1493, 0.3522
 light_color = Color(0.45, 0.65, 1, 1)
 light_energy = 1.4
 light_specular = 0.8
+
+[node name="SpaceSky" parent="." node_paths=PackedStringArray("Sun") instance=ExtResource("20_sky")]
+Sun = NodePath("../Sun")
 
 [node name="SpaceDust" parent="." node_paths=PackedStringArray("Camera") instance=ExtResource("2_dust")]
 Camera = NodePath("../Camera")

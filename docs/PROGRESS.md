@@ -586,3 +586,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yıldız Sistemi penceresinde uydular gezegenlerinin çevresinde; kapıların üstünde türleri yazar. x-4'teki iki kat maden alanı maden uydularına geçti.
 - Protokol 55, kayıt sürümü aynı. Testler: 436. Gerçek istemcide pencere (sekiz sistem) ve 5-2'nin iki uydusuyla gezegeni arasında gidip gelme denendi.
 - Yük: bütün haritalar tek süreçte, neredeyse boşken (Release) tick 0,52 ms'den 0,77 ms'ye çıktı (sınır 50 ms); boş haritaları seyrek işlemeye gerek yok. Gelir yeniden ölçüldü (`docs/GELIR-RAPORU.md`).
+
+### 3D gezegenler, 1. adım: 1-1 denemesi (2026-12-24, dal `claude/project-thread-amyneh`)
+- 1-1'in altında Dünya benzeri gezegen (okyanus, kıta, bulut, gece ışıkları, atmosfer), iki uydusu, Aurelia'nın yıldızı, bulutsu ve uzak yıldızlar; 1-1-1 ve 1-1-2'de uydunun kendisi ve arkasında gezegeni. Aurelia'nın ışığı gemilere vuruyor. Öbür haritalar aynı kaldı.
+- Yalnızca istemci: protokol, kayıt ve sunucu değişmedi. Testler: 436. Gerçek istemcide 1-1'de avlanırken, haritanın köşesinde ve iki uyduda denendi.
+- FPS testine üç aşama eklendi (düz uzay, gezegenli uzay, gezegenli uzayda 150 gemi). Gerçek ekran kartında henüz ölçülmedi. Gürültünün üretilmesi açılışta bir kez ~90 ms sürüyor (bulut makinesinde).

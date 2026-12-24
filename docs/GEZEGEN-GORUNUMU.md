@@ -1,6 +1,6 @@
 # Gezegenlerin Uzaydaki Görünüşü (plan)
 
-Durum: plan, kodlanmadı (2026-12-24). `YILDIZ-SISTEMLERI.md`'deki 4. adımın ayrıntısıdır. Çizimli hâli: https://claude.ai/artifact/9D6ruii4cTSXUiApSKFPTP
+Durum: 1. adım (1-1 ve iki uydusu) kodlandı (2026-12-24), görünüşü ve FPS'i kullanıcının onayını bekliyor. `YILDIZ-SISTEMLERI.md`'deki 4. adımın ayrıntısıdır. Çizimli hâli: https://claude.ai/artifact/9D6ruii4cTSXUiApSKFPTP
 
 ## Özet
 
@@ -36,7 +36,7 @@ Kamera her zaman aşağı bakar ve ufku hiç görmez. Bu yüzden her şey gemile
 
 ## Gezegen ve uydu türleri
 
-84 harita için 84 ayrı resim çizilmez. Birkaç gölgelendirici ve ortak gürültü dokusu, her haritaya başka renk ve başka desen verir. Dört ortak doku yaklaşık 6 MB tutar; harita başına bir doku (2048 × 1024) yaklaşık 235 MB tutardı.
+84 harita için 84 ayrı resim çizilmez. Birkaç gölgelendirici ve ortak bir gürültü, her haritaya başka renk ve başka desen verir. Gürültü açılışta koddan üretilir ve 2 MB tutar, dosyası yoktur; harita başına bir doku (2048 × 1024) yaklaşık 235 MB tutardı.
 
 | Harita | Görünüşü | Ayırt eden |
 |---|---|---|
@@ -77,17 +77,16 @@ Kamera her zaman aşağı bakar ve ufku hiç görmez. Bu yüzden her şey gemile
 ## Teknik tasarım
 
 - **İstemci, sunucusuz:** `shared/` ve `server/` değişmez, protokol ve kayıt sürümü aynı kalır.
-- **`Core/Space/PlanetLook`:** harita kimliğinden görünüş (tür, renkler, desen tohumu, halka). `StarSystemMap.LookOf` ve sistemlerin ışık renkleri (`Charts`) buraya taşınır; pencere de buradan okur.
-- **`Core/Space/PlanetView`:** küre düğümü ve gölgelendiricileri (kayalık, gaz, halka, atmosfer, yıldız). Işığı sahneden değil kendi yön parametresinden hesaplar (`unshaded`), çünkü sahnenin güneşi kameranın arkasındadır ve gezegeni dümdüz aydınlatırdı. `SpaceRenderer`'a girmez: haritada birkaç nesnedir.
-- **`Core/Space/SpaceBackdrop`:** kamerayla giden arka plan; tek gri tonlu doku, sistemin rengiyle boyanır.
-- **`MapView.Build`:** harita değişince gök cisimlerini de kurar. Yer: haritanın merkezinden genişliğin iki katı uzakta, ufkun 40° altında (−Z yönünde).
-- **Kamera:** `far` 3000 m'den ~12.000 m'ye çıkar (en geniş haritada cisim 8000 m uzakta). Yakın nesnelerde derinlik titremesi olup olmadığına 1. adımda bakılır; olursa cisim aynı açıyla küçültülüp 3000 m içine alınır.
-- **Renk basamakları:** koyu geçişlerde görünürse gölgelendiriciye hafif gürültü (dither) eklenir; 1. adımda bakılır.
+- **`Core/Space/PlanetLook`:** harita kimliğinden görünüş (tür, renkler, desen tohumu, hava, boyut). 2. adımda `StarSystemMap.LookOf` da buradan okur. Sistemlerin ışık ve bulutsu renkleri `StarLook`'tadır.
+- **`Core/Space/SpaceSky`:** haritaya girince gök cisimlerini kurar. Her cisim kameraya bakan bir karedir; küre, yüzey, bulut, gece yüzü ve atmosfer gölgelendiricide piksel başına hesaplanır. Işığı sahneden değil kendi yön parametresinden alır, çünkü sahnenin güneşi kameranın arkasındadır ve gezegeni dümdüz aydınlatırdı.
+- **`Core/Space/NoiseVolume`:** her yöne yinelenen üç boyutlu gürültü; küre üzerinde ek yeri ve kutup bozulması olmaz.
+- **Bulutsu:** haritaya girince bir kez dokuya çizilir (16 bit, renk basamağı olmasın diye), sonra kamerayla gider.
+- **Derinlik:** cisimler derinliğin en uzak ucuna yazılır; kameranın `far`'ı değişmez.
 - **Test:** 84 haritanın her birinin bir görünüşü olduğu denetlenir. Görünüş istemcidedir ve test projesi istemciyi görmez, bu yüzden denetim debug derlemede açılışta yapılır.
 
 ## Yapım adımları
 
-1. **Deneme haritası (1-1):** Dünya benzeri gezegen, iki uydusu, Aurelia'nın yıldızı ve arka plan. Ekran görüntüleri ve FPS testi; burada durup onayını beklerim.
+1. ✅ **Deneme haritası (1-1):** Dünya benzeri gezegen, iki uydusu, Aurelia'nın yıldızı ve arka plan. Ekran görüntüleri ve FPS testi; burada durup onayını beklerim.
 2. **Bütün gezegenler:** on fraksiyon türü üç renk takımıyla, Kesişim'in ve Kızıl Pus'un altışar gezegeni.
 3. **Uydu haritaları:** 42 uydunun yüzeyi, arkalarında gezegenleri.
 4. **Sistem ışıkları ve ayar:** sekiz sistemin ışığı ve bulutsu rengi, "Uzay ayrıntısı" ayarı, bütün türlerde okunurluk denemesi.

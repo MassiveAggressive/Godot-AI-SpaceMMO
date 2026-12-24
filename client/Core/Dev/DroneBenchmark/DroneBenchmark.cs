@@ -10,6 +10,7 @@ using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.World;
 using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.Dev;
@@ -19,7 +20,8 @@ namespace SpaceMMO.Client.Dev;
 /// (<see cref="ShipView"/>), each with ten drones, in growing stages (<see cref="Stages"/>), and measures each stage
 /// with V-Sync off: average FPS, 1% low, frame time, the time spent in game code (process), the renderer's CPU and
 /// GPU time and draw calls. The battle stages also fire lasers and rockets between the ships (with damage numbers),
-/// set off explosions and lay out loot boxes. All ships are kept in view so every drone is drawn. Results go on screen and to <c>.dev/benchmark.log</c>, which the editor's "Sunucu" panel shows.
+/// set off explosions and lay out loot boxes; the last
+/// three compare plain space with a map's sky (<see cref="SpaceSky"/>). All ships are kept in view so every drone is drawn. Results go on screen and to <c>.dev/benchmark.log</c>, which the editor's "Sunucu" panel shows.
 /// Started from that panel (or <c>--path client res://Core/Dev/DroneBenchmark/DroneBenchmark.tscn</c>);
 /// <c>--quit-when-done</c> closes the window at the end, <c>--stage=N</c> starts at stage N (from 1) and
 /// <c>--stages=2,5</c> runs only those.
@@ -52,6 +54,9 @@ public partial class DroneBenchmark : Node3D
         new(400, TenSentinels, "10 Nöbetçi"),
         new(150, TenSentinels, "10 Nöbetçi, savaş", Battle: true),
         new(250, TenSentinels, "10 Nöbetçi, savaş", Battle: true),
+        new(1, 0, "boş uzay"),
+        new(1, 0, "gezegenli uzay, 1-1", SkyOf: 101),
+        new(150, TenSentinels, "10 Nöbetçi, gezegenli uzay, 1-1", SkyOf: 101),
     ];
 
     /// <summary>In battle stages each ship fires a laser about this often, and a three-rocket salvo every fourth time.</summary>
@@ -64,6 +69,7 @@ public partial class DroneBenchmark : Node3D
     [Export] public PackedScene ShipScene { get; set; } = null!;
     [Export] public Camera3D Camera { get; set; } = null!;
     [Export] public Label Status { get; set; } = null!;
+    [Export] public SpaceSky Sky { get; set; } = null!;
     [Export] public PackedScene LaserScene { get; set; } = null!;
     [Export] public PackedScene DamageNumberScene { get; set; } = null!;
     [Export] public PackedScene ExplosionScene { get; set; } = null!;
@@ -91,7 +97,7 @@ public partial class DroneBenchmark : Node3D
     private string _logPath = "";
     private bool _done;
 
-    private readonly record struct Stage(int Ships, int Drones, string Label, bool Battle = false);
+    private readonly record struct Stage(int Ships, int Drones, string Label, bool Battle = false, int SkyOf = 0);
 
     private static double ServerNow => NetworkClient.Instance.FrameServerMs;
 
@@ -181,6 +187,10 @@ public partial class DroneBenchmark : Node3D
                 _effects.Add(box);
             }
         }
+        // The sky of a map (its planet, star and nebula), with the crowd at the map's centre.
+        var skyMap = stage.SkyOf == 0 ? null : MapCatalog.Get(stage.SkyOf);
+        Sky.Position = skyMap is null ? Vector3.Zero : -WorldCoords.ToGodot(skyMap.Center);
+        Sky.Show(skyMap);
         FitCamera();
         _frameMs.Clear();
         _processMs = _renderCpuMs = _renderGpuMs = 0;
