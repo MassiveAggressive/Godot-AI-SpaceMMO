@@ -566,3 +566,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yeni Üretim yeteneği teslim alınan işlerle gelişir: üst modellerin üretimini açar, süreyi seviye başına %4 kısaltır.
 - Panel sunucularında işler 60 kat hızlıdır. Mağaza değişmedi.
 - Protokol 52, kayıt sürümü 14. Testler: 413. Ayrı veritabanıyla gerçek istemcide plan alma, rafine etme, iş başlatma, çevrimdışıyken sürme, teslim alma ve iptal denendi. Değerler dengelenecek.
+
+### Plan geliştirme: araştırma, kopya planlar, destek yetenekleri ve sökme (2026-12-24, dal `claude/project-thread-84th8p`)
+- Üretim penceresine (U) iki sekme daha geldi. Planlar: özgün planın malzemesi ve süresi 10'ar seviye araştırılır (en çok %10 az parça, %20 kısa süre), plan kopyalanır. Sökme: takılı olmayan eşya, parçalarının yarısını geri verir.
+- Kopya plan 1–10 üretimliktir ve biter. Boss, uber ve korsanların kutularından da düşer (mavi parlayan kutu). Üret sekmesinde hangi planın kullanılacağı seçilir.
+- Üç destek yeteneği: Rafine (verim %70'ten %90'a), Seri Üretim (aynı anda 6 üretime kadar), Araştırma (araştırma ve kopyalama %25'e kadar kısa).
+- Araştırma ve kopyalama üretimden ayrı tek bir yer tutar, böylece uzun araştırma üretimi durdurmaz.
+- Protokol 53, kayıt sürümü 15. Testler: 430. Ayrı veritabanıyla gerçek istemcide araştırma, kopyalama, kopyayla üretim, sökme, kopya silme ve ganimetten kopya bulma denendi (bulma, düşme şansı geçici olarak yükseltilerek). Değerler dengelenecek.

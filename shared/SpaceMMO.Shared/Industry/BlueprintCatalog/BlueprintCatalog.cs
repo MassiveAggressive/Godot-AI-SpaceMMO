@@ -107,9 +107,23 @@ public static class BlueprintCatalog
         _ => PetCatalog.Name,
     };
 
-    /// <summary>The parts of <paramref name="runs"/> runs.</summary>
-    public static IEnumerable<(PartType Part, int Count)> Cost(Product product, int runs) =>
-        Get(product).Parts.Select(part => (part.Part, part.Count * runs));
+    /// <summary>Whether the line the product belongs to (launchers, drones…) is open, whatever the levels.</summary>
+    public static bool LineOpen(SkillState skills, Product product) =>
+        UseOf(product).All(need => skills.IsOpen(SkillCatalog.Get(need.Skill).Line));
+
+    /// <summary>
+    /// The parts of <paramref name="runs"/> runs with a blueprint researched to <paramref name="materialLevel"/>. Rounded up
+    /// once for the whole job, so small recipes gain from the research too when many are built.
+    /// </summary>
+    public static IEnumerable<(PartType Part, int Count)> Cost(Product product, int runs, int materialLevel = 0) =>
+        Get(product).Parts.Select(part => (part.Part, (int)(((long)part.Count * runs * PartPercent(materialLevel) + 99) / 100)));
+
+    /// <summary>How many runs <paramref name="parts"/> are enough for.</summary>
+    public static int RunsFrom(IReadOnlyDictionary<PartType, int> parts, Product product, int materialLevel = 0) =>
+        (int)Math.Min(int.MaxValue, Get(product).Parts.Min(part =>
+            parts.GetValueOrDefault(part.Part) * 100L / (part.Count * PartPercent(materialLevel))));
+
+    private static int PartPercent(int materialLevel) => 100 - ResearchCatalog.MaterialPercent * materialLevel;
 
     /// <summary>What parts are worth: the materials in them (without the refinery's waste) at what stations pay.</summary>
     public static long ValueOf(IEnumerable<(PartType Part, int Count)> parts) =>

@@ -44,6 +44,9 @@ public partial class PlayerHangar : Node
     /// <summary>What a production job built came into the hangar.</summary>
     public event Action<IndustryJob>? JobCollected;
 
+    /// <summary>A blueprint copy came out of a creature's box.</summary>
+    public event Action<OwnedBlueprint>? BlueprintFound;
+
     private readonly HashSet<int> _toldJobs = new();
 
     /// <summary>A skill reached a level (every level passed, one by one).</summary>
@@ -203,15 +206,33 @@ public partial class PlayerHangar : Node
         if (previous is not null && State.Losses.LastOrDefault() is { } loss && loss.Id > (previous.Losses.LastOrDefault()?.Id ?? 0)
             && loss.Id >= previous.NextItemId) ShipLost?.Invoke(loss);
         if (previous is not null)
-            foreach (var job in previous.Jobs)
-            {
-                // Gone without its parts coming back: collected, not called off.
-                if (State.Jobs.Exists(other => other.Id == job.Id)) continue;
-                if (job.Parts.All(part => State.PartCount(part.Key) == previous.PartCount(part.Key))) JobCollected?.Invoke(job);
-            }
+            TellProduction(previous, State);
         if (energy > 0) EnergyGained?.Invoke(energy);
         if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error, packet.Missing, State.Skills));
         Changed?.Invoke();
+    }
+
+    /// <summary>Notes for jobs collected and blueprint copies found, from what changed between two hangars.</summary>
+    private void TellProduction(HangarState before, HangarState now)
+    {
+        var copied = false;
+        foreach (var job in before.Jobs)
+        {
+            if (now.Jobs.Exists(other => other.Id == job.Id)) continue;
+            var plan = now.Blueprints.Find(owned => owned.Id == job.Blueprint);
+            // Gone with what it was for there: collected, not called off.
+            var collected = job.Kind switch
+            {
+                JobKind.Build => job.Parts.All(part => now.PartCount(part.Key) == before.PartCount(part.Key)),
+                JobKind.Copy => now.Blueprints.Count > before.Blueprints.Count,
+                _ => plan is not null && plan.LevelOf(job.Kind) == job.Runs,
+            };
+            copied |= collected && job.Kind == JobKind.Copy;
+            if (collected) JobCollected?.Invoke(job);
+        }
+        if (copied) return; // the new copies are the job's
+        foreach (var plan in now.Blueprints)
+            if (plan.IsCopy && !before.Blueprints.Exists(owned => owned.Id == plan.Id)) BlueprintFound?.Invoke(plan);
     }
 
     private void OnAmmo(AmmoPacket ammo)

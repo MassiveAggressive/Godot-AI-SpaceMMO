@@ -52,6 +52,11 @@ public interface IMapEvents
     /// </summary>
     void LootGone(ShipEntity? owner, Loot loot, bool collected);
 
+    /// <summary>
+    /// A blueprint copy from a box is among the pilot's now; <paramref name="reference"/> is its line in the transaction log.
+    /// </summary>
+    void BlueprintFound(ShipEntity owner, string reference);
+
     /// <summary>Shots used up a unit of a material (Lumen, Pyrox) that strengthened them.</summary>
     void MaterialsChanged(ShipEntity ship);
 

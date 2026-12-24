@@ -23,7 +23,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 14;
+    public const int CurrentSchemaVersion = 15;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -64,7 +64,7 @@ public sealed class HangarState
     public Dictionary<MaterialType, int> Depot { get; set; } = new();
     /// <summary>Parts made by the refinery; they stay in the depot.</summary>
     public Dictionary<PartType, int> Parts { get; set; } = new();
-    /// <summary>Blueprints bought, and what is being built with them now.</summary>
+    /// <summary>Blueprints: originals bought, copies made or found; and the jobs running with them now.</summary>
     public List<OwnedBlueprint> Blueprints { get; set; } = [];
     public List<IndustryJob> Jobs { get; set; } = [];
     /// <summary>Development servers build faster for testing (times this); not saved.</summary>
@@ -262,7 +262,8 @@ public sealed class HangarState
 
     public int DepotCount(MaterialType type) => Depot.GetValueOrDefault(type);
     public int PartCount(PartType type) => Parts.GetValueOrDefault(type);
-    public OwnedBlueprint? BlueprintFor(Product product) => Blueprints.Find(owned => owned.Product == product);
+    /// <summary>The original blueprint of a product (null: not bought).</summary>
+    public OwnedBlueprint? BlueprintFor(Product product) => Blueprints.Find(owned => owned.Product == product && !owned.IsCopy);
 
     /// <summary>Units of raw materials in the hold.</summary>
     [JsonIgnore]
@@ -320,7 +321,13 @@ public sealed class HangarState
         Blueprints ??= [];
         Blueprints.RemoveAll(owned => !BlueprintCatalog.IsKnown(owned.Product));
         Jobs ??= [];
-        Jobs.RemoveAll(job => !BlueprintCatalog.IsKnown(job.Product) || job.Count <= 0);
+        Jobs.RemoveAll(job => !BlueprintCatalog.IsKnown(job.Product) || job.Count <= 0 || !Enum.IsDefined(job.Kind));
+        Blueprints.RemoveAll(owned => owned.RunsLeft <= 0 && !Jobs.Exists(job => job.Blueprint == owned.Id)); // used up
+        foreach (var blueprint in Blueprints)
+        {
+            blueprint.MaterialLevel = Math.Clamp(blueprint.MaterialLevel, 0, ResearchCatalog.MaxLevel);
+            blueprint.TimeLevel = Math.Clamp(blueprint.TimeLevel, 0, ResearchCatalog.MaxLevel);
+        }
         foreach (var job in Jobs)
             foreach (var type in job.Parts.Keys.Where(type => !RefineCatalog.IsKnown(type)).ToList()) job.Parts.Remove(type);
         foreach (var id in Blueprints.Select(owned => owned.Id).Concat(Jobs.Select(job => job.Id))) NextItemId = Math.Max(NextItemId, id + 1);
@@ -480,11 +487,14 @@ public sealed class HangarState
             writer.Put(count);
         }
         writer.Put(JobSpeed);
-        writer.Put((byte)Blueprints.Count);
+        writer.Put((ushort)Blueprints.Count);
         foreach (var blueprint in Blueprints)
         {
             writer.Put(blueprint.Id);
             writer.Put(blueprint.Product.ToId());
+            writer.Put(blueprint.RunsLeft ?? -1);
+            writer.Put((byte)blueprint.MaterialLevel);
+            writer.Put((byte)blueprint.TimeLevel);
         }
         writer.Put((byte)Jobs.Count);
         foreach (var job in Jobs) job.Serialize(writer);
@@ -588,9 +598,14 @@ public sealed class HangarState
         int parts = reader.GetByte();
         for (var i = 0; i < parts; i++) state.Parts[(PartType)reader.GetByte()] = reader.GetInt();
         state.JobSpeed = reader.GetDouble();
-        int blueprints = reader.GetByte();
+        int blueprints = reader.GetUShort();
         for (var i = 0; i < blueprints; i++)
-            state.Blueprints.Add(new OwnedBlueprint { Id = reader.GetInt(), Product = Product.FromId(reader.GetInt()) });
+            state.Blueprints.Add(new OwnedBlueprint
+            {
+                Id = reader.GetInt(), Product = Product.FromId(reader.GetInt()),
+                RunsLeft = reader.GetInt() is >= 0 and var runs ? runs : null,
+                MaterialLevel = reader.GetByte(), TimeLevel = reader.GetByte(),
+            });
         int jobs = reader.GetByte();
         for (var i = 0; i < jobs; i++) state.Jobs.Add(IndustryJob.Read(reader));
         state.Skills = SkillState.Read(reader);

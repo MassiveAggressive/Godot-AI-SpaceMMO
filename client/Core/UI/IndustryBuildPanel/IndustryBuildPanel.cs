@@ -14,7 +14,8 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The "Üret" tab of the production window: on the left everything that can be built (dim without its blueprint, a
 /// padlock where the skills do not reach), on the right the chosen one: the parts it takes and what the depot has of
-/// them, the amount, the time and the fee, and the button that buys the blueprint or, once owned, starts the job.
+/// them, the blueprint used (the original or a copy), the amount, the time and the fee, and the button that buys the
+/// blueprint or, once owned, starts the job.
 /// </summary>
 [GlobalClass]
 public partial class IndustryBuildPanel : HBoxContainer
@@ -36,7 +37,10 @@ public partial class IndustryBuildPanel : HBoxContainer
 
     private TextureRect _icon = null!;
     private Label _name = null!;
-    private Label _plan = null!;
+    private OptionButton _plan = null!;
+    /// <summary>The blueprint chosen for the selected product (0: the original, bought or not).</summary>
+    private int _planId;
+    private readonly List<(int Id, string Text)> _shownPlans = new();
     private Label _lock = null!;
     private readonly List<(Label Name, Label Count)> _parts = new();
     private Label _runsTitle = null!;
@@ -80,6 +84,18 @@ public partial class IndustryBuildPanel : HBoxContainer
     /// <summary>An amount of a product in words: "3 × LZ-1 Lazer".</summary>
     public static string Text(Product product, int count) => count == 1 ? BlueprintCatalog.Name(product) : $"{count:N0} × {BlueprintCatalog.Name(product)}";
 
+    /// <summary>What a job makes, in words: "3 × LZ-1 Lazer", "LZ-1 Lazer planı: malzeme araştırması (seviye 5)", "2 × LZ-1 Lazer kopya planı (10 üretim)".</summary>
+    public static string Text(IndustryJob job) => job.Kind switch
+    {
+        JobKind.Build => Text(job.Product, job.Count),
+        JobKind.ResearchMaterial => $"{BlueprintCatalog.Name(job.Product)} planı: malzeme araştırması (seviye {job.Runs})",
+        JobKind.ResearchTime => $"{BlueprintCatalog.Name(job.Product)} planı: süre araştırması (seviye {job.Runs})",
+        _ => $"{job.Count} × {CopyText(job.Product, job.Runs)}",
+    };
+
+    /// <summary>A blueprint copy in words.</summary>
+    public static string CopyText(Product product, int runs) => $"{BlueprintCatalog.Name(product)} kopya planı ({runs} üretim)";
+
     /// <summary>A time in its two largest units: "1 sa 20 dk", "2 dk 5 sn".</summary>
     public static string Time(long ms)
     {
@@ -91,7 +107,8 @@ public partial class IndustryBuildPanel : HBoxContainer
         return minutes == 0 ? $"{hours} sa" : $"{hours} sa {minutes} dk";
     }
 
-    private Control MakeEntry(Product product)
+    /// <summary>A product as an entry of a list, and the row at its right end for a note.</summary>
+    public static (Button Button, HBoxContainer End) ProductButton(Product product, Action pressed)
     {
         var (icon, tint) = Look(product);
         var button = new Button
@@ -108,23 +125,29 @@ public partial class IndustryBuildPanel : HBoxContainer
         button.AddThemeConstantOverride("icon_max_width", 16);
         foreach (var state in new[] { "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color" })
             button.AddThemeColorOverride(state, tint);
-        button.Pressed += () =>
-        {
-            _selected = product;
-            _runs.Max = IndustryRules.MaxRuns(product);
-            _runs.Value = 1;
-            _hangar.NotifyChanged();
-        };
+        button.Pressed += pressed;
         var end = UiKit.Row(4);
         end.Alignment = AlignmentMode.End;
         end.MouseFilter = MouseFilterEnum.Ignore;
         end.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect, LayoutPresetMode.KeepSize, 6);
+        button.AddChild(end);
+        return (button, end);
+    }
+
+    private Control MakeEntry(Product product)
+    {
+        var (button, end) = ProductButton(product, () =>
+        {
+            (_selected, _planId) = (product, 0);
+            _shownPlans.Clear();
+            _runs.Value = 1;
+            _hangar.NotifyChanged();
+        });
         var owned = UiKit.Label("Plan var", 11, UiStyle.Good);
         owned.MouseFilter = MouseFilterEnum.Ignore;
         var padlock = UiKit.Lock(13);
         end.AddChild(owned);
         end.AddChild(padlock);
-        button.AddChild(end);
         _entries[product] = new Entry(button, owned, padlock);
         return button;
     }
@@ -143,11 +166,17 @@ public partial class IndustryBuildPanel : HBoxContainer
         var names = UiKit.Column(0);
         names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _name = UiKit.Label("", 18, UiStyle.Heading);
-        _plan = UiKit.Label("", 12, UiStyle.TextDim);
         names.AddChild(_name);
-        names.AddChild(_plan);
         head.AddChild(names);
         column.AddChild(head);
+        _plan = new OptionButton { FocusMode = FocusModeEnum.None, ClipText = true, MouseDefaultCursorShape = CursorShape.PointingHand };
+        _plan.AddThemeFontSizeOverride("font_size", 12);
+        _plan.ItemSelected += index =>
+        {
+            _planId = _shownPlans[(int)index].Id;
+            _hangar.NotifyChanged();
+        };
+        column.AddChild(_plan);
         _lock = UiKit.Label("", 12, UiStyle.Bad);
         column.AddChild(_lock);
 
@@ -196,34 +225,70 @@ public partial class IndustryBuildPanel : HBoxContainer
     private void OnStartPressed()
     {
         if (_hangar.State is not { } state) return;
-        if (state.BlueprintFor(_selected) is { } blueprint) _hangar.Send(HangarActionType.StartJob, blueprint.Id, _runs.Current());
+        if (Chosen(state) is { } blueprint) _hangar.Send(HangarActionType.StartJob, blueprint.Id, _runs.Current());
         else _hangar.Send(HangarActionType.BuyBlueprint, _selected.ToId());
     }
+
+    /// <summary>The blueprint to build with (null: the original, which is not bought).</summary>
+    private OwnedBlueprint? Chosen(HangarState state) =>
+        state.Blueprints.Find(owned => owned.Id == _planId && owned.IsCopy && owned.Product == _selected) ?? state.BlueprintFor(_selected);
+
+    /// <summary>The original and the copies of the product to choose from; without the original the first free copy is taken.</summary>
+    private OwnedBlueprint? RefreshPlans(HangarState state)
+    {
+        var original = state.BlueprintFor(_selected);
+        var copies = state.Blueprints.Where(owned => owned.IsCopy && owned.Product == _selected).ToList();
+        if (_planId != 0 && !copies.Exists(copy => copy.Id == _planId))
+        {
+            _planId = 0; // used up: choose again
+            _shownPlans.Clear();
+        }
+        if (_planId == 0 && original is null && _shownPlans.Count == 0)
+            _planId = (copies.Find(copy => !state.Jobs.Exists(job => job.Blueprint == copy.Id)) ?? copies.FirstOrDefault())?.Id ?? 0;
+        var plans = new List<(int Id, string Text)>
+        {
+            (0, original is null ? "Özgün plan: sende yok" : "Özgün plan" + Researched(original)),
+        };
+        plans.AddRange(copies.Select(copy => (copy.Id, $"Kopya plan: {copy.RunsLeft} üretim kaldı{Researched(copy)}")));
+        if (!plans.SequenceEqual(_shownPlans))
+        {
+            _shownPlans.Clear();
+            _shownPlans.AddRange(plans);
+            _plan.Clear();
+            foreach (var (_, text) in plans) _plan.AddItem(text);
+        }
+        _plan.Selected = Math.Max(0, plans.FindIndex(plan => plan.Id == _planId));
+        return Chosen(state);
+    }
+
+    private static string Researched(OwnedBlueprint plan) => IndustryPlansPanel.Research(plan) is { Length: > 0 } text ? $" ({text})" : "";
 
     public void Refresh(HangarState state, bool atBase)
     {
         foreach (var (product, entry) in _entries)
         {
-            var owned = state.BlueprintFor(product) is not null;
+            var owned = state.Blueprints.Exists(plan => plan.Product == product);
             var open = Requirements.Meets(state.Skills, BlueprintCatalog.Needs(product));
             entry.Button.SetPressedNoSignal(product == _selected);
             entry.Button.Modulate = owned ? Colors.White : new Color(1, 1, 1, open ? 0.75f : 0.5f);
             entry.State.Visible = owned;
+            entry.State.Text = state.BlueprintFor(product) is null ? "Kopya var" : "Plan var";
             entry.Lock.Visible = !open;
         }
 
         var (icon, tint) = Look(_selected);
+        var blueprint = RefreshPlans(state);
+        _runs.Max = Math.Max(1, blueprint is null ? IndustryRules.MaxRuns(_selected) : IndustryRules.MaxRuns(blueprint));
         var runs = _runs.Value;
-        var blueprint = state.BlueprintFor(_selected);
+        var materialLevel = blueprint?.MaterialLevel ?? 0;
         var locked = UiKit.LockText(state.Skills, BlueprintCatalog.Needs(_selected));
         var batch = BlueprintCatalog.Get(_selected).Batch;
         _icon.Texture = UiStyle.Icon(icon);
         _icon.Modulate = tint;
         _name.Text = BlueprintCatalog.Name(_selected);
-        _plan.Text = blueprint is null ? "Planı sende yok" : "Özgün plan: sınırsız kullanılır";
         _lock.Text = locked ?? "";
         _lock.Visible = locked is not null;
-        var cost = BlueprintCatalog.Cost(_selected, runs).ToList();
+        var cost = BlueprintCatalog.Cost(_selected, runs, materialLevel).ToList();
         for (var i = 0; i < _parts.Count; i++)
         {
             var (name, count) = _parts[i];
@@ -236,8 +301,8 @@ public partial class IndustryBuildPanel : HBoxContainer
         }
         _runsTitle.Text = batch == 1 ? "Adet" : "Parti";
         _makes.Text = batch == 1 ? "" : $"= {runs * batch:N0} adet";
-        var fee = IndustryRules.Fee(_selected, runs);
-        _time.Text = Time(IndustryRules.DurationMs(state, _selected, runs));
+        var fee = IndustryRules.Fee(_selected, runs, materialLevel);
+        _time.Text = Time(IndustryRules.DurationMs(state, _selected, runs, blueprint?.TimeLevel ?? 0));
         _fee.Text = UiKit.Money(fee, Currency.Credits);
         _shop.Text = UiKit.Money(BlueprintCatalog.ShopPrice(_selected) * runs, Currency.Credits);
 
@@ -250,9 +315,10 @@ public partial class IndustryBuildPanel : HBoxContainer
             return;
         }
         var why = locked is not null ? ""
-            : state.Jobs.Count >= IndustryRules.JobSlots(state) ? "Süren iş bitip teslim alınınca yenisi başlar."
+            : state.Jobs.Exists(job => job.Blueprint == blueprint.Id) ? "Bu plan bir işte kullanılıyor."
+            : state.Jobs.Count(job => job.IsBuild) >= IndustryRules.JobSlots(state) ? "Süren iş bitip teslim alınınca yenisi başlar."
             : _selected.Kind == ProductKind.Pet && state.Pet is not null ? "Petin zaten var."
-            : IndustryRules.RunsInStock(state, _selected) < runs ? "Parçalar yetmiyor; Rafineri sekmesinde yapılır."
+            : IndustryRules.RunsInStock(state, blueprint) < runs ? "Parçalar yetmiyor; Rafineri sekmesinde yapılır."
             : state.Credits < fee ? "Kredin iş ücretine yetmiyor."
             : "";
         _start.Text = "Üretimi Başlat";

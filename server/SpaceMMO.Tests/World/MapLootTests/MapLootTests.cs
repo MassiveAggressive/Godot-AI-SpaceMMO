@@ -87,6 +87,25 @@ public class MapLootTests
     }
 
     [Fact]
+    public void A_blueprint_copy_in_the_box_is_taken_also_with_a_full_hold()
+    {
+        var (map, player, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);
+        var loot = _events.Loot[0];
+        Assert.Null(loot.Blueprint); // an ordinary creature
+        loot.Blueprint = (ItemType.Laser3, 4);
+        var hangar = player.Hangar!;
+        hangar.Materials[MaterialType.Quartz] = hangar.CargoCapacity;
+        player.Move = MoveState.Stationary(loot.Position, diedAt);
+        map.CollectLoot(player, loot.Id, diedAt);
+        for (var t = diedAt + TickMs; t <= diedAt + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
+        var copy = Assert.Single(hangar.Blueprints);
+        Assert.Equal((ItemType.Laser3, 4), ((ItemType)copy.Product.Type, copy.RunsLeft));
+        Assert.Equal("found:item:Laser3:4", Assert.Single(_events.Blueprints));
+        Assert.Single(map.LootBoxes); // the materials did not fit
+        Assert.Null(loot.Blueprint);
+    }
+
+    [Fact]
     public void Another_move_gives_up_the_box()
     {
         var (map, player, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);

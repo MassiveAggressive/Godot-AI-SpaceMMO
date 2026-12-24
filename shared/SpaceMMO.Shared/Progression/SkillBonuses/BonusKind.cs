@@ -31,4 +31,10 @@ public enum BonusKind : byte
     CrystalYield = 18,
     /// <summary>How much shorter jobs take.</summary>
     ProductionTime = 19,
+    /// <summary>More of the material ends up in the refinery's parts (points added to its percentage).</summary>
+    RefineYield = 20,
+    /// <summary>Jobs more at once (the percent is their number).</summary>
+    JobSlots = 21,
+    /// <summary>How much shorter researching and copying blueprints takes.</summary>
+    ResearchTime = 22,
 }

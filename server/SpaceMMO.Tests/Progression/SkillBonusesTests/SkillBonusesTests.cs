@@ -88,7 +88,7 @@ public class SkillBonusesTests
         {
             var opens = Enumerable.Range(1, SkillCatalog.MaxLevel).Any(level => Requirements.Unlocks(skill, level).Count > 0);
             Assert.True(opens || SkillBonuses.Of(skill).Count > 0, skill.ToString());
-            foreach (var bonus in SkillBonuses.Of(skill)) Assert.Contains($"%{bonus.Percent * 3}", SkillBonuses.Text(skill, 3));
+            foreach (var bonus in SkillBonuses.Of(skill)) Assert.Contains(bonus.Kind == BonusKind.JobSlots ? "3 üretim" : $"%{bonus.Percent * 3}", SkillBonuses.Text(skill, 3));
         }
         Assert.Equal("+%4 lazer hasarı, +%4 hız", SkillBonuses.Text(SkillType.ShipStarter, 2));
     }
@@ -105,6 +105,6 @@ public class SkillBonusesTests
         Assert.False(Requirements.CanLearn(skills, SkillType.Marksman));
         skills.Set(SkillType.Launcher, 5);
         Assert.False(Requirements.CanLearn(skills, SkillType.Guidance)); // the line is closed
-        Assert.Equal(8, SkillCatalog.All.Count(skill => SkillCatalog.Get(skill).Kind == SkillKind.Support));
+        Assert.Equal(11, SkillCatalog.All.Count(skill => SkillCatalog.Get(skill).Kind == SkillKind.Support));
     }
 }

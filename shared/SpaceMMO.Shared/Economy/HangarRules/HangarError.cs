@@ -93,4 +93,14 @@ public enum HangarError : byte
     JobNotDone = 57,
     /// <summary>More than <see cref="HangarRules.MaxAmmo"/> of one ammunition.</summary>
     AmmoFull = 58,
+    /// <summary>Only an original blueprint is researched or copied.</summary>
+    NotOriginal = 59,
+    /// <summary>The copy is not good for that many runs any more.</summary>
+    NotEnoughRuns = 60,
+    /// <summary>A blueprint is being researched or copied already.</summary>
+    NoResearchSlot = 61,
+    /// <summary>More than <see cref="Industry.ResearchCatalog.MaxCopies"/> copies.</summary>
+    TooManyCopies = 62,
+    /// <summary>That item cannot be taken apart (it is not built either).</summary>
+    CannotDismantle = 63,
 }

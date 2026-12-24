@@ -19,10 +19,11 @@ public partial class LootBox : Node3D
 {
     private const float Size = 1.6f;
     private static readonly Color BoxColor = new(0.35f, 1f, 0.7f);
+    private static readonly Color BlueprintColor = new(0.35f, 0.6f, 1f);
     private static Mesh? _box;
     private static Mesh? _halo;
-    private static StandardMaterial3D? _boxMaterial;
-    private static StandardMaterial3D? _haloMaterial;
+    private static (StandardMaterial3D Box, StandardMaterial3D Halo)? _plain;
+    private static (StandardMaterial3D Box, StandardMaterial3D Halo)? _withBlueprint;
 
     private InstanceBatch? _cube;
     private InstanceBatch? _glow;
@@ -36,6 +37,8 @@ public partial class LootBox : Node3D
     public const float Depth = 9f;
 
     public int LootId { get; set; }
+    /// <summary>A blueprint copy is in the box: it shines in another color.</summary>
+    public bool Blueprint { get; set; }
     /// <summary>The ore's id (0: a loot box).</summary>
     public int OreId { get; set; }
     /// <summary>What the ore is (only with <see cref="OreId"/>).</summary>
@@ -136,25 +139,28 @@ public partial class LootBox : Node3D
         }
         _box ??= new BoxMesh { Size = Vector3.One * Size };
         _halo ??= new SphereMesh { Radius = Size * 1.3f, Height = Size * 2.6f, RadialSegments = 16, Rings = 8 };
-        _boxMaterial ??= new StandardMaterial3D
+        var (box, halo) = Blueprint ? _withBlueprint ??= Materials(BlueprintColor) : _plain ??= Materials(BoxColor);
+        _cube = SpaceRenderer.Current?.Batch(_box, box);
+        _glow = SpaceRenderer.Current?.Batch(_halo, halo);
+    }
+
+    private static (StandardMaterial3D Box, StandardMaterial3D Halo) Materials(Color color) => (
+        new StandardMaterial3D
         {
-            AlbedoColor = BoxColor,
+            AlbedoColor = color,
             Metallic = 0.4f,
             Roughness = 0.3f,
             EmissionEnabled = true,
-            Emission = BoxColor,
+            Emission = color,
             EmissionEnergyMultiplier = 1.4f,
-        };
-        _haloMaterial ??= new StandardMaterial3D
+        },
+        new StandardMaterial3D
         {
-            AlbedoColor = BoxColor with { A = 0.12f },
+            AlbedoColor = color with { A = 0.12f },
             Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
             ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
             CullMode = BaseMaterial3D.CullModeEnum.Front,
-        };
-        _cube = SpaceRenderer.Current?.Batch(_box, _boxMaterial);
-        _glow = SpaceRenderer.Current?.Batch(_halo, _haloMaterial);
-    }
+        });
 
     public override void _Process(double delta)
     {

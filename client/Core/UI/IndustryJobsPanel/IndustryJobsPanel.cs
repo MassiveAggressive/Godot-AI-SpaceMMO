@@ -32,7 +32,7 @@ public partial class IndustryJobsPanel : VBoxContainer
         var list = UiKit.Column(8);
         _rows = UiKit.Column(8);
         list.AddChild(_rows);
-        _empty = UiKit.Label("Süren iş yok. Üret sekmesinden bir iş başlat; oyundan çıksan da sürer.", 12, UiStyle.TextDim);
+        _empty = UiKit.Label("Süren iş yok. Üret ya da Planlar sekmesinden bir iş başlat; oyundan çıksan da sürer.", 12, UiStyle.TextDim);
         list.AddChild(_empty);
         AddChild(UiKit.Scroll(list));
         var bottom = UiKit.Row(10);
@@ -59,7 +59,8 @@ public partial class IndustryJobsPanel : VBoxContainer
             row.Cancel.Disabled = !atBase;
             row.Cancel.Text = _askedCancel == job.Id ? "Emin misin?" : "İptal Et";
         }
-        _slots.Text = $"İşler: {state.Jobs.Count} / {IndustryRules.JobSlots(state)}";
+        _slots.Text = $"Üretim: {state.Jobs.Count(job => job.IsBuild)} / {IndustryRules.JobSlots(state)}     "
+                      + $"Araştırma ve kopyalama: {state.Jobs.Count(job => !job.IsBuild)} / {IndustryRules.ResearchSlots}";
         _collectAll.Disabled = !atBase || !state.Jobs.Exists(job => job.IsDone);
     }
 
@@ -83,14 +84,14 @@ public partial class IndustryJobsPanel : VBoxContainer
             });
             var middle = UiKit.Column(3);
             middle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            middle.AddChild(UiKit.Label(IndustryBuildPanel.Text(job.Product, job.Count), 14));
+            middle.AddChild(UiKit.Label(IndustryBuildPanel.Text(job), 14));
             var (bar, left) = UiKit.TextBar(UiStyle.Accent, 16, 11);
             middle.AddChild(bar);
             row.AddChild(middle);
             var collect = UiKit.Button("Teslim Al", () => _hangar.Send(HangarActionType.CollectJobs, id), 30);
             var cancel = UiKit.Button("İptal Et", () => OnCancelPressed(id), 30);
             cancel.CustomMinimumSize = new Vector2(104, 30);
-            cancel.TooltipText = "Parçalar geri gelir, iş ücreti gelmez.";
+            cancel.TooltipText = job.IsBuild ? "Parçalar geri gelir, iş ücreti gelmez." : "İş ücreti geri gelmez.";
             row.AddChild(collect);
             row.AddChild(cancel);
             _rows.AddChild(row);

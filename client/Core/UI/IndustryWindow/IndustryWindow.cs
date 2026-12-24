@@ -10,9 +10,10 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Production (U), in four tabs: what can be built (<see cref="IndustryBuildPanel"/>), the jobs running
+/// Production (U), in six tabs: what can be built (<see cref="IndustryBuildPanel"/>), the blueprints, researched and copied
+/// there (<see cref="IndustryPlansPanel"/>), the jobs running
 /// (<see cref="IndustryJobsPanel"/>), the refinery (a row for each part: what the amount set takes, what the depot has of
-/// it, "Rafine Et") and the station depot (a row for each material held or stored, moved between the holds and the depot
+/// it, "Rafine Et"), items taken apart (<see cref="IndustryDismantlePanel"/>) and the station depot (a row for each material held or stored, moved between the holds and the depot
 /// by the amount set). It opens anywhere, to look; but for buying blueprints the buttons work only at a base station (the
 /// server checks it too).
 /// </summary>
@@ -32,7 +33,10 @@ public partial class IndustryWindow : HudWindow
     private TabContainer _tabs = null!;
     private Label _message = null!;
     private readonly IndustryBuildPanel _build = new();
+    private readonly IndustryPlansPanel _plans = new();
     private readonly IndustryJobsPanel _jobs = new();
+    private readonly IndustryDismantlePanel _dismantle = new();
+    private Label _waste = null!;
     private Label _where = null!;
     private GridContainer _depotRows = null!;
     private Label _depotEmpty = null!;
@@ -58,8 +62,10 @@ public partial class IndustryWindow : HudWindow
         _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         column.AddChild(_tabs);
         AddTab("Üret", _build);
+        AddTab("Planlar", _plans);
         AddTab("İşler", _jobs);
         AddTab("Rafineri", BuildRefinery());
+        AddTab("Sökme", _dismantle);
         AddTab("Depo", BuildDepot());
         _message = UiKit.Label("", 13, UiStyle.Bad);
         _message.CustomMinimumSize = new Vector2(0, 18);
@@ -101,8 +107,8 @@ public partial class IndustryWindow : HudWindow
     private Control BuildRefinery()
     {
         var column = UiKit.Column(8);
-        column.AddChild(Note(
-            $"İstasyon deposundaki hammaddeyi parçaya çevirir. Malzemenin %{100 - RefineCatalog.YieldPercent}'u boşa gider, yazan miktarlar bunu içerir.", UiStyle.TextDim));
+        _waste = Note("", UiStyle.TextDim);
+        column.AddChild(_waste);
         var rows = new GridContainer { Columns = 5 };
         rows.AddThemeConstantOverride("h_separation", 10);
         rows.AddThemeConstantOverride("v_separation", 8);
@@ -151,7 +157,9 @@ public partial class IndustryWindow : HudWindow
         _hangar = hangar;
         _atBase = atBase;
         _build.Setup(hangar);
+        _plans.Setup(hangar);
         _jobs.Setup(hangar);
+        _dismantle.Setup(hangar);
         _hangar.Changed += OnChanged;
         _hangar.Refused += OnRefused;
     }
@@ -179,7 +187,7 @@ public partial class IndustryWindow : HudWindow
         _hangar.Refused -= OnRefused;
     }
 
-    /// <summary>Opens the window on a tab (0 build, 1 jobs, 2 refinery, 3 depot).</summary>
+    /// <summary>Opens the window on a tab (0 build, 1 blueprints, 2 jobs, 3 refinery, 4 taking apart, 5 depot).</summary>
     public void OpenTab(int tab)
     {
         if (tab >= 0 && tab < _tabs.GetTabCount()) _tabs.CurrentTab = tab;
@@ -207,7 +215,9 @@ public partial class IndustryWindow : HudWindow
         var atBase = _atBase();
         _where.Visible = !atBase;
         _build.Refresh(state, atBase);
+        _plans.Refresh(state, atBase);
         _jobs.Refresh(state, atBase);
+        _dismantle.Refresh(state, atBase);
         RefreshDepot(state, atBase);
         RefreshRefinery(state, atBase);
     }
@@ -268,15 +278,17 @@ public partial class IndustryWindow : HudWindow
 
     private void RefreshRefinery(HangarState state, bool atBase)
     {
+        var yield = IndustryRules.YieldPercent(state);
+        _waste.Text = $"İstasyon deposundaki hammaddeyi parçaya çevirir. Rafinerinin verimi %{yield}: gerisi boşa gider, yazan miktarlar bunu içerir.";
         foreach (var (type, row) in _parts)
         {
-            var most = RefineCatalog.MaxParts(type, state.Depot);
+            var most = RefineCatalog.MaxParts(type, state.Depot, yield);
             row.Owned.Text = state.PartCount(type).ToString("N0");
             row.Amount.Max = Math.Max(1, most); // with too little for one, the row still shows what one takes
             row.Amount.Disabled = most == 0;
             row.Refine.Disabled = !atBase || most == 0;
             row.Refine.TooltipText = most == 0 ? "Depodaki hammadde bir parçaya yetmiyor." : $"Depodaki hammadde {most:N0} parçaya yeter.";
-            foreach (var ((material, units), label) in RefineCatalog.Cost(type, row.Amount.Value).Zip(row.Cost))
+            foreach (var ((material, units), label) in RefineCatalog.Cost(type, row.Amount.Value, yield).Zip(row.Cost))
             {
                 var have = state.DepotCount(material);
                 label.Text = $"{units:N0} {MaterialCatalog.Get(material).Name} ({have:N0})";

@@ -5,18 +5,20 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Shared.Industry;
 
 /// <summary>
-/// Something being built. It runs in real time, played or not: nothing counts down, the end is a time on the real clock
+/// Something being built, or a blueprint being researched or copied (<see cref="Kind"/>). It runs in real time, played or not: nothing counts down, the end is a time on the real clock
 /// (<see cref="HangarState.UtcNowMs"/>) looked at when the pilot collects. The parts are gone from the depot since the start and are
 /// kept here, so calling the job off gives back just what it took, also if the recipe changed since.
 /// </summary>
 public sealed class IndustryJob
 {
     public int Id { get; set; }
-    /// <summary>The <see cref="OwnedBlueprint"/> it is built with.</summary>
+    public JobKind Kind { get; set; }
+    /// <summary>The <see cref="OwnedBlueprint"/> it is done with.</summary>
     public int Blueprint { get; set; }
     public Product Product { get; set; }
+    /// <summary>The runs built; for research the level it reaches, for copies the runs of each.</summary>
     public int Runs { get; set; }
-    /// <summary>How much it delivers (runs times the batch when it was started).</summary>
+    /// <summary>How much it delivers: the runs times the batch when it was started; the levels researched; the copies.</summary>
     public int Count { get; set; }
     public Dictionary<PartType, int> Parts { get; set; } = new();
     /// <summary>Real time, Unix ms UTC.</summary>
@@ -31,9 +33,14 @@ public sealed class IndustryJob
     [JsonIgnore]
     public bool IsDone => LeftMs == 0;
 
+    /// <summary>Research and copies have a slot of their own, beside those for building.</summary>
+    [JsonIgnore]
+    public bool IsBuild => Kind == JobKind.Build;
+
     public void Serialize(NetDataWriter writer)
     {
         writer.Put(Id);
+        writer.Put((byte)Kind);
         writer.Put(Blueprint);
         writer.Put(Product.ToId());
         writer.Put(Runs);
@@ -53,6 +60,7 @@ public sealed class IndustryJob
         var job = new IndustryJob
         {
             Id = reader.GetInt(),
+            Kind = (JobKind)reader.GetByte(),
             Blueprint = reader.GetInt(),
             Product = Product.FromId(reader.GetInt()),
             Runs = reader.GetInt(),

@@ -764,6 +764,8 @@ public sealed class ZoneServer
             result = HangarRules.BuyShip(hangar, (ShipType)action.Arg);
         else if (action.Action == HangarActionType.BuyBlueprint)
             result = IndustryRules.BuyBlueprint(hangar, Product.FromId(action.Arg));
+        else if (action.Action == HangarActionType.DiscardBlueprint)
+            result = IndustryRules.DiscardCopy(hangar, action.Arg);
         else if (action.Action == HangarActionType.BuyItem)
             result = HangarRules.BuyItem(hangar, (ItemType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.BuyAmmo)
@@ -839,6 +841,7 @@ public sealed class ZoneServer
         else if (map.Definition.Outpost)
             result = action.Action is HangarActionType.DepotStore or HangarActionType.DepotTake or HangarActionType.Refine
                 or HangarActionType.StartJob or HangarActionType.CollectJobs or HangarActionType.CancelJob
+                or HangarActionType.StartResearch or HangarActionType.CopyBlueprint or HangarActionType.Dismantle
                 ? HangarError.NoDepot
                 : HangarError.NoHangar;
         else
@@ -846,10 +849,13 @@ public sealed class ZoneServer
             {
                 HangarActionType.DepotStore => IndustryRules.Store(hangar, (MaterialType)action.Arg, action.Count),
                 HangarActionType.DepotTake => IndustryRules.Withdraw(hangar, (MaterialType)action.Arg, action.Count),
-                HangarActionType.Refine => IndustryRules.Refine(hangar, (PartType)action.Arg, action.Count),
+                HangarActionType.Refine => IndustryRules.Refine(hangar, (PartType)action.Arg, action.Count, XpFactor),
                 HangarActionType.StartJob => IndustryRules.StartJob(hangar, action.Arg, action.Count),
                 HangarActionType.CollectJobs => IndustryRules.Collect(hangar, action.Arg, XpFactor),
                 HangarActionType.CancelJob => IndustryRules.Cancel(hangar, action.Arg),
+                HangarActionType.StartResearch => IndustryRules.StartResearch(hangar, action.Arg, (JobKind)action.Target, action.Count),
+                HangarActionType.CopyBlueprint => IndustryRules.StartCopying(hangar, action.Arg, action.Count, action.Target),
+                HangarActionType.Dismantle => IndustryRules.Dismantle(hangar, (ItemType)action.Arg, action.Count),
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, new ShipId(action.Arg)),
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Ship),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Ship),
@@ -940,10 +946,9 @@ public sealed class ZoneServer
     {
         if (result.Spent.IsNone)
         {
-            // Nothing paid, but things built (or called off) must be there to put a lost hangar together again.
-            if (result.Reference.StartsWith(IndustryRules.DeliveredReference, StringComparison.Ordinal)
-                || result.Reference.StartsWith(IndustryRules.CancelledReference, StringComparison.Ordinal))
-                session.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.Production, default, result.Reference));
+            // Nothing paid, but what production made or used up must be there to put a lost hangar together again.
+            foreach (var line in IndustryRules.LogLines(result.Reference))
+                session.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.Production, default, line));
             return;
         }
         var kind = result.Reference.StartsWith("quest:", StringComparison.Ordinal) ? PilotTransactionKinds.QuestReward
@@ -1111,7 +1116,7 @@ public sealed class ZoneServer
     internal void OnLootDropped(ShipEntity owner, Loot loot)
     {
         if (SessionOf(owner) is { } session)
-            Enqueue(session, new LootPacket(loot.Id, loot.Position.X, loot.Position.Y));
+            Enqueue(session, new LootPacket(loot.Id, loot.Position.X, loot.Position.Y, loot.Blueprint is not null));
     }
 
     /// <summary>A loot box is gone (what was collected is already in the owner's hold).</summary>
@@ -1170,6 +1175,16 @@ public sealed class ZoneServer
     {
         if (session.SkillMeter.Report(session.Hangar.Skills, NowMs) is { } learnt)
             Log.Info($"'{session.PlayerName}' skill XP per hour on {session.Host?.Definition.Name}: {learnt}.");
+    }
+
+    /// <summary>A blueprint copy came out of a box: saved at once, as what is bought.</summary>
+    internal void OnBlueprintFound(ShipEntity owner, string reference)
+    {
+        if (SessionOf(owner) is not { } session) return;
+        session.HangarDirty = true;
+        Record(session, new HangarResult(HangarError.None, Reference: reference));
+        Save(session, NowMs);
+        Send(session, new HangarPacket(HangarError.None, session.Hangar));
     }
 
     internal void OnMaterialsChanged(ShipEntity ship)

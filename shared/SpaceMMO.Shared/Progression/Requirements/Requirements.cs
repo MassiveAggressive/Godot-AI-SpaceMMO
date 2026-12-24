@@ -99,6 +99,9 @@ public static class Requirements
         [SkillType.RockMining] = [new(SkillType.Mining, 1)],
         [SkillType.CrystalCutting] = [new(SkillType.Mining, 2)],
         [SkillType.ShieldManagement] = [new(SkillType.Shield, 2)],
+        [SkillType.Refining] = [new(SkillType.Production, 1)],
+        [SkillType.MassProduction] = [new(SkillType.Production, 1)],
+        [SkillType.Research] = [new(SkillType.Production, 2)],
     };
 
     /// <summary>Drones that fly at each level of drone control.</summary>

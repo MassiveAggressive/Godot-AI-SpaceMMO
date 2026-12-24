@@ -112,6 +112,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.LootGone(ShipEntity? owner, Loot loot, bool collected) => _server.OnLootGone(owner, loot, collected);
 
+    void IMapEvents.BlueprintFound(ShipEntity owner, string reference) => _server.OnBlueprintFound(owner, reference);
+
     void IMapEvents.MaterialsChanged(ShipEntity ship) => _server.OnMaterialsChanged(ship);
 
     void IMapEvents.ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,

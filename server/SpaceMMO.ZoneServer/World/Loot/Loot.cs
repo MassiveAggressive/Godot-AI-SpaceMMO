@@ -1,5 +1,6 @@
 using System.Numerics;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -15,4 +16,6 @@ public sealed class Loot
     public required long ExpiresMs { get; init; }
     /// <summary>What is left in the box (a full hold leaves the rest in it).</summary>
     public required Dictionary<MaterialType, int> Materials { get; init; }
+    /// <summary>A blueprint copy among them (<see cref="BlueprintDrops"/>), good for that many runs; it takes no room in the hold.</summary>
+    public (Product Product, int Runs)? Blueprint { get; set; }
 }

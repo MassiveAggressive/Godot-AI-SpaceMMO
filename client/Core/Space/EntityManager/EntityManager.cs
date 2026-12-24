@@ -375,7 +375,7 @@ public partial class EntityManager : Node3D
     {
         if (_loot.ContainsKey(loot.LootId)) return;
         var at = new GameVector(loot.X, loot.Y);
-        var box = new LootBox { LootId = loot.LootId, GamePosition = at, Name = $"Loot{loot.LootId}" };
+        var box = new LootBox { LootId = loot.LootId, Blueprint = loot.Blueprint, GamePosition = at, Name = $"Loot{loot.LootId}" };
         AddChild(box);
         box.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
         _loot[loot.LootId] = box;

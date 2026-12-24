@@ -323,7 +323,7 @@ public class ProtocolTests
     {
         var reward = new RewardPacket(10, 40, 1000, 5000, 4, 120);
         Assert.Equal(reward, RewardPacket.Read(RoundTrip(reward, PacketType.Reward)));
-        var loot = new LootPacket(7, 123.5f, 456f);
+        var loot = new LootPacket(7, 123.5f, 456f, Blueprint: true);
         Assert.Equal(loot, LootPacket.Read(RoundTrip(loot, PacketType.Loot)));
         var gone = new LootGonePacket(7, true);
         Assert.Equal(gone, LootGonePacket.Read(RoundTrip(gone, PacketType.LootGone)));
@@ -444,18 +444,22 @@ public class ProtocolTests
         state.Depot[MaterialType.Iron] = 1_000_000;
         state.Parts[Shared.Industry.PartType.ReactorCore] = 9;
         state.JobSpeed = 60;
-        state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 501, Product = ItemType.Laser6 });
+        state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 501, Product = ItemType.Laser6, MaterialLevel = 4, TimeLevel = 10 });
+        for (var i = 0; i < 300; i++) state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 600 + i, Product = ItemType.Laser6, RunsLeft = i });
         state.Jobs.Add(new Shared.Industry.IndustryJob
         {
-            Id = 502, Blueprint = 501, Product = ItemType.Laser6, Runs = 3, Count = 3, DurationMs = 7_200_000,
+            Id = 502, Kind = Shared.Industry.JobKind.Copy, Blueprint = 501, Product = ItemType.Laser6, Runs = 3, Count = 3, DurationMs = 7_200_000,
             EndsMs = HangarState.UtcNowMs() + 3_600_000, Parts = { [Shared.Industry.PartType.FocusLens] = 270 },
         });
         read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
         Assert.Equal(1_000_000, read.DepotCount(MaterialType.Iron));
         Assert.Equal(9, read.PartCount(Shared.Industry.PartType.ReactorCore));
         Assert.Equal(60, read.JobSpeed);
-        Assert.Equal(501, read.BlueprintFor(ItemType.Laser6)!.Id);
+        var original = read.BlueprintFor(ItemType.Laser6)!;
+        Assert.Equal((501, false, 4, 10), (original.Id, original.IsCopy, original.MaterialLevel, original.TimeLevel));
+        Assert.Equal(Enumerable.Range(0, 300), read.Blueprints.Skip(1).Select(copy => copy.RunsLeft!.Value));
         var job = Assert.Single(read.Jobs);
+        Assert.Equal(Shared.Industry.JobKind.Copy, job.Kind);
         Assert.Equal((502, 501, (Shared.Industry.Product)ItemType.Laser6, 3, 3, 7_200_000L), (job.Id, job.Blueprint, job.Product, job.Runs, job.Count, job.DurationMs));
         Assert.InRange(job.LeftMs, 3_590_000, 3_600_000);
         Assert.Equal(270, job.Parts[Shared.Industry.PartType.FocusLens]);

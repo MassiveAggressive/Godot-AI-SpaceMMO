@@ -74,6 +74,25 @@ public class HangarJsonTests
     }
 
     [Fact]
+    public void Research_and_copies_are_saved_and_older_blueprints_are_originals()
+    {
+        var state = Hangars.Veteran();
+        state.Blueprints.Add(new OwnedBlueprint { Id = 900, Product = ItemType.Laser3, MaterialLevel = 3, TimeLevel = 7 });
+        state.Blueprints.Add(new OwnedBlueprint { Id = 901, Product = ItemType.Laser3, RunsLeft = 4, MaterialLevel = 3 });
+        var json = HangarJson.Write(state);
+        var load = HangarJson.Load(json, credits: 0);
+        Assert.Empty(load.Losses);
+        Assert.Equal([(900, null, 3, 7), (901, 4, 3, 0)],
+            load.State!.Blueprints.Select(plan => (plan.Id, plan.RunsLeft, plan.MaterialLevel, plan.TimeLevel)));
+
+        // As version 14 wrote it: only the id and the product.
+        var old = System.Text.RegularExpressions.Regex.Replace(json, "\"(RunsLeft|MaterialLevel|TimeLevel)\":[^,}]+,?", "").Replace(",}", "}");
+        var plans = HangarJson.Load(old, credits: 0).State!.Blueprints;
+        Assert.Equal(2, plans.Count);
+        Assert.All(plans, plan => Assert.False(plan.IsCopy));
+    }
+
+    [Fact]
     public void Items_fitted_before_there_was_power_come_online_strongest_first()
     {
         var state = Hangars.Veteran(credits: 10_000_000);

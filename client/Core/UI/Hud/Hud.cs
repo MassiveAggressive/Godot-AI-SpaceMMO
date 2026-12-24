@@ -9,6 +9,7 @@ using SpaceMMO.Client.Social;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.World;
@@ -145,11 +146,12 @@ public partial class Hud : Control
         };
         Hangar.JobFinished += job =>
         {
-            var text = $"Üretim bitti: {IndustryBuildPanel.Text(job.Product, job.Count)}";
+            var text = $"{(job.IsBuild ? "Üretim" : job.Kind == JobKind.Copy ? "Kopyalama" : "Araştırma")} bitti: {IndustryBuildPanel.Text(job)}";
             ShowNotice($"{text}. Üssünde Üretim penceresinden ({KeyBindings.Label(KeyAction.Industry)}) teslim al.");
             LogBookWindow.Add(text, UiStyle.Good);
         };
-        Hangar.JobCollected += job => Gain($"Teslim alındı: {IndustryBuildPanel.Text(job.Product, job.Count)}", UiStyle.Good);
+        Hangar.JobCollected += job => Gain($"Teslim alındı: {IndustryBuildPanel.Text(job)}", UiStyle.Good);
+        Hangar.BlueprintFound += plan => Gain($"Bulundu: {IndustryBuildPanel.CopyText(plan.Product, plan.RunsLeft ?? 0)}", UiStyle.Accent);
         Hangar.SkillRaised += OnSkillRaised;
         Hangar.MasteryRaised += (type, level) => Gain($"{ItemCatalog.Get(type).Name} ustalığı {level}. seviyeye çıktı (hasar +%{(Mastery.FactorAt(level) - 1f) * 100:0})", UiStyle.Good);
         Hangar.MaterialsGained += OnMaterialsGained;

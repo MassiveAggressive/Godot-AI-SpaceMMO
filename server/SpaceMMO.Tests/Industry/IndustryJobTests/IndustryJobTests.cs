@@ -54,7 +54,7 @@ public class IndustryJobTests
     public void A_job_takes_parts_and_fee_at_the_start_and_delivers_once_when_its_time_is_over()
     {
         var (state, blueprint) = Builder(ItemType.Laser1);
-        state.Without(SkillType.Production);
+        state.Without(SkillType.Production, SkillType.MassProduction);
         var (credits, items) = (state.Credits, state.Items.Count);
 
         var started = IndustryRules.StartJob(state, blueprint, 3);
@@ -105,12 +105,13 @@ public class IndustryJobTests
     public void What_cannot_start_takes_nothing()
     {
         var (state, blueprint) = Builder(ItemType.Laser1);
+        state.Without(SkillType.MassProduction);
         IndustryRules.BuyBlueprint(state, ShipType.Lancer);
         var credits = state.Credits;
         Assert.Equal(HangarError.NoBlueprint, IndustryRules.StartJob(state, 9999, 1).Error);
         foreach (var runs in new[] { 0, -1, 101, int.MaxValue }) Assert.Equal(HangarError.InvalidCount, IndustryRules.StartJob(state, blueprint, runs).Error);
         state.Parts[PartType.PowerCell] = 3;
-        Assert.Equal(1, IndustryRules.RunsInStock(state, ItemType.Laser1));
+        Assert.Equal(1, IndustryRules.RunsInStock(state, state.BlueprintFor(ItemType.Laser1)!));
         Assert.Equal(HangarError.NotEnoughParts, IndustryRules.StartJob(state, blueprint, 2).Error);
         state.Credits = 57; // the fee is 58
         Assert.Equal(HangarError.NotEnoughCredits, IndustryRules.StartJob(state, blueprint, 1).Error);

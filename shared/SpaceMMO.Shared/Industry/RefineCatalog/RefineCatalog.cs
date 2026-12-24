@@ -5,8 +5,11 @@ namespace SpaceMMO.Shared.Industry;
 /// <summary>What the refinery makes: the materials each part takes and how much of them is wasted.</summary>
 public static class RefineCatalog
 {
-    /// <summary>How much of the material ends up in the parts (percent); the rest is wasted.</summary>
-    public const int YieldPercent = 70;
+    /// <summary>
+    /// How much of the material ends up in the parts (percent) before the refining skill adds to it
+    /// (<see cref="IndustryRules.YieldPercent"/>); the rest is wasted.
+    /// </summary>
+    public const int BaseYieldPercent = 70;
 
     private static readonly Dictionary<PartType, RefineRecipe> Recipes = new()
     {
@@ -32,14 +35,14 @@ public static class RefineCatalog
     /// The units of each material that <paramref name="count"/> parts take, the waste included. Rounded up once for the
     /// whole batch, so a big batch never costs more than the same parts made one by one.
     /// </summary>
-    public static IEnumerable<(MaterialType Material, long Units)> Cost(PartType type, int count) =>
-        Get(type).Inputs.Select(input => (input.Material, ((long)input.Units * count * 100 + YieldPercent - 1) / YieldPercent));
+    public static IEnumerable<(MaterialType Material, long Units)> Cost(PartType type, int count, int yieldPercent) =>
+        Get(type).Inputs.Select(input => (input.Material, ((long)input.Units * count * 100 + yieldPercent - 1) / yieldPercent));
 
     /// <summary>What the materials in one part sell for, without the waste.</summary>
     public static long ValueOf(PartType type) => Get(type).Inputs.Sum(input => MaterialCatalog.Get(input.Material).SellPrice * input.Units);
 
     /// <summary>How many of a part <paramref name="materials"/> are enough for.</summary>
-    public static int MaxParts(PartType type, IReadOnlyDictionary<MaterialType, int> materials) =>
+    public static int MaxParts(PartType type, IReadOnlyDictionary<MaterialType, int> materials, int yieldPercent) =>
         (int)Math.Min(int.MaxValue, Get(type).Inputs.Min(input =>
-            (long)materials.GetValueOrDefault(input.Material) * YieldPercent / (input.Units * 100L)));
+            (long)materials.GetValueOrDefault(input.Material) * yieldPercent / (input.Units * 100L)));
 }

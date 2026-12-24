@@ -135,4 +135,15 @@ public enum HangarActionType : byte
     CollectJobs = 55,
     /// <summary>Calls job Arg off: the parts come back, the fee does not.</summary>
     CancelJob = 56,
+    /// <summary>
+    /// Researches original blueprint Arg by Count levels (Target: <see cref="Industry.JobKind"/>, the parts or the time); this and the
+    /// next two only at a base station.
+    /// </summary>
+    StartResearch = 57,
+    /// <summary>Makes Target copies of original blueprint Arg, each good for Count runs.</summary>
+    CopyBlueprint = 58,
+    /// <summary>Takes Count unfitted items of model Arg (<see cref="Economy.ItemType"/>) apart: some of their parts go into the depot.</summary>
+    Dismantle = 59,
+    /// <summary>Throws blueprint copy Arg away; anywhere.</summary>
+    DiscardBlueprint = 60,
 }

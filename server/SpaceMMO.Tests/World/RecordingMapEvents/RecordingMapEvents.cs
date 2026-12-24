@@ -63,6 +63,9 @@ public sealed class RecordingMapEvents : IMapEvents
         Log.Add($"loot gone {loot.Id} {collected}");
     }
 
+    public List<string> Blueprints { get; } = new();
+    public void BlueprintFound(ShipEntity owner, string reference) => Blueprints.Add(reference);
+
     public void MaterialsChanged(ShipEntity ship) => Log.Add($"materials {ship.Id}");
     public void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,
         IReadOnlyCollection<ItemType> mastered)

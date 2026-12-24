@@ -7,9 +7,9 @@ namespace SpaceMMO.Tests;
 
 public class BlueprintCatalogTests
 {
-    /// <summary>The cheapest a pilot builds one run: the materials the refinery takes, waste included, and the fee.</summary>
-    private static double CostOf(Product product) =>
-        BlueprintCatalog.ValueOf(BlueprintCatalog.Cost(product, 1)) * 100.0 / RefineCatalog.YieldPercent + IndustryRules.Fee(product, 1);
+    /// <summary>What a pilot builds one run for (of many): the materials the refinery takes, waste included, and the fee.</summary>
+    private static double CostOf(Product product, int materialLevel = 0, int yieldPercent = RefineCatalog.BaseYieldPercent) =>
+        BlueprintCatalog.ValueOf(BlueprintCatalog.Cost(product, 100, materialLevel)) / 100.0 * (100.0 / yieldPercent + IndustryRules.FeePercent / 100.0);
 
     [Fact]
     public void Building_is_cheaper_than_the_shop_but_never_pays_by_selling_or_losing_it()
@@ -21,6 +21,11 @@ public class BlueprintCatalogTests
             var back = product.Kind == ProductKind.Ammo ? 0 : Insurance.BasicShare; // the best a sale or the insurance pays
             Assert.True(share > back, $"{product} costs {share:P0}, pays back {back:P0}");
             Assert.True(back >= HangarRules.DroneSellShare || product.Kind == ProductKind.Ammo);
+
+            // With everything researched and learned it still costs more than a sale brings, and than what the insurance pays
+            // beyond the first credits; those come down when the shop does (docs/URETIM-SISTEMI.md, step 3).
+            var best = CostOf(product, ResearchCatalog.MaxLevel, IndustryRules.YieldPercent(Hangars.Veteran())) / BlueprintCatalog.ShopPrice(product);
+            Assert.True(product.Kind == ProductKind.Ammo || best > HangarRules.DroneSellShare, $"{product} costs {best:P0} at best");
         }
     }
 

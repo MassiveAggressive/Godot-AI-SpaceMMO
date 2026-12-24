@@ -2,6 +2,7 @@ using System.Numerics;
 using SpaceMMO.Shared.Combat;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
@@ -264,6 +265,11 @@ public sealed class Map
         var loot = _loot[index];
         if (owner.Hangar is { } hangar)
         {
+            if (loot.Blueprint is { } copy)
+            {
+                loot.Blueprint = null;
+                _events.BlueprintFound(owner, IndustryRules.AddFoundCopy(hangar, copy.Product, copy.Runs));
+            }
             var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
             var took = 0;
             foreach (var type in loot.Materials.Keys.ToList())
@@ -817,6 +823,9 @@ public sealed class Map
             Position = npc.PositionAt(nowMs),
             ExpiresMs = nowMs + LootLifetimeMs,
             Materials = drop,
+            Blueprint = owner.Hangar is { } hangar && IndustryRules.CopyRoom(hangar) > 0
+                ? BlueprintDrops.Roll(npc.Type, Definition.Tier, hangar.Skills, Random)
+                : null,
         };
         _loot.Add(loot);
         _events.LootDropped(owner, loot);

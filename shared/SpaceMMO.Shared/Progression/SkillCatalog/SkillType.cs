@@ -42,4 +42,9 @@ public enum SkillType : byte
     DroneSpark = 50,
     DroneSentinel = 51,
     DroneGuardian = 52,
+
+    // Support skills of production: 60..69
+    Refining = 60,
+    MassProduction = 61,
+    Research = 62,
 }
