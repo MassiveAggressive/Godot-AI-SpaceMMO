@@ -263,7 +263,7 @@ public class MapCombatTests
         return (map, player, npc);
     }
 
-    /// <summary>An Ikarus that <paramref name="map"/>'s only player hit once, at time 0.</summary>
+    /// <summary>An Ikarus on a wide map that the only player hit once, at time 0.</summary>
     private (Map Map, ShipEntity Npc, ShipEntity Player, Vector2 Home) HitOnce()
     {
         var home = new Vector2(1000, 300);
@@ -278,27 +278,43 @@ public class MapCombatTests
     }
 
     [Fact]
-    public void Npc_gives_up_ten_seconds_after_the_last_shot_either_way()
+    public void Npc_follows_its_target_across_the_map_without_either_firing()
+    {
+        // From one side of a wide map to the other, the player always out of its laser range but in its sight.
+        var definition = MapCatalog.Get(501);
+        var home = definition.At(new Vector2(0.22f, 0.5f));
+        var map = new Map(_events, new Random(4), [new SpawnerConfig(ShipType.Korsar, home, Radius: 1, Count: 1, RespawnDelayMs: 600_000)], definition);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: Hangars.Veteran());
+        Place(player, home + new Vector2(100, 0), 0);
+        map.Damage(npc, 1, player, 0);
+        var t = 50L;
+        for (; npc.PositionAt(t).X < definition.Width * 0.75f; t += TickMs)
+        {
+            Assert.True(t < 120_000, "it did not get across");
+            Place(player, npc.PositionAt(t) + new Vector2(100, 0), t);
+            map.Update(t);
+            Assert.Equal(player.Id, npc.TargetId);
+        }
+        Assert.DoesNotContain(_events.Shots, shot => shot.attacker == npc.Id);
+        Assert.True(t > 2 * NpcBrain.GateWaitMs); // no wait for a shot ends the chase
+    }
+
+    [Fact]
+    public void Npc_leaves_a_target_out_of_its_sight_and_flies_home()
     {
         var (map, npc, player, home) = HitOnce();
-        // The player keeps out of its reach: always across its home from it.
-        void Flee(long from, long to)
-        {
-            for (var t = from; t <= to; t += 50)
-            {
-                var side = home - npc.PositionAt(t);
-                Place(player, home + (side.Length() < 1f ? Vector2.UnitX : Vector2.Normalize(side)) * 100, t);
-                map.Update(t);
-            }
-        }
-        Flee(50, 8000);
-        Assert.Equal(player.Id, npc.TargetId);
-        map.Damage(npc, 1, player, 8000); // the ten seconds start again
-        Flee(8050, 17_500);
-        Assert.Equal(player.Id, npc.TargetId);
-        Flee(17_550, 18_600);
+        Run(map, 50, 2000);
+        Place(player, npc.PositionAt(2000) + new Vector2(NpcBrain.SightDistance - 10, 0), 2050);
+        Run(map, 2050, 2600);
+        Assert.Equal(player.Id, npc.TargetId); // still in sight
+
+        Place(player, npc.PositionAt(2600) + new Vector2(NpcBrain.SightDistance + 30, 0), 2650);
+        Run(map, 2650, 3200);
         Assert.Equal(0, npc.TargetId);
         Assert.False(npc.Attacking);
+        Assert.True(Vector2.Distance(npc.Move.To, home) <= 1.01f);
     }
 
     [Fact]

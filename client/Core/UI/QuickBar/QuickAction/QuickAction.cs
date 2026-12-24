@@ -86,7 +86,7 @@ public sealed class QuickAction
     }
 
     public static QuickAction OfGroup(WeaponGroup group) =>
-        new(group.ActionId, QuickCategory.Weapons, $"Grup {group.Id}: {group.Describe()}", "Weapon", UiStyle.Good, $"G{group.Id}", null)
+        new(group.ActionId, QuickCategory.Weapons, $"Grup {group.Id}: {group.Describe()} (sağ tıkla: dağıt)", "Weapon", UiStyle.Good, $"G{group.Id}", null)
         { Group = group };
 
     /// <summary>The purchase of <paramref name="count"/> rounds of <paramref name="type"/>.</summary>
@@ -134,7 +134,7 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Lazer cephanesi",
         QuickCategory.Rockets => "Roketler",
-        QuickCategory.Weapons => "Silahlar (tek tek ve gruplar)",
+        QuickCategory.Weapons => "Silahlar (sağ tıkla: grup kur, değiştir, dağıt)",
         QuickCategory.Mining => "Maden silahları",
         QuickCategory.Automation => "Otomasyon",
         QuickCategory.Pet => "Pet",

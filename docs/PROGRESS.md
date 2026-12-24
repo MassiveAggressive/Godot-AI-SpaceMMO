@@ -586,3 +586,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yıldız Sistemi penceresinde uydular gezegenlerinin çevresinde; kapıların üstünde türleri yazar. x-4'teki iki kat maden alanı maden uydularına geçti.
 - Protokol 55, kayıt sürümü aynı. Testler: 436. Gerçek istemcide pencere (sekiz sistem) ve 5-2'nin iki uydusuyla gezegeni arasında gidip gelme denendi.
 - Yük: bütün haritalar tek süreçte, neredeyse boşken (Release) tick 0,52 ms'den 0,77 ms'ye çıktı (sınır 50 ms); boş haritaları seyrek işlemeye gerek yok. Gelir yeniden ölçüldü (`docs/GELIR-RAPORU.md`).
+
+### Silah grupları sağ tıkla, yaratıkların kovalaması (2026-12-24)
+- Silah grupları artık silahlara, gruplara ya da Silahlar sekmesindeki boş yere sağ tıklayınca açılan menüden kurulur, değiştirilir (silah ekle/çıkar) ve dağıtılır; sekmenin üstündeki düğmeler kalktı. Çubuktaki silah slotunun boşaltılması da bu menüde.
+- Yaratıklar hedeflerini gördükleri sürece (260 m) haritanın her yerine kovalar. Eskiden doğdukları alanın 250 m dışında ya da 10 sn ateş edilmeyince bırakıyorlardı. Kapı ve istasyon korumaları aynı.
+- Protokol ve kayıt sürümü aynı. Testler: 437. Menü gerçek istemcide denendi.

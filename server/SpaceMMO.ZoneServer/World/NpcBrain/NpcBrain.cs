@@ -17,10 +17,13 @@ namespace SpaceMMO.ZoneServer;
 /// random place of its own on a ring around the target (at about 70% of its laser range, not across the target,
 /// drifting slowly round), so a pack spreads around its prey instead of piling up, and keeps that place as the
 /// target moves. If the target gets away it closes in straight again. It does not fire the moment it is in range: it opens fire only after a moment's reaction
-/// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked). It gives up when neither has fired at
-/// the other for <see cref="GiveUpMs"/> (it goes on as long as it can fire), the target is far away, it strays too far from home, or the target is within <see cref="GateShelter"/> of a jump gate and never fired at it,
-/// and flies back. A target it left because of the time or the distance is not picked again for <see cref="ForgetMs"/> unless it
-/// attacks. Only a pilot that fired at it (or the pet of one) may draw it to a jump gate: chasing anyone else it stays
+/// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked).
+/// As in DarkOrbit it follows its target anywhere on the map for as long as it sees it (<see cref="SightDistance"/>),
+/// however far from home and whether or not either of them can fire; only once it is out of sight does it fly back.
+/// It also leaves a target in the station's safe zone, and one that never fired at it and is within
+/// <see cref="GateShelter"/> of a jump gate, or that keeps just outside that for <see cref="GateWaitMs"/> without
+/// either firing (that one is not picked again for <see cref="ForgetMs"/> unless it
+/// attacks). Only a pilot that fired at it (or the pet of one) may draw it to a jump gate: chasing anyone else it stays
 /// <see cref="GateKeepOut"/> away from the gates (and leaves that ring if it is in it), so it cannot reach a pilot
 /// close to a gate with its lasers either.</item>
 /// </list>
@@ -36,10 +39,11 @@ public sealed class NpcBrain(NpcSpawner home)
     private const float PreferredRangeShare = 0.7f;
     /// <summary>The NPC only re-positions when farther than this share of its range.</summary>
     private const float ApproachRangeShare = 0.9f;
-    /// <summary>Gives up the chase beyond this distance from the target...</summary>
-    private const float GiveUpDistance = 300f;
-    /// <summary>...or this far outside its spawn area.</summary>
-    private const float LeashDistance = 250f;
+    /// <summary>
+    /// How far it sees the target it is after: as far as players see ships (<see cref="InterestSettings.ViewRadius"/>).
+    /// It follows a target within it anywhere on the map and leaves one beyond it.
+    /// </summary>
+    public const float SightDistance = 260f;
     /// <summary>It re-positions once this share of its range away from its place on the ring.</summary>
     private const float PlaceToleranceShare = 0.25f;
     /// <summary>Once in range it takes a place on the ring up to this far round (radians) from where it came in.</summary>
@@ -59,11 +63,12 @@ public sealed class NpcBrain(NpcSpawner home)
     private const int MaxRoamPauseMs = 5000;
 
     /// <summary>
-    /// It leaves its target once neither has fired at the other for this long (ms; shots that miss and the pet's count).
+    /// It cannot follow a target that never fired at it into the surroundings of a gate (<see cref="GateKeepOut"/>): it
+    /// waits outside only this long (ms) after either last fired at the other (misses and the pet's count).
     /// </summary>
-    public const int GiveUpMs = 10_000;
+    public const int GateWaitMs = 10_000;
 
-    /// <summary>A target given up for time or distance is not picked again on its own for this long.</summary>
+    /// <summary>A target it stopped waiting for is not picked again on its own for this long.</summary>
     private const int ForgetMs = 10_000;
 
     /// <summary>How close to a gate an NPC goes chasing a target that did not fire at it...</summary>
@@ -131,14 +136,14 @@ public sealed class NpcBrain(NpcSpawner home)
 
         var targetPosition = target.PositionAt(nowMs);
         var distance = Vector2.Distance(position, targetPosition);
-        var awayFromHome = Vector2.Distance(position, Home.Config.Center) - Home.Config.Radius;
-        var tooFar = distance > GiveUpDistance || awayFromHome > LeashDistance;
+        var lost = distance > SightDistance;
         var sheltered = target.IsPlayerSide
                         && (map.IsInSafeZone(target, nowMs) || (NearGate(map, targetPosition, GateShelter) is not null && !Provoked(target)));
-        var over = nowMs - Math.Max(_lastFightMs, npc.LastAttackMs) >= GiveUpMs;
-        if (tooFar || over || sheltered)
+        var waitedOut = !Provoked(target) && NearGate(map, targetPosition, GateKeepOut) is not null
+                        && nowMs - Math.Max(_lastFightMs, npc.LastAttackMs) >= GateWaitMs;
+        if (lost || waitedOut || sheltered)
         {
-            if (tooFar || over)
+            if (waitedOut)
             {
                 // Without this it would come straight back for a target sitting at the edge of its reach.
                 _ignoredId = target.IsPet ? target.OwnerId : target.Id;

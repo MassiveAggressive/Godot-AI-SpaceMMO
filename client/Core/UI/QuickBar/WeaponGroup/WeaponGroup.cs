@@ -16,6 +16,9 @@ public sealed record WeaponGroup(int Id, string Content)
     public const string Launchers = "launchers";
     public const string Everything = "all";
 
+    /// <summary>Everything of a kind, whatever is fitted: its weapons are not chosen one by one.</summary>
+    public bool IsKind => Content is Lasers or Launchers or Everything;
+
     public string ActionId => $"group:{Id}";
 
     /// <summary>The keys of its weapons; for one of a kind, of those on the ship now.</summary>

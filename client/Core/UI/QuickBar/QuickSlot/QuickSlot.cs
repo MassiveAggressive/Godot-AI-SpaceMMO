@@ -24,7 +24,7 @@ public partial class QuickSlot : Control
     public bool DragEnabled { get; set; }
 
     public event Action<QuickSlot>? Used;
-    /// <summary>A right press: the bar empties the slot (in the palette: a quick purchase or a weapon group is removed).</summary>
+    /// <summary>A right press: the bar empties the slot (in the palette a quick purchase is removed); weapons open their menu.</summary>
     public event Action<QuickSlot>? Cleared;
     /// <summary>An action was dropped here: its id and the slot it came from (-1 from the palette).</summary>
     public event Action<QuickSlot, string, int>? Dropped;
@@ -183,8 +183,7 @@ public partial class QuickSlot : Control
                 if (Action is not null) Used?.Invoke(this);
                 AcceptEvent();
                 break;
-            case MouseButton.Right when button.Pressed && Action is not null
-                                        && (Index >= 0 || Action.Category == QuickCategory.QuickBuy || Action.Group is not null):
+            case MouseButton.Right when button.Pressed && (Index < 0 || Action is not null):
                 Cleared?.Invoke(this);
                 AcceptEvent();
                 break;
