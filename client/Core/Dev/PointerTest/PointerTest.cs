@@ -27,8 +27,10 @@ public partial class PointerTest : Node
 
     /// <summary>The "stop" scenario: steer, let go away from the ship, watch it stop.</summary>
     public bool StopTest { get; set; }
-    private const double StopReleaseAt = 2.5;
-    private const double StopQuitAt = 7.0;
+    private double StopReleaseAt => 2.5 + HoldSeconds;
+    private double StopQuitAt => 7.0 + HoldSeconds;
+    /// <summary>How much longer the button is held in the stop scenario (<c>--hold=</c> seconds).</summary>
+    public double HoldSeconds { get; set; }
     /// <summary>How fast the pointer circles the ship in the stop scenario (rad/s; set by <c>--circle=</c>).</summary>
     public float CircleRate { get; set; } = 1.5f;
     /// <summary>A frame that hangs this long (ms) just before the release (<c>--hitch=</c>): the frame clock falls behind.</summary>

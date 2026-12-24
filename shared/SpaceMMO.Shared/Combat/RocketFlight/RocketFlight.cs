@@ -14,6 +14,8 @@ public static class RocketFlight
 {
     /// <summary>The widest launch angle off the line to the target, either way (degrees).</summary>
     public const float MaxLaunchAngle = 100f;
+    /// <summary>The rockets of a salvo leave this long (ms) one after another, each from where its ship is then.</summary>
+    public const int SalvoGapMs = 60;
     /// <summary>Turn rate at launch (degrees per second)...</summary>
     public const float BaseTurnRate = 110f;
     /// <summary>...growing by this much every second of flight...</summary>

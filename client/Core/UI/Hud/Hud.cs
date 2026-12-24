@@ -25,7 +25,7 @@ namespace SpaceMMO.Client.UI;
 /// (F12), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
 /// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
-/// 1-0 do; C changes the ship's configuration (a press on it in the ship window too). Space, Esc and J have no
+/// 1-0 do. Esc and J have no
 /// buttons for now (touch screens will need them).
 /// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
@@ -71,7 +71,6 @@ public partial class Hud : Control
     [Export] public MaterialsWindow MaterialsWindow { get; set; } = null!;
     [Export] public BoostWindow BoostWindow { get; set; } = null!;
     [Export] public LogBookWindow LogBookWindow { get; set; } = null!;
-    [Export] public UpgradeWindow UpgradeWindow { get; set; } = null!;
     [Export] public QuestWindow QuestWindow { get; set; } = null!;
     [Export] public SkillWindow SkillWindow { get; set; } = null!;
 
@@ -95,7 +94,7 @@ public partial class Hud : Control
     /// <summary>Debug builds with <c>--open-quickbar</c> open the quick bar's palette once in game (screenshot tests).</summary>
     private bool _openQuickBar;
     private int _openQuickBarTab;
-    /// <summary>Debug builds with <c>--open-materials</c> / <c>--open-upgrade</c> open those windows once in game.</summary>
+    /// <summary>Debug builds with <c>--open-materials</c> open the material windows once in game.</summary>
     private bool _openMaterials;
     /// <summary>Debug builds with <c>--open-stars</c> open the star system window once in game.</summary>
     private bool _openStars;
@@ -104,12 +103,12 @@ public partial class Hud : Control
     /// <summary>Debug builds with <c>--open-progress[=skills]</c> open the quest (or skill) window once in game.</summary>
     private bool _openProgress;
     private bool _openSkills;
-    private int _openUpgrade = -1;
 
     public override void _Ready()
     {
         NetworkClient.Instance.Noticed += ShowNotice;
         Combat.Rewarded += OnRewarded;
+        Combat.Hinted += ShowNotice;
         Hangar.Refused += OnHangarRefused;
         Hangar.AmmoRanOut += OnAmmoRanOut;
         Theme = UiStyle.CreateTheme();
@@ -124,8 +123,7 @@ public partial class Hud : Control
         PetWindow.EquipmentRequested += () => HangarWindow.OpenTab(3);
         PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
-        QuickBar.ExtraRequested += OnExtraRequested;
-        StarSystemWindow.Setup(Hangar, mapId => Combat.UseExtra(ItemType.Teleporter, mapId));
+        StarSystemWindow.Setup(Hangar);
         ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
         ShopWindow.QuickBuyRemoved += QuickBar.RemovePurchase;
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
@@ -133,21 +131,21 @@ public partial class Hud : Control
         PlayerStatsWindow.Setup(Combat, Hangar);
         MaterialsWindow.Setup(Hangar, IsAtStation, IsAtOutpost, IsPetNear);
         BoostWindow.Setup(Hangar);
-        UpgradeWindow.Setup(Hangar);
         QuestWindow.Setup(Hangar, IsAtStation);
         SkillWindow.Setup(Hangar);
+        Hangar.ShipLost += OnShipLost;
         Hangar.QuestCompleted += quest =>
         {
             ShowNotice($"Görev tamamlandı: {quest.Title}. Ödülünü Görevler penceresinden ({KeyBindings.Label(KeyAction.Quests)}) al.");
             LogBookWindow.Add($"Görev tamamlandı: {quest.Title}", UiStyle.Good);
         };
-        Hangar.SkillPointsGained += (tree, points) =>
-            Gain($"+{points} {SkillCatalog.TreeName(tree)} puanı", UiStyle.Good);
+        Hangar.SkillRaised += OnSkillRaised;
+        Hangar.MasteryRaised += (type, level) => Gain($"{ItemCatalog.Get(type).Name} ustalığı {level}. seviyeye çıktı (hasar +%{(Mastery.FactorAt(level) - 1f) * 100:0})", UiStyle.Good);
         Hangar.MaterialsGained += OnMaterialsGained;
         Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, ShopWindow, UpgradeWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             LogBookWindow, QuestWindow, SkillWindow, SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
@@ -192,16 +190,16 @@ public partial class Hud : Control
         _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
         _openProgress = OS.IsDebugBuild() && (CommandLine.Has("open-progress") || CommandLine.Value("open-progress") is not null);
         _openSkills = CommandLine.Value("open-progress") == "skills";
-        if (OS.IsDebugBuild() && (CommandLine.Has("open-upgrade") || CommandLine.Value("open-upgrade") is not null))
-            _openUpgrade = int.TryParse(CommandLine.Value("open-upgrade"), out var upgradeTab) ? upgradeTab : 0;
     }
 
     public override void _ExitTree()
     {
         KeyBindings.Changed -= ShowShortcuts;
         Combat.Rewarded -= OnRewarded;
+        Combat.Hinted -= ShowNotice;
         Hangar.Refused -= OnHangarRefused;
         Hangar.AmmoRanOut -= OnAmmoRanOut;
+        Hangar.ShipLost -= OnShipLost;
         Hangar.MaterialsGained -= OnMaterialsGained;
         Hangar.EnergyGained -= OnEnergyGained;
         NetworkClient.Instance.Noticed -= ShowNotice;
@@ -237,9 +235,6 @@ public partial class Hud : Control
             case KeyAction.PetLaunch:
                 LaunchPet();
                 break;
-            case KeyAction.SwitchConfig:
-                Hangar.ToggleConfig();
-                break;
             case KeyAction.ShipStats:
                 ShipStatsWindow.Toggle();
                 break;
@@ -248,9 +243,6 @@ public partial class Hud : Control
                 break;
             case KeyAction.Boosts:
                 BoostWindow.Toggle();
-                break;
-            case KeyAction.Upgrade:
-                UpgradeWindow.Toggle();
                 break;
             case KeyAction.PilotStats:
                 PlayerStatsWindow.Toggle();
@@ -275,23 +267,17 @@ public partial class Hud : Control
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>
-    /// The teleporter was used from the quick bar: the star system chart opens, where a map is selected and "Atla"
-    /// teleports there (the chart does it when opened any other way too).
-    /// </summary>
-    private void OnExtraRequested(ItemType extra)
-    {
-        if (Combat.IsDead) return;
-        ShowNotice("Işınlanacağın haritayı seç, sonra Atla'ya bas.");
-        StarSystemWindow.Open();
-    }
-
     /// <summary>Launches the pet or calls it back (the pet window's power button does the same).</summary>
     private void LaunchPet()
     {
         if (_pet.Pet is not { } pet)
         {
             ShowNotice("Petin yok. Mağazanın Pet bölümünden alabilirsin.");
+            return;
+        }
+        if (!_pet.Aboard)
+        {
+            ShowNotice(HangarRules.Message(HangarError.PetNotOnShip));
             return;
         }
         _pet.Launch(!pet.Out);
@@ -303,7 +289,6 @@ public partial class Hud : Control
     {
         HangarWindow.ShortcutText = KeyBindings.Label(KeyAction.Hangar);
         ShopWindow.ShortcutText = KeyBindings.Label(KeyAction.Shop);
-        UpgradeWindow.ShortcutText = KeyBindings.Label(KeyAction.Upgrade);
         MaterialsWindow.ShortcutText = KeyBindings.Label(KeyAction.Materials);
         BoostWindow.ShortcutText = KeyBindings.Label(KeyAction.Boosts);
         SocialWindow.ShortcutText = KeyBindings.Label(KeyAction.Social);
@@ -323,7 +308,7 @@ public partial class Hud : Control
         var inGame = NetworkClient.Instance.CurrentState == NetworkClient.State.InGame;
         UpdateDeath(inGame);
         UpdateWindows(inGame);
-        _radiation.Visible = inGame && !Combat.IsDead && Entities.PlayerShip is { } me && !WorldConfig.IsOnMap(me.GamePosition);
+        _radiation.Visible = inGame && !Combat.IsDead && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.Contains(me.GamePosition) == false;
         _fps.Visible = ClientSettings.ShowFps;
         if (_fps.Visible && (_untilFps -= delta) <= 0)
         {
@@ -338,17 +323,30 @@ public partial class Hud : Control
         }
     }
 
+    /// <summary>The ship is gone: the death note and the log book tell what the insurance paid.</summary>
+    private void OnShipLost(ShipLoss loss)
+    {
+        var paid = $"{UiKit.Money(loss.InsuredCredits, Currency.Credits)}" +
+                   (loss.InsuredEter > 0 ? $" ve {UiKit.Money(loss.InsuredEter, Currency.Eter)}" : "");
+        _insured = $"\nSigorta ödedi: {paid}";
+        LogBookWindow.Add($"{ShipCatalog.Get(loss.Type).Name} kaybedildi, sigorta {paid} ödedi", UiStyle.Bad);
+    }
+
     private void UpdateDeath(bool inGame)
     {
         DeathLabel.Visible = inGame && Combat.IsDead;
-        if (!DeathLabel.Visible) return;
+        if (!DeathLabel.Visible)
+        {
+            _insured = "";
+            return;
+        }
         var seconds = Mathf.Max(0.0, (Combat.RespawnAtLocalMs - NetworkClient.LocalNowMs) / 1000.0);
         var here = NetworkClient.Instance.CurrentMap;
         var faction = NetworkClient.Instance.Welcome?.Faction;
         var where = here is null || faction is not { } own || MapCatalog.RespawnMapFor(own, here.Id) == here.Id
             ? ""
             : $"{MapCatalog.Get(MapCatalog.RespawnMapFor(own, here.Id)).Name} üssünde ";
-        DeathLabel.Text = $"Gemin yok edildi\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
+        DeathLabel.Text = $"Gemin yok edildi\nÜstündeki her şeyle birlikte kaybettin{_insured}\n{Mathf.CeilToInt(seconds)} sn içinde {where}yeniden doğacaksın";
     }
 
     /// <summary>The window bar and the windows show only in game; debug flags open some once the ship is there.</summary>
@@ -414,15 +412,10 @@ public partial class Hud : Control
             PetWindow.Open();
             _openPet = false;
         }
-        if (_openUpgrade >= 0)
-        {
-            UpgradeWindow.OpenTab(_openUpgrade);
-            _openUpgrade = -1;
-        }
     }
 
     /// <summary>
-    /// At a station whose hangar takes changes (the server checks it too): not at the outpost on 5-2, which has no
+    /// At a station whose hangar takes changes (the server checks it too): not at the outpost on 5-4, which has no
     /// hangar.
     /// </summary>
     private bool IsDocked() =>
@@ -440,7 +433,7 @@ public partial class Hud : Control
         IsInGame() && Entities.PlayerShip is { } me && (_pet.Ship is not { } pet
             || System.Numerics.Vector2.Distance(pet.GamePosition, me.GamePosition) <= PetCatalog.TransferRange);
 
-    /// <summary>At the outpost's station (5-2), where pirate materials are turned into energy.</summary>
+    /// <summary>At the outpost's station (5-4), where pirate materials are turned into energy.</summary>
     private bool IsAtOutpost() =>
         IsInGame() && Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap?.IsAtOutpost(me.GamePosition) == true;
 
@@ -473,7 +466,7 @@ public partial class Hud : Control
 
     private void OnHangarRefused(string message)
     {
-        if (!HangarWindow.Visible && !ShopWindow.Visible && !UpgradeWindow.Visible) ShowNotice(message); // an open window shows it itself
+        if (!HangarWindow.Visible && !ShopWindow.Visible) ShowNotice(message); // an open window shows it itself
     }
 
     private void OnAmmoRanOut(AmmoType type, AmmoType? next) =>
@@ -481,11 +474,24 @@ public partial class Hud : Control
             ? $"{AmmoCatalog.Get(type).Name} cephane bitti, {AmmoCatalog.Get(other).Name} cephaneye geçildi."
             : "Lazer cephanen bitti. Mağazanın Cephane bölümünden alabilirsin.");
 
+    private string _insured = "";
+
     private void ShowNotice(string text)
     {
         NoticeLabel.Text = text;
         NoticeLabel.Visible = true;
         _noticeTimeLeft = NoticeShowSeconds;
+    }
+
+    /// <summary>A skill rose: a line among the gains, and what it opened as a notice.</summary>
+    private void OnSkillRaised(SkillType skill, int level)
+    {
+        Gain($"{SkillCatalog.Get(skill).Name} yeteneği {level}. seviyeye çıktı", UiStyle.Good);
+        var opened = Requirements.Unlocks(skill, level);
+        if (opened.Count == 0) return;
+        var text = $"Yeni açıldı: {string.Join(", ", opened)}";
+        ShowNotice(text);
+        LogBookWindow.Add(text, UiStyle.Good);
     }
 
     private void OnMaterialsGained(MaterialType type, int count) =>

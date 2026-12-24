@@ -14,18 +14,19 @@ namespace SpaceMMO.Client.Dev;
 /// <summary>
 /// Test helper: with <c>--autopilot</c> on the command line, hunts NPCs (the weak ones first): locks onto the
 /// nearest, flies into laser range and fires until it dies. With nothing to hunt it flies to random points
-/// around itself. With a mine layer it lays its mines, the blast and the slowing kind in turn, whenever it can. Gives a
+/// around itself. Gives a
 /// second client something to watch and exercises combat end to end.
 /// <para>
 /// With <c>--autopilot=jump</c> it travels instead: flies to a gate of the current map and jumps, taking the
 /// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
 /// </para>
 /// <para>
-/// With <c>--autopilot=teleport</c> it hunts as above and uses the teleporter (if fitted) whenever it is ready.
+/// With <c>--autopilot=rockets</c> it hunts with its rockets alone (the ship needs a launcher), its lasers quiet.
+/// With <c>--autopilot=weapons</c> it hunts with a single laser turned on by itself, as a weapon slot of the quick bar does.
 /// </para>
 /// <para>
-/// With <c>--autopilot=ore</c> it only picks up ore crystals (the nearest first, on 5-3) and, at the outpost's
-/// station on 5-2, trades the ore it carries for energy.
+/// With <c>--autopilot=ore</c> it mines (as <c>--autopilot=mine</c>; the ship needs a tool) and, at the outpost's
+/// station on 5-4, trades the ore it carries for energy.
 /// </para>
 /// <para>
 /// With <c>--pointer-test</c> (debug) it adds <see cref="PointerTest"/>, which plays a held mouse press near the ship.
@@ -54,9 +55,11 @@ public partial class Autopilot : Node
     private double _nextThinkLocalMs;
     private double _nextRoamLocalMs;
     private bool _travel;
-    private bool _teleport;
     private bool _ore;
-    private int _collectingOre;
+    private bool _mine;
+    private bool _rockets;
+    /// <summary>Fires a single laser (<c>--autopilot=weapons</c>), the others stay silent.</summary>
+    private bool _weapons;
     private double _nextTradeLocalMs;
     private int _jumps;
     private double _travelFromLocalMs;
@@ -67,11 +70,16 @@ public partial class Autopilot : Node
             AddChild(new PointerTest { Entities = Entities, Camera = Entities.Camera, StopTest = CommandLine.Value("pointer-test") == "stop",
                 CircleRate = float.TryParse(CommandLine.Value("circle"), System.Globalization.CultureInfo.InvariantCulture, out var rate) ? rate : 1.5f,
                 HitchMs = int.TryParse(CommandLine.Value("hitch"), out var hitch) ? hitch : 0,
-                ClickPixels = int.TryParse(CommandLine.Value("click"), out var click) ? click : 0 });
+                ClickPixels = int.TryParse(CommandLine.Value("click"), out var click) ? click : 0,
+                HoldSeconds = double.TryParse(CommandLine.Value("hold"), System.Globalization.CultureInfo.InvariantCulture, out var hold) ? hold : 0 });
+        if (OS.IsDebugBuild() && double.TryParse(CommandLine.Value("frame-probe"), System.Globalization.CultureInfo.InvariantCulture, out var seconds))
+            AddChild(new FrameProbe { Entities = Entities, Seconds = seconds });
         _travel = CommandLine.Value("autopilot") == "jump";
-        _teleport = CommandLine.Value("autopilot") == "teleport";
         _ore = CommandLine.Value("autopilot") == "ore";
-        var enabled = CommandLine.Has("autopilot") || _travel || _teleport || _ore;
+        _mine = CommandLine.Value("autopilot") == "mine";
+        _rockets = CommandLine.Value("autopilot") == "rockets";
+        _weapons = CommandLine.Value("autopilot") == "weapons";
+        var enabled = CommandLine.Has("autopilot") || _rockets || _weapons || _travel || _ore || _mine;
         SetProcess(enabled);
         if (!enabled) return;
         Combat.Rewarded += reward => GD.Print($"[Autopilot] Kill! +{reward.Xp} XP, +{reward.Credits} credits");
@@ -102,6 +110,11 @@ public partial class Autopilot : Node
             GatherOre(me);
             return;
         }
+        if (_mine)
+        {
+            MineOre(me);
+            return;
+        }
 
         // Between fights, pick up what the last kill left (the ship flies onto the box).
         if (Combat.Target is null && Entities.LootBoxes.FirstOrDefault() is { } loot)
@@ -117,8 +130,6 @@ public partial class Autopilot : Node
             return;
         }
 
-        LayMine();
-        if (_teleport) Teleport();
         var target = Combat.Target ?? PickPrey(me);
         if (target is null)
         {
@@ -139,11 +150,18 @@ public partial class Autopilot : Node
             var stop = target.GamePosition - offset / distance * range * ApproachTo;
             FlyTo(stop);
         }
-        if (!Combat.Attacking) Combat.SetAttack(true);
+        if (_rockets) Combat.SetRocketAttack(true);
+        else if (_weapons)
+        {
+            if (Combat.Fighting || Hangar.State is not { } state || LoadoutMath.ShipLasers(state).FirstOrDefault() is not { } laser) return;
+            Combat.SetWeapons([laser.Id], true);
+            GD.Print($"[Autopilot] Firing only weapon {laser.Id} ({laser.Type})");
+        }
+        else if (!Combat.Attacking) Combat.SetAttack(true);
     }
 
     /// <summary>
-    /// Picks up the nearest crystal; on the outpost's map, once it carries crystals, flies to the outpost and
+    /// Mines the nearest crystal; on the outpost's map, once it carries crystals, flies to the outpost and
     /// trades them for energy there.
     /// </summary>
     private void GatherOre(ShipView me)
@@ -153,7 +171,7 @@ public partial class Autopilot : Node
         {
             if (!map.IsAtStation(me.GamePosition))
             {
-                if (GameVector.Distance(me.Destination, WorldConfig.StationPosition) > 1f) FlyTo(WorldConfig.StationPosition);
+                if (GameVector.Distance(me.Destination, map.StationPosition) > 1f) FlyTo(map.StationPosition);
                 return;
             }
             if (NetworkClient.LocalNowMs < _nextTradeLocalMs) return;
@@ -162,46 +180,23 @@ public partial class Autopilot : Node
             Hangar.Send(SpaceMMO.Shared.Protocol.HangarActionType.SellMaterials, 0);
             return;
         }
-        var nearest = Entities.Ores.OrderBy(ore => (ore.GamePosition - me.GamePosition).LengthSquared()).FirstOrDefault();
-        if (nearest is null || (_collectingOre == nearest.OreId && GameVector.Distance(me.Destination, nearest.GamePosition) < 0.5f)) return;
-        _collectingOre = nearest.OreId;
-        NetworkClient.Instance.Send(new CollectOrePacket(nearest.OreId));
-        Entities.PredictPlayerMove(nearest.GamePosition);
-        Space.LootBox.Claim(nearest);
-        GD.Print($"[Autopilot] Collecting ore {nearest.OreId} ({nearest.Ore})");
+        MineOre(me);
     }
 
-    private double _nextTeleportMs;
-
-    /// <summary>
-    /// Every <see cref="TeleportEveryMs"/>, once the teleporter is ready and not under way, uses it to go to another
-    /// map of the pilot's faction (the server says so if it is not fitted).
-    /// </summary>
-    private void Teleport()
+    /// <summary>Mines the nearest ore, small or large, until it is gone, then the next (<c>--autopilot=mine</c>; the ship needs a tool).</summary>
+    private void MineOre(ShipView me)
     {
-        var launchers = Combat.Launchers;
-        var now = NetworkClient.Instance.ServerNowMs;
-        if (now < _nextTeleportMs || launchers.TeleportAtMs != 0 || now < launchers.TeleportReadyMs + 200) return;
-        if (NetworkClient.Instance.CurrentMap is not { } here) return;
-        _nextTeleportMs = now + TeleportEveryMs;
-        var maps = MapCatalog.All.Where(m => m.Id / 10 == here.Id / 10 && m.Id != here.Id).ToList();
-        if (maps.Count == 0) return;
-        var to = maps[(int)(GD.Randi() % (uint)maps.Count)];
-        GD.Print($"[Autopilot] Teleporting to {to.Name}");
-        Combat.UseExtra(SpaceMMO.Shared.Economy.ItemType.Teleporter, to.Id);
-    }
-
-    private const double TeleportEveryMs = 15_000;
-
-    private int _minesLaid;
-
-    /// <summary>Lays a mine (the kinds in turn) when the mine layer has reloaded.</summary>
-    private void LayMine()
-    {
-        var launchers = Combat.Launchers;
-        if (launchers.MineReloadMs <= 0 || NetworkClient.Instance.ServerNowMs < launchers.MineReadyMs + 200) return;
-        var mines = SpaceMMO.Shared.Economy.AmmoCatalog.Mines;
-        Combat.LayMine(mines[_minesLaid++ % mines.Count]);
+        if (Combat.Ore is not { } rock)
+        {
+            if (Entities.Ores.MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } nearest) return;
+            rock = nearest;
+            GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.MaterialsHeld}");
+            Combat.SelectOre(rock.OreId);
+        }
+        var offset = rock.GamePosition - me.GamePosition;
+        if (offset.Length() > MiningMath.Range * ApproachAbove)
+            FlyTo(rock.GamePosition - GameVector.Normalize(offset) * MiningMath.Range * ApproachTo);
+        if (!Combat.Mining) Combat.SetMining(true);
     }
 
     /// <summary>The nearest Ikarus, or the nearest NPC of any kind if there is none.</summary>
@@ -250,7 +245,7 @@ public partial class Autopilot : Node
 
     private void FlyTo(GameVector target)
     {
-        target = WorldConfig.ClampToMap(target);
+        target = (NetworkClient.Instance.CurrentMap ?? MapCatalog.Default).Clamp(target);
         NetworkClient.Instance.Send(new MoveToPacket(target.X, target.Y));
         Entities.PredictPlayerMove(target);
     }

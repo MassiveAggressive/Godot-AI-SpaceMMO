@@ -1,18 +1,25 @@
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// The pet: a small ship of the pilot's that flies with it, bought once in the shop. It carries lasers and shield
-/// generators (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Upgrading
-/// it (levels 0..<see cref="MaxLevel"/>) raises its hull and opens more slots. It needs no fuel; destroyed (or after
+/// The pet: a small ship of the pilot's that flies with it, bought once in the shop. It carries lasers
+/// (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Its
+/// level (0..<see cref="MaxLevel"/>) follows from pet control (<see cref="LevelOf"/>): it raises its hull and shield and opens more slots. It needs no fuel; destroyed (or after
 /// a kamikaze run) it is repaired at once and can be launched again right away. Client and server read the same values.
 /// </summary>
 public static class PetCatalog
 {
     public const string Name = "Pet";
     public const long Price = 50_000;
-    public const int MaxLevel = 10;
+    /// <summary>Pet levels for each level of pet control.</summary>
+    public const int LevelsPerSkill = 2;
+    public const int MaxLevel = LevelsPerSkill * SkillCatalog.MaxLevel;
+
+    /// <summary>The level of a pilot's pet.</summary>
+    public static int LevelOf(SkillState skills) => LevelsPerSkill * skills.Level(SkillType.PetControl);
+
     /// <summary>The pet flies this much faster than its pilot, so it keeps up.</summary>
     public const float SpeedFactor = 1.25f;
     /// <summary>A kamikaze run does this many times the pet's hull in damage.</summary>
@@ -22,7 +29,7 @@ public static class PetCatalog
     public static readonly IReadOnlyList<PetModule> Modules = [PetModule.Defense, PetModule.Collect, PetModule.Kamikaze];
 
     /// <summary>Collect groups the pilot can choose from, in list order.</summary>
-    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials, PetCollectGroup.Crystals];
+    public static readonly IReadOnlyList<PetCollectGroup> CollectGroups = [PetCollectGroup.CreatureMaterials];
 
     /// <summary>The tabs the collect groups are sorted into, in order.</summary>
     public static readonly IReadOnlyList<string> CollectTabs = ["Hammaddeler"];
@@ -43,12 +50,9 @@ public static class PetCatalog
 
     public static int LaserSlots(int level) => 1 + level / 3;
 
-    public static int ShieldSlots(int level) => 1 + (level + 1) / 4;
+    public static int MaxShield(int level) => 2000 + 700 * level;
 
     public static int ModuleSlots(int level) => 1 + level / 4;
-
-    /// <summary>Credits to raise the pet from <paramref name="level"/> to the next.</summary>
-    public static long UpgradeCost(int level) => 20_000L * (level + 1);
 
     public static long ModulePrice(PetModule module) => module switch
     {
@@ -69,7 +73,7 @@ public static class PetCatalog
     public static string ModuleText(PetModule module) => module switch
     {
         PetModule.Defense => "Seninle birlikte saldırır; sana saldırılınca seni korur. Önce senin hedefine ateş eder.",
-        PetModule.Collect => "Seçtiğin gruptaki toplanabilirleri senin için toplar (şimdilik yaratıkların bıraktığı hammaddeler).",
+        PetModule.Collect => "Yaratıkların bıraktığı hammaddeleri senin için toplar (madenleri kazmaz).",
         PetModule.Kamikaze => $"Hedefine uçar ve patlar: gövdesinin {KamikazeHullFactor} katı hasar verir. Sonra hemen yeniden çıkarılabilir.",
         _ => "Pet yalnızca seni izler.",
     };
@@ -77,30 +81,28 @@ public static class PetCatalog
     public static string GroupName(PetCollectGroup group) => group switch
     {
         PetCollectGroup.CreatureMaterials => "Yaratık hammaddeleri",
-        PetCollectGroup.Crystals => "Kristaller",
         _ => group.ToString(),
     };
 
     /// <summary>Whether an item of <paramref name="category"/> fits the pet, and which of its slots it takes.</summary>
-    public static bool Carries(ItemCategory category) => category is ItemCategory.Laser or ItemCategory.Shield;
+    public static bool Carries(ItemCategory category) => category == ItemCategory.Laser;
 
     /// <summary>The pet's slots for items of <paramref name="category"/> at <paramref name="level"/>.</summary>
     public static int SlotsFor(ItemCategory category, int level) => category switch
     {
         ItemCategory.Laser => LaserSlots(level),
-        ItemCategory.Shield => ShieldSlots(level),
         _ => 0,
     };
 
     /// <summary>
-    /// The pet's values: its hull, the damage of its lasers and the shield of its generators (in the active
-    /// configuration), flying <see cref="SpeedFactor"/> times <paramref name="speed"/> (its pilot's).
+    /// The pet's values: its own hull and shield and the damage of its lasers (on the active
+    /// ship's layout), flying <see cref="SpeedFactor"/> times <paramref name="speed"/> (its pilot's).
     /// </summary>
     public static ShipStats Stats(HangarState state, float speed)
     {
-        var level = state.Pet?.Level ?? 0;
-        var items = state.ItemsOnPet(state.ActiveShip, state.ActiveConfig).ToList();
-        var loadout = LoadoutMath.Compute(ShipType.Pet, items);
-        return loadout with { MaxHull = MaxHull(level), Speed = speed * SpeedFactor };
+        var level = state.PetLevel;
+        var items = LoadoutMath.PetItems(state);
+        var loadout = LoadoutMath.Compute(ShipType.Pet, items, state);
+        return loadout with { MaxHull = MaxHull(level), MaxShield = MaxShield(level), Speed = speed * SpeedFactor };
     }
 }

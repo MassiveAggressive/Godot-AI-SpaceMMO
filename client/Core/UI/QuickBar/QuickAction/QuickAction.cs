@@ -6,8 +6,8 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Something a slot of the <see cref="QuickBar"/> can hold: the laser ammunition types, the rockets of the rocket
-/// launcher and of the multi rocket launcher, the mines, the launchers' automation switches, ammunition purchases added from the shop and the drone formations. <see cref="Id"/> is
+/// Something a slot of the <see cref="QuickBar"/> can hold: the laser ammunition types, the rockets, the mining
+/// tools, the switch for firing rockets, the ship's weapons one by one or in groups, ammunition purchases added from the shop, the pet and the drone formations. <see cref="Id"/> is
 /// what the player's bar is saved with, so it never changes for an action.
 /// </summary>
 public sealed class QuickAction
@@ -19,20 +19,25 @@ public sealed class QuickAction
     public Color Tint { get; }
     /// <summary>A short mark drawn in the corner ("x2").</summary>
     public string Badge { get; }
-    /// <summary>The laser ammunition, the rockets or the mine this action loads (or lays), if it is one.</summary>
+    /// <summary>The laser ammunition or the rockets this action loads, if it is one.</summary>
     public AmmoType? Ammo { get; }
     /// <summary>The drone formation this action chooses, if it is one.</summary>
     public FormationType? Formation { get; }
-    /// <summary>The launcher whose automation this action switches (1 rocket launcher, 2 multi), if it is one.</summary>
-    public int? Launcher { get; private init; }
+    /// <summary>Turns firing rockets on or off.</summary>
+    public bool RocketSwitch { get; private init; }
+    /// <summary>Turns the mining tools on the locked ore, or off.</summary>
+    public bool Mining { get; private init; }
     /// <summary>How many rounds this action buys (of <see cref="Ammo"/>), if it is a purchase.</summary>
     public int? BuyCount { get; private init; }
     /// <summary>Launches or calls back the pet.</summary>
     public bool PetLaunch { get; private init; }
-    /// <summary>The extra this action uses, if it is one.</summary>
-    public ItemType? Extra { get; private init; }
     /// <summary>The pet module this action chooses, if it is one.</summary>
     public PetModule? PetModule { get; private init; }
+
+    /// <summary>The weapon this action turns on and off, if it is one (<see cref="ShipWeapons"/> key).</summary>
+    public string? WeaponKey { get; private init; }
+    /// <summary>The weapon group this action turns on and off, if it is one.</summary>
+    public WeaponGroup? Group { get; private init; }
 
     /// <summary>What the slot shows: the named icon, or the formation's own drawing.</summary>
     public Texture2D? Icon => Formation is { } formation ? FormationIcon.Of(formation) : UiStyle.Icon(IconName);
@@ -53,31 +58,42 @@ public sealed class QuickAction
     /// <summary>Every fixed action, by category in palette order (purchases are made from their ids, <see cref="Find"/>).</summary>
     public static readonly IReadOnlyList<QuickAction> All =
         AmmoCatalog.Lasers.Select(AmmoAction).Concat(AmmoCatalog.Rockets.Select(RocketAction))
-            .Concat(AmmoCatalog.Salvos.Select(SalvoAction)).Concat(AmmoCatalog.Mines.Select(MineAction))
-            .Concat([AutomationAction(1), AutomationAction(2)])
-            .Concat(ItemCatalog.In(ItemCategory.Extra).Select(ExtraAction))
-            .Concat([PetLaunchAction()]).Concat(PetCatalog.Modules.Select(PetModuleAction))
+            .Concat([MiningAction(), RocketSwitchAction(), PetLaunchAction()]).Concat(PetCatalog.Modules.Select(PetModuleAction))
             .Concat(FormationCatalog.All.Select(FormationAction)).ToList();
 
     public static IReadOnlyList<QuickCategory> Categories { get; } =
-        [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Salvos, QuickCategory.Mines,
-            QuickCategory.Automation, QuickCategory.Extras, QuickCategory.QuickBuy,
+        [QuickCategory.LaserAmmo, QuickCategory.Rockets, QuickCategory.Weapons, QuickCategory.Mining, QuickCategory.Automation, QuickCategory.QuickBuy,
             QuickCategory.Pet, QuickCategory.Formations];
 
-    /// <summary>The action with <paramref name="id"/>: a fixed one, or a purchase ("buy:Dense:500").</summary>
-    public static QuickAction? Find(string id) => All.FirstOrDefault(a => a.Id == id) ?? ParsePurchase(id);
+    /// <summary>
+    /// The action with <paramref name="id"/>: a fixed one, a weapon ("weapon:Laser1#2") or a purchase ("buy:Dense:500").
+    /// Groups are the player's own (<see cref="OfGroup"/>).
+    /// </summary>
+    public static QuickAction? Find(string id) =>
+        All.FirstOrDefault(a => a.Id == id) ?? (id.StartsWith("weapon:") ? Weapon(id["weapon:".Length..]) : ParsePurchase(id));
+
+    /// <summary>The weapon with <paramref name="key"/> (<see cref="ShipWeapons"/>), or null if there is no such weapon.</summary>
+    public static QuickAction? Weapon(string key)
+    {
+        if (key == ShipWeapons.DronesKey)
+            return new QuickAction($"weapon:{key}", QuickCategory.Weapons, "Dronların lazerleri: hedefe ateş eder, yeniden basınca durur",
+                "Drone", UiStyle.Accent, "DRON", null) { WeaponKey = key };
+        if (ShipWeapons.Parse(key) is not { } weapon) return null;
+        var item = ItemCatalog.Get(weapon.Type);
+        return new QuickAction($"weapon:{key}", QuickCategory.Weapons,
+            $"{weapon.Number}. {item.Name}: {(item.IsMiningTool ? "hedefteki madeni kazar" : "hedefe ateş eder")}, yeniden basınca durur",
+            UiStyle.IconName(item.Category), UiStyle.TierColor(weapon.Type), item.Name.Split(' ')[0], null) { WeaponKey = key };
+    }
+
+    public static QuickAction OfGroup(WeaponGroup group) =>
+        new(group.ActionId, QuickCategory.Weapons, $"Grup {group.Id}: {group.Describe()}", "Weapon", UiStyle.Good, $"G{group.Id}", null)
+        { Group = group };
 
     /// <summary>The purchase of <paramref name="count"/> rounds of <paramref name="type"/>.</summary>
     public static QuickAction Purchase(AmmoType type, int count)
     {
         var ammo = AmmoCatalog.Get(type);
-        var look = ammo.Kind switch
-        {
-            AmmoKind.Rocket => RocketAction(type),
-            AmmoKind.Salvo => SalvoAction(type),
-            AmmoKind.Mine => MineAction(type),
-            _ => AmmoAction(type),
-        };
+        var look = ammo.IsRocket ? RocketAction(type) : AmmoAction(type);
         return new QuickAction($"buy:{type}:{count}", QuickCategory.QuickBuy,
             $"{count:N0} {ammo.Name} satın al ({ammo.PricePerRound * count:N0} kredi)", look.IconName, look.Tint,
             $"+{ShortCount(count)}", type) { BuyCount = count };
@@ -94,12 +110,12 @@ public sealed class QuickAction
     }
 
     /// <summary>
-    /// Quick purchases in a fixed order wherever they were added: the shop's ammunition order (lasers, rockets,
-    /// salvo rockets, mines), then the amount, smallest first.
+    /// Quick purchases in a fixed order wherever they were added: the shop's ammunition order (lasers,
+    /// then rockets), then the amount, smallest first.
     /// </summary>
     public static IEnumerable<QuickAction> InShopOrder(IEnumerable<QuickAction> purchases)
     {
-        var order = AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets).Concat(AmmoCatalog.Salvos).Concat(AmmoCatalog.Mines).ToList();
+        var order = AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets).ToList();
         return purchases.OrderBy(a => a.Ammo is { } type ? order.IndexOf(type) : int.MaxValue).ThenBy(a => a.BuyCount ?? 0);
     }
 
@@ -117,11 +133,10 @@ public sealed class QuickAction
     public static string CategoryName(QuickCategory category) => category switch
     {
         QuickCategory.LaserAmmo => "Lazer cephanesi",
-        QuickCategory.Rockets => "Roketatar roketleri",
-        QuickCategory.Salvos => "Çoklu roketatar roketleri",
-        QuickCategory.Mines => "Mayınlar",
+        QuickCategory.Rockets => "Roketler",
+        QuickCategory.Weapons => "Silahlar (tek tek ve gruplar)",
+        QuickCategory.Mining => "Maden silahları",
         QuickCategory.Automation => "Otomasyon",
-        QuickCategory.Extras => "Ekstralar (gemiye takılı olanlar)",
         QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Hızlı cephane satın alma (mağazadan eklenir; sağ tıkla silinir)",
         QuickCategory.Formations => "Dron formasyonları",
@@ -132,10 +147,9 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Ammo",
         QuickCategory.Rockets => "RocketLauncher",
-        QuickCategory.Salvos => "MultiLauncher",
-        QuickCategory.Mines => "Mine",
+        QuickCategory.Weapons => "Weapon",
+        QuickCategory.Mining => "MiningLaser",
         QuickCategory.Automation => "Settings",
-        QuickCategory.Extras => "Teleport",
         QuickCategory.Pet => "Pet",
         QuickCategory.QuickBuy => "Shop",
         QuickCategory.Formations => "Drone",
@@ -151,21 +165,14 @@ public sealed class QuickAction
         return bar;
     }
 
-    private static QuickAction AutomationAction(int launcher) =>
-        new($"auto:{launcher}", QuickCategory.Automation,
-            launcher == 1
-                ? "Roketatar otomatik atış (açıkken saldırırken kendisi atar; kapalıyken yalnızca Space ya da roket slotuyla)"
-                : "Çoklu roketatar otomatik atış (açıkken dolunca kendisi atar; kapalıyken yalnızca roket slotuyla)",
-            launcher == 1 ? "RocketLauncher" : "MultiLauncher", new Color(1f, 0.85f, 0.5f), "OTO", null)
-        { Launcher = launcher };
+    private static QuickAction MiningAction() =>
+        new("mine:all", QuickCategory.Mining, "Maden silahları: hedefteki madeni kazar, yeniden basınca durur",
+            "MiningLaser", new Color(1f, 0.8f, 0.4f), "", null) { Mining = true };
 
-    /// <summary>The action that uses an extra (its id: "extra:Teleporter").</summary>
-    public static QuickAction ExtraAction(ItemType type) =>
-        new($"extra:{type}", QuickCategory.Extras, type switch
-        {
-            ItemType.Teleporter => $"{ItemCatalog.Get(type).Name}: {HangarRules.TeleportDelayMs / 1000} sn sonra en yakın üssüne ışınlar",
-            _ => ItemCatalog.Get(type).Name,
-        }, "Teleport", new Color(0.6f, 0.8f, 1f), "", null) { Extra = type };
+    private static QuickAction RocketSwitchAction() =>
+        new("auto:1", QuickCategory.Automation,
+            "Otomatik roket (açıkken lazerle saldırınca roketler de atılır; kapalıyken yalnızca roket slotuyla atılır)",
+            "RocketLauncher", new Color(1f, 0.85f, 0.5f), "OTO", null) { RocketSwitch = true };
 
     private static QuickAction PetLaunchAction() =>
         new("pet:launch", QuickCategory.Pet, "Peti çıkar / geri çağır", "Pet", new Color(0.45f, 1f, 0.85f), "", null)
@@ -198,38 +205,9 @@ public sealed class QuickAction
             _ => new Color(0.75f, 0.85f, 1f),
         };
         return new QuickAction($"rocket:{type}", QuickCategory.Rockets,
-            $"{rocket.Name} ({rocket.Damage} hasar; roketatar bunu atar, hedef varken basınca atar)", "Rocket", tint,
+            $"{rocket.Name} ({rocket.Damage} hasar; roketatarlar bunu atar)", "Rocket", tint,
             rocket.Key, type);
     }
-
-    private static QuickAction SalvoAction(AmmoType type)
-    {
-        var rocket = AmmoCatalog.Get(type);
-        var tint = type switch
-        {
-            AmmoType.Salvo2 => new Color(0.5f, 1f, 0.6f),
-            AmmoType.Salvo3 => new Color(1f, 0.78f, 0.35f),
-            _ => new Color(0.75f, 0.85f, 1f),
-        };
-        return new QuickAction($"salvo:{type}", QuickCategory.Salvos,
-            $"{rocket.Name} ({rocket.Damage} hasar; çoklu roketatar bunu doldurur, hedef varken basınca dolanları atar)",
-            "Salvo", tint, rocket.Key, type);
-    }
-
-    private static QuickAction MineAction(AmmoType type)
-    {
-        var mine = AmmoCatalog.Get(type);
-        var effect = mine.SlowPercent > 0
-            ? $"{mine.Radius:0} m içindekileri {mine.EffectMs / 1000} sn %{mine.SlowPercent} yavaşlatır"
-            : $"{mine.Radius:0} m içine {mine.Damage:N0} hasar";
-        return new QuickAction($"mine:{type}", QuickCategory.Mines,
-            $"{mine.Name} (bırakır; 5 sn sonra üstünden geçen gemiyle patlar, {effect})", "Mine", MineColor(type),
-            mine.Key, type);
-    }
-
-    /// <summary>A mine's colour: red for the blast, blue for the slowing one (the slot and the mine in space).</summary>
-    public static Color MineColor(AmmoType type) =>
-        AmmoCatalog.Get(type).SlowPercent > 0 ? new Color(0.45f, 0.75f, 1f) : new Color(1f, 0.45f, 0.35f);
 
     private static QuickAction AmmoAction(AmmoType type)
     {

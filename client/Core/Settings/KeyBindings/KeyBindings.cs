@@ -20,7 +20,6 @@ public static class KeyBindings
     {
         [KeyAction.Hangar] = Key.H,
         [KeyAction.Shop] = Key.B,
-        [KeyAction.Upgrade] = Key.U,
         [KeyAction.Materials] = Key.K,
         [KeyAction.Boosts] = Key.T,
         [KeyAction.Social] = Key.O,
@@ -33,7 +32,6 @@ public static class KeyBindings
         [KeyAction.Skills] = Key.V,
         [KeyAction.PetWindow] = Key.L,
         [KeyAction.PetLaunch] = Key.P,
-        [KeyAction.SwitchConfig] = Key.C,
         [KeyAction.Jump] = Key.J,
         [KeyAction.Settings] = Key.F12, // F1-F10 are the second quick bar's
         [KeyAction.Fullscreen] = Key.F11,
@@ -63,7 +61,6 @@ public static class KeyBindings
     public static readonly IReadOnlyList<(string Key, string Does)> Fixed =
     [
         ("Ctrl", "Lazer ateşini aç / kes (tek başına basılıp bırakılınca)"),
-        ("Space", "Roket at"),
         ("Enter", "Sohbet"),
         ("Esc", "Hedefi bırak"),
     ];
@@ -82,7 +79,7 @@ public static class KeyBindings
 
     /// <summary>Whether <paramref name="key"/> can be given to an action (not a fixed key, not a modifier).</summary>
     public static bool CanUse(Key key) =>
-        key is not (Key.None or Key.Ctrl or Key.Shift or Key.Alt or Key.Meta or Key.Space or Key.Enter or Key.KpEnter
+        key is not (Key.None or Key.Ctrl or Key.Shift or Key.Alt or Key.Meta or Key.Enter or Key.KpEnter
             or Key.Escape or Key.Capslock or Key.Tab);
 
     /// <summary>Gives <paramref name="key"/> to <paramref name="action"/>; the action that had it gets the old key.</summary>
@@ -117,7 +114,6 @@ public static class KeyBindings
     {
         KeyAction.Hangar => "Hangar",
         KeyAction.Shop => "Mağaza",
-        KeyAction.Upgrade => "Yükseltme",
         KeyAction.Materials => "Hammaddeler",
         KeyAction.Boosts => "Güçlendirme",
         KeyAction.Social => "Sosyal",
@@ -130,7 +126,6 @@ public static class KeyBindings
         KeyAction.Skills => "Yetenekler",
         KeyAction.PetWindow => "Pet penceresi",
         KeyAction.PetLaunch => "Peti çıkar / geri çağır",
-        KeyAction.SwitchConfig => "Konfigürasyon değiştir",
         KeyAction.Jump => "Kapıdan atla",
         KeyAction.Settings => "Ayarlar",
         KeyAction.Fullscreen => "Tam ekran",

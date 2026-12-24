@@ -23,8 +23,8 @@ namespace SpaceMMO.ZoneServer;
 /// <see cref="DefendWindowMs"/>; never at a target more than <see cref="LeashDistance"/> from the pilot. It takes a
 /// random spot round the target within its laser range and moves on to another every few seconds
 /// (<see cref="FightEveryMs"/>).</item>
-/// <item>Collect: flies onto the pilot's loot boxes and the crystals within <see cref="CollectRadius"/> of the
-/// pilot (of the groups the player chose), stays on each as long as taking it lasts and puts it into its own hold;
+/// <item>Collect: flies onto the pilot's loot boxes within <see cref="CollectRadius"/> of the pilot (of the groups the
+/// player chose; ore needs mining tools, which it has not), stays on each as long as taking it lasts and puts it into its own hold;
 /// with a full hold, or nothing to take, it follows.</item>
 /// <item>Kamikaze: speeds up hard (<see cref="RamAcceleration"/>) into the target the pilot attacks, aiming through it
 /// so it never slows down, and blows up on it (<see cref="Map.Explode"/>); once set off it keeps going even if the
@@ -97,8 +97,8 @@ public sealed class PetBrain
     private int _ramTargetId;
     /// <summary>Where the ramming pet was relative to its target on the last tick (its hit is checked every tick).</summary>
     private Vector2? _ramLastRelative;
-    /// <summary>What it is taking (loot box or crystal id) and since when.</summary>
-    private (int LootId, int OreId) _gathering;
+    /// <summary>The loot box it is taking (0 none) and since when.</summary>
+    private int _gathering;
     private long _gatherSinceMs;
 
     public PetBrain(int seed) => _random = new Random(seed);
@@ -121,7 +121,7 @@ public sealed class PetBrain
         if (owner.Move.IsMovingAt(nowMs) && owner.Move.Direction != Vector2.Zero) _heading = owner.Move.Direction;
 
         if (owned.ActiveModule != PetModule.Kamikaze) _ramTargetId = 0;
-        if (owned.ActiveModule != PetModule.Collect) _gathering = default;
+        if (owned.ActiveModule != PetModule.Collect) _gathering = 0;
         switch (owned.ActiveModule)
         {
             case PetModule.Kamikaze when RamTarget(map, owner, nowMs) is { } target:
@@ -134,12 +134,12 @@ public sealed class PetBrain
                 StopFollowing();
                 return;
             case PetModule.Collect when owner.Hangar is { PetCargoRoom: > 0 }
-                                        && NearestPickup(map, pet, owner, owned.CollectGroups, nowMs) is var (at, lootId, oreId, gatherMs):
-                Collect(map, pet, owner, at, lootId, oreId, gatherMs, nowMs);
+                                        && NearestPickup(map, pet, owner, owned.CollectGroups, nowMs) is { } loot:
+                Collect(map, pet, owner, loot, nowMs);
                 StopFollowing();
                 return;
         }
-        _gathering = default;
+        _gathering = 0;
         _ramLastRelative = null;
         StopFiring(map, pet, nowMs);
         Follow(map, pet, owner, nowMs);
@@ -187,7 +187,7 @@ public sealed class PetBrain
             var spot = pilot + _rest;
             var away = Vector2.Distance(position, spot);
             if (pet.Move.IsMovingAt(nowMs) || away > CaughtUpWithin)
-                Head(map, pet, spot, nowMs, away > CatchUpFrom ? pet.MoveSpeed : Math.Min(owner.MoveSpeed, pet.MoveSpeed));
+                Head(map, pet, spot, nowMs, away > CatchUpFrom ? pet.Stats.Speed : Math.Min(owner.Stats.Speed, pet.Stats.Speed));
             return;
         }
         if (_ownerSetOffMs == 0) _ownerSetOffMs = nowMs; // it just set off: a moment before the pet goes after it
@@ -210,7 +210,7 @@ public sealed class PetBrain
             return;
         }
         var toward = toShip / distance;
-        var pace = Math.Min(distance / (FollowEveryMs / 1000f), pet.MoveSpeed);
+        var pace = Math.Min(distance / (FollowEveryMs / 1000f), pet.Stats.Speed);
         Head(map, pet, pilot + toward * BrakingDistance(pace), nowMs, pace);
     }
 
@@ -259,7 +259,7 @@ public sealed class PetBrain
     /// </summary>
     private static ShipEntity? PilotTarget(Map map, ShipEntity owner, long nowMs)
     {
-        var id = owner.Attacking ? owner.TargetId
+        var id = owner.Fighting ? owner.TargetId
             : nowMs - owner.LastRocketMs <= RocketAttackWindowMs ? owner.LastRocketTargetId
             : 0;
         return id != 0 && map.Find(id) is { IsDead: false } target && Allowed(map, owner, target, nowMs) ? target : null;
@@ -309,7 +309,7 @@ public sealed class PetBrain
         }
         var aim = target.PositionAt(nowMs);
         var far = Vector2.Distance(pet.PositionAt(nowMs), aim) > range * 0.9f;
-        Head(map, pet, aim + _fightPlace, nowMs, far ? pet.MoveSpeed : pet.MoveSpeed * FightPace);
+        Head(map, pet, aim + _fightPlace, nowMs, far ? pet.Stats.Speed : pet.Stats.Speed * FightPace);
     }
 
     /// <summary>
@@ -343,10 +343,10 @@ public sealed class PetBrain
         StopFiring(map, pet, nowMs);
         var position = pet.PositionAt(nowMs);
         var now = target.PositionAt(nowMs);
-        var aim = target.PositionAt(nowMs + (long)(Vector2.Distance(position, now) / Math.Max(1f, pet.MoveSpeed) * 1000f));
+        var aim = target.PositionAt(nowMs + (long)(Vector2.Distance(position, now) / Math.Max(1f, pet.Stats.Speed) * 1000f));
         var toward = aim - position;
         var through = toward.LengthSquared() > 0.01f ? aim + Vector2.Normalize(toward) * RamOvershoot : aim;
-        Head(map, pet, through, nowMs, pet.MoveSpeed, RamAcceleration);
+        Head(map, pet, through, nowMs, pet.Stats.Speed, RamAcceleration);
     }
 
     private static float DistanceToSegment(Vector2 point, Vector2 a, Vector2 b)
@@ -358,53 +358,35 @@ public sealed class PetBrain
         return Vector2.Distance(point, a + ab * t);
     }
 
-    /// <summary>
-    /// The nearest thing within <see cref="CollectRadius"/> of the pilot of the chosen groups: one of the pilot's loot
-    /// boxes (its id) or a crystal (its id), and how long taking it lasts.
-    /// </summary>
-    private static (Vector2 At, int LootId, int OreId, int GatherMs)? NearestPickup(Map map, ShipEntity pet,
-        ShipEntity owner, PetCollectGroup groups, long nowMs)
+    /// <summary>The nearest of the pilot's loot boxes within <see cref="CollectRadius"/> of the pilot, if the groups chosen include them.</summary>
+    private static Loot? NearestPickup(Map map, ShipEntity pet, ShipEntity owner, PetCollectGroup groups, long nowMs)
     {
+        if ((groups & PetCollectGroup.CreatureMaterials) == 0) return null;
         var center = owner.PositionAt(nowMs);
         var from = pet.PositionAt(nowMs);
-        (Vector2, int, int, int)? best = null;
-        var bestDistance = float.MaxValue;
-        void Consider(Vector2 at, int lootId, int oreId, int gatherMs)
-        {
-            if (Vector2.Distance(center, at) > CollectRadius) return;
-            var distance = Vector2.Distance(from, at);
-            if (distance >= bestDistance) return;
-            best = (at, lootId, oreId, gatherMs);
-            bestDistance = distance;
-        }
-        if ((groups & PetCollectGroup.CreatureMaterials) != 0)
-            foreach (var loot in map.LootOf(owner)) Consider(loot.Position, loot.Id, 0, MaterialCatalog.LootGatherMs);
-        if ((groups & PetCollectGroup.Crystals) != 0)
-            foreach (var ore in map.Ores) Consider(ore.Position, 0, ore.Id, MaterialCatalog.GatherMs(ore.Amount));
-        return best;
+        return map.LootOf(owner).Where(loot => Vector2.Distance(center, loot.Position) <= CollectRadius)
+            .MinBy(loot => Vector2.Distance(from, loot.Position));
     }
 
-    /// <summary>Flies onto the pickup (slowing down onto it), stays on it for <paramref name="gatherMs"/>, then takes it.</summary>
-    private void Collect(Map map, ShipEntity pet, ShipEntity owner, Vector2 at, int lootId, int oreId, int gatherMs,
-        long nowMs)
+    /// <summary>Flies onto the box (slowing down onto it), stays on it for <see cref="MaterialCatalog.LootGatherMs"/>, then takes it.</summary>
+    private void Collect(Map map, ShipEntity pet, ShipEntity owner, Loot loot, long nowMs)
     {
         StopFiring(map, pet, nowMs);
         var position = pet.PositionAt(nowMs);
-        if (Vector2.Distance(position, at) > Map.LootPickupRange)
+        if (Vector2.Distance(position, loot.Position) > Map.LootPickupRange)
         {
-            _gathering = default;
-            Head(map, pet, at, nowMs, pet.MoveSpeed);
+            _gathering = 0;
+            Head(map, pet, loot.Position, nowMs, pet.Stats.Speed);
             return;
         }
         if (pet.Move.IsMovingAt(nowMs)) map.MoveTo(pet, position, nowMs); // stop on it
-        if (_gathering != (lootId, oreId))
+        if (_gathering != loot.Id)
         {
-            _gathering = (lootId, oreId);
+            _gathering = loot.Id;
             _gatherSinceMs = nowMs;
         }
-        if (nowMs - _gatherSinceMs < gatherMs) return;
-        _gathering = default;
-        if (lootId != 0) map.CollectForOwner(owner, lootId);
-        else map.CollectOreForOwner(owner, pet, oreId);
+        if (nowMs - _gatherSinceMs < MaterialCatalog.LootGatherMs) return;
+        _gathering = 0;
+        map.CollectForOwner(owner, loot.Id);
     }
 }

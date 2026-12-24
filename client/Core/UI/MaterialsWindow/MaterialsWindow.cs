@@ -67,7 +67,7 @@ public partial class MaterialsWindow : HudWindow
         var holds = UiKit.Row(6);
         holds.SizeFlagsVertical = SizeFlags.ExpandFill;
         _ship = BuildHold(false, "Gemi", new Color(0.35f, 0.75f, 0.9f), "Depo: geminin taşıyabileceği hammadde",
-            "Depo boş. Yaratıkların bıraktığı kutuları ve kristalleri topla.");
+            "Depo boş. Yaratıkların bıraktığı kutuları topla ya da maden kaz.");
         _pet = BuildHold(true, "Pet", new Color(0.55f, 0.85f, 0.5f),
             "Petin kendi deposu: topladıkları buraya girer; dolunca toplamayı bırakır", "Pet deposu boş.");
         holds.AddChild(_ship.Panel);
@@ -166,6 +166,12 @@ public partial class MaterialsWindow : HudWindow
         MaterialType.Amethyst => new Color(0.75f, 0.45f, 1f),
         MaterialType.Iridium => new Color(1f, 0.35f, 0.55f),
         MaterialType.Helium3 => new Color(0.6f, 1f, 0.85f),
+        MaterialType.Iron => new Color(0.62f, 0.5f, 0.45f),
+        MaterialType.Copper => new Color(0.95f, 0.5f, 0.25f),
+        MaterialType.Nickel => new Color(0.65f, 0.75f, 0.6f),
+        MaterialType.Gold => new Color(1f, 0.82f, 0.2f),
+        MaterialType.Platinum => new Color(0.9f, 0.9f, 0.95f),
+        MaterialType.Rhodium => new Color(1f, 0.4f, 0.9f),
         _ => new Color(0.55f, 1f, 0.45f),
     };
 
@@ -177,9 +183,10 @@ public partial class MaterialsWindow : HudWindow
     {
         MaterialUse.LaserAmmo => $"Tanesi {MaterialCatalog.LaserRoundsPerUnit} lazer atışını %10 güçlendirir.",
         MaterialUse.Rocket => "Tanesi bir roketi %10 güçlendirir.",
-        MaterialUse.Shield => $"Tanesi kalkanı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
-        MaterialUse.Speed => $"Tanesi hızı {MaterialCatalog.GeneratorBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
-        _ => "Korsan hammaddesi: hiçbir şeyi güçlendirmez, 5-2'deki karakolda Enerjiye çevrilir.",
+        MaterialUse.Shield => $"Tanesi kalkanı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
+        MaterialUse.Speed => $"Tanesi hızı {MaterialCatalog.TimedBoostMs / 60_000} dakika %10 güçlendirir (gerçek zamanla).",
+        _ when MaterialCatalog.Get(type).Ore => "Maden: hiçbir şeyi güçlendirmez, istasyonlarda satılır.",
+        _ => "Korsan hammaddesi: hiçbir şeyi güçlendirmez, 5-4'teki karakolda Enerjiye çevrilir.",
     };
 
     private void FitColumns()
@@ -197,7 +204,7 @@ public partial class MaterialsWindow : HudWindow
         hold.IsPet ? state.PetMaterialCount(type) : state.MaterialCount(type);
 
     /// <summary>Whether materials can pass now: with a pet, put away or out next to the ship.</summary>
-    private bool CanPass(HangarState state) => state.Pet is not null && _petNear();
+    private bool CanPass(HangarState state) => state.PetAboard && _petNear();
 
     private Hold Other(Hold hold) => hold.IsPet ? _ship : _pet;
 
@@ -346,7 +353,7 @@ public partial class MaterialsWindow : HudWindow
     {
         if (!Visible || _hangar?.State is not { } state) return;
         RefreshHold(state, _ship);
-        var hasPet = state.Pet is not null;
+        var hasPet = state.PetAboard;
         if (_pet.Panel.Visible != hasPet)
         {
             _pet.Panel.Visible = hasPet;

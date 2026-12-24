@@ -1,5 +1,6 @@
 using System.Numerics;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.Protocol;
@@ -30,17 +31,18 @@ public class MapPetTests
         return (map, player, npc);
     }
 
-    /// <summary>A hangar with a level 6 pet, <paramref name="module"/> chosen and three LZ-3 on it.</summary>
+    /// <summary>A hangar with a level 6 pet (8 for the kamikaze module), <paramref name="module"/> chosen and three LZ-3 on it.</summary>
     private static HangarState PetHangar(PetModule module)
     {
-        var hangar = HangarState.CreateStarter(credits: 100_000_000);
+        var hangar = Hangars.Veteran(credits: 100_000_000).Without(SkillType.ShipStarter);
         HangarRules.BuyPet(hangar);
-        for (var i = 0; i < 6; i++) HangarRules.UpgradePet(hangar);
+        HangarRules.SetShipPet(hangar, true);
+        hangar.Skills.Set(SkillType.PetControl, module == PetModule.Kamikaze ? 4 : 3);
         HangarRules.BuyPetModule(hangar, module);
         HangarRules.SetPetModule(hangar, module);
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
         foreach (var item in hangar.Items.Where(item => item.Type == ItemType.Laser3).ToList())
-            HangarRules.EquipPet(hangar, item.Id, 1);
+            HangarRules.EquipPet(hangar, item.Id);
         return hangar;
     }
 
@@ -187,7 +189,7 @@ public class MapPetTests
         Run(map, 0, 100);
         Assert.True(pet.Move.IsMovingAt(100));
         Assert.True(pet.Move.Accel > 0);
-        Assert.True(pet.Move.SpeedAt(pet.Move.StartTimeMs + 100) < pet.MoveSpeed * 0.5f); // not at full speed at once
+        Assert.True(pet.Move.SpeedAt(pet.Move.StartTimeMs + 100) < pet.Stats.Speed * 0.5f); // not at full speed at once
         Run(map, 150, 20_000);
         Assert.False(pet.Move.IsMovingAt(20_000)); // and it came to rest smoothly
     }
@@ -202,8 +204,8 @@ public class MapPetTests
         pet.Move = MoveState.Stationary(player.PositionAt(0) + new Vector2(80, 0), 0); // left behind
         map.MoveTo(player, player.PositionAt(0) + new Vector2(-1300, 0), 0); // stays on the map
         Run(map, 0, PetBrain.ReactionMs + 300);
-        Assert.Equal(pet.MoveSpeed, pet.Move.Speed, 0.01f);
-        Assert.True(pet.MoveSpeed > player.Move.Speed);
+        Assert.Equal(pet.Stats.Speed, pet.Move.Speed, 0.01f);
+        Assert.True(pet.Stats.Speed > player.Move.Speed);
         Run(map, PetBrain.ReactionMs + 350, 30_000);
         Assert.Equal(player.Move.Speed, pet.Move.Speed, 1f); // caught up: about the pilot's speed again
         var from = pet.PositionAt(30_000) - player.PositionAt(30_000); // flying west: behind is east
@@ -266,15 +268,16 @@ public class MapPetTests
         Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
     }
 
-    /// <summary>Gives the pilot a rocket launcher with rockets; it fires only those, no lasers.</summary>
+    /// <summary>Gives the pilot a rocket launcher with rockets; it attacks with only those, its lasers taken off.</summary>
     private static void RocketsOnly(Map map, ShipEntity player, ShipEntity npc)
     {
         var hangar = player.Hangar!;
+        foreach (var laser in hangar.Items.ToList()) HangarRules.Unequip(hangar, laser.Id);
         HangarRules.BuyItem(hangar, ItemType.RocketLauncher1);
-        HangarRules.Equip(hangar, hangar.Items.Last().Id, 1);
+        HangarRules.Equip(hangar, hangar.Items.Last().Id);
         HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 50);
-        hangar.AutoRockets = false;
         map.SelectTarget(player, npc.Id, 0);
+        map.SetAttacking(player, true, 0);
     }
 
     [Fact]
@@ -284,10 +287,8 @@ public class MapPetTests
         RocketsOnly(map, player, npc);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
-        map.LaunchRockets(player);
         Run(map, 0, 5000);
 
-        Assert.False(player.Attacking);
         Assert.Contains(_events.RocketHits, h => h.attacker == player.Id);
         Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
     }
@@ -299,7 +300,6 @@ public class MapPetTests
         RocketsOnly(map, player, npc);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
-        map.LaunchRockets(player);
         Run(map, 0, 10_000);
 
         Assert.True(pet.IsDead);
@@ -321,7 +321,7 @@ public class MapPetTests
         {
             map.Update(t);
             if (pet.Move.IsMovingAt(t) && t >= 1050 + 2000) // after speeding up
-                Assert.True(pet.Move.SpeedAt(t) >= pet.MoveSpeed - 0.01f, $"{pet.Move.SpeedAt(t)} at {t}");
+                Assert.True(pet.Move.SpeedAt(t) >= pet.Stats.Speed - 0.01f, $"{pet.Move.SpeedAt(t)} at {t}");
         }
         Assert.True(pet.IsDead);
     }
@@ -380,7 +380,7 @@ public class MapPetTests
     {
         // A spartakus close to a gate goes for the pilot; the pet answers it; the pilot flies into the gate's shelter.
         var gate = MapCatalog.Default.Gates[0].Position;
-        var toward = Vector2.Normalize(WorldConfig.StationPosition - gate);
+        var toward = Vector2.Normalize(MapCatalog.Default.StationPosition - gate);
         var spawner = new SpawnerConfig(ShipType.Spartakus, gate + toward * 170, Radius: 1, Count: 1, RespawnDelayMs: 600_000);
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);
@@ -441,7 +441,7 @@ public class MapPetTests
 
         Assert.True(pet.IsDead);
         Assert.Null(map.PetOf(player));
-        Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.damage == PetCatalog.MaxHull(6) * PetCatalog.KamikazeHullFactor);
+        Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.damage == PetCatalog.MaxHull(8) * PetCatalog.KamikazeHullFactor);
         Assert.Contains($"pet lost {player.Id}", _events.Log);
         Assert.False(player.Hangar!.Pet!.Out);
         Assert.Equal(HangarError.None, map.LaunchPet(player, true, 10_000));

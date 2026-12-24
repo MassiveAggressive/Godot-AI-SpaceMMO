@@ -5,4 +5,5 @@ public enum DroneType : byte
 {
     Spark = 1,
     Sentinel = 2,
+    Guardian = 3,
 }

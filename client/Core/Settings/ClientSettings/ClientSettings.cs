@@ -146,6 +146,12 @@ public static class ClientSettings
 
     public static void SetQuickBuys(string pilot, string[] ids) => Set("quickbuy", pilot, ids);
 
+    /// <summary>The weapon groups pilot <paramref name="pilot"/> made for the quick bar ("number=content"); empty if none.</summary>
+    public static string[] WeaponGroups(string pilot) =>
+        File.HasSectionKey("weapongroups", pilot) ? File.GetValue("weapongroups", pilot).AsStringArray() : [];
+
+    public static void SetWeaponGroups(string pilot, string[] groups) => Set("weapongroups", pilot, groups);
+
     private static bool Get(string section, string key, bool fallback) =>
         File.GetValue(section, key, fallback).AsBool();
 

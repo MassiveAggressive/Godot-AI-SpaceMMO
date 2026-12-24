@@ -14,7 +14,6 @@
 [ext_resource type="PackedScene" path="res://Core/UI/InvitePanel/InvitePanel.tscn" id="7_invites"]
 [ext_resource type="PackedScene" path="res://Core/UI/SettingsWindow/SettingsWindow.tscn" id="8_settings"]
 [ext_resource type="PackedScene" path="res://Core/UI/MaterialsWindow/MaterialsWindow.tscn" id="13_materials"]
-[ext_resource type="PackedScene" path="res://Core/UI/UpgradeWindow/UpgradeWindow.tscn" id="14_upgrade"]
 [ext_resource type="Script" uid="uid://cy60hyisbnvw3" path="res://Core/UI/GainFeed/GainFeed.cs" id="15_gains"]
 [ext_resource type="PackedScene" path="res://Core/UI/StarSystemWindow/StarSystemWindow.tscn" id="16_stars"]
 [ext_resource type="PackedScene" path="res://Core/UI/PetWindow/PetWindow.tscn" id="17_pet"]
@@ -23,7 +22,7 @@
 [ext_resource type="PackedScene" path="res://Core/UI/QuestWindow/QuestWindow.tscn" id="21_quests"]
 [ext_resource type="PackedScene" path="res://Core/UI/SkillWindow/SkillWindow.tscn" id="22_skills"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "UpgradeWindow", "StarSystemWindow", "PetWindow", "LogBookWindow", "BoostWindow", "QuestWindow", "SkillWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "StarSystemWindow", "PetWindow", "LogBookWindow", "BoostWindow", "QuestWindow", "SkillWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -49,7 +48,6 @@ PlayerStatsWindow = NodePath("Windows/PlayerStatsWindow")
 SettingsWindow = NodePath("Windows/SettingsWindow")
 MaterialsWindow = NodePath("Windows/MaterialsWindow")
 BoostWindow = NodePath("Windows/BoostWindow")
-UpgradeWindow = NodePath("Windows/UpgradeWindow")
 StarSystemWindow = NodePath("Windows/StarSystemWindow")
 PetWindow = NodePath("Windows/PetWindow")
 LogBookWindow = NodePath("Windows/LogBookWindow")
@@ -260,17 +258,10 @@ offset_bottom = 610.0
 
 [node name="SkillWindow" parent="Windows" instance=ExtResource("22_skills")]
 layout_mode = 1
-offset_left = 280.0
-offset_top = 110.0
-offset_right = 1000.0
-offset_bottom = 570.0
-
-[node name="UpgradeWindow" parent="Windows" instance=ExtResource("14_upgrade")]
-layout_mode = 1
-offset_left = 240.0
-offset_top = 100.0
-offset_right = 920.0
-offset_bottom = 520.0
+offset_left = 210.0
+offset_top = 80.0
+offset_right = 1070.0
+offset_bottom = 620.0
 
 [node name="StarSystemWindow" parent="Windows" instance=ExtResource("16_stars")]
 layout_mode = 1

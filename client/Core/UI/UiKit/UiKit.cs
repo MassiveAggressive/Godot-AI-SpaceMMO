@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Client.UI;
 
@@ -19,6 +21,40 @@ public static class UiKit
     /// <summary>An amount with its currency's name: "1.200 kredi", "600 Eter".</summary>
     public static string Money(long amount, Currency currency) =>
         currency == Currency.Eter ? $"{amount:N0} Eter" : $"{amount:N0} kredi";
+
+    /// <summary>
+    /// The first requirement not met in words, with the XP towards it: "Lazer 4 gerekir (1.240 / 75.000)". Null when
+    /// all are met.
+    /// </summary>
+    public static string? LockText(SkillState skills, IReadOnlyList<Requirement> needs)
+    {
+        if (Requirements.Missing(skills, needs) is not { } need) return null;
+        var text = Requirements.Text(skills, need);
+        return skills.IsOpen(SkillCatalog.Get(need.Skill).Line)
+            ? $"{text} ({Math.Floor(skills.XpIn(need.Skill)):N0} / {SkillCatalog.XpFor(need.Skill, need.Level):N0})"
+            : text;
+    }
+
+    /// <summary>The pilot's mastery of a model in words: "Ustalık 2 / 5 (hasar +%8) · 1.240 / 6.000 deneyim".</summary>
+    public static string MasteryText(SkillState skills, ItemType type)
+    {
+        var level = Mastery.Level(skills, type);
+        var text = $"Ustalık {level} / {Mastery.MaxLevel}";
+        if (level > 0) text += $" (hasar +%{(Mastery.FactorAt(level) - 1f) * 100:0})";
+        return level >= Mastery.MaxLevel ? text : $"{text} · {Math.Floor(Mastery.Xp(skills, type)):N0} / {Mastery.XpFor(level + 1):N0} deneyim";
+    }
+
+    /// <summary>A small padlock (over something the skills do not allow yet).</summary>
+    public static TextureRect Lock(float size) => new()
+    {
+        Texture = UiStyle.Icon("Lock"),
+        ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+        StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+        CustomMinimumSize = new Vector2(size, size),
+        Size = new Vector2(size, size),
+        Modulate = UiStyle.TextDim,
+        MouseFilter = Control.MouseFilterEnum.Ignore,
+    };
 
     public static Button Button(string text, Action? pressed = null, float minHeight = 34)
     {

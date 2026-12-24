@@ -19,12 +19,12 @@ public class MapLootTests
         var map = new Map(_events, new Random(4), [spawner], MapCatalog.Get(mapId));
         map.Update(0);
         var npc = map.AliveShips.Single();
-        var hangar = HangarState.CreateStarter(credits: 100_000_000);
+        var hangar = Hangars.Veteran(credits: 100_000_000);
         for (var i = 0; i < 4; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
         HangarRules.BuyShip(hangar, ShipType.Bastion);
         HangarRules.ActivateShip(hangar, ShipType.Bastion);
-        foreach (var item in hangar.Items.Where(item => ItemCatalog.Get(item.Type).UsesLaserSlot).ToList())
-            HangarRules.Equip(hangar, item.Id, 1);
+        foreach (var item in hangar.Items.Where(item => ItemCatalog.Get(item.Type).IsLaser).ToList())
+            HangarRules.Equip(hangar, item.Id);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
         player.Move = MoveState.Stationary(npc.PositionAt(0) + new Vector2(30, 0), 0);
         map.SelectTarget(player, npc.Id, 0);

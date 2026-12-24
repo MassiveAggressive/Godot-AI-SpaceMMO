@@ -274,7 +274,8 @@ public sealed class DevProcesses
                  {
                      "--port", zone.Port.ToString(), "--maps", zone.Maps, "--name", zone.Name,
                      "--log-file", ZoneLogPath(zone), "--stop-file", Path.Combine(DevDir, zone.StopFile),
-                     "--dev", // test credits from the hangar window
+                     "--dev", // test credits, test XP and every line open
+                     "--xp-factor", "10", // skills rise faster while testing (docs/TEST-NOTLARI.md)
                  })
             start.ArgumentList.Add(arg);
 

@@ -289,8 +289,8 @@ public partial class FormationEditor : Control
         _formations.ItemSelected += _ => ShowLayout();
         Field(formation, "Ad", _formations);
         _counts = new OptionButton { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        for (var i = 1; i <= HangarRules.MaxDrones; i++) _counts.AddItem(i.ToString());
-        _counts.Selected = HangarRules.MaxDrones - 1;
+        for (var i = 1; i <= HangarRules.MaxDronesPerShip; i++) _counts.AddItem(i.ToString());
+        _counts.Selected = HangarRules.MaxDronesPerShip - 1;
         _counts.ItemSelected += _ => ShowLayout();
         Field(formation, "Dron sayısı", _counts);
         _kind = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, MouseFilter = MouseFilterEnum.Stop };
@@ -644,7 +644,7 @@ public partial class FormationEditor : Control
         else
         {
             var source = Entry;
-            FormationDrafts.Add(name, Enumerable.Range(1, HangarRules.MaxDrones).ToDictionary(n => n, n => Layout(source, n)));
+            FormationDrafts.Add(name, Enumerable.Range(1, HangarRules.MaxDronesPerShip).ToDictionary(n => n, n => Layout(source, n)));
         }
         var error = FormationDrafts.Save();
         FillFormations(new FormationEntry(FormationType.Default, name));

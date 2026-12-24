@@ -3,45 +3,44 @@ using LiteNetLib.Utils;
 namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
-/// Server -> client (owner only): where the ship's launchers are, for the quick bar's boxes: the rocket launcher is
-/// loaded at <see cref="RocketReadyMs"/> (server time; it takes <see cref="RocketReloadMs"/>, 0 without one), the
-/// multi rocket launcher holds <see cref="SalvoLoaded"/> of <see cref="SalvoSize"/> rockets (0 without one) and loads
-/// the next at <see cref="SalvoNextMs"/> (every <see cref="SalvoReloadMs"/>), and the mine layer may lay again at
-/// <see cref="MineReadyMs"/> (every <see cref="MineReloadMs"/>, 0 without one). The teleporter may be used again at
-/// <see cref="TeleportReadyMs"/> (every <see cref="TeleportReloadMs"/>, 0 without one); while a teleport is on its
-/// way, <see cref="TeleportAtMs"/> says when the ship goes (0 otherwise). Sent when any of it changes.
+/// Server -> client (owner only): the ship's rocket launchers, for the quick bar's boxes, and when each is loaded
+/// (server time; it takes <see cref="ReloadMs"/>). Those that fired together load together. Sent when any of it changes.
 /// </summary>
-public readonly record struct LauncherPacket(
-    long RocketReadyMs,
-    int RocketReloadMs,
-    byte SalvoLoaded,
-    byte SalvoSize,
-    long SalvoNextMs,
-    int SalvoReloadMs,
-    long MineReadyMs,
-    int MineReloadMs,
-    long TeleportReadyMs = 0,
-    int TeleportReloadMs = 0,
-    long TeleportAtMs = 0) : IPacket
+public readonly record struct LauncherPacket(int ReloadMs, IReadOnlyList<LauncherLoad>? Launchers) : IPacket
 {
     public PacketType Type => PacketType.Launcher;
 
-    public void Serialize(NetDataWriter writer)
+    public int Count => Launchers?.Count ?? 0;
+
+    /// <summary>When launcher <paramref name="itemId"/> is loaded (null: not one of the ship's).</summary>
+    public long? ReadyMs(int itemId)
     {
-        writer.Put(RocketReadyMs);
-        writer.Put(RocketReloadMs);
-        writer.Put(SalvoLoaded);
-        writer.Put(SalvoSize);
-        writer.Put(SalvoNextMs);
-        writer.Put(SalvoReloadMs);
-        writer.Put(MineReadyMs);
-        writer.Put(MineReloadMs);
-        writer.Put(TeleportReadyMs);
-        writer.Put(TeleportReloadMs);
-        writer.Put(TeleportAtMs);
+        foreach (var launcher in Launchers ?? [])
+            if (launcher.ItemId == itemId) return launcher.ReadyMs;
+        return null;
     }
 
-    public static LauncherPacket Read(NetDataReader reader) =>
-        new(reader.GetLong(), reader.GetInt(), reader.GetByte(), reader.GetByte(), reader.GetLong(), reader.GetInt(),
-            reader.GetLong(), reader.GetInt(), reader.GetLong(), reader.GetInt(), reader.GetLong());
+    public void Serialize(NetDataWriter writer)
+    {
+        writer.Put(ReloadMs);
+        writer.Put((byte)Math.Min(byte.MaxValue, Count));
+        for (var i = 0; i < Count && i < byte.MaxValue; i++)
+        {
+            writer.Put(Launchers![i].ItemId);
+            writer.Put(Launchers[i].ReadyMs);
+        }
+    }
+
+    public static LauncherPacket Read(NetDataReader reader)
+    {
+        var reloadMs = reader.GetInt();
+        var launchers = new LauncherLoad[reader.GetByte()];
+        for (var i = 0; i < launchers.Length; i++) launchers[i] = new LauncherLoad(reader.GetInt(), reader.GetLong());
+        return new LauncherPacket(reloadMs, launchers);
+    }
+
+    public bool Equals(LauncherPacket other) =>
+        ReloadMs == other.ReloadMs && (Launchers ?? []).SequenceEqual(other.Launchers ?? []);
+
+    public override int GetHashCode() => HashCode.Combine(ReloadMs, Count);
 }

@@ -27,7 +27,7 @@ public static class FormationIcon
             _cacheVersion = FormationLayouts.Version;
         }
         if (Cache.TryGetValue(type, out var cached)) return cached;
-        var dots = new List<Vector2>(DroneFormation.Layout(type, HangarRules.MaxDrones));
+        var dots = new List<Vector2>(DroneFormation.Layout(type, HangarRules.MaxDronesPerShip));
 
         var image = Image.CreateEmpty(Size, Size, false, Image.Format.Rgba8);
         var scale = (Size / 2f - DotRadius - 1f) / Reach;

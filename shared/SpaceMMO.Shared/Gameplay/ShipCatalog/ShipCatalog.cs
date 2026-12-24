@@ -2,57 +2,67 @@ namespace SpaceMMO.Shared.Gameplay;
 
 /// <summary>
 /// Values of every ship type. Client and server read the same table; the server's values are the ones that count.
-/// Player ships are listed bare (see <see cref="ShipStats"/>).
-/// Balance notes: the starter kit (2 LZ-1, 1 KJ-1) kills an Ikarus in about 10 s and a Spartakus in about 50 s.
-/// Generators add 2, 3 and 4 m/s (HJ-1, HJ-2, EH-1). Fully fitted with HJ-2 no ship goes much past 60 m/s: the
-/// big ships with many generator slots have low bare speeds (Şahin 36 + 7·3, Titan 28 + 10·3, Amiral 22 + 12·3).
+/// Player ships are listed with their own hull, shield and speed and without weapons (see <see cref="ShipStats"/>).
+/// Balance notes: the starter ship with 2 LZ-1 kills an Ikarus in about 10 s and a Spartakus in about 50 s. Shields and
+/// speeds are about those of the ships half fitted when generators still gave them.
 /// <para>
 /// Every NPC kind also has a boss (<see cref="ShipRank.Boss"/>, a few on each map) and an uber
-/// (<see cref="ShipRank.Uber"/>, only on map 4-2): the same ship made stronger and paying more (<see cref="Ranked"/>).
+/// (<see cref="ShipRank.Uber"/>, only on map 4-5): the same ship made stronger and paying more (<see cref="Ranked"/>).
 /// </para>
 /// </summary>
 public static class ShipCatalog
 {
     private static readonly ShipStats Starter = new(
-        Name: "Çaylak", MaxHull: 4000, MaxShield: 0, Speed: 36f,
+        Name: "Çaylak", MaxHull: 4000, MaxShield: 3000, Speed: 38f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 2, GeneratorSlots: 2, Price: 0, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 1, Cargo: 1000);
+        WeaponSlots: 3, Price: 0, Cargo: 500, XpReward: 1250);
 
     private static readonly ShipStats Lancer = new(
-        Name: "Mızrak", MaxHull: 8000, MaxShield: 0, Speed: 38f,
+        Name: "Mızrak", MaxHull: 8000, MaxShield: 6000, Speed: 43f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 4, GeneratorSlots: 3, Price: 10_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 2, Cargo: 2500);
+        WeaponSlots: 5, Price: 10_000, Cargo: 800, XpReward: 3000);
 
     private static readonly ShipStats Bastion = new(
-        Name: "Kale", MaxHull: 16_000, MaxShield: 0, Speed: 34f,
+        Name: "Kale", MaxHull: 16_000, MaxShield: 10_000, Speed: 39f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 6, GeneratorSlots: 5, Price: 50_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 3, Cargo: 5000);
+        WeaponSlots: 7, Price: 50_000, Cargo: 1200, XpReward: 7500);
 
     private static readonly ShipStats Falcon = new(
-        Name: "Şahin", MaxHull: 24_000, MaxShield: 0, Speed: 36f,
+        Name: "Şahin", MaxHull: 24_000, MaxShield: 16_000, Speed: 46f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 8, GeneratorSlots: 7, Price: 150_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 3, Cargo: 6000);
+        WeaponSlots: 9, Price: 150_000, Cargo: 1400, XpReward: 16_000);
 
     private static readonly ShipStats Titan = new(
-        Name: "Titan", MaxHull: 40_000, MaxShield: 0, Speed: 28f,
+        Name: "Titan", MaxHull: 40_000, MaxShield: 28_000, Speed: 40f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 10, GeneratorSlots: 10, Price: 400_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 4, Cargo: 8000);
+        WeaponSlots: 11, Price: 400_000, Cargo: 1800, XpReward: 22_000);
 
     private static readonly ShipStats Admiral = new(
-        Name: "Amiral", MaxHull: 60_000, MaxShield: 0, Speed: 22f,
+        Name: "Amiral", MaxHull: 60_000, MaxShield: 40_000, Speed: 36f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        LaserSlots: 12, GeneratorSlots: 12, Price: 1_000_000, RocketLauncherSlots: 1, MultiLauncherSlots: 1,
-        MineLayerSlots: 1, ExtraSlots: 5, Cargo: 12_000);
+        WeaponSlots: 13, Price: 1_000_000, Cargo: 2400, XpReward: 30_000);
+
+    // The mining line: slow, with the biggest holds by far, and tools that bring 3.5 times as much: even the smallest,
+    // with 4 slots, mines more than the 13 slots of an Admiral.
+    private static readonly ShipStats Mole = new(
+        Name: "Köstebek", MaxHull: 7000, MaxShield: 4500, Speed: 36f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        WeaponSlots: 4, Price: 15_000, Cargo: 8000, XpReward: 2500, MiningBonus: 2.5f);
+
+    private static readonly ShipStats Mule = new(
+        Name: "Katır", MaxHull: 18_000, MaxShield: 11_000, Speed: 34f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        WeaponSlots: 6, Price: 100_000, Cargo: 22_000, XpReward: 7500, MiningBonus: 2.5f);
+
+    private static readonly ShipStats Mammoth = new(
+        Name: "Mamut", MaxHull: 45_000, MaxShield: 28_000, Speed: 32f,
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
+        WeaponSlots: 9, Price: 500_000, Cargo: 50_000, XpReward: 20_000, MiningBonus: 2.5f);
 
     /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
     private static readonly ShipStats Pet = new(
         Name: "Pet", MaxHull: 3000, MaxShield: 0, Speed: 30f,
-        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.85f);
+        LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 40f, FireIntervalMs: 1000, HitChance: 0.85f, XpReward: 1250);
 
     // NPCs, weakest first (see the server's MapLayout for where each lives). Placeholder values, to be balanced:
     // Ikarus and Hermes are the passive prey of the first maps; Atalanta, Atlas and Athena are slow and heavy; Attila,
@@ -123,7 +133,7 @@ public static class ShipCatalog
         LaserDamageMin: 180, LaserDamageMax: 240, LaserRange: 30f, FireIntervalMs: 1000, HitChance: 0.8f,
         Aggressive: true, AggroRadius: 75f, XpReward: 8000, CreditReward: 35_000, EterReward: 150);
 
-    // Pirates, only on the pirate maps beyond 4-3: stronger than anything before them. Korsar is a fast raider,
+    // Pirates, only on the pirate maps beyond 4-6: stronger than anything before them. Korsar is a fast raider,
     // Turgut a gunship, Barbaros the flagship. They have no bosses or ubers.
     private static readonly ShipStats Korsar = new(
         Name: "Korsar", MaxHull: 40_000, MaxShield: 30_000, Speed: 38f,
@@ -209,7 +219,8 @@ public static class ShipCatalog
     }
 
     /// <summary>Ships a player can own, in shop order.</summary>
-    public static readonly IReadOnlyList<ShipType> PlayerShips = [ShipType.Starter, ShipType.Lancer, ShipType.Bastion, ShipType.Falcon, ShipType.Titan, ShipType.Admiral];
+    public static readonly IReadOnlyList<ShipType> PlayerShips = [ShipType.Starter, ShipType.Lancer, ShipType.Bastion, ShipType.Falcon, ShipType.Titan, ShipType.Admiral,
+        ShipType.Mole, ShipType.Mule, ShipType.Mammoth];
 
     public static ShipStats Get(ShipType type) => type switch
     {
@@ -219,6 +230,9 @@ public static class ShipCatalog
         ShipType.Falcon => Falcon,
         ShipType.Titan => Titan,
         ShipType.Admiral => Admiral,
+        ShipType.Mole => Mole,
+        ShipType.Mule => Mule,
+        ShipType.Mammoth => Mammoth,
         ShipType.Pet => Pet,
         ShipType.Ikarus => Ikarus,
         ShipType.Hermes => Hermes,
@@ -246,5 +260,5 @@ public static class ShipCatalog
     /// <summary>A pirate (Korsar, Turgut, Barbaros): found only on the pirate maps.</summary>
     public static bool IsPirate(ShipType type) => type is ShipType.Korsar or ShipType.Turgut or ShipType.Barbaros;
 
-    public static bool IsPlayerShip(ShipType type) => type is >= ShipType.Starter and <= ShipType.Admiral;
+    public static bool IsPlayerShip(ShipType type) => type is >= ShipType.Starter and <= ShipType.Admiral or >= ShipType.Mole and <= ShipType.Mammoth;
 }

@@ -7,7 +7,7 @@ namespace SpaceMMO.ZoneServer;
 /// An ore field on a map (<see cref="OreFieldConfig"/>): full when the map starts, then it grows a new crystal every
 /// <see cref="OreFieldConfig.GrowMs"/> while some are missing.
 /// </summary>
-public sealed class OreField(OreFieldConfig config)
+public sealed class OreField(OreFieldConfig config, MapDefinition map)
 {
     public OreFieldConfig Config { get; } = config;
 
@@ -22,6 +22,6 @@ public sealed class OreField(OreFieldConfig config)
     {
         var angle = random.NextSingle() * MathF.Tau;
         var distance = MathF.Sqrt(random.NextSingle()) * Config.Radius;
-        return WorldConfig.ClampToMap(Config.Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
+        return map.Clamp(Config.Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
     }
 }

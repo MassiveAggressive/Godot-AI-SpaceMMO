@@ -3,6 +3,7 @@ using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Movement;
 using SpaceMMO.Shared.World;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.Tests;
@@ -39,7 +40,8 @@ public class MapEconomyTests
     public void Paid_ammunition_multiplies_damage_and_is_used_up()
     {
         var (map, npc) = MapWithNpc(ShipType.Spartakus, new Vector2(1500, 300));
-        var hangar = HangarState.CreateStarter(credits: 1000);
+        var hangar = Hangars.Veteran(credits: 1000);
+        var bonus = hangar.Bonus(BonusKind.LaserDamage);
         HangarRules.BuyAmmo(hangar, AmmoType.Plasma, 4); // two shots with two lasers
         HangarRules.SelectAmmo(hangar, AmmoType.Plasma);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
@@ -50,8 +52,8 @@ public class MapEconomyTests
 
         var shots = _events.Shots.Where(s => s.attacker == player.Id).ToList();
         Assert.Equal(3, shots.Count);
-        Assert.All(shots.Take(2).Where(s => s.hit), s => Assert.InRange(s.damage, 270, 390));
-        Assert.All(shots.Skip(2).Where(s => s.hit), s => Assert.InRange(s.damage, 90, 130));
+        Assert.All(shots.Take(2).Where(s => s.hit), s => Assert.InRange(s.damage, 270 * bonus - 1, 390 * bonus + 1));
+        Assert.All(shots.Skip(2).Where(s => s.hit), s => Assert.InRange(s.damage, 90 * bonus - 1, 130 * bonus + 1));
         Assert.Equal(AmmoType.Standard, hangar.SelectedAmmo);
         Assert.Equal(0, hangar.AmmoCount(AmmoType.Plasma));
         Assert.Contains($"ammo {player.Id} {AmmoType.Plasma}", _events.Log);
@@ -61,7 +63,7 @@ public class MapEconomyTests
     public void A_player_out_of_laser_ammunition_stops_firing()
     {
         var (map, npc) = MapWithNpc(ShipType.Spartakus, new Vector2(1500, 300));
-        var hangar = HangarState.CreateStarter();
+        var hangar = Hangars.Veteran();
         hangar.Ammo.Clear();
         hangar.Ammo[AmmoType.Standard] = 2; // one shot with two lasers
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
@@ -78,7 +80,7 @@ public class MapEconomyTests
     [Fact]
     public void Nobody_fires_into_or_out_of_the_station()
     {
-        var station = WorldConfig.StationPosition;
+        var station = MapCatalog.Default.StationPosition;
         var (map, npc) = MapWithNpc(ShipType.Ikarus, station + new Vector2(200, 0), safeZone: true);
         var player = map.SpawnPlayerShip("Alpha", 0);
         Place(npc, station + new Vector2(WorldConfig.StationRadius + 20, 0), 0);
@@ -98,7 +100,7 @@ public class MapEconomyTests
     [Fact]
     public void Aggressive_npcs_leave_players_at_the_station_alone()
     {
-        var station = WorldConfig.StationPosition;
+        var station = MapCatalog.Default.StationPosition;
         var (map, npc) = MapWithNpc(ShipType.Spartakus, station + new Vector2(WorldConfig.StationRadius + 30, 0),
             safeZone: true);
         var player = map.SpawnPlayerShip("Alpha", 0);
@@ -112,14 +114,13 @@ public class MapEconomyTests
     public void Changing_ship_or_equipment_changes_the_values_on_the_map()
     {
         var map = new Map(_events, new Random(1));
-        var hangar = HangarState.CreateStarter(credits: 100_000);
+        var hangar = Hangars.Veteran(credits: 100_000);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
         player.Hull = 1000;
 
-        HangarRules.BuyItem(hangar, ItemType.Shield2);
-        HangarRules.Equip(hangar, hangar.Items[^1].Id, 1);
+        HangarRules.Unequip(hangar, hangar.Items[0].Id);
         map.ApplyLoadout(player, 100);
-        Assert.Equal(5000, player.Stats.MaxShield);
+        Assert.Equal(65 * hangar.Bonus(BonusKind.LaserDamage), player.Stats.LaserDamageMax, 0.51);
         Assert.Equal(1000, player.Hull); // same ship: damage stays
         Assert.Contains($"changed {player.Id}", _events.Log);
 
@@ -127,32 +128,8 @@ public class MapEconomyTests
         HangarRules.ActivateShip(hangar, ShipType.Lancer);
         map.ApplyLoadout(player, 200);
         Assert.Equal(ShipType.Lancer, player.Type);
-        Assert.Equal(8000, player.Hull); // another ship: comes repaired
+        Assert.Equal(8000 * hangar.Bonus(BonusKind.Hull), player.Hull, 0.51); // another ship: comes repaired
         Assert.Equal(0, player.Stats.LaserDamageMax);
     }
 
-    [Fact]
-    public void Each_configuration_keeps_its_own_shield()
-    {
-        var map = new Map(_events, new Random(5));
-        var hangar = HangarState.CreateStarter(credits: 1_000_000);
-        HangarRules.BuyItem(hangar, ItemType.Shield3);
-        Assert.True(HangarRules.Equip(hangar, hangar.Items.Last().Id, 2).Ok); // config 2 has a bigger shield
-        var ship = map.SpawnPlayerShip("Alpha", 0, hangar: hangar);
-        var smallMax = ship.Stats.MaxShield;
-        ship.Shield = smallMax / 3;
-
-        Assert.True(HangarRules.SwitchConfig(hangar, 2).Ok);
-        map.ApplyLoadout(ship, 0);
-        Assert.True(ship.Stats.MaxShield > smallMax);
-        Assert.Equal(ship.Stats.MaxShield, ship.Shield); // config 2 was full, not config 1's third
-
-        ship.Shield = 100;
-        Assert.True(HangarRules.SwitchConfig(hangar, 1).Ok);
-        map.ApplyLoadout(ship, 0);
-        Assert.Equal(smallMax / 3, ship.Shield);
-        Assert.True(HangarRules.SwitchConfig(hangar, 2).Ok);
-        map.ApplyLoadout(ship, 0);
-        Assert.Equal(100, ship.Shield);
-    }
 }

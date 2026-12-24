@@ -84,12 +84,16 @@ public partial class DroneFormation : Node3D
     /// <summary>Scales the Iris model to about 2.9 m long, the size the Sentinel has always had.</summary>
     private const float SentinelModelScale = 0.58f;
     private const float SparkScale = 1.55f;
+    /// <summary>The Guardian has no model of its own yet: a larger violet Iris, about 3.5 m long.</summary>
+    private const float GuardianModelScale = 0.7f;
 
     private static readonly Color SparkColor = new(0.35f, 0.9f, 1f);
     private static readonly Color SentinelColor = new(1f, 0.72f, 0.3f);
+    private static readonly Color GuardianColor = new(0.72f, 0.5f, 1f);
     private static Mesh? _mesh;
     private static StandardMaterial3D? _sparkMaterial;
     private static StandardMaterial3D? _sentinelMaterial;
+    private static StandardMaterial3D? _guardianMaterial;
     private static PackedScene? _sentinelModel;
 
     private readonly List<DroneType> _types = new();
@@ -102,6 +106,7 @@ public partial class DroneFormation : Node3D
     /// <summary>Per drone type: its batches and where each sits in the drone.</summary>
     private (InstanceBatch Batch, Transform3D Local)[] _sparkParts = [];
     private (InstanceBatch Batch, Transform3D Local)[] _sentinelParts = [];
+    private (InstanceBatch Batch, Transform3D Local)[] _guardianParts = [];
     private float _yaw;          // the formation's
     private float _yawSpeed;     // rad/s
     private float _shipYaw;      // the ship's, last frame
@@ -128,7 +133,8 @@ public partial class DroneFormation : Node3D
         _places = new Transform3D[drones.Count];
         if (SpaceRenderer.Current is not { } renderer) return;
         if (_sparkParts.Length == 0) _sparkParts = SparkParts(renderer);
-        if (_sentinelParts.Length == 0) _sentinelParts = SentinelParts(renderer);
+        if (_sentinelParts.Length == 0) _sentinelParts = IrisParts(renderer, _sentinelMaterial ??= IrisMaterial(SentinelColor));
+        if (_guardianParts.Length == 0) _guardianParts = IrisParts(renderer, _guardianMaterial ??= IrisMaterial(GuardianColor));
     }
 
     /// <summary>Puts this frame's drones in their batches (after <see cref="Place"/>).</summary>
@@ -139,7 +145,12 @@ public partial class DroneFormation : Node3D
         for (var i = 0; i < _types.Count; i++)
         {
             var drone = formation * _places[i];
-            var parts = _types[i] == DroneType.Sentinel ? _sentinelParts : _sparkParts;
+            var parts = _types[i] switch
+            {
+                DroneType.Sentinel => _sentinelParts,
+                DroneType.Guardian => _guardianParts,
+                _ => _sparkParts,
+            };
             if (parts.Length == 1 && parts[0].Local == Transform3D.Identity)
             {
                 parts[0].Batch.Add(drone); // a one-mesh drone: no extra product
@@ -220,7 +231,12 @@ public partial class DroneFormation : Node3D
         {
             var place = _layout[i] * size;
             // The formation's forward is -Z, its right +X; the drone mesh points -Z too, as the formation does.
-            var scale = _types[i] == DroneType.Sentinel ? SentinelModelScale : SparkScale;
+            var scale = _types[i] switch
+            {
+                DroneType.Sentinel => SentinelModelScale,
+                DroneType.Guardian => GuardianModelScale,
+                _ => SparkScale,
+            };
             _places[i] = new Transform3D(Basis.Identity.Scaled(Vector3.One * scale),
                 new Vector3(place.X, Height, -place.Y));
         }
@@ -279,14 +295,16 @@ public partial class DroneFormation : Node3D
     private static (InstanceBatch, Transform3D)[] SparkParts(SpaceRenderer renderer) =>
         [(renderer.Batch(Mesh(), _sparkMaterial ??= Material(SparkColor)), Transform3D.Identity)];
 
-    /// <summary>The Sentinel: the amber Iris model. It comes without materials; its thin fins are seen from both sides.</summary>
-    private static (InstanceBatch, Transform3D)[] SentinelParts(SpaceRenderer renderer)
+    /// <summary>The Iris model comes without materials; its thin fins are seen from both sides.</summary>
+    private static StandardMaterial3D IrisMaterial(Color color) => Material(color, BaseMaterial3D.CullModeEnum.Disabled);
+
+    /// <summary>The Sentinel (amber) and the Guardian (violet, larger): the Iris model.</summary>
+    private static (InstanceBatch, Transform3D)[] IrisParts(SpaceRenderer renderer, StandardMaterial3D material)
     {
         _sentinelModel ??= GD.Load<PackedScene>(SentinelModelPath);
-        _sentinelMaterial ??= Material(SentinelColor, BaseMaterial3D.CullModeEnum.Disabled);
         var parts = ModelParts.Of(_sentinelModel);
         var result = new (InstanceBatch, Transform3D)[parts.Length];
-        for (var i = 0; i < parts.Length; i++) result[i] = (renderer.Batch(parts[i].Mesh, _sentinelMaterial), parts[i].Local);
+        for (var i = 0; i < parts.Length; i++) result[i] = (renderer.Batch(parts[i].Mesh, material), parts[i].Local);
         return result;
     }
 

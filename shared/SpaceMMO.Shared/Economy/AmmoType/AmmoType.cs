@@ -8,17 +8,15 @@ public enum AmmoType : byte
     Dense = 2,
     Plasma = 3,
 
-    // Rockets of the rocket launcher: 20..39
+    // Rockets: 20..39
     Rocket1 = 20,
     Rocket2 = 21,
     Rocket3 = 22,
 
-    // Rockets of the multi rocket launcher: 40..59
+    // Gone (salvo rockets, mines): never reused. The names stay because hangars saved before name them.
     Salvo1 = 40,
     Salvo2 = 41,
     Salvo3 = 42,
-
-    // Mines: 60..79
     BlastMine = 60,
     SlowMine = 61,
 }

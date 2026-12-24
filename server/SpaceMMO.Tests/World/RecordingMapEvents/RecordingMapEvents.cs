@@ -64,7 +64,13 @@ public sealed class RecordingMapEvents : IMapEvents
     }
 
     public void MaterialsChanged(ShipEntity ship) => Log.Add($"materials {ship.Id}");
-    public void ProgressChanged(ShipEntity ship) => Log.Add($"progress {ship.Id}");
+    public void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,
+        IReadOnlyCollection<ItemType> mastered)
+    {
+        Log.Add($"progress {ship.Id}");
+        foreach (var type in mastered) Log.Add($"mastered {ship.Id} {type}");
+        foreach (var skill in raised) Log.Add($"raised {ship.Id} {skill}");
+    }
 
     public int CargoFullCount { get; private set; }
 
@@ -74,45 +80,28 @@ public sealed class RecordingMapEvents : IMapEvents
     public void AmmoChanged(ShipEntity ship, AmmoType type) => Log.Add($"ammo {ship.Id} {type}");
     public void RespawnDue(ShipEntity ship) => Log.Add($"respawn due {ship.Id}");
 
+    public void ShipLost(ShipEntity ship, HangarResult result) => Log.Add($"ship lost {ship.Id} {result.Reference}");
+
     public void PetLost(ShipEntity owner) => Log.Add($"pet lost {owner.Id}");
 
     public List<LauncherPacket> Launchers { get; } = new();
-    public List<Mine> MinesLaid { get; } = new();
-    public List<(int mine, bool exploded)> MinesGone { get; } = new();
 
     public void LaunchersChanged(ShipEntity ship) => Launchers.Add(ship.LauncherState);
-
-    public List<(int ship, float factor)> SpeedChanges { get; } = [];
-
-    public void SpeedChanged(ShipEntity ship) => SpeedChanges.Add((ship.Id, ship.SlowFactor));
-
-    public void MineLaid(ShipEntity layer, Mine mine)
-    {
-        MinesLaid.Add(mine);
-        Log.Add($"mine {mine.Id} by {layer.Id}");
-    }
-
-    public void MineGone(Mine mine, bool exploded)
-    {
-        MinesGone.Add((mine.Id, exploded));
-        Log.Add($"mine gone {mine.Id} {exploded}");
-    }
 
     public List<Ore> OresSpawned { get; } = [];
     public List<(int collector, Ore ore)> OresCollected { get; } = [];
 
+    public readonly List<(int ship, int ore, int cycleMs)> MiningCycles = new();
+    public void Mining(ShipEntity ship, Ore? ore, int cycleMs) => MiningCycles.Add((ship.Id, ore?.Id ?? 0, cycleMs));
+    public void NoMiningTool(ShipEntity ship) => Log.Add($"no tool {ship.Id}");
     public void OreSpawned(Ore ore) => OresSpawned.Add(ore);
 
     public void OreCollected(ShipEntity collector, Ore ore) => OresCollected.Add((collector.Id, ore));
 
-    public List<int> Teleports { get; } = [];
+    public List<Ore> OresVanished { get; } = [];
+    public List<System.Numerics.Vector2> RichFields { get; } = [];
 
-    public List<int> TeleportMaps { get; } = [];
+    public void OreVanished(Ore ore) => OresVanished.Add(ore);
 
-    public void TeleportDue(ShipEntity ship, int mapId)
-    {
-        Teleports.Add(ship.Id);
-        TeleportMaps.Add(mapId);
-        Log.Add($"teleport {ship.Id}");
-    }
+    public void RichOreAppeared(System.Numerics.Vector2 center) => RichFields.Add(center);
 }

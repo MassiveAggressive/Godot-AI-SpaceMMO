@@ -342,7 +342,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
 - Güncelleme dağıtımı (Steam veya kendi başlatıcın), kapalı beta.
 
 ### Yetenek sistemi: kullandıkça gelişme (planlanıyor)
-- Her şeyi almak ve kullanmak bir yetenek seviyesi ister; yetenekler kullanarak gelişir (5 seviye, pasif bonuslar, model ustalığı parayla yükseltmenin yerine). Roketatarlar silah yuvasında, çoklu roketatar ve mayın kalkıyor. Roketatar, dron, pet ve madencilik oyunda kalır ama ilk açılışları sonra belirlenecek. İlk işler: konfigürasyonların, jeneratörlerin ve ekstra yuvalarının kalkması, sonra yeni haritalar (bölüm 22). Plan, kararlar, yol haritası ve sonraya bırakılan fikirler: `docs/YETENEK-SISTEMI.md`.
+- Her şeyi almak ve kullanmak bir yetenek seviyesi ister; yetenekler kullanarak gelişir (5 seviye, pasif bonuslar, model ustalığı parayla yükseltmenin yerine). Roketatarlar silah yuvasında, çoklu roketatar ve mayın kalkıyor. Roketatar, dron, pet ve madencilik oyunda kalır ama ilk açılışları sonra belirlenecek. İlk işler: konfigürasyonların, jeneratörlerin ve ekstra yuvalarının kalkması, sonra yeni haritalar (bölüm 22). Plan, kararlar ve yol haritası: `docs/YETENEK-SISTEMI.md`. Sonraya bırakılan fikirler: `docs/FIKIRLER.md`.
 
 ---
 

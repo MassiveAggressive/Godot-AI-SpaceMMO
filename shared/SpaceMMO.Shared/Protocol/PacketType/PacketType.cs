@@ -19,10 +19,9 @@ public enum PacketType : byte
     UnlockSelling = 10,
     HangarBulk = 11,
     CollectLoot = 12,
-    LaunchRockets = 13,
-    LayMine = 14,
-    UseExtra = 15,
+    // 13, 14 and 15 were LaunchRockets, LayMine and UseExtra: gone, never reused.
     CollectOre = 16,
+    Weapons = 17,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -54,10 +53,9 @@ public enum PacketType : byte
     Materials = 125,
     SellLock = 126,
     Launcher = 127,
-    Mine = 128,
-    MineGone = 129,
-    Speed = 130,
+    // 128, 129 and 130 were Mine, MineGone and Speed: gone, never reused.
     Ore = 131,
     OreGone = 132,
     Progress = 133,
+    Mining = 134,
 }

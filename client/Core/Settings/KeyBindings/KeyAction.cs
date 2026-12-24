@@ -5,7 +5,6 @@ public enum KeyAction
 {
     Hangar,
     Shop,
-    Upgrade,
     Materials,
     Boosts,
     Social,
@@ -18,7 +17,6 @@ public enum KeyAction
     Skills,
     PetWindow,
     PetLaunch,
-    SwitchConfig,
     Jump,
     Settings,
     Fullscreen,

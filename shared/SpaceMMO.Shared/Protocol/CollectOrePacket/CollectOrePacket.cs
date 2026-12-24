@@ -3,8 +3,8 @@ using LiteNetLib.Utils;
 namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
-/// Client -> server: the player clicked an ore crystal. The ship flies right onto it and picks it up there, if nobody
-/// got there first; any other move command gives up on it.
+/// Client -> server: the player turns the ship's mining tools on some ore (a small piece or an asteroid), or off (0). They
+/// work while it is in their range, like lasers on a creature; the answer is a <see cref="CombatStatePacket"/>.
 /// </summary>
 public readonly record struct CollectOrePacket(int OreId) : IPacket
 {

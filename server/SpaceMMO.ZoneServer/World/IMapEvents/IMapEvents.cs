@@ -28,6 +28,12 @@ public interface IMapEvents
     /// <summary>A ship was destroyed. Clients remove it; there is no separate removal event.</summary>
     void ShipDied(ShipEntity ship, ShipEntity? killer);
 
+    /// <summary>
+    /// A player was destroyed and lost the ship with everything on it (<see cref="HangarRules.LoseShip"/>, already done;
+    /// <paramref name="result"/> tells what, and what the insurance paid). Follows <see cref="ShipDied"/>.
+    /// </summary>
+    void ShipLost(ShipEntity ship, HangarResult result);
+
     /// <summary>A ship left the map without dying (a player disconnected).</summary>
     void ShipRemoved(ShipEntity ship);
 
@@ -49,8 +55,12 @@ public interface IMapEvents
     /// <summary>Shots used up a unit of a material (Lumen, Pyrox) that strengthened them.</summary>
     void MaterialsChanged(ShipEntity ship);
 
-    /// <summary>A pilot's skills or quests moved on (a kill, materials collected).</summary>
-    void ProgressChanged(ShipEntity ship);
+    /// <summary>
+    /// A pilot's skills or quests moved on: at most once a second, at once when a skill rose
+    /// (<paramref name="raised"/>), the mastery of an item model did (<paramref name="mastered"/>) or a quest moved.
+    /// </summary>
+    void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,
+        IReadOnlyCollection<SpaceMMO.Shared.Economy.ItemType> mastered);
 
     /// <summary>The ship's hold is full: what it went to collect stays where it is.</summary>
     void CargoFull(ShipEntity ship);
@@ -71,26 +81,28 @@ public interface IMapEvents
     /// </summary>
     void RespawnDue(ShipEntity ship);
 
-    /// <summary>A player's launchers or mine layer changed (loaded, fired, reloaded): <see cref="ShipEntity.LauncherState"/>.</summary>
+    /// <summary>A player's rocket launchers changed (fired, loading, others fitted): <see cref="ShipEntity.LauncherState"/>.</summary>
     void LaunchersChanged(ShipEntity ship);
-
-    /// <summary>The ship's speed share changed (<see cref="ShipEntity.SlowFactor"/>): its pilot predicts its moves with it.</summary>
-    void SpeedChanged(ShipEntity ship);
-
-    /// <summary><paramref name="layer"/> laid a mine.</summary>
-    void MineLaid(ShipEntity layer, Mine mine);
-
-    /// <summary>A mine went off (<paramref name="exploded"/>; its effects come as damage and moves) or went away.</summary>
-    void MineGone(Mine mine, bool exploded);
 
     /// <summary>An ore crystal grew in a field (everyone on the map sees it).</summary>
     void OreSpawned(Ore ore);
 
-    /// <summary><paramref name="collector"/> picked up an ore crystal: one unit of it is the pilot's.</summary>
+    /// <summary><paramref name="collector"/> mined the last of some ore.</summary>
     void OreCollected(ShipEntity collector, Ore ore);
 
-    /// <summary>A teleport is due: the player's ship goes to its faction's nearer base (the server moves it).</summary>
-    void TeleportDue(ShipEntity ship, int mapId);
+    /// <summary>
+    /// A ship starts a mining cycle of <paramref name="cycleMs"/> on <paramref name="ore"/>, or stopped mining (null).
+    /// </summary>
+    void Mining(ShipEntity ship, Ore? ore, int cycleMs);
+
+    /// <summary>A player's ship was sent to an asteroid without a mining tool.</summary>
+    void NoMiningTool(ShipEntity ship);
+
+    /// <summary>What was left of a rich field went with it.</summary>
+    void OreVanished(Ore ore);
+
+    /// <summary>A rich ore field (<see cref="SpaceMMO.Shared.World.RichOre"/>) turned up around <paramref name="center"/>.</summary>
+    void RichOreAppeared(System.Numerics.Vector2 center);
 
     /// <summary>The player's pet was destroyed (or blew itself up): it is back in the hangar for a while.</summary>
     void PetLost(ShipEntity owner);

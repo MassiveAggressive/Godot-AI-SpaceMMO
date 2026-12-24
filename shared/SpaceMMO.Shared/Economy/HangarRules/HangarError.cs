@@ -22,9 +22,9 @@ public enum HangarError : byte
     NotAllowed = 14,
     /// <summary>Not while the ship is destroyed.</summary>
     ShipDestroyed = 15,
-    /// <summary>The configuration was changed a moment ago.</summary>
+    /// <summary>Asked again too soon.</summary>
     TooSoon = 16,
-    /// <summary>Drones carry only lasers and shield generators.</summary>
+    /// <summary>Drones and the pet carry only lasers.</summary>
     NotForDrone = 17,
     TooManyDrones = 18,
     /// <summary>No layout was saved to restore.</summary>
@@ -38,22 +38,16 @@ public enum HangarError : byte
     NoPet = 23,
     /// <summary>No longer sent: a destroyed pet is repaired at once (the value stays taken).</summary>
     PetNotReady = 24,
-    /// <summary>No mine layer on the ship in the configuration in use.</summary>
-    NoMineLayer = 25,
-    /// <summary>The mine layer has not reloaded yet.</summary>
-    NotReady = 26,
-    /// <summary>None of this ammunition left.</summary>
-    NoRounds = 27,
-    /// <summary>Not in the station's safe zone.</summary>
-    InSafeZone = 28,
+    // 25..28 were the mine layers' errors: gone, never reused.
+    /// <summary>No longer sent (extras are gone); never reused.</summary>
     NoExtra = 29,
     NoSuchMap = 30,
     SameMap = 31,
-    /// <summary>The station is an outpost (5-2): nothing is fitted, taken off or changed there.</summary>
+    /// <summary>The station is an outpost (5-4): nothing is fitted, taken off or changed there.</summary>
     NoHangar = 32,
-    /// <summary>The teleporter does not go to the pirate maps, nor out of them.</summary>
+    /// <summary>No longer sent (the teleporter is gone); never reused.</summary>
     NoTeleport = 33,
-    /// <summary>Pirate materials are traded (for energy) only at the outpost (5-2).</summary>
+    /// <summary>Pirate materials are traded (for energy) only at the outpost (5-4).</summary>
     NotAtOutpost = 34,
     /// <summary>No longer sent (the trade posts are gone: materials are sold anywhere at a station, <see cref="NotDocked"/>); never reused.</summary>
     NotAtTradePost = 35,
@@ -63,12 +57,24 @@ public enum HangarError : byte
     PetTooFar = 37,
     /// <summary>The hold it should go into is full.</summary>
     HoldFull = 38,
-    /// <summary>Not enough skill points in the skill's branch.</summary>
-    NotEnoughSkillPoints = 39,
+    // 39 was too few skill points: gone, never reused.
     /// <summary>The quest is already taken, already finished, or too many are taken.</summary>
     QuestUnavailable = 40,
     /// <summary>The quest is not taken.</summary>
     QuestNotActive = 41,
     /// <summary>The quest has not reached its target yet.</summary>
     QuestNotDone = 42,
+    /// <summary>A skill is not high enough for it, or its line is still closed (<see cref="HangarResult.Missing"/>).</summary>
+    SkillTooLow = 43,
+    /// <summary>The skill cannot learn yet (<see cref="Progression.Requirements.CanLearn"/>).</summary>
+    SkillClosed = 44,
+    NotEnoughFreeXp = 45,
+    /// <summary>The pilot has <see cref="HangarRules.MaxShips"/> ships.</summary>
+    TooManyShips = 46,
+    /// <summary>The ship already has <see cref="HangarRules.MaxDronesPerShip"/> drones.</summary>
+    TooManyOnShip = 47,
+    /// <summary>The drone is not put with that ship.</summary>
+    DroneNotOnShip = 48,
+    /// <summary>The pet is not put with that ship.</summary>
+    PetNotOnShip = 49,
 }

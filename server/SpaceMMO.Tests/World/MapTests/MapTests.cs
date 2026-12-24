@@ -38,7 +38,7 @@ public class MapTests
         Assert.Equal(2, map.Ships.Count);
         Assert.Contains($"spawned {a.Id}", _events.Log);
         foreach (var ship in map.Ships)
-            Assert.True(Vector2.Distance(ship.PositionAt(0), WorldConfig.SpawnCenter) <= WorldConfig.SpawnRadius + 0.001f);
+            Assert.True(Vector2.Distance(ship.PositionAt(0), MapCatalog.Default.Center) <= WorldConfig.SpawnRadius + 0.001f);
     }
 
     [Fact]
@@ -66,11 +66,11 @@ public class MapTests
         var map = NewMap();
         var ship = map.SpawnPlayerShip("Alpha", 0);
 
-        map.MoveTo(ship, new Vector2(-5000, WorldConfig.MapHeight + 5000), 0);
-        Assert.Equal(new Vector2(-5000, WorldConfig.MapHeight + 5000), ship.Move.To);
+        map.MoveTo(ship, new Vector2(-5000, WorldConfig.DefaultMapHeight + 5000), 0);
+        Assert.Equal(new Vector2(-5000, WorldConfig.DefaultMapHeight + 5000), ship.Move.To);
 
         map.MoveTo(ship, new Vector2(float.NaN, 0), 10);
-        Assert.Equal(new Vector2(-5000, WorldConfig.MapHeight + 5000), ship.Move.To); // nonsense is ignored
+        Assert.Equal(new Vector2(-5000, WorldConfig.DefaultMapHeight + 5000), ship.Move.To); // nonsense is ignored
     }
 
     [Fact]

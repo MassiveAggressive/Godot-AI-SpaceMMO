@@ -1,87 +1,150 @@
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 
 namespace SpaceMMO.Shared.Progression;
 
 /// <summary>
-/// Skills: a rough first draft, to be balanced. Each branch (<see cref="SkillTree"/>) has its own points, earned by its
-/// own deeds (<see cref="ProgressPerPoint"/>): fighting (an NPC killed: 1, a boss 4, an uber 8), mining (a unit of
-/// material collected: 1) and engineering (an upgrade: 1); quests give points too. A skill has
-/// <see cref="MaxLevel"/> levels; level n costs n points of its branch.
-/// <list type="bullet">
-/// <item>Combat: laser and rocket accuracy: each level takes a fifth of the misses away; at the top they never
-/// miss.</item>
-/// <item>Mining: crystal and loot yield: each level 10% more units from what is collected.</item>
-/// <item>Engineering: item and ship engineering: each level makes upgrades 8% cheaper.</item>
-/// </list>
+/// Skills and every number of theirs (thresholds and what a deed is worth), to be balanced here. A skill rises on its
+/// own, by use, from 0 to <see cref="MaxLevel"/> as its XP passes the thresholds (<see cref="XpFor"/>) and never drops.
+/// What a level opens is in <see cref="Requirements"/>, what it improves in <see cref="SkillBonuses"/>; who earns what is decided by the zone server.
 /// </summary>
 public static class SkillCatalog
 {
     public const int MaxLevel = 5;
-    /// <summary>A rocket's chance to hit without the skill (pilots' rockets only).</summary>
-    public const float RocketHitChance = 0.85f;
-    public const float YieldPerLevel = 0.1f;
-    public const float DiscountPerLevel = 0.08f;
+
+    /// <summary>XP in all for levels 1..5 of a skill of difficulty 1.</summary>
+    private static readonly double[] Thresholds = [250, 1_500, 12_000, 75_000, 400_000];
+
+    /// <summary>
+    /// Damage: the share of its target's whole health (hull and shield) a weapon took, times the target's XP value
+    /// (<see cref="ShipStats.XpReward"/>), times this goes to the weapon's skill.
+    /// </summary>
+    public const double DamageShare = 0.01;
+    /// <summary>A hit taken: the attacker's XP value, times the share of the hit the shield took, times this goes to the shield.</summary>
+    public const double ShieldShare = 0.001;
+    /// <summary>What a mined unit is worth to the mining skills.</summary>
+    public static double MiningXp(MaterialType material) => material switch
+    {
+        MaterialType.Iron => 0.024,
+        MaterialType.Copper => 0.032,
+        MaterialType.Nickel => 0.05,
+        MaterialType.Gold => 0.1,
+        MaterialType.Platinum => 0.16,
+        MaterialType.Rhodium => 0.4,
+        MaterialType.Quartz => 0.12,
+        MaterialType.Amethyst => 0.24,
+        MaterialType.Iridium => 0.6,
+        _ => 0,
+    };
+    /// <summary>The ship flown gets this share of all other skill XP earned.</summary>
+    public const double ShipShare = 0.5;
+    /// <summary>A target past this share of the laser range is far (the marksman's hits).</summary>
+    public const float FarShare = 0.7f;
+    /// <summary>One player is worth at most this many of its kills within an hour (two accounts shooting each other).</summary>
+    public const double PlayerKillsPerHour = 3;
 
     private static readonly Dictionary<SkillType, SkillStats> Skills = new()
     {
-        [SkillType.LaserAccuracy] = new("Lazer Hassasiyeti", SkillTree.Combat,
-            "Her seviyede lazerlerin ıskalarının beşte biri gider; en üst seviyede lazer hiç ıskalamaz."),
-        [SkillType.RocketAccuracy] = new("Roket Hassasiyeti", SkillTree.Combat,
-            "Her seviyede roketlerin ıskalarının beşte biri gider; en üst seviyede roket hiç ıskalamaz."),
-        [SkillType.CrystalYield] = new("Kristal Madenciliği", SkillTree.Mining,
-            "Her seviyede toplanan kristallerden %10 fazla birim."),
-        [SkillType.LootYield] = new("Ganimet Toplama", SkillTree.Mining,
-            "Her seviyede yaratıkların bıraktığı kutulardan %10 fazla hammadde."),
-        [SkillType.ItemEngineering] = new("Eşya Mühendisliği", SkillTree.Engineering,
-            "Her seviyede eşya, dron ve pet yükseltmeleri %8 ucuz."),
-        [SkillType.ShipEngineering] = new("Gemi Mühendisliği", SkillTree.Engineering,
-            "Her seviyede gemi yükseltmeleri %8 ucuz."),
+        [SkillType.Laser] = new("Lazer", SkillGroup.Weapons, SkillKind.Main, SkillLine.Open, 1,
+            "Lazerlerinin verdiği hasar."),
+        [SkillType.FireControl] = Support("Atış Kontrolü", SkillGroup.Weapons, SkillLine.Open,
+            "Hareket eden hedeflere isabet eden lazerler."),
+        [SkillType.Marksman] = Support("Keskin Nişancı", SkillGroup.Weapons, SkillLine.Open,
+            $"Lazer menzilinin %{(int)Math.Round(FarShare * 100)}'inden uzaktaki hedeflere isabet eden lazerler."),
+        [SkillType.Launcher] = new("Roketatar", SkillGroup.Weapons, SkillKind.Main, SkillLine.Launchers, 1,
+            "Roketlerinin verdiği hasar."),
+        [SkillType.Guidance] = Support("Güdüm", SkillGroup.Weapons, SkillLine.Launchers, "Hedefine çarpan roketler."),
+        [SkillType.QuickLoading] = Support("Hızlı Dolum", SkillGroup.Weapons, SkillLine.Launchers, "Atılan her roket, ıskalasa da."),
+        [SkillType.Shield] = new("Kalkan", SkillGroup.Defence, SkillKind.Main, SkillLine.Open, 1,
+            "Kalkanının emdiği hasar."),
+        [SkillType.ShieldManagement] = Support("Kalkan Yönetimi", SkillGroup.Defence, SkillLine.Open,
+            "Savaşta kaybedilen kalkanın kendiliğinden yenilenmesi."),
+        [SkillType.HullStrength] = Support("Gövde Dayanımı", SkillGroup.Defence, SkillLine.Open, "Saldırılarda gövdeye gelen hasar."),
+        [SkillType.DroneControl] = new("Dron Kontrolü", SkillGroup.Drones, SkillKind.Main, SkillLine.Drones, 1,
+            "Dronlarındaki silahların verdiği hasar."),
+        [SkillType.PetControl] = new("Pet Kontrolü", SkillGroup.Pet, SkillKind.Main, SkillLine.Pet, 1,
+            "Petinin verdiği hasar ve topladıkları."),
+        [SkillType.Looting] = new("Ganimet Toplama", SkillGroup.Collecting, SkillKind.Main, SkillLine.Open, 1,
+            "Yaratıkların bıraktığı kutulardan toplanan her birim."),
+        [SkillType.Mining] = new("Madencilik", SkillGroup.Mining, SkillKind.Main, SkillLine.Mining, 1,
+            "Maden araçlarıyla kazılan her birim; değerli olanlar daha çok."),
+        [SkillType.RockMining] = Support("Asteroit Kazısı", SkillGroup.Mining, SkillLine.Mining, "Madenlerden kazılan birimler."),
+        [SkillType.CrystalCutting] = Support("Kristal Kesimi", SkillGroup.Mining, SkillLine.Mining, "Kristallerden kesilen birimler."),
+        [SkillType.ShipStarter] = Ship(ShipType.Starter, 0.5),
+        [SkillType.ShipLancer] = Ship(ShipType.Lancer, 1),
+        [SkillType.ShipBastion] = Ship(ShipType.Bastion, 2),
+        [SkillType.ShipFalcon] = Ship(ShipType.Falcon, 3),
+        [SkillType.ShipTitan] = Ship(ShipType.Titan, 5),
+        [SkillType.ShipAdmiral] = Ship(ShipType.Admiral, 8),
+        [SkillType.ShipMole] = Ship(ShipType.Mole, 1, SkillLine.Mining),
+        [SkillType.ShipMule] = Ship(ShipType.Mule, 3, SkillLine.Mining),
+        [SkillType.ShipMammoth] = Ship(ShipType.Mammoth, 6, SkillLine.Mining),
+        [SkillType.DroneSpark] = Drone(DroneType.Spark, 1),
+        [SkillType.DroneSentinel] = Drone(DroneType.Sentinel, 2),
+        [SkillType.DroneGuardian] = Drone(DroneType.Guardian, 3),
     };
 
+    private static SkillStats Support(string name, SkillGroup group, SkillLine line, string earned) =>
+        new(name, group, SkillKind.Support, line, 0.5, earned);
+
+    private static SkillStats Ship(ShipType ship, double difficulty, SkillLine line = SkillLine.Open) => new(ShipCatalog.Get(ship).Name, SkillGroup.Ships, SkillKind.Ship,
+        line, difficulty, "Bu gemiyle uçarken kazanılan bütün yetenek deneyiminin yarısı.");
+
+    private static SkillStats Drone(DroneType drone, double difficulty) => new(DroneCatalog.Get(drone).Name, SkillGroup.Drones, SkillKind.Drone,
+        SkillLine.Drones, difficulty, "Bu modeldeki dronların silahlarının verdiği hasar.");
+
     public static readonly IReadOnlyList<SkillType> All = Skills.Keys.ToList();
-    public static readonly IReadOnlyList<SkillTree> Trees = [SkillTree.Combat, SkillTree.Mining, SkillTree.Engineering];
 
     public static bool IsKnown(SkillType skill) => Skills.ContainsKey(skill);
 
     public static SkillStats Get(SkillType skill) =>
         Skills.TryGetValue(skill, out var stats) ? stats : throw new ArgumentOutOfRangeException(nameof(skill), skill, "Unknown skill.");
 
-    public static IEnumerable<SkillType> In(SkillTree tree) => All.Where(skill => Get(skill).Tree == tree);
+    public static IEnumerable<SkillType> In(SkillGroup group) => All.Where(skill => Get(skill).Group == group);
 
-    public static string TreeName(SkillTree tree) => tree switch
+    /// <summary>XP in all for a level at difficulty 1 (0 for level 0).</summary>
+    public static double Threshold(int level) => level <= 0 ? 0 : Thresholds[Math.Min(level, MaxLevel) - 1];
+
+    /// <summary>XP in all that <paramref name="skill"/> needs for <paramref name="level"/> (0 for level 0).</summary>
+    public static double XpFor(SkillType skill, int level) => Threshold(level) * Get(skill).Difficulty;
+
+    /// <summary>The level <paramref name="xp"/> is enough for.</summary>
+    public static int LevelAt(SkillType skill, double xp)
     {
-        SkillTree.Combat => "Savaş",
-        SkillTree.Mining => "Madencilik",
-        _ => "Mühendislik",
-    };
-
-    /// <summary>How much progress in a branch earns one of its points.</summary>
-    public static int ProgressPerPoint(SkillTree tree) => tree switch
-    {
-        SkillTree.Combat => 25,
-        SkillTree.Mining => 100,
-        _ => 3,
-    };
-
-    /// <summary>Points the next level of a skill costs (level n: n points).</summary>
-    public static int Cost(int nextLevel) => nextLevel;
-
-    /// <summary>A hit chance with an accuracy skill: each level takes a fifth of the misses away.</summary>
-    public static float HitChance(float baseChance, int level) =>
-        Math.Clamp(baseChance + (1f - baseChance) * Math.Clamp(level, 0, MaxLevel) / MaxLevel, 0f, 1f);
-
-    /// <summary>
-    /// The units actually taken when <paramref name="units"/> are collected with a yield skill at
-    /// <paramref name="level"/>: 10% more a level; a fraction left over is one more unit by chance.
-    /// </summary>
-    public static int Yield(int units, int level, Random random)
-    {
-        var bonus = units * YieldPerLevel * Math.Clamp(level, 0, MaxLevel);
-        var whole = (int)bonus;
-        return units + whole + (random.NextDouble() < bonus - whole ? 1 : 0);
+        var level = 0;
+        while (level < MaxLevel && xp >= XpFor(skill, level + 1)) level++;
+        return level;
     }
 
-    /// <summary>An upgrade's cost with an engineering skill at <paramref name="level"/>.</summary>
-    public static long Discounted(long cost, int level) =>
-        (long)Math.Round(cost * (1f - DiscountPerLevel * Math.Clamp(level, 0, MaxLevel)));
+    /// <summary>The skill of flying a player ship.</summary>
+    public static SkillType Of(ShipType ship) => ship switch
+    {
+        ShipType.Starter => SkillType.ShipStarter,
+        ShipType.Lancer => SkillType.ShipLancer,
+        ShipType.Bastion => SkillType.ShipBastion,
+        ShipType.Falcon => SkillType.ShipFalcon,
+        ShipType.Titan => SkillType.ShipTitan,
+        ShipType.Admiral => SkillType.ShipAdmiral,
+        ShipType.Mole => SkillType.ShipMole,
+        ShipType.Mule => SkillType.ShipMule,
+        ShipType.Mammoth => SkillType.ShipMammoth,
+        _ => throw new ArgumentOutOfRangeException(nameof(ship), ship, "Not a player ship."),
+    };
+
+    /// <summary>The skill of using a drone model.</summary>
+    public static SkillType Of(DroneType drone) => drone switch
+    {
+        DroneType.Spark => SkillType.DroneSpark,
+        DroneType.Sentinel => SkillType.DroneSentinel,
+        DroneType.Guardian => SkillType.DroneGuardian,
+        _ => throw new ArgumentOutOfRangeException(nameof(drone), drone, "Unknown drone type."),
+    };
+
+    /// <summary>The ship model a ship skill is about (null for the others).</summary>
+    public static ShipType? ShipOf(SkillType skill) =>
+        ShipCatalog.PlayerShips.Where(ship => Of(ship) == skill).Select(ship => (ShipType?)ship).FirstOrDefault();
+
+    /// <summary>The drone model a drone skill is about (null for the others).</summary>
+    public static DroneType? DroneOf(SkillType skill) =>
+        DroneCatalog.All.Where(drone => Of(drone) == skill).Select(drone => (DroneType?)drone).FirstOrDefault();
 }

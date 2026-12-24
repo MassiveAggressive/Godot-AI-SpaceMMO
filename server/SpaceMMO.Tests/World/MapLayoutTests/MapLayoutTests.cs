@@ -7,7 +7,7 @@ namespace SpaceMMO.Tests;
 public class MapLayoutTests
 {
     [Fact]
-    public void Ubers_live_only_on_4_2_and_all_of_them_are_there()
+    public void Ubers_live_only_on_4_5_and_all_of_them_are_there()
     {
         foreach (var map in MapCatalog.All)
         {
@@ -31,20 +31,19 @@ public class MapLayoutTests
     }
 
     [Fact]
-    public void Ore_grows_only_on_5_3_clear_of_its_gates()
+    public void Ore_grows_clear_of_the_gates_and_the_station()
     {
         foreach (var map in MapCatalog.All)
         {
             var fields = MapLayout.OreFieldsFor(map);
-            if (map.Id != MapCatalog.PirateFields)
-            {
-                Assert.Empty(fields);
-                continue;
-            }
-            Assert.True(fields.Count >= 2);
+            Assert.Equal(map.Pirate && map.Id != MapCatalog.PirateFields, fields.Count == 0);
             foreach (var field in fields)
-            foreach (var gate in map.Gates)
-                Assert.True(System.Numerics.Vector2.Distance(field.Center, gate.Position) - field.Radius > NpcBrain.GateKeepOut);
+            {
+                Assert.All(map.Gates, gate => Assert.True(
+                    System.Numerics.Vector2.Distance(field.Center, gate.Position) - field.Radius > NpcBrain.GateKeepOut, map.Name));
+                if (map.HasStation)
+                    Assert.True(System.Numerics.Vector2.Distance(field.Center, map.StationPosition) - field.Radius > WorldConfig.StationRadius);
+            }
         }
     }
 

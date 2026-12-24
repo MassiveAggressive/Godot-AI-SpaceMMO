@@ -18,11 +18,12 @@ public sealed class MapHost : IMapEvents, IInterestEvents
         _server = server;
         Definition = definition;
         Map = new Map(this, spawners: MapLayout.For(definition), definition: definition, ids: ids,
-            oreFields: MapLayout.OreFieldsFor(definition))
+            oreFields: MapLayout.OreFieldsFor(definition), richOre: MapContents.RichOre(definition))
         {
             StationSafeZone = true,
+            XpFactor = server.XpFactor,
         };
-        Interest = new InterestManager(this, Map.Find);
+        Interest = new InterestManager(this, Map.Find, map: definition);
     }
 
     public MapDefinition Definition { get; }
@@ -56,7 +57,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
         _server.SendToObservers(attacker, new RocketPacket(attacker.Id, target.Id, count, seed));
 
     /// <summary>
-    /// A rocket's (or mine's, or kamikaze pet's) damage number: only for the pilots of the two ships and those
+    /// A rocket's (or kamikaze pet's) damage number: only for the pilots of the two ships and those
     /// locked onto the target.
     /// </summary>
     void IMapEvents.RocketHit(int attackerId, ShipEntity target, int damage)
@@ -71,7 +72,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
             if (session.Ship is { } own && (own.Id == attackerPilot || own.Id == targetPilot || own.TargetId == target.Id))
                 _server.Enqueue(session, hit);
         }
-        // An attacker that does not see its target (a mine's owner far away) still learns what it did.
+        // An attacker that does not see its target (a rocket's flown on far away) still learns what it did.
         if (Map.Find(attackerPilot) is { } pilot && _server.SessionOf(pilot) is { } owner && !target.Observers.Contains(owner))
             _server.Enqueue(owner, hit);
     }
@@ -90,6 +91,8 @@ public sealed class MapHost : IMapEvents, IInterestEvents
             Log.Info($"'{ship.Name}' was destroyed by '{killer?.Name ?? "?"}' on {Definition.Name}.");
     }
 
+    void IMapEvents.ShipLost(ShipEntity ship, HangarResult result) => _server.OnShipLost(ship, result);
+
     void IMapEvents.ShipRemoved(ShipEntity ship)
     {
         _server.SendToObservers(ship, new EntityDespawnPacket(ship.Id));
@@ -99,7 +102,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     void IMapEvents.CombatStateChanged(ShipEntity ship)
     {
         if (_server.SessionOf(ship) is { } owner)
-            _server.Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking));
+            _server.Send(owner, new CombatStatePacket(ship.TargetId, ship.Attacking, ship.RocketAttack, ship.MineOreId, Map.WeaponsOn(ship)));
     }
 
     void IMapEvents.Rewarded(ShipEntity player, int xp, int credits, int eter) =>
@@ -111,7 +114,9 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.MaterialsChanged(ShipEntity ship) => _server.OnMaterialsChanged(ship);
 
-    void IMapEvents.ProgressChanged(ShipEntity ship) => _server.OnProgressChanged(ship);
+    void IMapEvents.ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised,
+        IReadOnlyCollection<SpaceMMO.Shared.Economy.ItemType> mastered) =>
+        _server.OnProgressChanged(ship, raised, mastered);
 
     void IMapEvents.CargoFull(ShipEntity ship) => _server.OnCargoFull(ship);
 
@@ -123,55 +128,41 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.RespawnDue(ShipEntity ship) => _server.OnRespawnDue(this, ship);
 
-    void IMapEvents.TeleportDue(ShipEntity ship, int mapId) => _server.OnTeleportDue(this, ship, mapId);
 
     void IMapEvents.PetLost(ShipEntity owner) => _server.OnPetLost(owner);
-
-    void IMapEvents.SpeedChanged(ShipEntity ship)
-    {
-        if (_server.SessionOf(ship) is { } owner) _server.Enqueue(owner, new SpeedPacket(ship.SlowFactor));
-    }
 
     void IMapEvents.LaunchersChanged(ShipEntity ship)
     {
         if (_server.SessionOf(ship) is { } owner) _server.Enqueue(owner, ship.LauncherState);
     }
 
-    /// <summary>Everyone on the map sees a mine (those who come later get it on arrival, <see cref="MinePackets"/>).</summary>
-    void IMapEvents.MineLaid(ShipEntity layer, Mine mine)
-    {
-        var packet = MinePacketOf(mine);
-        foreach (var ship in Map.Ships)
-            if (ship.IsPlayer && _server.SessionOf(ship) is { } session) _server.Enqueue(session, packet);
-    }
-
-    /// <summary>The mines lying on the map, for a pilot who just arrived.</summary>
-    public IEnumerable<MinePacket> MinePackets => Map.Mines.Select(MinePacketOf);
-
-    private static MinePacket MinePacketOf(Mine mine) =>
-        new(mine.Id, mine.Type, mine.Position.X, mine.Position.Y, mine.ArmedAtMs, mine.OwnerId);
-
     /// <summary>Everyone on the map sees ore (those who come later get it on arrival, <see cref="OrePackets"/>).</summary>
     void IMapEvents.OreSpawned(Ore ore) => ToEveryone(OrePacketOf(ore));
 
-    /// <summary>The crystal goes from everyone's view (its unit is already in the collector's hold).</summary>
+    /// <summary>The ore goes from everyone's view (its units are already in the hold of whoever mined it).</summary>
     void IMapEvents.OreCollected(ShipEntity collector, Ore ore) => ToEveryone(new OreGonePacket(ore.Id, collector.Id));
+
+    void IMapEvents.Mining(ShipEntity ship, Ore? ore, int cycleMs) =>
+        _server.SendToObservers(ship, new MiningPacket(ship.Id, ore?.Id ?? 0, (ushort)cycleMs));
+
+    void IMapEvents.NoMiningTool(ShipEntity ship)
+    {
+        if (_server.SessionOf(ship) is { } session)
+            _server.Enqueue(session, new NoticePacket("Maden kazmak için gemiye maden aracı takmalısın."));
+    }
+
+    void IMapEvents.OreVanished(Ore ore) => ToEveryone(new OreGonePacket(ore.Id, 0));
+
+    void IMapEvents.RichOreAppeared(System.Numerics.Vector2 center) =>
+        ToEveryone(new NoticePacket($"Haritada değerli bir maden alanı belirdi: {center.X:0}, {center.Y:0}"));
 
     /// <summary>The ore lying on the map, for a pilot who just arrived.</summary>
     public IEnumerable<OrePacket> OrePackets => Map.Ores.Select(OrePacketOf);
 
-    private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y, ore.Amount);
+    private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y, ore.Amount, ore.Rock);
 
     private void ToEveryone<T>(T packet) where T : IPacket
     {
-        foreach (var ship in Map.Ships)
-            if (ship.IsPlayer && _server.SessionOf(ship) is { } session) _server.Enqueue(session, packet);
-    }
-
-    /// <summary>Everyone on the map hears of it.</summary>
-    void IMapEvents.MineGone(Mine mine, bool exploded)
-    {
-        var packet = new MineGonePacket(mine.Id, exploded);
         foreach (var ship in Map.Ships)
             if (ship.IsPlayer && _server.SessionOf(ship) is { } session) _server.Enqueue(session, packet);
     }

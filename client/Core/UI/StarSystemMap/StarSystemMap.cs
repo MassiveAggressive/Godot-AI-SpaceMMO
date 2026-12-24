@@ -9,15 +9,15 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The whole star system on one chart (in the <see cref="StarSystemWindow"/>): every map of <see cref="MapCatalog"/>
 /// as a hexagon with its code, a line for every pair of linked maps. Each faction has a band of its own (Helion at
-/// the top, Vanta in the middle, Kestrel at the bottom) with f-1..f-4 on the left and f-5..f-8 on the right; the
-/// shared maps (4-1, then 4-2 and 4-3 below it) are the larger hexagons in the middle column; the pirate maps (5-1 ..
-/// 5-3) hang below 4-3, their one-way links drawn as arrows. Bases carry the hangar mark, the current map is lit and
+/// the top, Vanta in the middle, Kestrel at the bottom) with f-1..f-5 on the left and f-6..f-10 on the right; the
+/// shared maps are the larger hexagons: 4-1 between the two halves, the mining maps 4-2 and 4-3 between the bands,
+/// 4-4..4-6 on the far right; the pirate maps (5-1 .. 5-6) lie below those, their one-way links drawn as arrows.
+/// Bases carry the hangar mark, the current map is lit and
 /// hovering a map tells what it is.
 /// <para>The wheel zooms around the pointer, dragging (any button) moves the chart, and the buttons in the corner
 /// do the same for touch. The chart may be moved past the maps on every side, where later maps will go.</para>
-/// <para>While <see cref="Picking"/> (a teleporter is fitted), a press on a map other than the current one (released
-/// without dragging) selects it (<see cref="Selected"/>, ringed in amber; <see cref="SelectionChanged"/>). The pirate
-/// maps cannot be picked: the teleporter does not go there.</para>
+/// <para>While <see cref="Picking"/> (the test jump of debug builds), a press on a map other than the current one (released
+/// without dragging) selects it (<see cref="Selected"/>, ringed in amber; <see cref="SelectionChanged"/>).</para>
 /// </summary>
 [GlobalClass]
 public partial class StarSystemMap : Control
@@ -34,6 +34,7 @@ public partial class StarSystemMap : Control
     private static readonly Color LineColor = new(0.3f, 0.75f, 0.95f, 0.7f);
     private static readonly Color SharedColor = new(0.72f, 0.74f, 0.8f);
     private static readonly Color UberColor = new(1f, 0.35f, 0.85f);
+    private static readonly Color MiningColor = new(1f, 0.85f, 0.35f);
     private static readonly Color HereColor = new(0.4f, 1f, 0.55f);
     private static readonly Color Background = new(0.03f, 0.09f, 0.13f, 0.85f);
     private static readonly Color GridColor = new(0.3f, 0.6f, 0.8f, 0.06f);
@@ -59,7 +60,7 @@ public partial class StarSystemMap : Control
     /// <summary>The selected map changed (only while <see cref="Picking"/>).</summary>
     public event System.Action? SelectionChanged;
 
-    /// <summary>The map selected to teleport to (0 none).</summary>
+    /// <summary>The map selected for the test jump (0 none).</summary>
     public int Selected { get; private set; }
 
     /// <summary>Whether a press on a map selects it; turning it off clears the selection.</summary>
@@ -76,11 +77,6 @@ public partial class StarSystemMap : Control
         }
     }
     private bool _picking;
-
-    /// <summary>The pirate maps may be picked too (the test teleport of debug builds goes anywhere).</summary>
-    public bool AnyMap { get; set; }
-
-    private bool Pickable(int mapId) => AnyMap || !MapCatalog.Get(mapId).Pirate;
 
     public void Select(int mapId)
     {
@@ -157,8 +153,7 @@ public partial class StarSystemMap : Control
             case InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Middle or MouseButton.Right } button:
                 if (button.Pressed) _dragged = 0f;
                 else if (_picking && button.ButtonIndex == MouseButton.Left && _dragged < 6f
-                         && MapAt(button.Position) is var picked and not 0 && picked != _shownMap
-                         && Pickable(picked))
+                         && MapAt(button.Position) is var picked and not 0 && picked != _shownMap)
                     Select(picked);
                 _dragging = button.Pressed;
                 UpdateCursor();
@@ -198,7 +193,7 @@ public partial class StarSystemMap : Control
     /// <summary>Dragging shows the hand that grabs; picking, the pointing hand over a map that can be picked.</summary>
     private void UpdateCursor() =>
         MouseDefaultCursorShape = _dragging ? CursorShape.Drag
-            : _picking && _hovered != 0 && _hovered != _shownMap && Pickable(_hovered) ? CursorShape.PointingHand
+            : _picking && _hovered != 0 && _hovered != _shownMap ? CursorShape.PointingHand
             : CursorShape.Arrow;
 
     /// <summary>Zooms by <paramref name="factor"/>, keeping the layout point under <paramref name="at"/> in place.</summary>
@@ -331,7 +326,8 @@ public partial class StarSystemMap : Control
         Faction.Helion => new Color(1f, 0.72f, 0.3f),
         Faction.Vanta => new Color(0.72f, 0.48f, 1f),
         Faction.Kestrel => new Color(0.35f, 0.9f, 0.8f),
-        _ => map.Pirate ? PirateColor : map.Id == MapCatalog.UberMap ? UberColor : SharedColor,
+        _ => map.Pirate ? PirateColor : map.Id == MapCatalog.UberMap ? UberColor
+            : map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap ? MiningColor : SharedColor,
     };
 
     /// <summary>What the tooltip says about a map.</summary>
@@ -339,14 +335,15 @@ public partial class StarSystemMap : Control
     {
         var lines = new List<string> { map.Name };
         if (map.Owner is { } owner) lines.Add(Factions.Name(owner));
-        else lines.Add(map.Pirate ? "Korsan bölgesi: yalnızca 4-3'ten, tek yönlü" : "Ortak bölge");
+        else lines.Add(map.Pirate ? "Korsan bölgesi: yalnızca 4-6'dan, tek yönlü" : "Ortak bölge");
         if (map.HomeOf is not null) lines.Add("Ana üs: yeni pilotlar burada başlar");
         else if (map.Outpost) lines.Add("Karakol: güvenli bölge ve mağaza, hangar yok; kristaller burada Enerjiye çevrilir");
         else if (map.HasStation) lines.Add("Üs: istasyon, hangar ve güvenli bölge");
-        if (map.Id == MapCatalog.PirateFields) lines.Add("Kristal alanları; çıkış kapısı 4-3'e");
-        if (map.Pirate) lines.Add("Işınlayıcı buraya götürmez");
+        if (map.Id == MapCatalog.PirateFields) lines.Add("Kristal alanları; çıkış kapısı 4-6'ya");
         if (map.Id == MapCatalog.UberMap) lines.Add("Bütün uber yaratıklar yalnızca burada");
-        else if (map.Id == MapCatalog.DeepMap) lines.Add("En güçlü bosslar");
+        else if (map.Id == MapCatalog.DeepMap) lines.Add("En güçlü bosslar; korsanlara giden kapı");
+        else if (map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap) lines.Add("Madencilik haritası: değerli madenler");
+        else if (map.Id == MapCatalog.PirateLair) lines.Add("En güçlü korsanlar; çıkış kapısı 4-5'e");
         lines.Add($"Kademe {map.Tier}");
         if (map.Id == NetworkClient.Instance.CurrentMap?.Id) lines.Add("Buradasın");
         return string.Join("\n", lines);
@@ -354,22 +351,29 @@ public partial class StarSystemMap : Control
 
     private static Dictionary<int, Vector2> Layout()
     {
-        const float band = 3.2f;
+        // Three bands (Helion on top, Vanta in the middle, Kestrel below): the starting maps on the left, 4-1, the high maps,
+        // 4-4 on the right; the mining maps 4-2 and 4-3 lie between the bands, the pirates below the far right.
+        const float band = 4.6f;
+        const float middle = 1f + band;
         var places = new Dictionary<int, Vector2>
         {
-            [MapCatalog.Crossing] = new(5.2f, 2.3f),
-            [MapCatalog.UberMap] = new(5.2f, 4.8f),
-            [MapCatalog.DeepMap] = new(5.2f, 7.3f),
-            // The pirates' ring below 4-3: 5-1 left, 5-2 at the bottom, 5-3 right.
-            [MapCatalog.PirateGate] = new(4.1f, 9.1f),
-            [MapCatalog.PirateOutpost] = new(5.2f, 10.5f),
-            [MapCatalog.PirateFields] = new(6.3f, 9.1f),
+            [MapCatalog.Crossing] = new(5f, middle),
+            [MapCatalog.MiningMap] = new(8.6f, middle - band / 2f),
+            [MapCatalog.RichMiningMap] = new(8.6f, middle + band / 2f),
+            [MapCatalog.OuterCrossing] = new(12.4f, middle),
+            [MapCatalog.UberMap] = new(14.6f, middle),
+            [MapCatalog.DeepMap] = new(16.9f, middle),
+            [MapCatalog.PirateGate] = new(18.4f, middle + 1.7f),
+            [MapCatalog.PirateNorth] = new(18.7f, middle + 3.5f),
+            [MapCatalog.PirateSouth] = new(17.1f, middle + 2.7f),
+            [MapCatalog.PirateOutpost] = new(17.2f, middle + 4.4f),
+            [MapCatalog.PirateFields] = new(15.6f, middle + 2.6f),
+            [MapCatalog.PirateLair] = new(14.8f, middle + 4.2f),
         };
-        // Within a faction's band: f-1..f-4 on the left (f-4 nearest the middle), f-5..f-8 on the right (f-5 nearest).
         var spots = new Dictionary<int, Vector2>
         {
-            [1] = new(0f, 1.6f), [2] = new(1.15f, 1.6f), [3] = new(2.2f, 0.85f), [4] = new(2.2f, 2.35f),
-            [5] = new(8.2f, 1.6f), [6] = new(9.25f, 0.85f), [7] = new(9.25f, 2.35f), [8] = new(10.3f, 1.6f),
+            [1] = new(0f, 1f), [2] = new(1.2f, 0.3f), [3] = new(1.2f, 1.7f), [4] = new(2.6f, 0.3f), [5] = new(2.6f, 1.7f),
+            [6] = new(7.2f, 1f), [7] = new(8.4f, 0.3f), [8] = new(8.4f, 1.7f), [9] = new(9.9f, 0.3f), [10] = new(9.9f, 1.7f),
         };
         for (var i = 0; i < Factions.All.Count; i++)
         {

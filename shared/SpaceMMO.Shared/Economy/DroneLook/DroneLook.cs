@@ -2,32 +2,34 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// The drones around a ship, packed into one number for the spawn and change packets (others only see them): the
-/// count in the low 4 bits, then one bit per drone that is set for a <see cref="DroneType.Sentinel"/> (bits 4 to 18),
+/// count in the low 4 bits, then two bits per drone for its <see cref="DroneType"/> (0: the first; bits 4 to 23),
 /// and the <see cref="FormationType"/> they fly in from bit <see cref="FormationShift"/>.
 /// </summary>
 public static class DroneLook
 {
-    private const int FormationShift = 20;
+    private const int FormationShift = 24;
+    /// <summary>As many as fit (<see cref="HangarRules.MaxDrones"/>).</summary>
+    private const int Most = 10;
 
     public static int Pack(IEnumerable<OwnedDrone> drones, FormationType formation = FormationType.Default)
     {
         var count = 0;
-        var heavy = 0;
+        var types = 0;
         foreach (var drone in drones)
         {
-            if (count >= 15) break;
-            if (drone.Type == DroneType.Sentinel) heavy |= 1 << count;
+            if (count >= Most) break;
+            types |= ((byte)drone.Type - 1 & 3) << 2 * count;
             count++;
         }
-        return count | heavy << 4 | (byte)formation << FormationShift;
+        return count | types << 4 | (byte)formation << FormationShift;
     }
 
     public static List<DroneType> Unpack(int look)
     {
-        var count = look & 0xF;
+        var count = Math.Min(look & 0xF, Most);
         var drones = new List<DroneType>(count);
         for (var i = 0; i < count; i++)
-            drones.Add((look >> (4 + i) & 1) != 0 ? DroneType.Sentinel : DroneType.Spark);
+            drones.Add((DroneType)((look >> 4 + 2 * i & 3) + 1));
         return drones;
     }
 

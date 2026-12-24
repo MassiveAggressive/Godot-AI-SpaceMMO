@@ -444,3 +444,106 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Bilinmeyen veriyi atmama:** yüklemede tanınmayan alanlar ya da `Normalize`'ın attığı şeyler (eksilen gemi, eşya, seviye, dron, formasyon, pet, Eter…) varsa kaydın o hâli önce geçmişe kopyalanır ve sunucu kaydına uyarı yazılır.
   - **Geri yükleme:** paneldeki "Kayıt geçmişi" satırı (pilot adı → Geçmişi Göster; kopya no → Geri Yükle). API'nin geliştirme uçlarını (`/dev/hangar-history`, `/dev/hangar-restore`) kullanır; oyundaki pilota yapılmaz, değiştirilen hâli de geçmişe kopyalar.
   - Ayrı veritabanıyla uçtan uca denendi: bilinmeyen alan ve formasyon kopyalandı, sürüm 99 reddedildi (kayıt değişmedi), 43 kopyadan budama sonrası 33 kaldı, geri yükleme çalıştı. Kayıtlar ortalama ~0,9 KB, en büyüğü ~2,3 KB. Testler: 305.
+- Yetenek sistemi, Adım 1: sadeleştirme (2026-12-22, dal `yetenek-sistemi`, plan `docs/YETENEK-SISTEMI.md`):
+  - **Konfigürasyonlar kalktı:** her geminin dronları ve peti dahil tek dizilimi var. C tuşu, hangardaki 1/2 düğmeleri ve Gemi penceresindeki numara yok.
+  - **Jeneratörler kalktı:** gövde, kalkan ve hız geminin kendi değeri (Çaylak 3000 kalkan, 38 m/s … Amiral 40.000 kalkan, 36 m/s). Kalkan bütün gemilerde vuruşun %80'ini alır. Gemi yükseltmesi kalkanı da artırır. Petin kalkanı seviyesinden gelir; dronlar yalnızca lazer taşır.
+  - **Ekstralar ve ışınlayıcı kalktı:** yalnızca debug derlemedeki "Test: Işınla" kaldı.
+  - **Baştan başlama:** kayıt biçimi 2; daha eski hangarlar ilk girişte başlangıç setine döner (Çaylak, 2 LZ-1, 10.000 Standart, 0 kredi; XP kalır). Eski hâl kayıt geçmişine "baştan başlama öncesi" olarak kopyalanır, bakılabilir ama geri yüklenmez.
+  - Protokol 37. Ayrı veritabanıyla uçtan uca denendi: eski kayıt sıfırlandı ve kopyalandı, avlanma ve kayıt çalıştı, pencereler görüntülendi. Testler: 293.
+- Yetenek sistemi, Adım 2: yeni haritalar (2026-12-22, dal `yetenek-sistemi`):
+  - **42 harita:** fraksiyon başına 10 (üsler x-1 ve x-10), 6 ortak, 6 korsan; bağlantılar plandaki gibi. Kimlikler bölge × 100 + numara; eski haritalarda kalan pilotlar ana haritalarına döner.
+  - **Harita başına boyut:** ortak haritalar 4000 × 2400 m. Yaratıklar 10 kademeye yayıldı.
+  - **Madenler:** Demir, Bakır, Nikel (fraksiyon), Altın, Platin (ortak, en çok 4-2 ve 4-3); rastgele beliren Rodyumlu değerli alanlar. Bugünkü kristaller gibi toplanır, istasyonda satılır. Madenler küçük haritada nokta olarak görünür.
+  - Yıldız Sistemi penceresi yeniden dizildi. Protokol 38, kayıt biçimi 3. Ayrı veritabanıyla denendi: atlama, 4-2'de maden toplama, pencereler, eski kimlikten dönüş; 982 varlıkla tick ~0,4 ms. Değerli alanlar yalnızca birim testiyle sınandı. Testler: 296.
+- Yetenek sistemi, Adım 3: silah düzeni (2026-12-22, dal `yetenek-sistemi`):
+  - **Silah slotları:** her gemide lazer ve roketatar aynı slotlara, istenen karışımda (Çaylak 3 … Amiral 13).
+  - **Roketatarlar** birlikte dolar (en yavaşı kadar), saldırırken hepsi birden kendiliğinden atar. Elle atış yok, Space boş. Lazer cephanesi bitince roket varsa saldırı sürer.
+  - **Kaldırılanlar:** çoklu roketatar, mayınlar, yavaşlatma ve bunların mağaza, hangar ve hızlı erişim bölümleri. Kayıtlarda kalanlar yüklemede düşer, önceki hâl kayıt geçmişine alınır (`load_loss`).
+  - Protokol 39, kayıt biçimi 4. Ayrı veritabanıyla denendi (Amiral'de 8 roketatar, eski biçimde kayıt, pencereler). Testler: 294.
+- Yetenek sistemi, Adım 4: deneyim ve kilitler (2026-12-22, dal `yetenek-sistemi`):
+  - **Kullandıkça artan yetenekler:** 8 ana yetenek, 6 gemi ve 2 dron modeli; 5 seviye. Deneyim hasardan, emilen vuruştan, savaşta uçulan yoldan, kapılardan ve ganimetten gelir; kötüye kullanmaya karşı tavanlar sunucuda.
+  - **Kilitler:** eşya, cephane, gemi, dron, pet modülü ve formasyonların hepsi yetenek ister (`Requirements`); sunucu denetler, mağaza ve hangar kilidi ve gerekeni gösterir. Aynı anda uçan dron sayısı Dron Kontrolü'ne bağlı.
+  - **Kapalı hatlar:** roketatar, dron ve pet kapalı başlar (açılış kuralları sonra kararlaştırılacak); `--dev` sunucusunda açık.
+  - **Yetenekler penceresi** baştan yapıldı; serbest deneyim (görev ödülü) buradan verilir. Eski yetenek puanları, isabet, verim ve mühendislik bonusları gitti (bonuslar Adım 6'da gelecek). Paralı yükseltme Adım 5'e kadar duruyor.
+  - **Baştan başlama:** kayıt biçimi 5; bundan eski bütün hangarlar yeni başlangıç setiyle (Çaylak, 3 LZ-1, 10.000 Standart, 5.000 kredi) başlar, eski hâl geçmişe kopyalanır.
+  - Protokol 40. Ayrı veritabanıyla denendi: avlanırken Lazer, Kalkan, Çaylak ve Ganimet Toplama seviye atladı, kapalı hatlar `--dev` olmadan kapalı göründü, pencereler görüntülendi. Oyun içinde elle denenmedi: serbest deneyim verme düğmeleri, kilitli eşyayı takmaya çalışma. Testler: 316.
+- Yetenek sistemi, Adım 5: paralı yükseltme kalktı, model ustalığı geldi (2026-12-22, dal `yetenek-sistemi`):
+  - **Kalkanlar:** Yükseltme penceresi (U) ve eşya, dron, pet, gemi yükseltmeleri. Eski seviyeler yüklemede düşer (kayıt biçimi 6, önceki hâl geçmişe kopyalanır); baştan başlama yok.
+  - **Model ustalığı:** her lazer ve roketatar modelinin 0–5 ustalığı; kullandıkça artar, bütün kopyaları seviye başına %4 güçlendirir. Hangarda eşya kutusunda ve bilgi yazısında, mağazada bilgi panelinde görünür.
+  - **Pet seviyesi** = 2 × Pet Kontrolü.
+  - Protokol 41. Ayrı veritabanıyla denendi: avlanırken LZ-1 ustalığı 3'e çıktı, hangar ve mağaza görüntülendi. Testler: 318.
+- Yetenek sistemi, Adım 6: seviye bonusları ve destek yetenekleri (2026-12-22, dal `yetenek-sistemi`):
+  - **Bonuslar** (`SkillBonuses`, tek tablo): her seviye lazer ve roket hasarını, kalkanı, hızı, kapı beklemesini ya da kutulardaki hammaddeyi iyileştirir; gemi ve dron modeli yetenekleri kendi modellerini.
+  - **Altı destek yeteneği:** Atış Kontrolü, Keskin Nişancı, Güdüm, Hızlı Dolum, Kalkan Yönetimi, Gövde Dayanımı. Ana yetenek 1 ya da 2 olunca açılır, hattın o yönü kullanıldıkça gelişir.
+  - Yetenekler penceresinde her seviyenin ne verdiği ve şimdiki toplam yazar. Sunucu kaydındaki saatlik ölçümde öldürme, ölüm, hasar ve isabet de var.
+  - Protokol 42, kayıt biçimi 7 (baştan başlama yok). Ayrı veritabanıyla denendi: avlanırken lazer ve savunma destek yetenekleri yükseldi; roketinkiler yalnızca testlerle denendi. Testler: 331.
+- Yetenek sistemi, Adım 7: katalog genişledi (2026-12-22, dal `yetenek-sistemi`):
+  - **Yeni modeller:** LZ-4, LZ-5, RA-3, RA-4 ve üç yuvalı Muhafız dronu (Nöbetçi 4 ve Dron Kontrolü 3; şimdilik büyük, mor Nöbetçi modeliyle çizilir). Lazer ve Roketatar'ın her seviyesi bir şey açar: LZ-2 artık Lazer 1, LZ-3 Lazer 2 ister.
+  - **Değişen değerler:** EL-1 116–160 hasar (LZ-5'in üstünde kalsın diye), RA-2 2,7 sn dolum (2,4 sn artık RA-3).
+  - Eşya renkleri kademeye göre beş renk, Eter eşyaları kehribar.
+  - Protokol 43, kayıt biçimi 8. Ayrı veritabanıyla mağaza, hangar ve Muhafızlı dizilim görüntülendi. Testler: 333.
+- Yetenek sistemi, Adım 8: madencilik (2026-12-22, dal `yetenek-sistemi`; yol haritasının son adımı):
+  - **Asteroitler:** her maden ve kristal alanında, elle toplanan küçük parçaların yanında. Basınca gemi 40 m menzile girer, araçlar 4 sn'lik döngülerle kazar, birimler depoya gider; uzaklaşınca, depo dolunca ya da asteroit bitince durur. Aynı asteroidi birçok gemi birlikte kazabilir.
+  - **Araçlar** silah yuvasına takılır: Maden Lazeri ML-1–4, Kristal Kesici KK-1–3 (öbür türde yarı verim). Mağazada Silahlar ▾ Maden araçları. Dron ve pet taşımaz.
+  - **Yetenekler:** Madencilik (döngü hızı), Asteroit Kazısı ve Kristal Kesimi (verim), araçların model ustalığı. Hat kapalı başlar (`SkillLine.Mining`), `--dev` sunucusunda açıktır.
+  - **Gemiler** (adlar taslak): Köstebek, Katır, Mamut; az silah, büyük depo. Kendi modelleri yok.
+  - Gaz toplama ertelendi. Protokol 44, kayıt biçimi 9. Ayrı veritabanıyla kazma, mağaza, hangar ve yetenekler denendi. Testler: 339.
+- Yetenek sistemi: baştan sona gözden geçirme (2026-12-22, dal `yetenek-sistemi`). Bulunup düzeltilenler:
+  - **Madencilik:** asteroidin yanından geçerken basınca gemi durmuyor, menzilden çıkıp kazmayı sessizce bırakıyordu; artık olduğu yerde durup kazıyor.
+  - **Atlarken yükselen yetenek:** Navigasyon kapıda seviye atlayınca "Ustalaşma" görevi ilerlemiyordu.
+  - **Dron lazerleri:** boş yer ararken artık önce uçan dronlar dolar; eskiden lazer hangarda bekleyen drona gidebiliyordu.
+  - **Oyuncuyla savaş:** alınan vuruşların saatlik deneyim sınırı verilen hasarınkinden ayrıldı; eskiden biri öbürünü tüketiyordu.
+  - **Serbest deneyim:** Yetenekler penceresi açıkken deneyim gelince "Ver" düğmesi kapalı kalıyordu.
+  - **Kayıt geçmişi:** petin deposu değiştikçe gereksiz kopya alınıyordu (dalın öncesinden kalma).
+  - **Hız:** roketatar listesi her tick yeniden kurulmuyor, maden araçlarına yalnızca döngü başında ve sonunda bakılıyor.
+  - Eskimiş görev yazısı ve kod yorumları düzeltildi. Ayrı veritabanıyla 60 yük botu, avlanan, kazan ve kapıdan atlayan istemcilerle denendi. Testler: 344.
+- Madenler yalnızca araçla, yaratıklar 10 sn sonra bırakır (2026-12-22, dal `yetenek-sistemi`).
+  - **Madenler:** küçük, büyük bütün madenler ve kristaller yalnızca maden araçlarıyla kazılır; üstüne gidip beklemek yalnızca yaratıkların bıraktığı kutularda kaldı. Petin Toplama modülü de artık maden toplamaz ("Kristaller" grubu kalktı).
+  - **Yaratıklar:** son 10 sn'de ne biz (ya da petimiz) ona ne o bize ateş edebildiyse peşimizi bırakıp evine döner; ateş edebildikçe sürdürür, yeniden saldırırsak yeniden döner.
+  - Paketler ve kayıt biçimi değişmedi. Testler: 343.
+- Roketle saldırı, madenlerin yeni görünüşü, fikirler dosyası (2026-12-22, dal `yetenek-sistemi`).
+  - **Roketle saldırı:** roket slotu artık yalnızca roketi seçmiyor, hedefe onunla saldırıyor; lazer gerekmiyor, yeniden basınca duruyor. Otomasyon anahtarı yalnızca roketlerin lazer saldırısına kendiliğinden katılıp katılmayacağını belirler.
+  - **Salvo:** art arda çıkan roketlerin her biri geminin o anki yerinden çıkıyor (sunucuda ve ekranda); eskiden hepsi ilk roketin yerinden çıkıyordu.
+  - **Madenler:** eski kristal görünüşü kalktı. Küçük büyük bütün madenler taş öbekleri; metaller damar ve külçe, kristaller taş aralarından çıkan kümeler olarak görünüyor.
+  - **Fikirler:** sonraya bırakılan fikirler ve karar bekleyen konular `docs/FIKIRLER.md`'de toplandı.
+  - Protokol 45. Ayrı veritabanıyla yalnızca roketle avlanma ve iki haritada kazma denendi. Testler: 347.
+- Madene ateş etme, madencilik gemilerinin üstünlüğü, sadeleşen yetenekler (2026-12-22, dal `yetenek-sistemi`).
+  - **Kazma savaş gibi:** maden bir yaratık gibi hedef alınıyor (ilk basış), ikinci basış ya da Ctrl maden araçlarını ateşliyor. Gemi artık kendiliğinden yaklaşmıyor; kazarken burnu madene dönük. Aynı anda ya maden ya gemi hedef alınır. Madenin altındaki miktar yazısı kalktı.
+  - **Miktarlar:** küçük madenler 15–150, asteroitler 250–2500 birim; araçların verimi 4 katı. Birim fiyatları ve birim başına deneyim 5'te birine indi ki kazanç patlamasın; kristallerin Enerji değeri değişmedi.
+  - **Depolar ve gemiler:** savaş gemilerinin deposu 500–2400, madencilik gemilerininki 8000–50.000. Maden araçları madencilik gemilerinde 3,5 kat verimli.
+  - **Yetenekler:** Motor ve Navigasyon kaldırıldı; eski kayıtlardaki deneyimleri silinir.
+  - **Arayüz:** hangarda geminin deposu, avantajları ve yeteneklerden gelen güçlendirmeler; showroom paneli küçük bir düğmeyle gizlenir.
+  - Protokol 46. Ayrı veritabanıyla kazma, hangar ve yetenek penceresi denendi. Testler: 345.
+- Maden ışını ve hızlı erişim (2026-12-22, dal `yetenek-sistemi`): ışın artık madenin üstünde gezinmiyor, her döngüde rastgele başka bir noktaya odaklanıyor. Hızlı erişim çubuğuna "Maden silahları" sekmesi geldi; slotu hedefteki madeni kazmaya başlar, yeniden basınca durdurur.
+- Ölünce kayıp ve test deneyimini geri alma (2026-12-23, dal `yetenek-sistemi`):
+  - **Ölüm:** gemisi yok olan pilot bütün gemilerini ve bütün eşyalarını (lazer, roketatar, maden aracı; dronlardaki, petteki ve envanterdekiler dahil) o anda kaybeder, 3 LZ-1'li yeni bir Çaylak'la doğar. Krediler, Eter, dronlar, pet ve modülleri, formasyonlar, cephane, hammaddeler, yetenekler ve görevler kalır. Kaybedilenler `pilot_transactions`'a (`fleet_lost`), önceki hangar kayıt geçmişine yazılır.
+  - **Test:** Yetenekler penceresinde verilen deneyim tek yetenekten ya da hepsinden serbest deneyime geri alınır, serbest deneyim de silinebilir.
+- EVE gibi ölüm, sigorta ve yeniden alma (2026-12-23, dal `yetenek-sistemi`): yukarıdaki "her şeyi kaybetme"nin yerine geçti.
+  - **Kayıp:** uçulan gemi, üstündeki her şey, uçan dronlar, pet ve depolardaki hammaddeler gider; hangardakiler güvendedir. Yedek gemi hazırsa pilot onunla, değilse Çaylak'la doğar.
+  - **Denge:** bedava sigorta kaybın ilk 100.000 kredisinin %80'ini, kalanının %50'sini öder. Kalanı kazanmak ideal avla: Mızrak ~2, Kale ~3, Şahin ~5, Titan ~8, Amiral ~4 dakika (`ShipLossTests`; madencilik gemileri hesaba katılmadı).
+  - **Yeniden Al:** son 3 kayıp hangarda listelenir; tek düğme gemiyi, silahları, dronları ve peti alıp eski yerlerine takar. Gemi ayrıntısında kaybedilirse ne gideceği ve sigortanın ne ödeyeceği yazar.
+  - Protokol 47, kayıt sürümü 10.
+
+### Takılma: açık pencereler savaşta baştan kuruluyordu (2026-12-23)
+- Neden: hangar, mağaza ve yetenek pencereleri `PlayerHangar.Changed` geldikçe (her atış, her ödül, saniyede bir deneyim) bütün hücrelerini silip baştan kuruyordu. Pencere açıkken bu her seferinde 15–24 ms sürüyor, 144 Hz'de 2–3 kare kaybettiriyordu.
+- Çözüm: `PlayerHangar.Version` (sahip olunanlar ve seviyeler); pencereler yalnızca o değişince baştan kurulur, yoksa değişen yazılar yenilenir. Seyir defteri açıkken yalnızca yeni satırı ekler ve dosyasını 2 sn yerine 30 sn'de bir yazar.
+- Ölçüm (aynı deneme, beş pencere açık, savaş): betiklerin en uzun karesi 24,2 ms → 2,3 ms. Pencereler kapalıyken düzenli bir takılma ölçülmedi (uçuş, savaş, madencilik, editör hata ayıklayıcısına bağlı).
+- Araç: `--frame-probe` (`Core/Dev/FrameProbe`), `--pointer-test` için `--hold`.
+
+### Aynı gemiden birden fazla, dron ve pet gemi başına (2026-12-23)
+- Aynı modelden istenen kadar gemi alınır; her biri kendi dizilimiyle ayrı durur ("Mızrak", "Mızrak 2").
+- Yeni gemi dronsuz ve petsiz gelir. Dronlar ve pet hangara alınır, üs istasyonunda istenen gemiye eklenir ya da kaldırılır; aynı dron ve pet birden çok gemiye eklenebilir. Eski kayıtlarda bütün dronlar ve pet her gemiye ekli kalır.
+- Ölünce pet ancak kaybedilen gemiye ekliyse gider. En çok 50 dron (gemi başına 10), 100 gemi.
+- Protokol 48, kayıt sürümü 11. Testler: 365.
+
+### Silahları tek tek ve gruplayarak ateşleme (2026-12-23)
+- Hızlı erişim çubuğunda "Silahlar" sekmesi: gemideki her silah yan yana, başta kurulan gruplar. Her biri 1–0 ve F1–F10 slotlarına konur; basınca yalnızca o silah ya da grup açılır, yeniden basınca durur.
+- Grup kurma: "Grup Kur" ile silahlar seçilir ya da bir silah öbürünün üstüne bırakılır; "Lazerler", "Roketler", "Hepsi" tek basışta kurar.
+- Tek tek ateşlenen roketatarlar ayrı ayrı dolar. Dronların lazerleri birlikte tek silahtır.
+- Protokol 49. Ayrı veritabanıyla gerçek istemcide grup kurma, slota sürükleme ve ateşleme denendi; maden araçlarının tek tek açılması yalnızca testlerle denendi. Testler: 373.
+
+### Gelir simülasyonu (2026-12-24)
+- `tools/SpaceMMO.EconomySim`: savaşarak ve kazarak bir saatte ne kazanıldığını sunucunun gerçek haritalarında ölçer. Sonuç ve öneriler `docs/GELIR-RAPORU.md`: savaş çoğu aşamada 2–5 kat önde. Değerler değiştirilmedi.
+
+### Yetenek sistemi `main`'de (2026-12-24)
+- `yetenek-sistemi` dalı `main`'e birleştirildi (çatışmasız, ileri sarma). Yeni işler güncel `main`'den açılan dallarda ilerler. Testler: 373.

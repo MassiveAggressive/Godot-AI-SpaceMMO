@@ -11,8 +11,7 @@ namespace SpaceMMO.Client.Space;
 /// Turns pointer input in the space view into commands: press (or hold) on empty space to fly, click a ship to
 /// lock onto it and click it again to open fire, wheel to zoom. Opening fire never moves the ship: the player keeps
 /// flying it, and the ship turns its nose to the target (<see cref="ShipView"/>). Keys: Ctrl toggles laser fire
-/// (when let go without another key or a click in between, so Ctrl shortcuts and Ctrl+click do not fire), Space
-/// launches rockets, Escape drops the target (the quick bar's ammunition and rocket slots do the same on screen). The wheel zooms only over open space, never over a window
+/// (when let go without another key or a click in between, so Ctrl shortcuts and Ctrl+click do not fire), Escape drops the target (the quick bar's ammunition and rocket slots do the same on screen). The wheel zooms only over open space, never over a window
 /// (a list scrolled to its end must not zoom the camera behind it).
 /// <para>
 /// The ship always flies to the very point under the pointer, clicked or held. From the moment the button goes down
@@ -102,10 +101,15 @@ public partial class SpaceInput : Node
                 else if (button.Pressed && Entities.LootAt(button.Position) is { } loot
                          && NetworkClient.Instance.CurrentState == NetworkClient.State.InGame)
                 {
-                    // The ship flies right onto the box (or crystal); the server collects it there.
                     EndHold();
-                    if (loot.OreId != 0) NetworkClient.Instance.Send(new CollectOrePacket(loot.OreId));
-                    else NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
+                    if (loot.OreId != 0)
+                    {
+                        Combat.OnOreClicked(loot.OreId); // a target, like a creature
+                        GetViewport().SetInputAsHandled();
+                        break;
+                    }
+                    // The ship flies right onto the box; the server collects it there.
+                    NetworkClient.Instance.Send(new CollectLootPacket(loot.LootId));
                     Entities.PredictPlayerMove(loot.GamePosition);
                     LootBox.Claim(loot);
                     _lastSendLocalMs = NetworkClient.LocalNowMs;
@@ -123,10 +127,6 @@ public partial class SpaceInput : Node
                     }
                 }
                 else EndHold();
-                GetViewport().SetInputAsHandled();
-                break;
-            case InputEventKey { Keycode: Key.Space, Pressed: true, Echo: false }:
-                Combat.LaunchRockets();
                 GetViewport().SetInputAsHandled();
                 break;
             case InputEventKey { Keycode: Key.Escape, Pressed: true, Echo: false }:

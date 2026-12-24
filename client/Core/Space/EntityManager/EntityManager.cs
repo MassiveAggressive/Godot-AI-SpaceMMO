@@ -50,10 +50,12 @@ public partial class EntityManager : Node3D
 
     private readonly Dictionary<int, ShipView> _ships = new();
     private readonly Dictionary<int, LootBox> _loot = new();
-    private readonly Dictionary<int, MineView> _mines = new();
     private readonly Dictionary<int, LootBox> _ores = new();
+    private readonly Dictionary<int, MiningBeam> _beams = new();
     private int _selectedId;
     private bool _selectedAttacking;
+    private int _selectedOre;
+    private bool _mining;
 
     public override void _Ready()
     {
@@ -72,11 +74,9 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged += OnPilotTag;
         net.LootDropped += OnLootDropped;
         net.LootGone += OnLootGone;
-        net.MineLaid += OnMineLaid;
-        net.MineGone += OnMineGone;
         net.OreSpawned += OnOreSpawned;
         net.OreGone += OnOreGone;
-        net.SpeedChanged += OnSpeedChanged;
+        net.Mining += OnMining;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -98,11 +98,9 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged -= OnPilotTag;
         net.LootDropped -= OnLootDropped;
         net.LootGone -= OnLootGone;
-        net.MineLaid -= OnMineLaid;
-        net.MineGone -= OnMineGone;
         net.OreSpawned -= OnOreSpawned;
         net.OreGone -= OnOreGone;
-        net.SpeedChanged -= OnSpeedChanged;
+        net.Mining -= OnMining;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -133,7 +131,7 @@ public partial class EntityManager : Node3D
         return best;
     }
 
-    /// <summary>The loot box or ore crystal under the screen point, if any (nearest to it).</summary>
+    /// <summary>The loot box or ore under the screen point, if any (nearest to it).</summary>
     public LootBox? LootAt(Vector2 screenPoint)
     {
         var radius = PickRadiusPixels * GetViewport().GetVisibleRect().Size.Y / 720f;
@@ -144,7 +142,10 @@ public partial class EntityManager : Node3D
             var middle = box.GlobalPosition;
             if (Camera.IsPositionBehind(middle)) continue;
             var distance = Camera.UnprojectPosition(middle).DistanceTo(screenPoint);
-            if (distance > radius || distance >= bestDistance) continue;
+            var reach = box.OreId != 0
+                ? Mathf.Max(radius, Camera.UnprojectPosition(middle + Camera.GlobalBasis.X * box.OreRadius).DistanceTo(Camera.UnprojectPosition(middle)))
+                : radius;
+            if (distance > reach || distance >= bestDistance) continue;
             best = box;
             bestDistance = distance;
         }
@@ -176,9 +177,13 @@ public partial class EntityManager : Node3D
         return center.DistanceTo(screenPoint) / radius;
     }
 
-    /// <summary>Shows the ring under the locked target (red while firing).</summary>
-    public void SetSelection(int entityId, bool attacking)
+    /// <summary>Shows the ring under the locked target, a ship or some ore (red while firing or mining).</summary>
+    public void SetSelection(int entityId, bool attacking, int oreId, bool mining)
     {
+        if (_selectedOre != oreId) FindOre(_selectedOre)?.SetSelected(false, false);
+        _selectedOre = oreId;
+        _mining = mining;
+        FindOre(oreId)?.SetSelected(true, mining);
         if (_selectedId != entityId) Find(_selectedId)?.SetSelected(false, false);
         _selectedId = entityId;
         _selectedAttacking = attacking;
@@ -186,10 +191,12 @@ public partial class EntityManager : Node3D
         UpdatePlayerFacing();
     }
 
-    /// <summary>While firing, the player's ship keeps its nose on the target, in range or not.</summary>
+    /// <summary>While firing or mining, the player's ship keeps its nose on the target, in range or not.</summary>
     private void UpdatePlayerFacing()
     {
-        if (PlayerShip is { } player) player.FaceTarget = _selectedAttacking ? Find(_selectedId) : null;
+        if (PlayerShip is not { } player) return;
+        player.FaceTarget = _selectedAttacking ? Find(_selectedId) : null;
+        player.FaceOre = _mining ? FindOre(_selectedOre)?.GamePosition : null;
     }
 
     /// <summary>Moves the player's ship right away; the server's answer follows.</summary>
@@ -216,7 +223,6 @@ public partial class EntityManager : Node3D
         if (isPlayer)
         {
             PlayerShip = ship;
-            ship.SpeedFactor = _speedFactor;
             Camera.Follow(ship);
             UpdatePlayerStats();
         }
@@ -270,7 +276,7 @@ public partial class EntityManager : Node3D
         });
     }
 
-    /// <summary>Guided rockets leave the attacker at their launch angles (from the packet's seed), one after another.</summary>
+    /// <summary>Guided rockets leave the attacker at their launch angles (from the packet's seed), one after another, each from where the ship is then.</summary>
     private void OnRocketsFired(RocketPacket rockets)
     {
         if (!_ships.TryGetValue(rockets.AttackerId, out var attacker) || !_ships.TryGetValue(rockets.TargetId, out var target))
@@ -280,7 +286,7 @@ public partial class EntityManager : Node3D
         {
             var rocket = new GuidedRocket();
             AddChild(rocket);
-            rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(rockets.Seed, i, rockets.Count), i * 0.06f,
+            rocket.Launch(attacker, target, RocketFlight.LaunchAngle(rockets.Seed, i, rockets.Count), i * RocketFlight.SalvoGapMs / 1000f,
                 at =>
                 {
                     var blast = ExplosionScene.Instantiate<Explosion>();
@@ -360,20 +366,7 @@ public partial class EntityManager : Node3D
     }
 
     /// <summary>A new map (or a first join): what was seen before is gone; the server sends the new view next.</summary>
-    private void OnJoined(WelcomePacket welcome)
-    {
-        _speedFactor = 1f; // a new ship on the new map
-        Clear();
-    }
-
-    /// <summary>The share of its speed the player's ship has (slowed by a mine), as the server last said.</summary>
-    private float _speedFactor = 1f;
-
-    private void OnSpeedChanged(SpeedPacket speed)
-    {
-        _speedFactor = speed.Factor;
-        if (PlayerShip is not null) PlayerShip.SpeedFactor = speed.Factor;
-    }
+    private void OnJoined(WelcomePacket welcome) => Clear();
 
     /// <summary>Loot boxes the player may collect, by id.</summary>
     public IEnumerable<LootBox> LootBoxes => _loot.Values;
@@ -394,30 +387,6 @@ public partial class EntityManager : Node3D
         box.QueueFree();
     }
 
-    private void OnMineLaid(MinePacket mine)
-    {
-        if (_mines.ContainsKey(mine.MineId)) return;
-        var view = new MineView { MineId = mine.MineId, Type = mine.Mine, ArmedAtMs = mine.ArmedAtMs, Name = $"Mine{mine.MineId}" };
-        AddChild(view);
-        view.Position = WorldCoords.ToGodot(new GameVector(mine.X, mine.Y), -MineView.Depth);
-        _mines[mine.MineId] = view;
-    }
-
-    /// <summary>A mine went off (a blast as big as what it reaches, in its colour) or just went away.</summary>
-    private void OnMineGone(MineGonePacket gone)
-    {
-        if (!_mines.Remove(gone.MineId, out var mine)) return;
-        if (gone.Exploded)
-        {
-            var explosion = ExplosionScene.Instantiate<Explosion>();
-            AddChild(explosion);
-            var stats = AmmoCatalog.Get(mine.Type);
-            explosion.Play(mine.GlobalPosition, stats.Radius * 1.4f,
-                stats.SlowPercent > 0 ? SpaceMMO.Client.UI.QuickAction.MineColor(mine.Type) : null);
-        }
-        mine.QueueFree();
-    }
-
     /// <summary>Ore crystals on the map, by id.</summary>
     public IEnumerable<LootBox> Ores => _ores.Values;
 
@@ -429,11 +398,37 @@ public partial class EntityManager : Node3D
             return;
         }
         var at = new GameVector(ore.X, ore.Y);
-        var crystal = new LootBox { OreId = ore.OreId, Ore = ore.Ore, OreAmount = ore.Amount, GamePosition = at, Name = $"Ore{ore.OreId}" };
+        var crystal = new LootBox { OreId = ore.OreId, Ore = ore.Ore, OreAmount = ore.Amount, Rock = ore.Rock, GamePosition = at, Name = $"Ore{ore.OreId}" };
         AddChild(crystal);
         crystal.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
         _ores[ore.OreId] = crystal;
     }
+
+    /// <summary>A ship starts a mining cycle, or stopped mining.</summary>
+    private void OnMining(MiningPacket mining)
+    {
+        var beam = _beams.GetValueOrDefault(mining.ShipId);
+        if (!IsInstanceValid(beam) || beam!.IsQueuedForDeletion()) beam = null;
+        if (Find(mining.ShipId) is not { } ship || !_ores.TryGetValue(mining.OreId, out var rock))
+        {
+            beam?.QueueFree();
+            _beams.Remove(mining.ShipId);
+            return;
+        }
+        if (beam is null)
+        {
+            beam = new MiningBeam { Ship = ship, Name = $"Beam{mining.ShipId}" };
+            beam.Renew(rock, mining.CycleMs);
+            AddChild(beam);
+            _beams[mining.ShipId] = beam;
+        }
+        else beam.Renew(rock, mining.CycleMs);
+    }
+
+    public LootBox? FindOre(int oreId) => _ores.GetValueOrDefault(oreId);
+
+    /// <summary>The player's ship has a mining tool that works, and room for what it brings.</summary>
+    public bool CanMine => Hangar.State is { CargoRoom: > 0 } hangar && System.Linq.Enumerable.Any(MiningMath.Tools(hangar));
 
     private void OnOreGone(OreGonePacket gone)
     {
@@ -443,16 +438,19 @@ public partial class EntityManager : Node3D
 
     private void Clear()
     {
+        foreach (var beam in _beams.Values)
+            if (IsInstanceValid(beam)) beam.QueueFree();
+        _beams.Clear();
         foreach (var crystal in _ores.Values) crystal.QueueFree();
         _ores.Clear();
         foreach (var ship in _ships.Values) ship.QueueFree();
         _ships.Clear();
         foreach (var box in _loot.Values) box.QueueFree();
         _loot.Clear();
-        foreach (var mine in _mines.Values) mine.QueueFree();
-        _mines.Clear();
         PlayerShip = null;
         _selectedId = PlayerCombat.NoTarget;
+        _selectedOre = PlayerCombat.NoTarget;
+        _mining = false;
         Camera.Follow(null);
     }
 }

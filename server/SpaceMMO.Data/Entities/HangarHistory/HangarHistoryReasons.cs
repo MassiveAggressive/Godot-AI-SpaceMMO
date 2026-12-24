@@ -9,4 +9,6 @@ public static class HangarHistoryReasons
     public const string LoadLoss = "load_loss";
     /// <summary>The hangar before an earlier copy was put back over it.</summary>
     public const string Restore = "restore";
+    /// <summary>The hangar of an old save format, before the pilot started over with the starter kit.</summary>
+    public const string Reset = "reset";
 }

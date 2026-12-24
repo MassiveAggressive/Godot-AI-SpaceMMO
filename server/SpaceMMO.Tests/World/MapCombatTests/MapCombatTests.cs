@@ -137,7 +137,7 @@ public class MapCombatTests
         Assert.False(victim.IsDead);
         Assert.Equal(victim.Stats.MaxHull, victim.Hull);
         Assert.Equal(victim.Stats.MaxShield, victim.Shield);
-        Assert.True(Vector2.Distance(victim.PositionAt(diedAt), WorldConfig.SpawnCenter) <= WorldConfig.SpawnRadius + 0.001f);
+        Assert.True(Vector2.Distance(victim.PositionAt(diedAt), MapCatalog.Default.Center) <= WorldConfig.SpawnRadius + 0.001f);
         Assert.Equal(2, _events.Log.Count(e => e == $"spawned {victim.Id}"));
     }
 
@@ -252,7 +252,7 @@ public class MapCombatTests
     private (Map map, ShipEntity player, ShipEntity npc) PlayerAtGateNextTo(float distance)
     {
         var gate = MapCatalog.Default.Gates[0].Position;
-        var towardCentre = Vector2.Normalize(WorldConfig.StationPosition - gate);
+        var towardCentre = Vector2.Normalize(MapCatalog.Default.StationPosition - gate);
         var spawner = new SpawnerConfig(ShipType.Spartakus, gate + towardCentre * distance, Radius: 1, Count: 1, RespawnDelayMs: 8000);
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);
@@ -261,6 +261,54 @@ public class MapCombatTests
         var player = map.SpawnPlayerShip("Alpha", 0);
         Place(player, gate, 0);
         return (map, player, npc);
+    }
+
+    /// <summary>An Ikarus that <paramref name="map"/>'s only player hit once, at time 0.</summary>
+    private (Map Map, ShipEntity Npc, ShipEntity Player, Vector2 Home) HitOnce()
+    {
+        var home = new Vector2(1000, 300);
+        var map = new Map(_events, new Random(4), [new SpawnerConfig(ShipType.Ikarus, home, Radius: 1, Count: 1, RespawnDelayMs: 600_000)], MapCatalog.Default);
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var player = map.SpawnPlayerShip("Alpha", 0, hangar: Hangars.Veteran());
+        Place(player, home + new Vector2(100, 0), 0);
+        map.Damage(npc, 1, player, 0);
+        Assert.Equal(player.Id, npc.TargetId);
+        return (map, npc, player, home);
+    }
+
+    [Fact]
+    public void Npc_gives_up_ten_seconds_after_the_last_shot_either_way()
+    {
+        var (map, npc, player, home) = HitOnce();
+        // The player keeps out of its reach: always across its home from it.
+        void Flee(long from, long to)
+        {
+            for (var t = from; t <= to; t += 50)
+            {
+                var side = home - npc.PositionAt(t);
+                Place(player, home + (side.Length() < 1f ? Vector2.UnitX : Vector2.Normalize(side)) * 100, t);
+                map.Update(t);
+            }
+        }
+        Flee(50, 8000);
+        Assert.Equal(player.Id, npc.TargetId);
+        map.Damage(npc, 1, player, 8000); // the ten seconds start again
+        Flee(8050, 17_500);
+        Assert.Equal(player.Id, npc.TargetId);
+        Flee(17_550, 18_600);
+        Assert.Equal(0, npc.TargetId);
+        Assert.False(npc.Attacking);
+    }
+
+    [Fact]
+    public void Npc_goes_on_as_long_as_it_can_fire()
+    {
+        var (map, npc, player, _) = HitOnce();
+        for (long t = 50; t <= 40_000; t += 50) map.Update(t); // the player stays where it is and does nothing
+        Assert.False(player.IsDead);
+        Assert.Equal(player.Id, npc.TargetId);
+        Assert.True(npc.Attacking);
     }
 
     [Fact]
@@ -470,5 +518,33 @@ public class MapCombatTests
         var ship = map.SpawnPlayerShip("Alpha", 0, health: (1500, 99_999));
         Assert.Equal(1500, ship.Hull);
         Assert.Equal(ship.Stats.MaxShield, ship.Shield);
+    }
+
+    [Fact]
+    public void Destroyed_player_loses_its_ship_at_once_and_respawns_in_the_one_left()
+    {
+        var map = new Map(_events, new Random(5), definition: MapCatalog.Default with { PvpAllowed = true });
+        var hangar = Hangars.Veteran(credits: 10_000_000);
+        Shared.Economy.HangarRules.BuyShip(hangar, ShipType.Lancer);
+        Shared.Economy.HangarRules.ActivateShip(hangar, ShipType.Lancer);
+        var victim = map.SpawnPlayerShip("Victim", 0, hangar: hangar, faction: Faction.Helion);
+        var killer = map.SpawnPlayerShip("Killer", 0, faction: Faction.Vanta);
+        Place(victim, new Vector2(100, 100), 0);
+        Place(killer, new Vector2(120, 100), 0);
+        victim.Hull = 1;
+        victim.Shield = 0;
+        Attack(map, killer, victim, 0);
+
+        var diedAt = RunUntil(map, 0, () => victim.IsDead);
+        Assert.Single(_events.Log, entry => entry == $"ship lost {victim.Id} death:Lancer");
+        Assert.Equal([ShipType.Starter], hangar.Ships.Select(owned => owned.Type)); // before it is back: leaving now does not help
+        Assert.Equal([ShipType.Starter], killer.Hangar!.Ships.Select(owned => owned.Type)); // the winner keeps its own
+        Assert.DoesNotContain(_events.Log, entry => entry.StartsWith($"ship lost {killer.Id}"));
+
+        Run(map, diedAt + TickMs, diedAt + WorldConfig.PlayerRespawnDelayMs);
+        Assert.False(victim.IsDead);
+        Assert.Equal(ShipType.Starter, victim.Type);
+        Assert.Equal(Shared.Economy.LoadoutMath.Compute(hangar), victim.Stats);
+        Assert.Equal(victim.Stats.MaxHull, victim.Hull);
     }
 }

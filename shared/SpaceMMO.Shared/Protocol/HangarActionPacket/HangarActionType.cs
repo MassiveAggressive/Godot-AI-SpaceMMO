@@ -3,45 +3,42 @@ namespace SpaceMMO.Shared.Protocol;
 /// <summary>What a <see cref="HangarActionPacket"/> asks for. Values are part of the protocol.</summary>
 public enum HangarActionType : byte
 {
-    /// <summary>Arg: ship type. Buying works anywhere, not only at the station.</summary>
+    /// <summary>Arg: ship type (also one more of a model owned already). Buying works anywhere, not only at the station.</summary>
     BuyShip = 1,
-    /// <summary>Arg: ship type.</summary>
+    /// <summary>Arg: ship id (<see cref="Economy.ShipId"/>).</summary>
     ActivateShip = 2,
     /// <summary>Arg: item type, Count: how many (0 means one).</summary>
     BuyItem = 3,
-    /// <summary>Arg: item id, Count: configuration (1 or 2); fits it to the active ship in that configuration.</summary>
+    /// <summary>Arg: item id; fits it to the ship (the packet's, else the active one).</summary>
     Equip = 4,
-    /// <summary>Arg: item id, Count: configuration (1 or 2); takes it off the active ship or off its drone there.</summary>
+    /// <summary>Arg: item id; takes it off the ship or off one of its drones.</summary>
     Unequip = 5,
-    /// <summary>Arg: item id. Works anywhere.</summary>
-    Upgrade = 6,
+    // 6 was Upgrade (paid upgrades were removed); not to be used again.
     /// <summary>Arg: ammo type (laser ammunition or rockets), Count: rounds.</summary>
     BuyAmmo = 7,
     /// <summary>Arg: ammo type: laser ammunition, or rockets for the launchers. Works anywhere, not only at the station.</summary>
     SelectAmmo = 8,
     /// <summary>Development servers only: free credits for testing. Arg: how many.</summary>
     DevGrantCredits = 9,
-    /// <summary>Arg: configuration (1 or 2) to use. Works anywhere, not only at the station.</summary>
-    SwitchConfig = 10,
+    // 10 was SwitchConfig (configurations were removed); not to be used again.
     /// <summary>Arg: drone type, Count: how many (0 means one).</summary>
     BuyDrone = 11,
-    /// <summary>Arg: item id, Count: configuration (1 or 2), Target: drone id.</summary>
+    /// <summary>Arg: item id, Target: drone id.</summary>
     EquipDrone = 12,
-    /// <summary>Count: configuration (1 or 2); takes every item off the active ship and the drones in that configuration.</summary>
+    /// <summary>Takes every item off the ship, its drones and its pet, and the pet's modules out.</summary>
     UnequipAll = 13,
     /// <summary>Arg: drone id. Its items go to the inventory; needs selling unlocked; works anywhere.</summary>
     SellDrone = 14,
-    /// <summary>Keeps where every item is fitted (all ships and drones, both configurations). Works anywhere.</summary>
+    /// <summary>Keeps where every item is fitted (all ships, drones and pets). Works anywhere.</summary>
     SaveLayout = 15,
     /// <summary>Puts every item back where <see cref="SaveLayout"/> kept it.</summary>
     RestoreLayout = 16,
     /// <summary>Arg: item id. Needs selling unlocked; works anywhere.</summary>
     SellItem = 17,
-    /// <summary>Arg: drone id. Works anywhere.</summary>
-    UpgradeDrone = 18,
+    // 18 was UpgradeDrone (paid upgrades were removed); not to be used again.
     /// <summary>
     /// Arg: material type (0: every one the station takes), Count: how many units (0: all). Only at a station;
-    /// pirate materials (for energy) only at the outpost's (5-2).
+    /// pirate materials (for energy) only at the outpost's (5-4).
     /// </summary>
     SellMaterials = 19,
     /// <summary>Arg: material type, Count: how many units to put in (at most all). Works anywhere.</summary>
@@ -53,21 +50,19 @@ public enum HangarActionType : byte
     /// <summary>Flies the drones in formation Arg from now on (owned, or the default); allowed anywhere.</summary>
     SelectFormation = 23,
     /// <summary>
-    /// Turns firing on its own while attacking on (Count 1) or off (Count 0) for the rocket launcher (Arg 1) or the
-    /// multi rocket launcher (Arg 2); allowed anywhere. Off, it fires only when asked (Space).
+    /// Turns the launchers joining in a laser attack on (Count 1) or off (Count 0) (Arg 1; 2 was the multi rocket launcher); allowed anywhere.
     /// </summary>
     SetAutomation = 24,
     /// <summary>Buys the pet (once); allowed anywhere.</summary>
     BuyPet = 25,
-    /// <summary>Raises the pet a level; allowed anywhere.</summary>
-    UpgradePet = 26,
+    // 26 was UpgradePet (paid upgrades were removed); not to be used again.
     /// <summary>Buys pet module Arg (a <see cref="Economy.PetModule"/>); allowed anywhere.</summary>
     BuyPetModule = 27,
     /// <summary>Puts pet module Arg into a slot (Count 1) or takes it out (Count 0); only at a station.</summary>
     FitPetModule = 28,
-    /// <summary>Arg: item id, Count: configuration. Fits a laser or shield generator to the pet; only at a station.</summary>
+    /// <summary>Arg: item id. Fits a laser to the pet; only at a station.</summary>
     EquipPet = 29,
-    /// <summary>Arg: item id, Count: configuration. Takes it off the pet; only at a station.</summary>
+    /// <summary>Arg: item id. Takes it off the pet; only at a station.</summary>
     UnequipPet = 30,
     /// <summary>The pet does module Arg from now on (0: it only follows); allowed anywhere.</summary>
     SetPetModule = 31,
@@ -88,14 +83,35 @@ public enum HangarActionType : byte
     /// 0 into the ship's. Only while the pet is out and within <see cref="Economy.PetCatalog.TransferRange"/>.
     /// </summary>
     PetTransfer = 36,
-    /// <summary>Raises ship Arg (owned) a level; allowed anywhere.</summary>
-    UpgradeShip = 37,
-    /// <summary>Raises skill Arg (<see cref="Progression.SkillType"/>) a level with its branch's points; allowed anywhere.</summary>
-    LearnSkill = 38,
+    // 37 was UpgradeShip (paid upgrades were removed); not to be used again.
+    // 38 was LearnSkill (skill points were removed); not to be used again.
     /// <summary>Takes quest Arg; allowed anywhere.</summary>
     AcceptQuest = 39,
     /// <summary>Gives up quest Arg (its progress is lost; it may be taken again); allowed anywhere.</summary>
     AbandonQuest = 40,
     /// <summary>Collects the reward of quest Arg once it reached its target; allowed anywhere.</summary>
     ClaimQuest = 41,
+    /// <summary>Puts Count of the free XP into skill Arg (<see cref="Progression.SkillType"/>); allowed anywhere.</summary>
+    InvestXp = 42,
+    /// <summary>Development servers only (testing): Arg free XP; negative takes that much away again (at most all).</summary>
+    DevGrantXp = 43,
+    /// <summary>Development servers only (testing): opens every closed line (Count 1) or closes them again (Count 0).</summary>
+    DevOpenLines = 44,
+    /// <summary>
+    /// Development servers only (testing): takes Count XP back out of skill Arg (<see cref="Progression.SkillType"/>) into
+    /// the free XP; Arg 0: all the XP of every skill.
+    /// </summary>
+    DevTakeBackXp = 45,
+    /// <summary>
+    /// Buys a lost ship again with everything that was on it (Arg: <see cref="Economy.ShipLoss.Id"/>), each item in its
+    /// old place, and flies it; only at a base station.
+    /// </summary>
+    Rebuy = 46,
+    /// <summary>
+    /// Puts drone Arg (0: all there is room for) with the ship (Count 1) or takes it off (Count 0; 0: all); only at a base
+    /// station.
+    /// </summary>
+    SetShipDrone = 47,
+    /// <summary>Puts the pet with the ship (Count 1) or takes it off (Count 0); only at a base station.</summary>
+    SetShipPet = 48,
 }

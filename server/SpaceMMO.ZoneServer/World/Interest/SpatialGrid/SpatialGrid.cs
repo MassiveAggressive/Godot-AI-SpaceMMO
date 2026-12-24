@@ -19,11 +19,11 @@ public sealed class SpatialGrid
     private readonly List<ShipEntity>[] _cells;
     private readonly Dictionary<ShipEntity, int> _cellOf = new();
 
-    public SpatialGrid(float cellSize = 100f)
+    public SpatialGrid(float width = WorldConfig.DefaultMapWidth, float height = WorldConfig.DefaultMapHeight, float cellSize = 100f)
     {
         _cellSize = cellSize;
-        _columns = (int)MathF.Ceiling(WorldConfig.MapWidth / cellSize);
-        _rows = (int)MathF.Ceiling(WorldConfig.MapHeight / cellSize);
+        _columns = (int)MathF.Ceiling(width / cellSize);
+        _rows = (int)MathF.Ceiling(height / cellSize);
         _cells = new List<ShipEntity>[_columns * _rows];
         for (var i = 0; i < _cells.Length; i++) _cells[i] = new List<ShipEntity>();
     }

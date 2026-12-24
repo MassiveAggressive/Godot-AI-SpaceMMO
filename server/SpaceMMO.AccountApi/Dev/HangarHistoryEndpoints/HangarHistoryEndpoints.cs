@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SpaceMMO.Data;
 using SpaceMMO.Shared.Account;
+using SpaceMMO.Shared.Economy;
 
 namespace SpaceMMO.AccountApi;
 
@@ -48,6 +49,8 @@ public static class HangarHistoryEndpoints
             return Results.Text($"{found.Name} şu an oyunda. Önce oyundan çıkmalı; yoksa sunucusu geri yüklenen kaydın üstüne yazar.");
         var copy = await db.HangarHistory.AsNoTracking().FirstOrDefaultAsync(h => h.Id == id && h.PilotId == found.Id);
         if (copy is null) return Results.Text($"{found.Name} için #{id} numaralı kopya yok.");
+        if (copy.SchemaVersion < HangarState.OldestKeptVersion)
+            return Results.Text($"#{id} eski kayıt biçiminde (s{copy.SchemaVersion}); sistem baştan başladığı için geri yüklenemez, yalnızca bakılabilir.");
 
         await using var transaction = await db.Database.BeginTransactionAsync();
         var now = DateTimeOffset.UtcNow;
@@ -90,6 +93,7 @@ public static class HangarHistoryEndpoints
         HangarHistoryReasons.Save => "kayıt öncesi",
         HangarHistoryReasons.LoadLoss => "yükleme kaybı",
         HangarHistoryReasons.Restore => "geri yükleme öncesi",
+        HangarHistoryReasons.Reset => "baştan başlama öncesi",
         _ => reason,
     };
 

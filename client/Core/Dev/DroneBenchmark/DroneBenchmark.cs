@@ -33,8 +33,8 @@ public partial class DroneBenchmark : Node3D
     private const float SpacingPerShip = 14f;
     private const float PitchDegrees = 45f;
 
-    /// <summary>Ten drones: the count in the low bits, then one set bit per Sentinel (<c>DroneLook</c>).</summary>
-    private const int TenSentinels = 10 | 0x3FF << 4;
+    /// <summary>Ten drones: the count in the low bits, then two bits each, 1 for a Sentinel (<c>DroneLook</c>).</summary>
+    private const int TenSentinels = 10 | 0x55555 << 4;
     private const int TenSparks = 10;
     private const int FiveAndFive = 10 | 0x155 << 4;
 
@@ -255,7 +255,7 @@ public partial class DroneBenchmark : Node3D
                 {
                     var rocket = new GuidedRocket();
                     AddChild(rocket);
-                    rocket.Launch(attacker.GlobalPosition, target, RocketFlight.LaunchAngle(seed, r, 3), r * 0.06f);
+                    rocket.Launch(attacker, target, RocketFlight.LaunchAngle(seed, r, 3), r * RocketFlight.SalvoGapMs / 1000f);
                 }
             }
         }

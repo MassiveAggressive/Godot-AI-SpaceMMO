@@ -6,7 +6,7 @@ public class MaterialRulesTests
 {
     private static HangarState WithMaterials(params (MaterialType Type, int Count)[] materials)
     {
-        var state = HangarState.CreateStarter();
+        var state = Hangars.Veteran();
         foreach (var (type, count) in materials) state.Materials[type] = count;
         return state;
     }
@@ -49,29 +49,18 @@ public class MaterialRulesTests
         Assert.True(HangarRules.UseMaterial(state, MaterialType.Aegit, 2).LoadoutChanged);
         Assert.Equal(1, state.MaterialCount(MaterialType.Aegit));
         Assert.Equal((int)MathF.Round(bare * MaterialCatalog.BoostFactor), LoadoutMath.Compute(state).MaxShield);
-        Assert.InRange(state.BoostEndsMs[MaterialType.Aegit] - before, 2L * MaterialCatalog.GeneratorBoostMs,
-            2L * MaterialCatalog.GeneratorBoostMs + 5000);
+        Assert.InRange(state.BoostEndsMs[MaterialType.Aegit] - before, 2L * MaterialCatalog.TimedBoostMs,
+            2L * MaterialCatalog.TimedBoostMs + 5000);
         Assert.False(HangarRules.UseMaterial(state, MaterialType.Aegit, 1).LoadoutChanged); // only longer
-        Assert.InRange(state.BoostLeft(MaterialType.Aegit), 3L * MaterialCatalog.GeneratorBoostMs - 5000,
-            3L * MaterialCatalog.GeneratorBoostMs);
+        Assert.InRange(state.BoostLeft(MaterialType.Aegit), 3L * MaterialCatalog.TimedBoostMs - 5000,
+            3L * MaterialCatalog.TimedBoostMs);
 
         Assert.False(HangarRules.ExpireBoosts(state));
-        state.BoostEndsMs[MaterialType.Aegit] -= 3L * MaterialCatalog.GeneratorBoostMs; // the real time went by
+        state.BoostEndsMs[MaterialType.Aegit] -= 3L * MaterialCatalog.TimedBoostMs; // the real time went by
         Assert.False(state.IsBoosted(MaterialType.Aegit));
         Assert.True(HangarRules.ExpireBoosts(state));
         Assert.Empty(state.BoostEndsMs);
         Assert.Equal(bare, LoadoutMath.Compute(state).MaxShield);
-    }
-
-    [Fact]
-    public void A_boost_from_an_old_save_runs_on_in_real_time()
-    {
-        var state = HangarState.CreateStarter();
-        state.BoostLeftMs = new() { [MaterialType.Velox] = 60_000, [MaterialType.Lumen] = 5 };
-        state.Normalize();
-        Assert.Null(state.BoostLeftMs);
-        Assert.InRange(state.BoostLeft(MaterialType.Velox), 55_000, 60_000);
-        Assert.False(state.BoostEndsMs.ContainsKey(MaterialType.Lumen)); // not a timed boost
     }
 
     [Fact]
@@ -81,7 +70,7 @@ public class MaterialRulesTests
         Assert.Equal(HangarError.CannotBoost, HangarRules.UseMaterial(state, MaterialType.Helium3, 1).Error);
         Assert.Equal(3, state.MaterialCount(MaterialType.Helium3));
         Assert.All(MaterialCatalog.All, type =>
-            Assert.Equal(MaterialCatalog.Get(type).Pirate, !MaterialCatalog.Boosting.Contains(type)));
+            Assert.Equal(MaterialCatalog.Get(type).Pirate || MaterialCatalog.Get(type).Ore, !MaterialCatalog.Boosting.Contains(type)));
     }
 
     [Fact]
@@ -133,7 +122,7 @@ public class MaterialRulesTests
     {
         var state = WithMaterials((MaterialType.Lumen, 300), (MaterialType.Quartz, 200));
         Assert.Equal(500, state.MaterialsHeld);
-        Assert.Equal(Shared.Gameplay.ShipCatalog.Get(state.ActiveShip).Cargo, state.CargoCapacity);
+        Assert.Equal(Shared.Gameplay.ShipCatalog.Get(state.ActiveType).Cargo, state.CargoCapacity);
         Assert.Equal(state.CargoCapacity - 500, state.CargoRoom);
         state.Materials[MaterialType.Lumen] = state.CargoCapacity;
         Assert.Equal(0, state.CargoRoom);
@@ -177,8 +166,9 @@ public class MaterialRulesTests
 
     private static HangarState WithPet()
     {
-        var state = HangarState.CreateStarter(credits: 10_000_000);
+        var state = Hangars.Veteran(credits: 10_000_000);
         Assert.True(HangarRules.BuyPet(state).Ok);
+        HangarRules.SetShipPet(state, true);
         return state;
     }
 
@@ -201,7 +191,7 @@ public class MaterialRulesTests
         Assert.Equal(10, state.PetMaterialCount(MaterialType.Lumen));
         Assert.Equal(40, state.MaterialCount(MaterialType.Lumen));
         Assert.Equal(HangarError.HoldFull, HangarRules.TransferMaterial(state, MaterialType.Lumen, 1, toPet: true).Error);
-        Assert.Equal(HangarError.NoPet, HangarRules.TransferMaterial(HangarState.CreateStarter(), MaterialType.Lumen, 1, true).Error);
+        Assert.Equal(HangarError.NoPet, HangarRules.TransferMaterial(Hangars.Veteran(), MaterialType.Lumen, 1, true).Error);
     }
 
     [Fact]

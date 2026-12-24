@@ -11,7 +11,7 @@ namespace SpaceMMO.Client.UI;
 /// Selling materials at a station, below the holds in the <see cref="MaterialsWindow"/>: a row for each material held
 /// (colour, name, how many, what one fetches, an amount and "Sat"), then "Tümünü Sat" with what all of them fetch.
 /// The usual materials are paid in credits; pirate ones are turned into energy ("Dönüştür"), and only at the outpost
-/// on 5-2 (elsewhere their rows are dimmed). The server checks that the ship is at a station.
+/// on 5-4 (elsewhere their rows are dimmed). The server checks that the ship is at a station.
 /// </summary>
 [GlobalClass]
 public partial class MaterialTradePanel : VBoxContainer
@@ -116,7 +116,7 @@ public partial class MaterialTradePanel : VBoxContainer
             var material = type;
             var sell = UiKit.Button(stats.Pirate ? "Dönüştür" : "Sat", () => _hangar.SellMaterials(material, amount.Current()), 28);
             sell.Disabled = !takes;
-            sell.TooltipText = takes ? "" : "Korsan hammaddeleri yalnızca 5-2'deki karakolda Enerjiye çevrilir.";
+            sell.TooltipText = takes ? "" : "Korsan hammaddeleri yalnızca 5-4'teki karakolda Enerjiye çevrilir.";
             foreach (var part in new Control[] { name, count, price }) part.Modulate = takes ? Colors.White : new Color(1, 1, 1, 0.45f);
             _rows.AddChild(name);
             _rows.AddChild(count);

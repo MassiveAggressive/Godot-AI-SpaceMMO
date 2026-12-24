@@ -5,10 +5,10 @@ namespace SpaceMMO.ZoneServer;
 
 /// <summary>
 /// Fills its area with NPCs on the first update and replaces each one that dies, after a delay. Its NPCs appear and
-/// roam only at least <see cref="GateClearance"/> from the map's jump gates (<paramref name="gates"/>), so they do not
+/// roam only at least <see cref="GateClearance"/> from the map's jump gates, so they do not
 /// hang around them; chasing whoever attacked them, they may still come closer.
 /// </summary>
-public sealed class NpcSpawner(SpawnerConfig config, IReadOnlyList<Vector2>? gates = null)
+public sealed class NpcSpawner(SpawnerConfig config, MapDefinition map)
 {
     /// <summary>
     /// How far from a gate NPCs appear and roam: the gate's range plus the largest aggro radius, so even the
@@ -17,26 +17,26 @@ public sealed class NpcSpawner(SpawnerConfig config, IReadOnlyList<Vector2>? gat
     public const float GateClearance = WorldConfig.GateRange + 90f;
     private const int PointTries = 12;
 
-    private readonly IReadOnlyList<Vector2> _gates = gates ?? [];
+    private readonly IReadOnlyList<Vector2> _gates = map.Gates.Select(gate => gate.Position).ToList();
     private readonly Queue<long> _respawnTimes = new();
     private bool _filled;
 
     public SpawnerConfig Config { get; } = config;
 
-    public void Update(Map map, long nowMs)
+    public void Update(Map world, long nowMs)
     {
         if (!_filled)
         {
             _filled = true;
             for (var i = 0; i < Config.Count; i++)
-                map.SpawnNpc(this, nowMs);
+                world.SpawnNpc(this, nowMs);
             return;
         }
 
         while (_respawnTimes.Count > 0 && _respawnTimes.Peek() <= nowMs)
         {
             _respawnTimes.Dequeue();
-            map.SpawnNpc(this, nowMs);
+            world.SpawnNpc(this, nowMs);
         }
     }
 
@@ -55,7 +55,7 @@ public sealed class NpcSpawner(SpawnerConfig config, IReadOnlyList<Vector2>? gat
         {
             var away = point - gate;
             var direction = away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.Normalize(Config.Center - gate + Vector2.UnitX);
-            point = WorldConfig.ClampToMap(gate + direction * (GateClearance + 1f));
+            point = map.Clamp(gate + direction * (GateClearance + 1f));
         }
         return point;
     }
@@ -64,7 +64,7 @@ public sealed class NpcSpawner(SpawnerConfig config, IReadOnlyList<Vector2>? gat
     {
         var angle = random.NextSingle() * MathF.Tau;
         var distance = MathF.Sqrt(random.NextSingle()) * Config.Radius;
-        return WorldConfig.ClampToMap(Config.Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
+        return map.Clamp(Config.Center + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * distance);
     }
 
     /// <summary>The gate within <see cref="GateClearance"/> of <paramref name="point"/>, if any.</summary>

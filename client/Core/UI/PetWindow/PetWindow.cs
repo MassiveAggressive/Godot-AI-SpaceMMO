@@ -240,10 +240,10 @@ public partial class PetWindow : HudWindow
         }
         if (pet is null) return;
 
-        _level.Text = $"Sv {pet.Level}";
+        _level.Text = $"Sv {_hangar.State!.PetLevel}";
         var ship = _pet.Ship;
-        _status.Text = ship is not null ? "Uzayda" : pet.Out ? "Çıkıyor..." : "Hangarda";
-        var maxHull = ship?.Stats.MaxHull ?? PetCatalog.MaxHull(pet.Level);
+        _status.Text = ship is not null ? "Uzayda" : !_pet.Aboard ? "Gemide değil" : pet.Out ? "Çıkıyor..." : "Hangarda";
+        var maxHull = ship?.Stats.MaxHull ?? PetCatalog.MaxHull(_hangar.State!.PetLevel);
         var hull = ship?.HullPoints ?? maxHull;
         UiKit.SetBar(_hull, hull, maxHull);
         _hullText.Text = $"{hull:N0} / {maxHull:N0}";
@@ -251,7 +251,8 @@ public partial class PetWindow : HudWindow
         UiKit.SetBar(_shield, ship?.ShieldPoints ?? 0, maxShield);
         _shieldText.Text = ship is null ? "-" : maxShield == 0 ? "Kalkan yok" : $"{ship.ShieldPoints:N0} / {maxShield:N0}";
 
-        _power.TooltipText = pet.Out ? "Geri çağır" : "Uzaya çıkar";
+        _power.Disabled = _module.Disabled = !_pet.Aboard;
+        _power.TooltipText = !_pet.Aboard ? HangarRules.Message(HangarError.PetNotOnShip) : pet.Out ? "Geri çağır" : "Uzaya çıkar";
         _power.Modulate = pet.Out ? UiStyle.Good : Colors.White;
 
         for (var i = 0; i < _module.ItemCount; i++)

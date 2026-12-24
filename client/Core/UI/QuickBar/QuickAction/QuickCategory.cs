@@ -1,19 +1,16 @@
 namespace SpaceMMO.Client.UI;
 
-/// <summary>The groups the quick bar's open palette shows its actions in. More come with extras.</summary>
+/// <summary>The groups the quick bar's open palette shows its actions in.</summary>
 public enum QuickCategory
 {
     LaserAmmo,
-    /// <summary>Rockets of the rocket launcher.</summary>
     Rockets,
-    /// <summary>Rockets of the multi rocket launcher.</summary>
-    Salvos,
-    /// <summary>Mines for the mine layer.</summary>
-    Mines,
-    /// <summary>Switches for the launchers' firing on their own while attacking.</summary>
+    /// <summary>The weapons fitted to the ship, one by one, and the groups the player made of them.</summary>
+    Weapons,
+    /// <summary>The ship's mining tools, which work together.</summary>
+    Mining,
+    /// <summary>The switch for the launchers joining in a laser attack.</summary>
     Automation,
-    /// <summary>Extras fitted to the ship (the teleporter): each shows up here when fitted and goes when taken off.</summary>
-    Extras,
     /// <summary>Ammunition purchases the player added from the shop.</summary>
     QuickBuy,
     /// <summary>The pet: launch or call back, and its modules (shown once the pilot has a pet).</summary>

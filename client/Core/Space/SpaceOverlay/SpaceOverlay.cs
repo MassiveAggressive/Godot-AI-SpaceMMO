@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using SpaceMMO.Shared.Economy;
 using SpaceMMO.Client.Combat;
 
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// The text and bars that sit on top of space, drawn in 2D: every ship's hull and shield bars (above it on screen;
-/// no shield bar when its configuration carries no shield)
+/// no shield bar when it carries no shield)
 /// and name (below it), and the floating damage numbers. They used to be 3D quads and labels (several draw calls per
 /// ship, and a label rebuilt its mesh whenever its color faded); in 2D Godot batches them, and they are drawn in
 /// passes (all bars in one triangle array, then all outlines, then all texts) so that each pass stays one batch. Each text is shaped
@@ -160,12 +161,18 @@ public partial class SpaceOverlay : Node2D
     /// <summary>A ring filling round the box the player's ship is gathering, for as long as the server makes it wait.</summary>
     private void DrawGathering(Projection toClip, Vector2 size)
     {
-        if (LootBox.Claimed is not { GatherProgress: >= 0f } box) return;
+        if (LootBox.Claimed is { GatherProgress: >= 0f } claimed) DrawRing(toClip, size, claimed, claimed.GatherProgress);
+        // Ore being mined: its cycle.
+        if (MiningBeam.Own is { } beam && IsInstanceValid(beam.Rock)) DrawRing(toClip, size, beam.Rock, beam.Progress);
+    }
+
+    private void DrawRing(Projection toClip, Vector2 size, LootBox box, float progress)
+    {
         if (!ToScreen(toClip, box.GlobalPosition, size, out var at)) return;
         const float radius = 18f;
-        var color = box.OreId != 0 ? UI.MaterialsWindow.ColorOf(box.Ore) : new Color(0.35f, 1f, 0.7f);
+        var color = box.OreId != 0 ? Colors.White : new Color(0.35f, 1f, 0.7f);
         DrawArc(at, radius, 0f, Mathf.Tau, 48, BackColor, 5f, true);
-        DrawArc(at, radius, -Mathf.Pi / 2f, -Mathf.Pi / 2f + Mathf.Tau * box.GatherProgress, 48, color, 3f, true);
+        DrawArc(at, radius, -Mathf.Pi / 2f, -Mathf.Pi / 2f + Mathf.Tau * progress, 48, color, 3f, true);
     }
 
     private void DrawBars(Rid canvas)
@@ -198,7 +205,7 @@ public partial class SpaceOverlay : Node2D
             var backW = BackWidth * s.Scale / 2f;
             var backH = BackHeight * s.Scale / 2f;
             Quad(n * 2, hull.X - backW, hull.Y - backH, hull.X + backW, hull.Y + backH, BackColor);
-            // No shield in the ship's configuration: no shield bar (an empty quad), the hull bar stays where it is.
+            // No shield fitted: no shield bar (an empty quad), the hull bar stays where it is.
             var shieldWidth = s.Ship.Stats.MaxShield > 0 ? 1f : 0f;
             Quad(n * 2 + 1, shield.X - backW * shieldWidth, shield.Y - backH, shield.X + backW * shieldWidth, shield.Y + backH, BackColor);
             var left = hull.X - BarWidth * s.Scale / 2f;

@@ -28,7 +28,7 @@ public partial class PlayerHangar : Node
     /// <summary>Selling items and drones is unlocked for this session.</summary>
     public bool SellUnlocked { get; private set; }
 
-    /// <summary>Materials just collected (a loot box or a crystal; for a short note on screen).</summary>
+    /// <summary>Materials just collected (a loot box or mined; for a short note on screen).</summary>
     public event Action<MaterialType, int>? MaterialsGained;
 
     /// <summary>Energy just paid for pirate materials at the outpost.</summary>
@@ -37,11 +37,27 @@ public partial class PlayerHangar : Node
     /// <summary>A quest taken reached its target (its reward waits in the quest window).</summary>
     public event Action<QuestDefinition>? QuestCompleted;
 
-    /// <summary>Skill points of a branch were earned.</summary>
-    public event Action<SkillTree, int>? SkillPointsGained;
+    /// <summary>A skill reached a level (every level passed, one by one).</summary>
+    public event Action<SkillType, int>? SkillRaised;
 
-    /// <summary>The hangar changed (any field).</summary>
+    /// <summary>The mastery of an item model in use reached a level.</summary>
+    public event Action<ItemType, int>? MasteryRaised;
+
+    /// <summary>The player's ship was destroyed and lost with all on it; the insurance paid what it says.</summary>
+    public event Action<ShipLoss>? ShipLost;
+
+    /// <summary>
+    /// The hangar changed (any field). It comes with every shot, reward and progress note, several times a second in a
+    /// fight: a window that is costly to build builds itself again only when <see cref="Version"/> changed too, and
+    /// otherwise updates the numbers that move.
+    /// </summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// Counts what the pilot owns and may use: up with every hangar the server sends (after a command) and with every
+    /// level of a skill or a mastery; not with ammunition fired, money earned, materials collected or experience.
+    /// </summary>
+    public int Version { get; private set; }
 
     /// <summary>The server refused a command; carries the text to show.</summary>
     public event Action<string>? Refused;
@@ -74,17 +90,16 @@ public partial class PlayerHangar : Node
     }
 
     /// <summary>A hangar command; <paramref name="ship"/> is the ship whose layout it changes (null: the active one).</summary>
-    public void Send(HangarActionType action, int arg, int count = 0, int target = 0, ShipType? ship = null) =>
+    public void Send(HangarActionType action, int arg, int count = 0, int target = 0, ShipId? ship = null) =>
         NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target, ship));
 
     /// <summary>One action on several items at once (fitting, taking off or selling them).</summary>
-    public void SendBulk(HangarActionType action, IReadOnlyList<int> itemIds, int config = 0, int target = 0,
-        ShipType? ship = null)
+    public void SendBulk(HangarActionType action, IReadOnlyList<int> itemIds, int target = 0, ShipId? ship = null)
     {
         if (itemIds.Count == 1 && action != HangarActionType.EquipDrone)
-            Send(action, itemIds[0], config, 0, ship);
+            Send(action, itemIds[0], 0, 0, ship);
         else if (itemIds.Count > 0)
-            NetworkClient.Instance.Send(new HangarBulkPacket(action, config, target, itemIds, ship));
+            NetworkClient.Instance.Send(new HangarBulkPacket(action, target, itemIds, ship));
     }
 
     /// <summary>
@@ -99,7 +114,7 @@ public partial class PlayerHangar : Node
         return null;
     }
 
-    /// <summary>How long a generator boost has left now (it runs in real time; the packet gave its end on this clock).</summary>
+    /// <summary>How long a timed boost (shield, speed) has left now (it runs in real time; the packet gave its end on this clock).</summary>
     public long BoostLeftMs(MaterialType type) => State?.BoostLeft(type) ?? 0;
 
     /// <summary>
@@ -116,13 +131,15 @@ public partial class PlayerHangar : Node
         Send(HangarActionType.UseMaterial, (int)type, count);
     }
 
-    /// <summary>
-    /// Chooses the laser ammunition, the rockets the rocket launcher fires or those the multi rocket launcher loads
-    /// (mines are not chosen: each is laid by its own slot).
-    /// </summary>
+    /// <summary>Chooses the laser ammunition or the rockets the launchers fire.</summary>
     public void SelectAmmo(AmmoType type)
     {
         if (State is null) return;
+        if (Requirements.Missing(State.Skills, Requirements.For(type)) is { } missing)
+        {
+            Refused?.Invoke(HangarRules.Message(HangarError.SkillTooLow, missing, State.Skills));
+            return;
+        }
         switch (AmmoCatalog.KindOf(type))
         {
             case AmmoKind.Laser when State.SelectedAmmo != type:
@@ -130,9 +147,6 @@ public partial class PlayerHangar : Node
                 break;
             case AmmoKind.Rocket when State.SelectedRocket != type:
                 State.SelectedRocket = type;
-                break;
-            case AmmoKind.Salvo when State.SelectedSalvo != type:
-                State.SelectedSalvo = type;
                 break;
             default:
                 return;
@@ -150,34 +164,30 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
-    /// <summary>Turns a launcher's firing on its own on or off (1 the rocket launcher, 2 the multi rocket launcher).</summary>
-    public void SetAutomation(int launcher, bool on)
+    /// <summary>Turns the launchers joining in a laser attack on or off.</summary>
+    public void SetAutoRockets(bool on)
     {
         if (State is null) return;
-        if (launcher == 1) State.AutoRockets = on;
-        else State.AutoSalvo = on;
-        Send(HangarActionType.SetAutomation, launcher, on ? 1 : 0);
+        State.AutoRockets = on;
+        Send(HangarActionType.SetAutomation, 1, on ? 1 : 0);
         Changed?.Invoke();
     }
 
     /// <summary>Tells the windows the hangar changed (after a change shown before the server answers).</summary>
     public void NotifyChanged() => Changed?.Invoke();
 
-    /// <summary>Asks the server to use the other configuration (anywhere; the server limits how often).</summary>
-    public void ToggleConfig()
-    {
-        if (State is null) return;
-        Send(HangarActionType.SwitchConfig, State.ActiveConfig == 1 ? 2 : 1);
-    }
 
     private void OnHangar(HangarPacket packet)
     {
         var energy = State is { } before ? packet.State.Energy - before.Energy : 0;
         var previous = State;
         State = packet.State;
+        Version++;
         if (previous is not null) TellProgress(previous.Skills, previous.Quests, State.Skills, State.Quests);
+        if (previous is not null && State.Losses.LastOrDefault() is { } loss && loss.Id > (previous.Losses.LastOrDefault()?.Id ?? 0)
+            && loss.Id >= previous.NextItemId) ShipLost?.Invoke(loss);
         if (energy > 0) EnergyGained?.Invoke(energy);
-        if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error));
+        if (packet.Error != HangarError.None) Refused?.Invoke(HangarRules.Message(packet.Error, packet.Missing, State.Skills));
         Changed?.Invoke();
     }
 
@@ -188,7 +198,6 @@ public partial class PlayerHangar : Node
         var switched = previous != ammo.Selected && ammo.Type == previous;
         State.SelectedAmmo = ammo.Selected;
         if (AmmoCatalog.IsRocket(ammo.SelectedRocket)) State.SelectedRocket = ammo.SelectedRocket;
-        if (AmmoCatalog.IsSalvo(ammo.SelectedSalvo)) State.SelectedSalvo = ammo.SelectedSalvo;
         if (ammo.Count > 0) State.Ammo[ammo.Type] = ammo.Count;
         else State.Ammo.Remove(ammo.Type);
         if (switched) AmmoRanOut?.Invoke(previous, ammo.Selected);
@@ -208,8 +217,11 @@ public partial class PlayerHangar : Node
     private void OnMaterials(MaterialsPacket packet)
     {
         if (State is null) return;
+        // Both holds as they are: the packet's state does not know which ship the pet is with.
+        static int Held(HangarState state, MaterialType type) =>
+            state.MaterialCount(type) + (state.Pet?.Materials.GetValueOrDefault(type) ?? 0);
         var gained = MaterialCatalog.All
-            .Select(type => (type, count: packet.State.AllMaterialCount(type) - State.AllMaterialCount(type)))
+            .Select(type => (type, count: Held(packet.State, type) - Held(State, type)))
             .Where(change => change.count > 0)
             .ToList();
         State.Materials = packet.State.Materials;
@@ -230,22 +242,32 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
-    /// <summary>Notes on screen for skill points earned and quests that just reached their target.</summary>
+    /// <summary>Notes on screen for skills that rose and quests that just reached their target.</summary>
     private void TellProgress(SkillState oldSkills, QuestState oldQuests, SkillState skills, QuestState quests)
     {
-        foreach (var tree in SkillCatalog.Trees)
+        foreach (var skill in skills.Xp.Keys)
         {
-            // Points spent lower the count; only progress turned into points counts as gained.
-            var gained = skills.PointsIn(tree) - oldSkills.PointsIn(tree);
-            if (gained > 0 && skills.Levels.Values.Sum() == oldSkills.Levels.Values.Sum()) SkillPointsGained?.Invoke(tree, gained);
+            var now = skills.Level(skill);
+            if (now != oldSkills.Level(skill)) Version++;
+            for (var level = oldSkills.Level(skill) + 1; level <= now; level++) SkillRaised?.Invoke(skill, level);
+        }
+        foreach (var type in skills.Mastery.Keys)
+        {
+            var now = Mastery.Level(skills, type);
+            if (now <= Mastery.Level(oldSkills, type)) continue;
+            Version++;
+            MasteryRaised?.Invoke(type, now);
         }
         foreach (var id in quests.Active.Keys)
             if (quests.IsComplete(id) && oldQuests.IsActive(id) && !oldQuests.IsComplete(id))
                 QuestCompleted?.Invoke(QuestCatalog.Find(id)!);
     }
 
-    /// <summary>Raises a skill a level with the points of its branch.</summary>
-    public void LearnSkill(SkillType skill) => Send(HangarActionType.LearnSkill, (int)skill);
+    /// <summary>Buys a lost ship again with everything that was on it.</summary>
+    public void Rebuy(ShipLoss loss) => Send(HangarActionType.Rebuy, loss.Id);
+
+    /// <summary>Puts free XP into a skill.</summary>
+    public void Invest(SkillType skill, int xp) => Send(HangarActionType.InvestXp, (int)skill, xp);
 
     public void AcceptQuest(int id) => Send(HangarActionType.AcceptQuest, id);
     public void AbandonQuest(int id) => Send(HangarActionType.AbandonQuest, id);

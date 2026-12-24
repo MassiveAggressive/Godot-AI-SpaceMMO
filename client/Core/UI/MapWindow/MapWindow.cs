@@ -14,7 +14,7 @@ public partial class MapWindow : HudWindow
     [Export] public Minimap Minimap { get; set; } = null!;
 
     protected override Control AspectContent => Minimap;
-    protected override float ContentAspect => WorldConfig.MapWidth / (float)WorldConfig.MapHeight;
+    protected override float ContentAspect => WorldConfig.DefaultMapWidth / WorldConfig.DefaultMapHeight; // every map has this shape;
 
     public override void _Process(double delta)
     {

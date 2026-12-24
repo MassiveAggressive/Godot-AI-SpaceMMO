@@ -89,9 +89,9 @@ public partial class MaterialCell : Control
         column.AddChild(UiKit.Label(MaterialsWindow.Use(material), 13, UiStyle.Text, wrap: true));
         column.AddChild(UiKit.Label($"Depoda: {count:N0}", 13, UiStyle.Amber));
         column.AddChild(UiKit.Label(stats.Pirate
-            ? $"Değeri: tanesi {stats.Energy} Enerji (yalnızca 5-2'deki karakolda)"
-            : $"Değeri: tanesi {UiKit.Money(stats.SellPrice, Currency.Credits)} (istasyonların ticaret noktasında)", 12, UiStyle.TextDim, wrap: true));
-        if (!stats.Pirate)
+            ? $"Değeri: tanesi {stats.Energy} Enerji (yalnızca 5-4'teki karakolda)"
+            : $"Değeri: tanesi {UiKit.Money(stats.SellPrice, Currency.Credits)} (istasyonlarda)", 12, UiStyle.TextDim, wrap: true));
+        if (stats.Use != MaterialUse.None)
             column.AddChild(UiKit.Label("Güçlendirme penceresinde (T) güçlendireceği şeyin üstüne sürükle.", 12, UiStyle.TextDim, wrap: true));
         var scroll = new ScrollContainer
         {

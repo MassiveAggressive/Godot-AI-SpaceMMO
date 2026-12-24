@@ -5,7 +5,7 @@ public static class CombatMath
 {
     /// <summary>
     /// Share of each hit the shield takes while it has points left (the rest goes to the hull) for NPCs; a player's
-    /// comes from its shield generators (<see cref="Economy.ItemStats.Absorb"/>).
+    /// is the same.
     /// </summary>
     public const float DefaultShieldAbsorb = 0.8f;
 
@@ -16,6 +16,9 @@ public static class CombatMath
     /// <summary>...and restores this share of the maximum per second.</summary>
     public const float ShieldRegenPerSecond = 0.10f;
     public const float HullRegenPerSecond = 0.02f;
+
+    /// <summary>A pilot's rocket's chance to hit.</summary>
+    public const float RocketHitChance = 0.85f;
 
     /// <summary>Rocket launchers fire at targets this close (m).</summary>
     public const float RocketRange = 60f;
