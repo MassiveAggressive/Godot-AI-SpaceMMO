@@ -544,3 +544,6 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 
 ### Gelir simülasyonu (2026-12-24)
 - `tools/SpaceMMO.EconomySim`: savaşarak ve kazarak bir saatte ne kazanıldığını sunucunun gerçek haritalarında ölçer. Sonuç ve öneriler `docs/GELIR-RAPORU.md`: savaş çoğu aşamada 2–5 kat önde. Değerler değiştirilmedi.
+
+### Yetenek sistemi `main`'de (2026-12-24)
+- `yetenek-sistemi` dalı `main`'e birleştirildi (çatışmasız, ileri sarma). Yeni işler güncel `main`'den açılan dallarda ilerler. Testler: 373.
