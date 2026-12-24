@@ -1,6 +1,6 @@
 # Yıldız Sistemleri (plan)
 
-Durum: plan, kullanıcının onayını bekliyor (2026-12-24). Çizimli hâli: https://claude.ai/artifact/Y6WqQzGX1ob8PWMAntJ2XP
+Durum: plan, kullanıcının onayını bekliyor (2026-12-24). Çizimli hâli: https://claude.ai/artifact/Y6WqQzGX1ob8PWMAntJ2XP. Etkileşimli galaksi haritası (60 harita, bilgi, rota): https://claude.ai/artifact/1HeQu4M3ACK55K2Q4yjXUR
 
 Bugünkü 42 harita dokuz yıldız sisteminin gezegenleri olur, bunlara 18 yeni uydu haritası eklenir: toplam 60 harita. Her fraksiyonun iki komşu sistemi vardır: ana sistem (x-1..x-5) ve dış sistem (x-6..x-10). Bugünkü haritaların kodları ve kimlikleri, kademeleri, yaratıkları, yeniden doğma ve kayıtlar değişmez; değişen, bağlantılar, görünüm ve yeni uydulardır.
 
