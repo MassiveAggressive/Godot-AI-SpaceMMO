@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using SpaceMMO.EconomySim;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.World;
 
 // How much a pilot earns in an hour, fighting or mining, played on the server's own maps without a network.
@@ -43,7 +44,7 @@ if (Arg("--out") is { } file) File.WriteAllLines(file, lines);
 // small piece every GrowMs (the regular fields; without the rich ones and what lies there at first).
 Console.WriteLine();
 Console.WriteLine("map;ore_credits_per_hour_for_everyone");
-foreach (var map in MapCatalog.All.Where(map => map.Id < 200 || map.Id is > 400 and < 500))
+foreach (var map in MapCatalog.All.Where(map => map.Owner == Faction.Helion || map is { Owner: null, Pirate: false }))
 {
     var value = MapContents.OreRegions(map).Sum(region =>
     {

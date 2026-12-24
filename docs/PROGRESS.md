@@ -580,3 +580,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yıldız Sistemi penceresi (Y) galaksiyi çiziyor: bulunulan sistemle açılır, sisteme basınca yaklaşır. Sistemler arası kapıların üstünde sistemin adı da yazar.
 - Arkadaş, klan ve grup listesinde 3-x, 4-x ve 5-x haritalarının adı artık görünüyor (kimlik tek bayt gönderiliyordu).
 - Protokol 54, kayıt sürümü aynı. Testler: 434. Ayrı veritabanı ve iki sunucuyla gerçek istemcide pencere, test ışınlanması, kapılardan geçiş ve 3-6 → 4-1 sunucu geçişi denendi. Gelir simülasyonu uydulardan sonra yeniden çalıştırılacak.
+
+### Yıldız sistemleri, 2. adım: uydular (2026-12-24, dal `claude/project-thread-amyneh`)
+- 42 uydu haritası: sayıları gezegen başına rastgele (0–3), işleri maden (korsanlarda kristal) ya da av. Kapıları gezegenlerindedir, tek kapıları geri döner.
+- Yıldız Sistemi penceresinde uydular gezegenlerinin çevresinde; kapıların üstünde türleri yazar. x-4'teki iki kat maden alanı maden uydularına geçti.
+- Protokol 55, kayıt sürümü aynı. Testler: 436. Gerçek istemcide pencere (sekiz sistem) ve 5-2'nin iki uydusuyla gezegeni arasında gidip gelme denendi.
+- Yük: bütün haritalar tek süreçte, neredeyse boşken (Release) tick 0,52 ms'den 0,77 ms'ye çıktı (sınır 50 ms); boş haritaları seyrek işlemeye gerek yok. Gelir yeniden ölçüldü (`docs/GELIR-RAPORU.md`).

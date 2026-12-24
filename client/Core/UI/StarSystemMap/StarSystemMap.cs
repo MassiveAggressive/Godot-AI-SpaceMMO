@@ -11,7 +11,8 @@ namespace SpaceMMO.Client.UI;
 /// The galaxy on one chart (in the <see cref="StarSystemWindow"/>): the star systems of <see cref="StarSystemCatalog"/>,
 /// each a star with its maps as planets, every planet on its own orbit, and a line for every pair of linked maps.
 /// Links between systems are thicker, with a ring at both ends; the pirates' one-way links are arrows. Bases carry the
-/// hangar mark, the current map is ringed in green and hovering a map tells what it is.
+/// hangar mark, the current map is ringed in green and hovering a map tells what it is. Moons circle their planets, each on
+/// an orbit of its own (<see cref="PlaceMoons"/>).
 /// <para>It opens on the system the player is in. The wheel zooms around the pointer, dragging (any button) moves the
 /// chart, pressing a system from afar shows that system, and the buttons in the corner do the same for touch. From
 /// afar only the systems are named, up close the maps.</para>
@@ -33,6 +34,8 @@ public partial class StarSystemMap : Control
     private const float SystemMargin = 62f;
     /// <summary>Pixels per layout unit from which the maps are named and a press picks maps rather than systems.</summary>
     private const float CloseScale = 0.42f;
+    /// <summary>From here on the moons are named too.</summary>
+    private const float MoonNameScale = 0.55f;
     private const float MaxScale = 4f;
     private const float ZoomStep = 1.2f;
     private static readonly Color PirateColor = new(0.94f, 0.34f, 0.29f);
@@ -43,13 +46,6 @@ public partial class StarSystemMap : Control
 
     private static readonly Dictionary<StarSystemDefinition, Chart> Charts = Layout();
 
-    /// <summary>Where each map sits, in layout units (x right, y down).</summary>
-    private static readonly Dictionary<int, Vector2> Places = Charts.SelectMany(pair => pair.Key.Planets.Select((id, i) =>
-        (id, At: pair.Value.Star + Vector2.Right.Rotated(Mathf.DegToRad(pair.Value.Planets[i].Angle)) * pair.Value.Planets[i].Orbit)))
-        .ToDictionary(p => p.id, p => p.At);
-
-    private static readonly Rect2 Galaxy = Charts.Values.Select(FrameOf).Aggregate((a, b) => a.Merge(b)).Grow(20f);
-
     /// <summary>Maps whose name goes beside (or above) their planet, because a link leaves it below.</summary>
     private static readonly Dictionary<int, Vector2> NameSides = new()
     {
@@ -58,6 +54,13 @@ public partial class StarSystemMap : Control
         [MapCatalog.IdOf(3, 5)] = Vector2.Up,
         [MapCatalog.IdOf(3, 6)] = Vector2.Up,
     };
+
+    /// <summary>Where each map sits, in layout units (x right, y down).</summary>
+    private static readonly Dictionary<int, Vector2> Places = PlaceMoons(Charts.SelectMany(pair => pair.Key.Planets.Select((id, i) =>
+        (id, At: pair.Value.Star + Vector2.Right.Rotated(Mathf.DegToRad(pair.Value.Planets[i].Angle)) * pair.Value.Planets[i].Orbit)))
+        .ToDictionary(p => p.id, p => p.At));
+
+    private static readonly Rect2 Galaxy = Charts.Values.Select(FrameOf).Aggregate((a, b) => a.Merge(b)).Grow(20f);
 
     private int _hovered;
     private int _shownMap;
@@ -308,6 +311,13 @@ public partial class StarSystemMap : Control
             var color = oneWay || target.Pirate ? PirateColor : ColorOf(StarSystemCatalog.Of(map.Id));
             var a = Places[map.Id];
             var b = Places[target.Id];
+            if (target.IsMoon)
+            {
+                if (_scale < CloseScale) continue;
+                DrawArc(ToScreen(a), a.DistanceTo(b) * _scale, 0f, Mathf.Tau, 48, Colors.White with { A = 0.13f }, 1f, true);
+                DrawDashedLine(ToScreen(a), ToScreen(b), color with { A = 0.55f }, 1f, 3f, antialiased: true);
+                continue;
+            }
             // The arrow from 5-5 would run over the star's inner planets: it bends around them.
             var bend = map.Id == MapCatalog.PirateFields ? new Vector2(-10f, 795f) : (a + b) / 2f;
             var from = ToScreen(a + (bend - a).Normalized() * (RadiusOf(map) + 5f));
@@ -338,7 +348,7 @@ public partial class StarSystemMap : Control
     private void DrawPlanet(MapDefinition map)
     {
         var center = ToScreen(Places[map.Id]);
-        var radius = Mathf.Max(RadiusOf(map) * _scale, 3.5f);
+        var radius = Mathf.Max(RadiusOf(map) * _scale, map.IsMoon ? 1.5f : 3.5f);
         var (surface, ring) = LookOf(map);
         DrawCircle(center, radius, surface, antialiased: true);
         if (radius > 6f)
@@ -366,6 +376,14 @@ public partial class StarSystemMap : Control
 
     private void DrawName(Font font, MapDefinition map)
     {
+        if (map.Planet is { } planet)
+        {
+            if (_scale < MoonNameScale) return;
+            var small = Mathf.Clamp((int)(13f * Mathf.Sqrt(_scale)), 10, 18);
+            var place = Places[map.Id] + MoonNameOffset(Places[map.Id] - Places[planet]);
+            DrawText(font, map.Name, ToScreen(place), small, map.Id == _shownMap ? HereColor : Colors.White with { A = 0.8f });
+            return;
+        }
         var size = Mathf.Clamp((int)(17f * Mathf.Sqrt(_scale)), 12, 24);
         var side = NameSides.GetValueOrDefault(map.Id, Vector2.Down);
         var reach = RadiusOf(map) * _scale + 4f;
@@ -388,14 +406,18 @@ public partial class StarSystemMap : Control
 
     /// <summary>A planet's size on the chart: the gas giants and the shared system's wide maps are larger.</summary>
     private static float RadiusOf(MapDefinition map) =>
-        map.Owner is not null && MapCatalog.NumberOf(map.Id) is 3 or 8 ? 25f : map.Owner is null && !map.Pirate ? 20f : 17f;
+        map.IsMoon ? 9f : map.Owner is not null && MapCatalog.NumberOf(map.Id) is 3 or 8 ? 25f : map.Owner is null && !map.Pirate ? 20f : 17f;
 
     /// <summary>The map whose planet is under <paramref name="point"/>, or 0.</summary>
     private int MapAt(Vector2 point)
     {
+        var (nearest, best) = (0, 5f);
         foreach (var map in MapCatalog.All)
-            if (ToScreen(Places[map.Id]).DistanceTo(point) <= RadiusOf(map) * _scale + 5f) return map.Id;
-        return 0;
+        {
+            var distance = ToScreen(Places[map.Id]).DistanceTo(point) - RadiusOf(map) * _scale;
+            if (distance <= best && (!map.IsMoon || _scale >= CloseScale)) (nearest, best) = (map.Id, distance);
+        }
+        return nearest;
     }
 
     private Vector2 ToScreen(Vector2 place) => Size / 2f + (place - _center) * _scale;
@@ -413,6 +435,8 @@ public partial class StarSystemMap : Control
     /// <summary>A planet's colour on the chart, and that of its ring if it has one.</summary>
     private static (Color Surface, Color? Ring) LookOf(MapDefinition map)
     {
+        if (map.IsMoon)
+            return (map.MoonJob == MoonJob.Hunting ? new Color("b06a4c") : map.Pirate ? new Color("9a6fd0") : new Color("a9adb8"), null);
         if (map.Owner is not null)
             return MapCatalog.NumberOf(map.Id) switch
             {
@@ -448,6 +472,9 @@ public partial class StarSystemMap : Control
         var lines = new List<string> { $"{map.Name} · {system.Name}" };
         if (map.Owner is { } owner) lines.Add(Factions.Name(owner));
         else lines.Add(map.Pirate ? "Korsan bölgesi: içerideki kapılar tek yönlü" : "Ortak bölge");
+        if (map.IsMoon)
+            lines.Add($"{MapCatalog.MoonTitle(map)}: " + (map.MoonJob == MoonJob.Hunting ? "kalabalık sürüler, maden yok"
+                : map.Pirate ? "küçük kristal alanları, az korsan" : "bol maden, az yaratık"));
         if (map.HomeOf is not null) lines.Add("Ana üs: yeni pilotlar burada başlar");
         else if (map.Outpost) lines.Add("Karakol: güvenli bölge ve mağaza, hangar yok; kristaller burada Enerjiye çevrilir");
         else if (map.HasStation) lines.Add("Üs: istasyon, hangar ve güvenli bölge");
@@ -462,6 +489,41 @@ public partial class StarSystemMap : Control
         lines.Add($"Kademe {map.Tier}");
         if (map.Id == NetworkClient.Instance.CurrentMap?.Id) lines.Add("Buradasın");
         return string.Join("\n", lines);
+    }
+
+    /// <summary>Where a moon's name goes from the moon: outward, away from its planet.</summary>
+    private static Vector2 MoonNameOffset(Vector2 fromPlanet) => fromPlanet.Normalized() * new Vector2(38f, 22f);
+
+    /// <summary>
+    /// Adds the moons to the planets' places: each on an orbit of its own around its planet, at the angle that keeps it
+    /// and its name clearest of stars, planets with their names, links and the moons placed before it.
+    /// </summary>
+    private static Dictionary<int, Vector2> PlaceMoons(Dictionary<int, Vector2> places)
+    {
+        var planets = MapCatalog.All.Where(map => !map.IsMoon).ToList();
+        var links = planets.SelectMany(map => map.Gates.Where(gate => places.ContainsKey(gate.TargetMapId) && map.Id != MapCatalog.PirateFields)
+            .Select(gate => (From: places[map.Id], To: places[gate.TargetMapId]))).ToList();
+        var taken = Charts.Values.Select(chart => (At: chart.Star, Radius: 34f)).ToList();
+        foreach (var map in planets)
+        {
+            taken.Add((places[map.Id], RadiusOf(map)));
+            taken.Add((places[map.Id] + NameSides.GetValueOrDefault(map.Id, Vector2.Down) * (RadiusOf(map) + 18f), 16f));
+        }
+        float Free(Vector2 at) => Mathf.Min(taken.Min(other => other.At.DistanceTo(at) - other.Radius),
+            links.Min(link => Geometry2D.GetClosestPointToSegment(at, link.From, link.To).DistanceTo(at)));
+
+        foreach (var moon in MapCatalog.All.Where(map => map.IsMoon))
+        {
+            var planet = MapCatalog.Get(moon.Planet!.Value);
+            var orbit = RadiusOf(planet) + 9f + 21f * (moon.Id % 10);
+            var place = Enumerable.Range(0, 72).Select(i => Vector2.Right.Rotated(Mathf.Tau * i / 72f) * orbit)
+                .MaxBy(offset => Mathf.Min(Mathf.Min(Free(places[planet.Id] + offset) - 9f,
+                    Free(places[planet.Id] + offset + MoonNameOffset(offset)) - 16f), 30f));
+            places[moon.Id] = places[planet.Id] + place;
+            taken.Add((places[moon.Id], 9f));
+            taken.Add((places[moon.Id] + MoonNameOffset(place), 18f));
+        }
+        return places;
     }
 
     /// <summary>

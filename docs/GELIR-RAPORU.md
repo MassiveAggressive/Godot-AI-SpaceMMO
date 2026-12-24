@@ -36,6 +36,14 @@ Aynı yetenek seviyesindeki iki pilot; her biri kendine en çok kazandıran hari
 - **Başlangıç madenleri çok ucuz** (Demir 4, Bakır 7 kredi) ve Çaylak'ın deposu 500 birim: saatte 43 kez istasyona dönüyor.
 - **Gemi kaybı ve cephane önemsiz.** Savaşçılar en iyi haritalarında hiç gemi kaybetmedi; cephane, en başta %1, sonra %0,5 ve altı.
 
+## Uydular (2026-12-24)
+
+Uydular eklendikten ve kapılar değiştikten sonra yeniden ölçüldü. Yukarıdaki sonuçlar aynı kaldı (fark denemeler arası oynama kadar); hiçbir aşamanın en iyi haritası uydu değil.
+
+- **Av uyduları** çoğunlukla gezegenlerine yakın kazandırıyor: 1-4-1 12,8 M (1-4: 12,9 M), 5-2-2 157 M (5-2: 162 M). Daha iyileri: Amiral'le 1-9-1 136 M (1-9: 89 M), Titan'la 4-3-1 62 M (4-3: 48 M). 4-6-2 Amiral'le 49 M ve saatte 0,9 ölüm: tek başına uçana göre değil.
+- **Maden uyduları** iki kat maden yetiştiriyor, ama satmaya gitmek uzadığı için tek madenciye başlangıçta daha az kazandırıyor: Çaylak 1-1-1'de 0,06 M, 1-1'de 0,10 M. Yararı, birkaç madenci aynı yerde kazarken ve büyük depolu gemilerde: Mamut, ML-4 1-8-1'de 8,0 M, 1-10'da 2,5 M.
+- 1-4 artık iki kat maden taşımıyor: haritada saatte 3,7 M yerine 1,9 M yetişiyor.
+
 ## Donanım kaç dakikada kazanılıyor
 
 Bir aşamanın geliriyle bir sonraki aşamanın gemisini, silahlarını ve dronlarını baştan almak:

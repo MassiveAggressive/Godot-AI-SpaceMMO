@@ -6,10 +6,10 @@ namespace SpaceMMO.Tests;
 public class StarSystemCatalogTests
 {
     [Fact]
-    public void Every_map_is_a_planet_of_exactly_one_system_on_an_orbit_of_its_own()
+    public void Every_map_but_the_moons_is_a_planet_of_exactly_one_system_on_an_orbit_of_its_own()
     {
         Assert.Equal(8, StarSystemCatalog.All.Count);
-        Assert.Equal(MapCatalog.All.Select(m => m.Id).Order(), StarSystemCatalog.All.SelectMany(s => s.Planets).Order());
+        Assert.Equal(MapCatalog.All.Where(m => !m.IsMoon).Select(m => m.Id).Order(), StarSystemCatalog.All.SelectMany(s => s.Planets).Order());
         foreach (var system in StarSystemCatalog.All)
         {
             Assert.Equal(Enumerable.Range(1, system.Planets.Count), system.Planets.Select(system.OrbitOf));

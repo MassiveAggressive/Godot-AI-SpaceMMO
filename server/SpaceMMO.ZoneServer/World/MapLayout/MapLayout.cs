@@ -50,7 +50,7 @@ public static class MapLayout
 
     public static IReadOnlyList<SpawnerConfig> For(MapDefinition map)
     {
-        if (map.Tier <= 1) return HomeSpawners;
+        if (map is { Tier: <= 1, IsMoon: false }) return HomeSpawners;
         if (Cache.TryGetValue(map.Id, out var cached)) return cached;
         var areas = (map.Width > WorldConfig.DefaultMapWidth ? WideAreas : Areas).Select(map.At).ToList();
         return Cache[map.Id] = Spread(MapContents.Creatures(map), areas);

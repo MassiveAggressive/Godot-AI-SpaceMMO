@@ -26,9 +26,9 @@ public static class StarSystemCatalog
     private static readonly Dictionary<int, StarSystemDefinition> ByMap =
         All.SelectMany(system => system.Planets.Select(id => (id, system))).ToDictionary(p => p.id, p => p.system);
 
-    /// <summary>The system a map belongs to.</summary>
+    /// <summary>The system a map belongs to; a moon to its planet's.</summary>
     public static StarSystemDefinition Of(int mapId) =>
-        ByMap.GetValueOrDefault(mapId) ?? throw new ArgumentOutOfRangeException(nameof(mapId), mapId, "In no star system.");
+        ByMap.GetValueOrDefault(MapCatalog.Find(mapId)?.Planet ?? mapId) ?? throw new ArgumentOutOfRangeException(nameof(mapId), mapId, "In no star system.");
 
     /// <summary>Whether a gate on <paramref name="mapId"/> leads to another star system.</summary>
     public static bool LeavesSystem(int mapId, GateDefinition gate) => Of(mapId) != Of(gate.TargetMapId);

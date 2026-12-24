@@ -45,7 +45,7 @@ public class MapCatalogTests
     [Fact]
     public void Every_faction_has_ten_maps_with_bases_on_the_first_and_the_last()
     {
-        Assert.Equal(42, MapCatalog.All.Count);
+        Assert.Equal(42, MapCatalog.All.Count(m => !m.IsMoon));
         foreach (var faction in Factions.All)
         {
             var region = MapCatalog.RegionOf(faction);
@@ -97,7 +97,7 @@ public class MapCatalogTests
     {
         static int Id(string code) => MapCatalog.All.Single(m => m.Name == code).Id;
         static HashSet<string> Links(string code) =>
-            MapCatalog.Get(Id(code)).Gates.Select(g => MapCatalog.Get(g.TargetMapId).Name).ToHashSet();
+            MapCatalog.Get(Id(code)).Gates.Select(g => MapCatalog.Get(g.TargetMapId)).Where(m => !m.IsMoon).Select(m => m.Name).ToHashSet();
 
         foreach (var f in new[] { 1, 2, 3 })
         {
@@ -125,7 +125,7 @@ public class MapCatalogTests
     {
         static string Code(int id) => MapCatalog.Get(id).Name;
         static string[] Jumps(string code) => MapCatalog.All.Single(m => m.Name == code).Gates
-            .Where(g => !g.ExitOnly).Select(g => Code(g.TargetMapId)).Order().ToArray();
+            .Where(g => !g.ExitOnly && !MapCatalog.Get(g.TargetMapId).IsMoon).Select(g => Code(g.TargetMapId)).Order().ToArray();
 
         Assert.Equal(["1-6", "2-6", "3-6", "4-2", "4-3", "5-1"], Jumps("4-1"));
         Assert.Equal(["4-1", "5-2", "5-3"], Jumps("5-1"));
@@ -204,6 +204,37 @@ public class MapCatalogTests
         Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.DeepMap));
         Assert.Equal(210, MapCatalog.RespawnMapFor(Faction.Vanta, MapCatalog.PirateOutpost)); // the outpost is no base
         Assert.Equal(310, MapCatalog.RespawnMapFor(Faction.Kestrel, MapCatalog.PirateFields));
+    }
+
+    [Fact]
+    public void Moons_hang_on_their_planet_and_the_factions_have_equal_shares()
+    {
+        var moons = MapCatalog.All.Where(m => m.IsMoon).ToList();
+        Assert.Equal(42, moons.Count);
+        foreach (var moon in moons)
+        {
+            var planet = MapCatalog.Get(moon.Planet!.Value);
+            Assert.False(planet.IsMoon);
+            Assert.StartsWith(planet.Name + "-", moon.Name);
+            Assert.Equal((planet.Owner, planet.Tier, planet.Pirate), (moon.Owner, moon.Tier, moon.Pirate));
+            Assert.False(moon.HasStation);
+            Assert.NotEqual(MoonJob.None, moon.MoonJob);
+            var gate = Assert.Single(moon.Gates);
+            Assert.False(gate.ExitOnly); // the pirates' moons too have a way back
+            Assert.Equal(planet.Id, gate.TargetMapId);
+            Assert.False(planet.FindGate(gate.TargetGateId)!.ExitOnly);
+            Assert.Same(StarSystemCatalog.Of(planet.Id), StarSystemCatalog.Of(moon.Id));
+            Assert.Equal(0, MapCatalog.NumberOf(moon.Id));
+        }
+        foreach (var faction in Factions.All)
+        {
+            Assert.Equal(5, moons.Count(m => m.Owner == faction && m.MoonJob == MoonJob.Mining));
+            Assert.Equal(5, moons.Count(m => m.Owner == faction && m.MoonJob == MoonJob.Hunting));
+        }
+        Assert.Equal(2103, MapCatalog.Get(MapCatalog.MoonIdOf(210, 3)).Id);
+        Assert.Equal("2-10-3", MapCatalog.Get(2103).Name);
+        Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.MoonIdOf(MapCatalog.MiningMap, 1)));
+        Assert.Equal(101, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.MoonIdOf(101, 1)));
     }
 
     [Fact]

@@ -8,8 +8,8 @@ namespace SpaceMMO.Shared.World;
 /// units (meters).
 /// </summary>
 /// <param name="Id">Stored with the pilot and sent in <c>WelcomePacket</c>: never renumber one. It reads like the
-/// code: map "2-5" is 205, "2-10" 210.</param>
-/// <param name="Name">The map's code ("1-1" .. "3-10", "4-1" .. "4-6", "5-1" .. "5-6"), shown to players.</param>
+/// code: map "2-5" is 205, "2-10" 210, its moon "2-10-3" 2103.</param>
+/// <param name="Name">The map's code ("1-1" .. "3-10", "4-1" .. "4-6", "5-1" .. "5-6"; moons "1-1-1"), shown to players.</param>
 /// <param name="HomeOf">The faction whose home map (first base, where its new pilots start) this is.</param>
 /// <param name="HasStation">A base station (shop, hangar, safe zone, respawn point) at <see cref="StationPosition"/>.</param>
 /// <param name="PvpAllowed">Players of different factions may fire at each other (outside safe zones).</param>
@@ -39,6 +39,14 @@ public sealed record MapDefinition(
 
     /// <summary>A pirate map (5-1 .. 5-6): reached only through 4-1, and one way beyond 5-1.</summary>
     public bool Pirate { get; init; }
+
+    /// <summary>The map this one is a moon of (null for the planets): its only gate leads there and back.</summary>
+    public int? Planet { get; init; }
+
+    /// <summary>What a moon is for; <see cref="World.MoonJob.None"/> for the planets.</summary>
+    public MoonJob MoonJob { get; init; }
+
+    public bool IsMoon => Planet is not null;
 
     public float Width { get; init; } = WorldConfig.DefaultMapWidth;
     public float Height { get; init; } = WorldConfig.DefaultMapHeight;

@@ -9,7 +9,8 @@ namespace SpaceMMO.Shared.World;
 /// tier (stronger from f-1 to f-9; f-10, a base map, only Maya; the shared maps in between; 4-5 every uber; 4-6 the
 /// strongest bosses; the pirate maps only pirates), the ore regions (ordinary ore on the factions' maps, far more
 /// valuable ore on the shared ones, most on the mining maps 4-2 and 4-3; the pirates' crystals on 5-5) and the rich
-/// fields that turn up at random on the shared maps.
+/// fields that turn up at random on the shared maps. A hunting moon holds its planet's NPCs in half the space (or less)
+/// and no ore, a mining moon twice a faction map's ore (crystals on the pirates' moons) and a third of the NPCs.
 /// </summary>
 public static class MapContents
 {
@@ -79,26 +80,48 @@ public static class MapContents
 
     // Where ore regions lie, as shares of the map's size: clear of the station in the middle and of the gates.
     private static readonly Vector2[] OreSpots = [new(0.32f, 0.5f), new(0.68f, 0.5f)];
-    /// <summary>f-4 has twice the ore (until the mining moons come and take that over).</summary>
-    private static readonly Vector2[] QuietOreSpots = [new(0.32f, 0.5f), new(0.68f, 0.5f), new(0.5f, 0.2f), new(0.5f, 0.8f)];
+    /// <summary>A mining moon has twice as many regions as a faction's map; its gate is in the west.</summary>
+    private static readonly Vector2[] MoonOreSpots = [new(0.48f, 0.22f), new(0.48f, 0.78f), new(0.8f, 0.25f), new(0.8f, 0.75f)];
+    /// <summary>A crystal moon stays far below 5-5, and has no iridium.</summary>
+    private static readonly Vector2[] CrystalMoonSpots = [new(0.6f, 0.25f), new(0.6f, 0.75f)];
     private static readonly Vector2[] MiningOreSpots =
     [
         new(0.3f, 0.5f), new(0.7f, 0.5f), new(0.5f, 0.38f), new(0.5f, 0.62f), new(0.17f, 0.3f), new(0.83f, 0.7f),
         new(0.83f, 0.3f), new(0.17f, 0.7f),
     ];
-    private const int QuietTier = 4;
 
     /// <summary>The NPC kinds on a map and how many of each.</summary>
     public static IReadOnlyList<(ShipType Type, int Count)> Creatures(MapDefinition map) =>
-        ByMap.TryGetValue(map.Id, out var own) ? own
+        map.Planet is { } planet ? MoonCreatures(map, MapCatalog.Get(planet))
+        : ByMap.TryGetValue(map.Id, out var own) ? own
         : map.Tier <= 1 ? Home
         : ByTier[Math.Min(map.Tier, MapCatalog.FactionMaps)];
+
+    /// <summary>
+    /// A hunting moon has its planet's NPCs, bosses too (half of them for the wide shared maps, which hold far more); a
+    /// mining moon a third of the ordinary ones. The lone Korybant stays on its planets.
+    /// </summary>
+    private static List<(ShipType Type, int Count)> MoonCreatures(MapDefinition moon, MapDefinition planet)
+    {
+        // 4-6 has nothing but bosses, too many for miners.
+        if (moon.MoonJob == MoonJob.Mining && planet.Id == MapCatalog.DeepMap) return [(ShipType.Fenrir, 4), (ShipType.Ymir, 1)];
+        var share = moon.MoonJob == MoonJob.Mining ? 3 : planet.Width > WorldConfig.DefaultMapWidth ? 2 : 1;
+        return Creatures(planet)
+            .Where(c => c.Type != ShipType.Korybant)
+            .Where(c => moon.MoonJob == MoonJob.Hunting || ShipCatalog.RankOf(c.Type) == ShipRank.Normal)
+            .Select(c => (c.Type, Count: c.Count / share))
+            .Where(c => c.Count > 0).ToList();
+    }
 
     /// <summary>Where ore grows on a map: ordinary ore on the factions' maps, gold and platinum on the shared ones.</summary>
     public static IReadOnlyList<OreRegion> OreRegions(MapDefinition map)
     {
         if (map.Id == MapCatalog.PirateFields) return PirateOreRegions;
-        if (map.Pirate) return [];
+        if (map.MoonJob == MoonJob.Hunting) return [];
+        if (map.Pirate)
+            return map.MoonJob != MoonJob.Mining ? []
+                : CrystalMoonSpots.Select(at => new OreRegion(map.At(at), Radius: 90, Count: 7, GrowMs: 12_000,
+                    [(MaterialType.Quartz, 70), (MaterialType.Amethyst, 30)], Rocks: 1)).ToList();
         if (map.Owner is not null)
         {
             (MaterialType, int)[] ordinary = map.Tier switch
@@ -107,27 +130,29 @@ public static class MapContents
                 <= 6 => [(MaterialType.Iron, 40), (MaterialType.Copper, 45), (MaterialType.Nickel, 15)],
                 _ => [(MaterialType.Copper, 40), (MaterialType.Nickel, 60)],
             };
-            return (map.Tier == QuietTier ? QuietOreSpots : OreSpots)
+            return (map.IsMoon ? MoonOreSpots : OreSpots)
                 .Select(at => new OreRegion(map.At(at), Radius: 80, Count: 8, GrowMs: 15_000, ordinary, Rocks: 4)).ToList();
         }
         var mining = map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap;
-        (MaterialType, int)[] precious = map.Id switch
+        (MaterialType, int)[] precious = (map.Planet ?? map.Id) switch
         {
             MapCatalog.RichMiningMap => [(MaterialType.Gold, 55), (MaterialType.Platinum, 45)],
             MapCatalog.UberMap or MapCatalog.DeepMap => [(MaterialType.Gold, 65), (MaterialType.Platinum, 35)],
             _ => [(MaterialType.Nickel, 30), (MaterialType.Gold, 60), (MaterialType.Platinum, 10)],
         };
+        if (map.IsMoon)
+            return MoonOreSpots.Select(at => new OreRegion(map.At(at), Radius: 80, Count: 8, GrowMs: 20_000, precious, Rocks: 4)).ToList();
         return (mining ? MiningOreSpots : OreSpots)
             .Select(at => new OreRegion(map.At(at), Radius: 120, Count: mining ? 14 : 8, GrowMs: mining ? 10_000 : 20_000, precious, Rocks: mining ? 6 : 4))
             .ToList();
     }
 
     /// <summary>
-    /// The rich fields that turn up at random places of a shared map (null elsewhere): far more often on the mining maps.
+    /// The rich fields that turn up at random places of a shared planet (null elsewhere): far more often on the mining maps.
     /// </summary>
     public static RichOre? RichOre(MapDefinition map)
     {
-        if (map.Owner is not null || map.Pirate) return null;
+        if (map.Owner is not null || map.Pirate || map.IsMoon) return null;
         const int minute = 60_000;
         var mining = map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap;
         return new RichOre(mining ? 4 * minute : 15 * minute, mining ? 8 * minute : 30 * minute, LifetimeMs: 10 * minute,

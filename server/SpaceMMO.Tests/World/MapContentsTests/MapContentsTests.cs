@@ -20,7 +20,7 @@ public class MapContentsTests
     }
 
     [Fact]
-    public void Each_crystal_grows_in_its_own_regions_of_5_5_and_only_there()
+    public void Each_crystal_grows_in_its_own_regions_of_5_5_and_iridium_only_there()
     {
         var fields = MapCatalog.Get(MapCatalog.PirateFields);
         var regions = MapContents.OreRegions(fields);
@@ -28,8 +28,10 @@ public class MapContentsTests
         foreach (var crystal in MaterialCatalog.CrystalTypes)
             Assert.Contains(regions, r => r.Crystals.Any(c => c.Type == crystal));
         Assert.Contains(regions, r => r.Crystals.All(c => c.Type != MaterialType.Iridium)); // not everywhere
-        foreach (var other in MapCatalog.All.Where(m => m.Id != MapCatalog.PirateFields))
+        foreach (var other in MapCatalog.All.Where(m => m is { Pirate: false } or { IsMoon: false } && m.Id != MapCatalog.PirateFields))
             Assert.DoesNotContain(MapContents.OreRegions(other), r => r.Crystals.Any(c => MaterialCatalog.Get(c.Type).Pirate));
+        foreach (var moon in MapCatalog.All.Where(m => m is { Pirate: true, IsMoon: true }))
+            Assert.DoesNotContain(MapContents.OreRegions(moon), r => r.Crystals.Any(c => c.Type == MaterialType.Iridium));
 
         var events = new RecordingMapEvents();
         var map = new Map(events, new Random(5), [], fields, oreFields: MapLayout.OreFieldsFor(fields));
@@ -47,13 +49,33 @@ public class MapContentsTests
         static long Best(MapDefinition map) =>
             MapContents.OreRegions(map).SelectMany(r => r.Crystals).Max(c => MaterialCatalog.Get(c.Type).SellPrice);
 
-        var faction = MapCatalog.All.Where(m => m.Owner is not null).ToList();
-        var shared = MapCatalog.All.Where(m => m.Owner is null && !m.Pirate).ToList();
+        var faction = MapCatalog.All.Where(m => m.Owner is not null && m.MoonJob != MoonJob.Hunting).ToList();
+        var shared = MapCatalog.All.Where(m => m.Owner is null && !m.Pirate && m.MoonJob != MoonJob.Hunting).ToList();
         Assert.True(shared.Min(Best) >= 5 * faction.Max(Best));
         Assert.All(faction, m => Assert.Null(MapContents.RichOre(m)));
-        Assert.All(shared, m => Assert.NotNull(MapContents.RichOre(m)));
+        Assert.All(shared, m => Assert.Equal(m.IsMoon, MapContents.RichOre(m) is null));
         var mining = MapCatalog.Get(MapCatalog.MiningMap);
         Assert.True(MapContents.OreRegions(mining).Count > MapContents.OreRegions(MapCatalog.Get(MapCatalog.Crossing)).Count);
+    }
+
+    [Fact]
+    public void Mining_moons_have_twice_the_ore_of_their_planet_and_hunting_moons_more_npcs_on_less_space()
+    {
+        static int Npcs(MapDefinition map) => MapContents.Creatures(map).Sum(c => c.Count);
+
+        foreach (var moon in MapCatalog.All.Where(m => m.IsMoon))
+        {
+            var planet = MapCatalog.Get(moon.Planet!.Value);
+            if (moon.MoonJob == MoonJob.Mining)
+            {
+                if (moon.Owner is not null)
+                    Assert.Equal(2 * MapContents.OreRegions(planet).Count, MapContents.OreRegions(moon).Count);
+                Assert.True(Npcs(moon) * 2 < Npcs(planet), moon.Name);
+                continue;
+            }
+            Assert.Empty(MapContents.OreRegions(moon));
+            Assert.True(Npcs(moon) / (moon.Width * moon.Height) > 1.5f * Npcs(planet) / (planet.Width * planet.Height), moon.Name);
+        }
     }
 
     [Fact]

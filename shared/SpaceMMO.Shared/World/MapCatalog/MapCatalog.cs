@@ -4,7 +4,7 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.World;
 
 /// <summary>
-/// The maps of the world: 42 of them, the planets of eight star systems (<see cref="StarSystemCatalog"/>). Each faction
+/// The maps of the world: 42 planets of eight star systems (<see cref="StarSystemCatalog"/>) and their 42 moons. Each faction
 /// (1 Helion, 2 Vanta, 3 Kestrel) has ten, "f-1" .. "f-10", with a base station on f-1 (its home, where new pilots
 /// start) and on f-10. f-1 .. f-5 are its home system, f-6 .. f-10 the neighbouring one; the bases lie innermost and
 /// the way out of a system is only on its outermost planet: f-5 leads to f-6, f-6 also to the shared 4-1. The six
@@ -16,6 +16,11 @@ namespace SpaceMMO.Shared.World;
 /// 4-1 also leads to the pirate maps (<see cref="Pirate"/>, region 5) and back: to 5-1, from there 5-2 or 5-3, both to
 /// 5-4 (an outpost station, <see cref="MapDefinition.Outpost"/>), then 5-5 or 5-6, both back to 5-1. The links between
 /// the pirate maps go one way only: the gate on the far side is <see cref="GateDefinition.ExitOnly"/>.
+/// </para>
+/// <para>
+/// A moon ("1-2-1", the first moon of 1-2) is a small map with a single gate, to its planet and back. It has its
+/// planet's owner and tier and one job (<see cref="MoonJob"/>); how many moons a planet has was rolled once
+/// (<see cref="Moons"/>).
 /// </para>
 /// </summary>
 public static class MapCatalog
@@ -52,6 +57,23 @@ public static class MapCatalog
     /// <summary>5-6, the strongest pirates; its gate leads back to 5-1.</summary>
     public const int PirateLair = 506;
 
+    /// <summary>A moon map's size; the same shape as the others.</summary>
+    public const float MoonWidth = 1400f;
+    public const float MoonHeight = 840f;
+
+    /// <summary>
+    /// The planets' moons in order: M a mining moon, A a hunting one. Rolled at random once, 0 to 3 for each planet, with
+    /// equal totals for the factions (ten moons, five of each); fixed since, because pilots are saved on them.
+    /// </summary>
+    private static readonly Dictionary<int, string> Moons = new()
+    {
+        [101] = "MM", [102] = "MM", [104] = "A", [106] = "A", [108] = "M", [109] = "AA", [110] = "A",
+        [203] = "MA", [204] = "A", [205] = "A", [208] = "MAM", [210] = "MMA",
+        [301] = "AMA", [303] = "M", [304] = "A", [305] = "M", [306] = "AM", [307] = "A", [310] = "M",
+        [402] = "M", [403] = "AA", [406] = "MAA",
+        [502] = "MAA", [503] = "M", [504] = "A", [506] = "M",
+    };
+
     // Gate spots, as shares of the map's width and height, away from the station in the middle.
     private static readonly Vector2 North = new(0.5f, 0.1f);
     private static readonly Vector2 South = new(0.5f, 0.9f);
@@ -61,6 +83,8 @@ public static class MapCatalog
     private static readonly Vector2 NorthWest = new(0.1f, 0.14f);
     private static readonly Vector2 SouthEast = new(0.9f, 0.86f);
     private static readonly Vector2 SouthWest = new(0.1f, 0.86f);
+    /// <summary>Where a planet's gates to its moons are, in their order: on the long edges, clear of all the others.</summary>
+    private static readonly Vector2[] MoonSpots = [new(0.3f, 0.1f), new(0.7f, 0.9f), new(0.7f, 0.1f)];
 
     /// <summary>
     /// Where each map of a faction has its gate to another (map numbers; above 100, a shared map): in the home system the
@@ -126,8 +150,19 @@ public static class MapCatalog
     /// </summary>
     public static int IdOf(int region, int number) => region * 100 + number;
 
-    /// <summary>The map's number within its region (the second number of its code).</summary>
-    public static int NumberOf(int mapId) => mapId % 100;
+    /// <summary>Id of a planet's moon (1..3): region x 1000 + planet x 10 + moon, so "2-10-3" is 2103.</summary>
+    public static int MoonIdOf(int planetId, int moon) => planetId / 100 * 1000 + planetId % 100 * 10 + moon;
+
+    /// <summary>The map's number within its region (the second number of its code); 0 for a moon.</summary>
+    public static int NumberOf(int mapId) => mapId >= 1000 ? 0 : mapId % 100;
+
+    /// <summary>What a moon is called by its job, "" for a planet.</summary>
+    public static string MoonTitle(MapDefinition map) => map.MoonJob switch
+    {
+        MoonJob.Mining => map.Pirate ? "Kristal uydusu" : "Maden uydusu",
+        MoonJob.Hunting => "Av uydusu",
+        _ => "",
+    };
 
     /// <summary>The faction's number in map codes (Helion 1, Vanta 2, Kestrel 3).</summary>
     public static int RegionOf(Faction faction) => faction switch
@@ -209,6 +244,22 @@ public static class MapCatalog
                 Pirate = true,
                 Outpost = id == PirateOutpost,
             });
+        foreach (var planet in maps.ToList())
+        {
+            var jobs = Moons.GetValueOrDefault(planet.Id, "");
+            for (var moon = 1; moon <= jobs.Length; moon++)
+                maps.Add(new MapDefinition(MoonIdOf(planet.Id, moon), $"{planet.Name}-{moon}", HomeOf: null,
+                    HasStation: false, PvpAllowed: true, [])
+                {
+                    Owner = planet.Owner,
+                    Tier = planet.Tier,
+                    Pirate = planet.Pirate,
+                    Planet = planet.Id,
+                    MoonJob = jobs[moon - 1] == 'M' ? MoonJob.Mining : MoonJob.Hunting,
+                    Width = MoonWidth,
+                    Height = MoonHeight,
+                });
+        }
         return maps.Select(map => map with { Gates = GatesOf(map) }).ToArray();
     }
 
@@ -219,6 +270,13 @@ public static class MapCatalog
         void Add(int to, Vector2 at, bool exitOnly = false) =>
             gates.Add(new GateDefinition(GateId(map.Id, to), map.At(at), to, GateId(to, map.Id)) { ExitOnly = exitOnly });
 
+        if (map.Planet is { } planet)
+        {
+            Add(planet, West);
+            return gates;
+        }
+        for (var moon = 1; moon <= Moons.GetValueOrDefault(map.Id, "").Length; moon++)
+            Add(MoonIdOf(map.Id, moon), MoonSpots[moon - 1]);
         if (map.Owner is { } owner)
             foreach (var (to, at) in FactionGates[NumberOf(map.Id)])
                 Add(to > 100 ? to : IdOf(RegionOf(owner), to), at);

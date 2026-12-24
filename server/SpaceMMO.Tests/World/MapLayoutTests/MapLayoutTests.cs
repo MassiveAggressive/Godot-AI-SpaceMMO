@@ -36,7 +36,12 @@ public class MapLayoutTests
         foreach (var map in MapCatalog.All)
         {
             var fields = MapLayout.OreFieldsFor(map);
-            Assert.Equal(map.Pirate && map.Id != MapCatalog.PirateFields, fields.Count == 0);
+            Assert.Equal(map.MoonJob switch
+            {
+                MoonJob.Mining => false,
+                MoonJob.Hunting => true,
+                _ => map.Pirate && map.Id != MapCatalog.PirateFields,
+            }, fields.Count == 0);
             foreach (var field in fields)
             {
                 Assert.All(map.Gates, gate => Assert.True(
@@ -50,7 +55,7 @@ public class MapLayoutTests
     [Fact]
     public void Every_map_has_bosses()
     {
-        foreach (var map in MapCatalog.All.Where(m => m.Id != MapCatalog.UberMap && !m.Pirate))
+        foreach (var map in MapCatalog.All.Where(m => m.Id != MapCatalog.UberMap && !m.Pirate && m.MoonJob != MoonJob.Mining))
             Assert.Contains(MapLayout.For(map), s => ShipCatalog.RankOf(s.Type) == ShipRank.Boss);
     }
 }
