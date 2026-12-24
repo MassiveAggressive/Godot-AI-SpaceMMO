@@ -10,7 +10,6 @@ Title = "Seyir Defteri"
 IconName = "LogBook"
 ShortcutText = "N"
 Resizable = true
-BackgroundAlpha = 0.9
 metadata/_custom_type_script = "uid://b5jojtau08ro4"
 
 [node name="Frame" type="VBoxContainer" parent="."]

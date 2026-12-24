@@ -1,15 +1,20 @@
+using System.Text.Json.Serialization;
+
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// The pilot's pet (<see cref="PetCatalog"/>): the modules bought and fitted, the module in use, what it
-/// collects and whether it is out in space (kept across jumps and logins). Items on it are marked on the items
-/// themselves (<see cref="ItemFit.Pet"/>, per ship).
+/// One of the pilot's pets (<see cref="PetCatalog"/>): its modules, the one in use, what it collects, its hold and whether
+/// it is out in space (kept across jumps and logins). It flies with the ships it is put with (<see cref="OwnedShip.Pet"/>).
+/// Its lasers belong to the ship's layout (<see cref="ItemFit.Pet"/>): another pet put with the ship takes them over.
 /// </summary>
 public sealed class OwnedPet
 {
-    /// <summary>Modules bought.</summary>
-    public List<PetModule> Modules { get; set; } = [];
-    /// <summary>Modules in its module slots (<see cref="PetCatalog.ModuleSlots"/>); only these can be used.</summary>
+    /// <summary>From the same counter as item ids.</summary>
+    public int Id { get; set; }
+    /// <summary>
+    /// Modules in its module slots (<see cref="PetCatalog.ModuleSlots"/>), each kind once. Those in no pet are in
+    /// <see cref="HangarState.PetModules"/>.
+    /// </summary>
     public List<PetModule> Fitted { get; set; } = [];
     public PetModule ActiveModule { get; set; }
     public PetCollectGroup CollectGroups { get; set; } = PetCollectGroup.All;
@@ -18,10 +23,7 @@ public sealed class OwnedPet
     /// <summary>The pet's own hold (at most <see cref="PetCatalog.Cargo"/> units): what it collects goes here.</summary>
     public Dictionary<MaterialType, int> Materials { get; set; } = new();
 
-    /// <summary>Takes modules out that are not owned or for which a pet of <paramref name="level"/> has no slot.</summary>
-    internal void TrimModules(int level)
-    {
-        Fitted = Fitted.Where(Modules.Contains).Distinct().Take(PetCatalog.ModuleSlots(level)).ToList();
-        if (ActiveModule != PetModule.None && !Fitted.Contains(ActiveModule)) ActiveModule = PetModule.None;
-    }
+    /// <summary>Only in hangars saved when there was one pet: the modules bought for it, fitted or not (<see cref="HangarState.Normalize"/>).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<PetModule>? Modules { get; set; }
 }

@@ -166,9 +166,9 @@ public class MaterialRulesTests
 
     private static HangarState WithPet()
     {
-        var state = Hangars.Veteran(credits: 10_000_000);
+        var state = Hangars.VeteranWithHelpers(credits: 10_000_000);
         Assert.True(HangarRules.BuyPet(state).Ok);
-        HangarRules.SetShipPet(state, true);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         return state;
     }
 
@@ -186,7 +186,7 @@ public class MaterialRulesTests
         Assert.Equal(0, state.PetMaterialCount(MaterialType.Lumen));
         Assert.Equal(HangarError.NotOwned, HangarRules.TransferMaterial(state, MaterialType.Lumen, 5, toPet: false).Error);
 
-        state.Pet!.Materials[MaterialType.Quartz] = state.PetCargoCapacity - 10; // room for ten
+        state.ActivePet!.Materials[MaterialType.Quartz] = state.PetCargoCapacity - 10; // room for ten
         Assert.True(HangarRules.TransferMaterial(state, MaterialType.Lumen, 0, toPet: true).Ok);
         Assert.Equal(10, state.PetMaterialCount(MaterialType.Lumen));
         Assert.Equal(40, state.MaterialCount(MaterialType.Lumen));
@@ -199,7 +199,7 @@ public class MaterialRulesTests
     {
         var state = WithPet();
         state.Materials[MaterialType.Lumen] = 5;
-        state.Pet!.Materials[MaterialType.Lumen] = 7;
+        state.ActivePet!.Materials[MaterialType.Lumen] = 7;
         var price = MaterialCatalog.Get(MaterialType.Lumen).SellPrice;
         Assert.Equal((12 * price, 0L), HangarRules.MaterialsValue(state, atOutpost: false));
         var credits = state.Credits;

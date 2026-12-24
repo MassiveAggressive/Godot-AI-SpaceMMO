@@ -19,6 +19,8 @@ public static class KeyBindings
     private static readonly Dictionary<KeyAction, Key> Defaults = new()
     {
         [KeyAction.Hangar] = Key.H,
+        [KeyAction.Equipment] = Key.E,
+        [KeyAction.Inventory] = Key.R,
         [KeyAction.Shop] = Key.B,
         [KeyAction.Materials] = Key.K,
         [KeyAction.Boosts] = Key.T,
@@ -66,8 +68,15 @@ public static class KeyBindings
         ("Esc", "Hedefi bırak"),
     ];
 
-    public static Key Get(KeyAction action) =>
-        ClientSettings.KeyBinding(action.ToString()) is { } saved ? (Key)saved : Defaults[action];
+    /// <summary>The key the player gave the action, else its default, unless another action was given that one.</summary>
+    public static Key Get(KeyAction action)
+    {
+        if (ClientSettings.KeyBinding(action.ToString()) is { } saved) return (Key)saved;
+        var key = Defaults[action];
+        foreach (var other in All)
+            if (ClientSettings.KeyBinding(other.ToString()) == (long)key) return Key.None;
+        return key;
+    }
 
     /// <summary>The action <paramref name="key"/> does, if any.</summary>
     public static KeyAction? ActionFor(Key key)
@@ -114,6 +123,8 @@ public static class KeyBindings
     public static string Name(KeyAction action) => action switch
     {
         KeyAction.Hangar => "Hangar",
+        KeyAction.Equipment => "Ekipman",
+        KeyAction.Inventory => "Envanter",
         KeyAction.Shop => "Mağaza",
         KeyAction.Materials => "Hammaddeler",
         KeyAction.Boosts => "Güçlendirme",

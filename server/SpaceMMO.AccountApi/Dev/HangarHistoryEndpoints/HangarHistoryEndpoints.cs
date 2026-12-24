@@ -97,7 +97,7 @@ public static class HangarHistoryEndpoints
         _ => reason,
     };
 
-    /// <summary>A line about a saved hangar: its format, how many ships, items and drones, the pet, credits and size.</summary>
+    /// <summary>A line about a saved hangar: its format, how many ships, items, drones and pets, credits and size.</summary>
     private static string Summary(string? hangar, long credits)
     {
         if (string.IsNullOrEmpty(hangar)) return "boş (henüz oyuna girmemiş)";
@@ -107,8 +107,8 @@ public static class HangarHistoryEndpoints
             var root = document.RootElement;
             int Count(string name) =>
                 root.TryGetProperty(name, out var list) && list.ValueKind == JsonValueKind.Array ? list.GetArrayLength() : 0;
-            var pet = root.TryGetProperty("Pet", out var p) && p.ValueKind == JsonValueKind.Object ? ", pet" : "";
-            return $"s{VersionOf(hangar)}  {Count("Ships")} gemi, {Count("Items")} eşya, {Count("Drones")} dron{pet}, " +
+            var pets = Count("Pets") + (root.TryGetProperty("Pet", out var p) && p.ValueKind == JsonValueKind.Object ? 1 : 0); // one, before format 16
+            return $"s{VersionOf(hangar)}  {Count("Ships")} gemi, {Count("Items")} eşya, {Count("Drones")} dron, {pets} pet, " +
                    $"{credits:N0} kredi, {Encoding.UTF8.GetByteCount(hangar) / 1024.0:0.0} KB";
         }
         catch (JsonException)

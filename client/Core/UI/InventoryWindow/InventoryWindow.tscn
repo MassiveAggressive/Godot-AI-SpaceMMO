@@ -1,0 +1,27 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://cn024qrewig0p" path="res://Core/UI/InventoryWindow/InventoryWindow.cs" id="1_window"]
+
+[node name="InventoryWindow" type="PanelContainer"]
+custom_minimum_size = Vector2(300, 320)
+offset_left = 668.0
+offset_top = 60.0
+offset_right = 1040.0
+offset_bottom = 600.0
+script = ExtResource("1_window")
+Title = "Envanter"
+IconName = "Inventory"
+ShortcutText = "R"
+Resizable = true
+metadata/_custom_type_script = "uid://cn024qrewig0p"
+
+[node name="Frame" type="VBoxContainer" parent="."]
+layout_mode = 2
+
+[node name="Body" type="MarginContainer" parent="Frame"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8

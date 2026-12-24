@@ -26,7 +26,7 @@ public enum HangarError : byte
     TooSoon = 16,
     /// <summary>Drones and the pet carry only lasers.</summary>
     NotForDrone = 17,
-    TooManyDrones = 18,
+    // 18 was TooManyDrones (a pilot may own as many as it likes now); not to be used again.
     /// <summary>No layout was saved to restore.</summary>
     NothingSaved = 19,
     NotEnoughEter = 20,
@@ -71,7 +71,7 @@ public enum HangarError : byte
     NotEnoughFreeXp = 45,
     /// <summary>The pilot has <see cref="HangarRules.MaxShips"/> ships.</summary>
     TooManyShips = 46,
-    /// <summary>The ship already has <see cref="HangarRules.MaxDronesPerShip"/> drones.</summary>
+    /// <summary>The ship already has as many drones as it takes.</summary>
     TooManyOnShip = 47,
     /// <summary>The drone is not put with that ship.</summary>
     DroneNotOnShip = 48,
@@ -103,4 +103,6 @@ public enum HangarError : byte
     TooManyCopies = 62,
     /// <summary>That item cannot be taken apart (it is not built either).</summary>
     CannotDismantle = 63,
+    /// <summary>The ship is too weak to take drones or a pet (<see cref="Gameplay.ShipStats.DroneBays"/>, <see cref="Gameplay.ShipStats.PetBay"/>).</summary>
+    ShipTooWeak = 64,
 }

@@ -2,12 +2,13 @@ using System;
 using System.Linq;
 using SpaceMMO.Client.Space;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Protocol;
 
 namespace SpaceMMO.Client.Economy;
 
 /// <summary>
-/// The player's side of the pet (<see cref="PetCatalog"/>): whether it is owned and out, its ship in space and the
+/// The player's side of the pet (<see cref="PetCatalog"/>) with the ship flown: whether there is one and it is out, its ship in space and the
 /// commands (launch, module, what it collects). The pet window and the quick bar share it; the server decides, and its hangar answer is what counts.
 /// </summary>
 public sealed class PetControl
@@ -22,10 +23,13 @@ public sealed class PetControl
         _entities = entities;
     }
 
-    public OwnedPet? Pet => _hangar.State?.Pet;
+    /// <summary>The pet put with the ship flown, if there is one.</summary>
+    public OwnedPet? Pet => _hangar.State?.ActivePet;
 
-    /// <summary>Whether the pet goes with the ship flown (otherwise it waits in the hangar).</summary>
-    public bool Aboard => _hangar.State?.PetAboard == true;
+    /// <summary>Why there is no pet to launch: none is owned, or none is with this ship.</summary>
+    public string WhyNone => _hangar.State is { Pets.Count: > 0 } state
+        ? HangarRules.Message(ShipCatalog.Get(state.ActiveType).PetBay ? HangarError.PetNotOnShip : HangarError.ShipTooWeak)
+        : "Petin yok. Mağazanın Pet bölümünden alabilirsin.";
 
     /// <summary>The pet was launched (by key or quick bar): the pet window opens.</summary>
     public event Action? Launched;
@@ -47,11 +51,6 @@ public sealed class PetControl
     private void Launch(bool launch, PetModule? module)
     {
         if (Pet is not { } pet) return;
-        if (!Aboard)
-        {
-            _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0); // the server says why not
-            return;
-        }
         pet.Out = launch;
         if (module is { } use && (use == PetModule.None || pet.Fitted.Contains(use))) pet.ActiveModule = use;
         _hangar.Send(HangarActionType.LaunchPet, 0, launch ? 1 : 0, module is { } chosen ? (int)chosen + 1 : 0);

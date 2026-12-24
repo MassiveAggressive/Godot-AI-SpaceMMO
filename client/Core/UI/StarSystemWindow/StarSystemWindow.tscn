@@ -13,7 +13,6 @@ Map = NodePath("Frame/Map")
 Title = "Yıldız Sistemi"
 IconName = "StarSystem"
 ShortcutText = "Y"
-BackgroundAlpha = 0.92
 Resizable = true
 metadata/_custom_type_script = "uid://cm1jn4ijyvyd4"
 

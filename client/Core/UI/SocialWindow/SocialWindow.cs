@@ -15,7 +15,7 @@ namespace SpaceMMO.Client.UI;
 public partial class SocialWindow : HudWindow
 {
     private static readonly Color OnlineColor = new(0.6f, 1f, 0.6f);
-    private static readonly Color OfflineColor = new(0.6f, 0.62f, 0.7f);
+    private static readonly Color OfflineColor = new(0.6f, 0.6f, 0.6f);
 
     [Export] public TabContainer Tabs { get; set; } = null!;
     [Export] public VBoxContainer GroupTab { get; set; } = null!;
@@ -220,7 +220,7 @@ public partial class SocialWindow : HudWindow
     private static Label AddLabel(VBoxContainer parent)
     {
         var label = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        label.AddThemeColorOverride("font_color", new Color(0.75f, 0.88f, 1f));
+        label.AddThemeColorOverride("font_color", UiStyle.Heading);
         parent.AddChild(label);
         return label;
     }

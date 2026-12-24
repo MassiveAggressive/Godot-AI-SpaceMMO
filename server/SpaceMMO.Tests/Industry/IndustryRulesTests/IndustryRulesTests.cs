@@ -9,11 +9,11 @@ public class IndustryRulesTests
     [Fact]
     public void Materials_go_into_the_depot_from_both_holds_the_ships_first()
     {
-        var state = Hangars.Veteran(credits: 10_000_000);
+        var state = Hangars.VeteranWithHelpers(credits: 10_000_000);
         Assert.True(HangarRules.BuyPet(state).Ok);
-        HangarRules.SetShipPet(state, true);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         state.Materials[MaterialType.Iron] = 30;
-        state.Pet!.Materials[MaterialType.Iron] = 20;
+        state.ActivePet!.Materials[MaterialType.Iron] = 20;
         state.Materials[MaterialType.Quartz] = 4;
 
         Assert.True(IndustryRules.Store(state, MaterialType.Iron, 40).Ok);
@@ -23,7 +23,7 @@ public class IndustryRulesTests
         Assert.Equal(50, state.DepotCount(MaterialType.Iron));
         Assert.Equal(4, state.DepotCount(MaterialType.Quartz));
         Assert.Empty(state.Materials);
-        Assert.Empty(state.Pet.Materials);
+        Assert.Empty(state.ActivePet.Materials);
         Assert.Equal(HangarError.NotOwned, IndustryRules.Store(state, 0, 0).Error);
         Assert.Equal(HangarError.UnknownItem, IndustryRules.Store(state, (MaterialType)200, 1).Error);
         Assert.Equal(HangarError.InvalidCount, IndustryRules.Store(state, MaterialType.Iron, -1).Error);

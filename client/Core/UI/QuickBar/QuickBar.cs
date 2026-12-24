@@ -21,10 +21,10 @@ namespace SpaceMMO.Client.UI;
 /// while firing with it ceases fire. Without a target it only loads it.</item>
 /// <item>A rocket slot works the same with the launchers: it chooses its rockets and, with a target locked, attacks with
 /// them, the lasers firing or not; pressing it again stops them. The chosen one shows the launchers' boxes in the middle, one each, full once they are loaded and empty after firing.</item>
-/// <item>The weapons tab shows every weapon fitted to the ship, side by side, and before them the groups the player made
-/// (<see cref="WeaponGroup"/>): a slot with one turns just that weapon or group on and off, at the locked target or on
-/// the locked ore, whatever the others do. A right press on one, in the palette or on the bars, opens the menu that makes
-/// groups, changes them and breaks them up (<see cref="OpenWeaponMenu"/>); dropping one weapon onto another groups them too.</item>
+/// <item>Every weapon fitted to the ship has a slot of its own, found for it by itself (<see cref="WeaponLayout"/>): it turns
+/// just that weapon on and off, at the locked target or on the locked ore, whatever the others do. A weapon dragged onto
+/// another one's slot joins it: that slot fires them all from then on, as a group. A right press on a group breaks it up
+/// (<see cref="OpenWeaponMenu"/>). The palette's weapons tab has them too, for those taken off the bars.</item>
 /// <item>The mining slot turns the ship's mining tools on the locked ore, and off again; it shows how many there are.</item>
 /// <item>The automation slot turns the launchers joining in a laser attack on or off (lit while on).</item>
 /// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
@@ -32,8 +32,8 @@ namespace SpaceMMO.Client.UI;
 /// <item>The arrow at the end opens the palette above the bars: a row of category buttons right above them and the
 /// chosen category's actions above that. Each row shows <see cref="SlotCount"/> at a time; the arrows at its ends
 /// scroll it when there are more. Actions are dragged from there into any slot of either bar; while it is open, slots
-/// are dragged onto each other (swapped, from one bar to the other too) or off the bars (emptied). A right press
-/// empties a slot too (a weapon's slot through its menu).</item>
+/// are dragged onto each other (swapped, from one bar to the other too) or off the bars (emptied); weapon slots can be
+/// dragged onto each other while it is closed too. A right press empties a slot (a weapon's slot through its menu).</item>
 /// </list>
 /// Each pilot's bars are kept on this computer (one list, the first bar's slots first) (<see cref="ClientSettings.QuickBar"/>); a new pilot starts with the
 /// ammunition types in the first slots.
@@ -69,13 +69,12 @@ public partial class QuickBar : VBoxContainer
     private Button _itemsRight = null!;
     private Button _categoriesLeft = null!;
     private Button _categoriesRight = null!;
-    /// <summary>The weapons' right-press menu, and what each of its entries does (by id).</summary>
+    /// <summary>The weapon slots' right-press menu, and what each of its entries does (by id).</summary>
     private PopupMenu _weaponMenu = null!;
     private readonly List<Action> _menuActions = new();
-    /// <summary>The weapons and groups picked for a new group (action ids), while <see cref="_picking"/>.</summary>
-    private readonly HashSet<string> _picked = new();
-    private bool _picking;
-    private List<WeaponGroup> _groups = new();
+    /// <summary>What the player put in each slot, except the weapons: those are in <see cref="_layout"/>, for the ship flown.</summary>
+    private readonly QuickAction?[] _placed = new QuickAction?[SlotCount * BarCount];
+    private WeaponLayout? _layout;
     private ShipWeapons _weapons = ShipWeapons.None;
     private int _weaponsVersion = -1;
     private QuickCategory _category = QuickCategory.LaserAmmo;
@@ -120,8 +119,7 @@ public partial class QuickBar : VBoxContainer
         {
             var slot = QuickSlot.Create(-1, "");
             slot.DragEnabled = true;
-            slot.Used += OnPaletteUsed;
-            slot.Dropped += OnPaletteDropped;
+            slot.Used += OnUsed;
             items.AddChild(slot);
             _paletteSlots[i] = slot;
         }
@@ -216,7 +214,7 @@ public partial class QuickBar : VBoxContainer
             slot.Used += OnUsed;
             slot.Cleared += OnCleared;
             slot.Dropped += OnDropped;
-            slot.DraggedOff += Empty;
+            slot.DraggedOff += OnDraggedOff;
             row.AddChild(slot);
             _slots[i] = slot;
         }
@@ -250,7 +248,6 @@ public partial class QuickBar : VBoxContainer
         _toggle.Text = _palette.Visible ? "▼" : "▲";
         _toggle.TooltipText = _palette.Visible ? "Düzenlemeyi bitir" : "Hızlı erişim çubuğunu düzenle";
         foreach (var slot in _slots) slot.DragEnabled = _palette.Visible;
-        SetPicking(false);
     }
 
     public override void _Process(double delta)
@@ -264,27 +261,43 @@ public partial class QuickBar : VBoxContainer
         foreach (var slot in _paletteSlots) Refresh(slot);
     }
 
-    /// <summary>The ship's weapons again, once what the pilot owns or has fitted changed.</summary>
+    /// <summary>The ship's weapons again, once what the pilot owns, has fitted or flies changed; new ones get their slots.</summary>
     private void UpdateWeapons()
     {
-        if (_hangar.Version == _weaponsVersion || _hangar.State is not { } state) return;
+        if (_hangar.Version == _weaponsVersion || _pilot is null || _hangar.State is not { } state) return;
         _weaponsVersion = _hangar.Version;
         _weapons = ShipWeapons.Of(state);
+        if (_layout?.Ship != state.ActiveShip) _layout = WeaponLayout.Load(_pilot, state.ActiveShip);
+        if (Arrange()) _layout.Save();
+        ShowSlots();
     }
 
-    /// <summary>The weapons of a weapon or group slot that are fitted to the ship.</summary>
+    private bool Arrange() => _layout?.Arrange(_weapons, slot => _placed[slot] is not null) == true;
+
+    /// <summary>What every slot holds now: what was put there, else the weapons there of which any is fitted.</summary>
+    private void ShowSlots()
+    {
+        for (var i = 0; i < _slots.Length; i++)
+        {
+            var action = _placed[i];
+            if (action is null && _layout?.At(i).Where(key => _weapons.Find(key) is not null).ToList() is { Count: > 0 } keys)
+                action = QuickAction.OfWeapons(keys);
+            if (action?.Id != _slots[i].Action?.Id) _slots[i].SetAction(action);
+        }
+        _untilRefresh = 0;
+    }
+
+    /// <summary>The weapons of a slot that are fitted to the ship.</summary>
     private List<ShipWeapons.Weapon> WeaponsOf(QuickAction action) =>
-        (action.WeaponKey is { } key ? [key] : action.Group?.Keys(_weapons) ?? [])
-        .Select(_weapons.Find).OfType<ShipWeapons.Weapon>().ToList();
+        action.Weapons.Select(_weapons.Find).OfType<ShipWeapons.Weapon>().ToList();
 
     private void RefreshWeapons(QuickSlot slot, QuickAction action)
     {
         var weapons = WeaponsOf(action);
         var on = weapons.Count(weapon => _combat.Firing.Contains(weapon.ItemId));
-        var number = action.WeaponKey is { } key && ShipWeapons.Parse(key) is { } parsed ? $"#{parsed.Number}" : "";
         // Red while all of them fire, amber while some do.
-        slot.SetState(action.Group is not null ? weapons.Count.ToString() : number, on > 0, on > 0 && on == weapons.Count);
-        slot.SetMarks(!weapons.Exists(weapon => weapon.Works), slot.Index < 0 && _picked.Contains(action.Id));
+        slot.SetState(weapons.Count > 1 ? $"×{weapons.Count}" : "", on > 0, on > 0 && on == weapons.Count);
+        slot.SetDim(!weapons.Exists(weapon => weapon.Works));
         var boxes = 0;
         var loaded = 0;
         var now = NetworkClient.Instance.ServerNowMs;
@@ -308,12 +321,12 @@ public partial class QuickBar : VBoxContainer
         }
         if (slot.Action is { PetLaunch: true } && _hangar.State is { } petOwner)
         {
-            slot.SetState("", petOwner.Pet?.Out == true, false);
+            slot.SetState("", petOwner.ActivePet?.Out == true, false);
             return;
         }
         if (slot.Action?.PetModule is { } module && _hangar.State is { } petPilot)
         {
-            slot.SetState("", petPilot.Pet?.ActiveModule == module, false);
+            slot.SetState("", petPilot.ActivePet?.ActiveModule == module, false);
             return;
         }
         if (slot.Action is { Mining: true } && _hangar.State is { } miner)
@@ -426,7 +439,7 @@ public partial class QuickBar : VBoxContainer
         if (_combat.Target is null) return;
         if (!LoadoutMath.Launchers(state).Any())
         {
-            _notify("Gemide çalışan roketatar yok. Hangarın Donanım sayfasından takabilirsin.");
+            _notify("Gemide çalışan roketatar yok. Envanterden geminin ekipmanına sürükleyerek takabilirsin.");
             return;
         }
         _combat.SetRocketAttack(true);
@@ -443,7 +456,7 @@ public partial class QuickBar : VBoxContainer
         var fitted = WeaponsOf(action);
         if (fitted.Count == 0)
         {
-            _notify(action.Group is null ? "Bu silah gemide takılı değil." : "Bu grubun silahları gemide takılı değil.");
+            _notify("Bu silah gemide takılı değil.");
             return;
         }
         var working = fitted.Where(weapon => weapon.Works).ToList();
@@ -487,16 +500,16 @@ public partial class QuickBar : VBoxContainer
     {
         _untilRefresh = 0;
         if (_combat.Mining) _combat.SetMining(false);
-        else if (!MiningMath.Tools(state).Any()) _notify("Gemide çalışan maden silahı yok. Hangarın Donanım sayfasından takabilirsin.");
+        else if (!MiningMath.Tools(state).Any()) _notify("Gemide çalışan maden silahı yok. Envanterden geminin ekipmanına sürükleyerek takabilirsin.");
         else if (_combat.Ore is null) _notify("Önce bir madene basıp onu hedef al.");
         else _combat.SetMining(true);
     }
 
     private void UsePet(QuickAction action, HangarState state)
     {
-        if (state.Pet is not { } pet)
+        if (state.ActivePet is not { } pet)
         {
-            _notify("Petin yok. Mağazanın Pet bölümünden alabilirsin.");
+            _notify(_pet.WhyNone);
             return;
         }
         if (action.PetLaunch)
@@ -505,8 +518,8 @@ public partial class QuickBar : VBoxContainer
         {
             if (!pet.Fitted.Contains(module))
             {
-                _notify(pet.Modules.Contains(module)
-                    ? $"{PetCatalog.ModuleName(module)} takılı değil; istasyonda Pet penceresinden (L) tak."
+                _notify(state.PetModules.GetValueOrDefault(module) > 0
+                    ? $"{PetCatalog.ModuleName(module)} bu pette takılı değil; üs istasyonunda envanterden petin modül slotuna sürükle."
                     : $"{PetCatalog.ModuleName(module)} sende yok. Mağazanın Pet bölümünden alabilirsin.");
                 return;
             }
@@ -547,17 +560,16 @@ public partial class QuickBar : VBoxContainer
     /// <summary>The palette's categories now: the formations only once the pilot has bought one.</summary>
     private List<QuickCategory> Categories() =>
         QuickAction.Categories.Where(c => (c != QuickCategory.Formations || _hangar?.State?.Formations.Count > 0)
-                                          && (c != QuickCategory.Pet || _hangar?.State?.Pet is not null)).ToList();
+                                          && (c != QuickCategory.Pet || _hangar?.State?.Pets.Count > 0)).ToList();
 
     /// <summary>
-    /// A category's actions in the palette: the player's weapon groups, then the ship's weapons; of the formations, only the default and those bought; the quick
-    /// purchases this pilot added, in the shop's order (by ammunition, then by amount), not in the order added.
+    /// A category's actions in the palette: the ship's weapons one by one; of the formations, only the default and those
+    /// bought; the quick purchases this pilot added, in the shop's order (by ammunition, then by amount), not in the order added.
     /// </summary>
     private List<QuickAction> Actions(QuickCategory category)
     {
         if (category == QuickCategory.Weapons)
-            return _groups.Select(QuickAction.OfGroup)
-                .Concat(_weapons.All.Select(weapon => QuickAction.Weapon(weapon.Key)).OfType<QuickAction>()).ToList();
+            return _weapons.All.Select(weapon => QuickAction.OfWeapons([weapon.Key])).OfType<QuickAction>().ToList();
         if (category == QuickCategory.QuickBuy)
             return _pilot is null
                 ? []
@@ -583,19 +595,20 @@ public partial class QuickBar : VBoxContainer
         if (!list.Contains(action.Id)) list.Add(action.Id);
         ClientSettings.SetQuickBuys(_pilot, list.ToArray());
         var changed = false;
-        foreach (var slot in _slots.Where(slot => slot.Action is { } held && replaced.Contains(held.Id)))
+        for (var i = 0; i < _placed.Length; i++)
         {
+            if (_placed[i] is not { } held || !replaced.Contains(held.Id)) continue;
             // The new amount takes the old one's place (once; further slots of it are emptied).
-            slot.SetAction(_slots.Any(other => other.Action?.Id == action.Id) ? null : action);
+            _placed[i] = _placed.Any(other => other?.Id == action.Id) ? null : action;
             changed = true;
         }
         // Quietly: the shop's button changes to "remove" and the slot fills (or the palette's tab has it).
-        if (!_slots.Any(slot => slot.Action?.Id == action.Id) && _slots.FirstOrDefault(slot => slot.Action is null) is { } empty)
+        if (!_placed.Any(held => held?.Id == action.Id) && Array.FindIndex(_slots, slot => slot.Action is null) is >= 0 and var empty)
         {
-            empty.SetAction(action);
+            _placed[empty] = action;
             changed = true;
         }
-        if (changed) Save();
+        if (changed) SlotsChanged();
         if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
         _untilRefresh = 0;
     }
@@ -610,205 +623,77 @@ public partial class QuickBar : VBoxContainer
         if (_pilot is null) return;
         var action = QuickAction.Purchase(type, count);
         ClientSettings.SetQuickBuys(_pilot, ClientSettings.QuickBuys(_pilot).Where(id => id != action.Id).ToArray());
-        var held = _slots.Where(slot => slot.Action?.Id == action.Id).ToList();
-        foreach (var slot in held) slot.SetAction(null);
-        if (held.Count > 0) Save();
+        for (var i = 0; i < _placed.Length; i++)
+            if (_placed[i]?.Id == action.Id) _placed[i] = null;
+        SlotsChanged();
         if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
         _notify($"{action.Name} hızlı erişimden çıkarıldı.");
         _untilRefresh = 0;
     }
 
-    // ---- Weapon groups ----
+    // ---- Changing the slots ----
 
-    /// <summary>The action with this id: one of the player's weapon groups, or <see cref="QuickAction.Find"/>.</summary>
-    private QuickAction? Resolve(string id) =>
-        id.StartsWith("group:")
-            ? _groups.Find(group => group.ActionId == id) is { } found ? QuickAction.OfGroup(found) : null
-            : QuickAction.Find(id);
-
-    /// <summary>Picking weapons for a group: a press in the palette's weapons tab picks instead of firing.</summary>
-    private void SetPicking(bool picking)
+    /// <summary>After a change: weapons without a slot look for one, everything is saved and shown.</summary>
+    private void SlotsChanged()
     {
-        _picking = picking;
-        _picked.Clear();
-        _untilRefresh = 0;
-    }
-
-    /// <summary>Opens the weapons tab with <paramref name="first"/> picked; presses there pick more, a right press ends it.</summary>
-    private void StartPicking(QuickAction? first)
-    {
-        if (!PaletteOpen) TogglePalette();
-        if (_category != QuickCategory.Weapons) ShowCategory(QuickCategory.Weapons);
-        SetPicking(true);
-        if (first is not null) _picked.Add(first.Id);
-    }
-
-    private void GroupPicked()
-    {
-        var keys = _categoryActions.Where(action => _picked.Contains(action.Id)).SelectMany(KeysOf).Distinct().ToList();
-        SetPicking(false);
-        if (keys.Count > 0) AddGroup(string.Join(',', keys));
+        Arrange();
+        _layout?.Save();
+        Save();
+        ShowSlots();
     }
 
     /// <summary>
-    /// The right-press menu of a weapon, a group or an empty place in the weapons tab: making a group (picked weapons, all of
-    /// this model, all of a kind), putting the weapon into a group or taking it out, breaking groups up, and emptying
-    /// the slot (on the bars). While picking it only finishes or cancels that.
+    /// Something was let go on a slot. A weapon (or a group) onto another one joins it; any other pair changes places, and
+    /// something from the palette takes the slot (weapons that were there move to another). Let go on the slot it came
+    /// from it was only a press.
     /// </summary>
-    private void OpenWeaponMenu(QuickSlot slot)
+    private void OnDropped(QuickSlot target, string id, int from)
     {
+        if (QuickAction.Find(id) is not { } action) return;
         UpdateWeapons();
-        _weaponMenu.Clear();
-        _menuActions.Clear();
-        var action = slot.Action;
-        if (_picking)
+        var at = target.Index;
+        if (from == at)
         {
-            MenuItem($"Seçilenlerle grup kur ({_picked.Count})", GroupPicked, _picked.Count == 0);
-            MenuItem("Vazgeç", () => SetPicking(false));
+            if (action.Weapons.Count > 0) Use(action);
+            return;
+        }
+        if (action.Weapons.Count > 0)
+        {
+            if (_layout is null) return;
+            // With those of the group that are not fitted now.
+            var keys = from >= 0 ? _layout.At(from).ToList() : action.Weapons;
+            if (target.Action is { Weapons.Count: > 0 }) _layout.Join(at, keys);
+            else
+            {
+                _layout.Put(at, keys);
+                if (from >= 0) _placed[from] = _placed[at];
+                _placed[at] = null;
+            }
         }
         else
         {
-            if (action?.Group is { } group)
+            if (from >= 0)
             {
-                MenuItem($"Grubu dağıt (Grup {group.Id})", () => RemoveGroups([group.ActionId]));
-                _weaponMenu.AddSeparator();
+                _placed[from] = _placed[at];
+                if (_placed[from] is null) _layout?.Swap(from, at);
             }
-            if (action?.WeaponKey is { } key) WeaponItems(key);
-            MenuItem("Silah seçerek grup kur (silahlara bas, sonra sağ tıkla)", () => StartPicking(action?.WeaponKey is null ? null : action));
-            KindItem("Bütün lazerlerle grup kur", WeaponGroup.Lasers);
-            KindItem("Bütün roketatarlarla grup kur", WeaponGroup.Launchers);
-            KindItem("Bütün silahlarla grup kur", WeaponGroup.Everything);
-            if (_groups.Count > 1)
-            {
-                _weaponMenu.AddSeparator();
-                MenuItem("Bütün grupları dağıt", () => RemoveGroups(_groups.Select(other => other.ActionId).ToList()));
-            }
+            _placed[at] = action;
+            _layout?.Empty(at, off: false);
         }
-        if (slot.Index >= 0)
-        {
-            _weaponMenu.AddSeparator();
-            MenuItem("Slotu boşalt", () => Empty(slot));
-        }
-        // Above the slot: the bars are at the bottom of the screen.
-        _weaponMenu.ResetSize();
-        var at = slot.GetScreenPosition();
-        _weaponMenu.Position = new Vector2I((int)at.X, (int)at.Y - _weaponMenu.Size.Y - 2);
-        _weaponMenu.Popup();
+        SlotsChanged();
     }
 
-    /// <summary>A weapon's own entries: into or out of each group, and a group of all of its model.</summary>
-    private void WeaponItems(string key)
+    /// <summary>Dragged off the bars: only while they are being edited, so a slip in a fight does not lose a slot.</summary>
+    private void OnDraggedOff(QuickSlot slot)
     {
-        foreach (var group in _groups.Where(group => !group.IsKind))
-        {
-            var keys = group.Keys(_weapons);
-            if (keys.Contains(key)) MenuItem($"Grup {group.Id}: bu silahı çıkar", () => SetGroup(group, keys.Where(other => other != key)));
-            else MenuItem($"Grup {group.Id}: bu silahı ekle", () => SetGroup(group, keys.Append(key)));
-        }
-        if (_weaponMenu.ItemCount > 0) _weaponMenu.AddSeparator();
-        if (_weapons.Find(key)?.Type is not { } type) return;
-        var same = _weapons.All.Where(weapon => weapon.Type == type).Select(weapon => weapon.Key).ToList();
-        if (same.Count > 1)
-            MenuItem($"{same.Count} × {ItemCatalog.Get(type).Name} ile grup kur", () => AddGroup(string.Join(',', same)));
+        if (PaletteOpen) Empty(slot);
     }
 
-    /// <summary>A group of a whole kind, unless there is one already.</summary>
-    private void KindItem(string text, string content)
+    private void Empty(QuickSlot slot)
     {
-        if (!_groups.Exists(group => group.Content == content)) MenuItem(text, () => AddGroup(content));
-    }
-
-    private void MenuItem(string text, Action chosen, bool disabled = false)
-    {
-        _weaponMenu.AddItem(text, _menuActions.Count);
-        if (disabled) _weaponMenu.SetItemDisabled(_weaponMenu.ItemCount - 1, true);
-        _menuActions.Add(chosen);
-    }
-
-    /// <summary>Changes what is in a group; one left empty is gone.</summary>
-    private void SetGroup(WeaponGroup group, IEnumerable<string> keys)
-    {
-        var content = string.Join(',', keys);
-        var index = _groups.FindIndex(other => other.Id == group.Id);
-        if (index < 0) return;
-        if (content.Length == 0) _groups.RemoveAt(index);
-        else _groups[index] = group with { Content = content };
-        GroupsChanged();
-    }
-
-    private IEnumerable<string> KeysOf(QuickAction action) =>
-        action.WeaponKey is { } key ? [key] : action.Group?.Keys(_weapons) ?? [];
-
-    /// <summary>Makes a group of this content with the first free number, unless there is one just like it.</summary>
-    private void AddGroup(string content)
-    {
-        if (_pilot is null) return;
-        if (_groups.Find(group => group.Content == content) is { } same)
-        {
-            _notify($"Bu grup zaten var: Grup {same.Id}.");
-            return;
-        }
-        var id = 1;
-        while (_groups.Exists(group => group.Id == id)) id++;
-        _groups.Add(new WeaponGroup(id, content));
-        GroupsChanged();
-    }
-
-    /// <summary>Takes groups away, also out of the slots that hold them.</summary>
-    private void RemoveGroups(IReadOnlyCollection<string> ids)
-    {
-        _groups.RemoveAll(group => ids.Contains(group.ActionId));
-        GroupsChanged();
-    }
-
-    /// <summary>Saves the groups and shows them, also in the slots that hold one.</summary>
-    private void GroupsChanged()
-    {
-        if (_pilot is null) return;
-        WeaponGroup.Save(_pilot, _groups);
-        foreach (var slot in _slots)
-            if (slot.Action?.Group is not null) slot.SetAction(Resolve(slot.Action.Id));
-        Save();
-        if (_category == QuickCategory.Weapons) ShowCategory(_category);
-        _untilRefresh = 0;
-    }
-
-    private void OnPaletteUsed(QuickSlot slot)
-    {
-        if (!_picking || slot.Action is not { Category: QuickCategory.Weapons } action)
-        {
-            OnUsed(slot);
-            return;
-        }
-        if (!_picked.Remove(action.Id)) _picked.Add(action.Id);
-        _untilRefresh = 0;
-    }
-
-    /// <summary>A weapon (or group) dropped onto another in the palette: a new group of both, or into the group it was dropped on.</summary>
-    private void OnPaletteDropped(QuickSlot target, string id, int from)
-    {
-        if (target.Action is not { } onto || Resolve(id) is not { } dropped) return;
-        var content = string.Join(',', KeysOf(onto).Concat(KeysOf(dropped)).Distinct());
-        if (content.Length == 0) return;
-        if (onto.Group is not { } group)
-        {
-            AddGroup(content);
-            return;
-        }
-        SetGroup(group, content.Split(','));
-    }
-
-    /// <summary>A right press in the palette removes a quick purchase (slots that hold it keep it); in the weapons tab it opens their menu.</summary>
-    private void OnPaletteCleared(QuickSlot slot)
-    {
-        if (_category == QuickCategory.Weapons)
-        {
-            OpenWeaponMenu(slot);
-            return;
-        }
-        if (_pilot is null || slot.Action is not { Category: QuickCategory.QuickBuy } action) return;
-        ClientSettings.SetQuickBuys(_pilot, ClientSettings.QuickBuys(_pilot).Where(id => id != action.Id).ToArray());
-        ShowCategory(QuickCategory.QuickBuy);
+        if (slot.Action is { Weapons.Count: > 0 }) _layout?.Empty(slot.Index, off: true);
+        _placed[slot.Index] = null;
+        SlotsChanged();
     }
 
     private void OnUsed(QuickSlot slot)
@@ -818,24 +703,55 @@ public partial class QuickBar : VBoxContainer
 
     private void OnCleared(QuickSlot slot)
     {
-        if (slot.Index < 0) return;
-        if (slot.Action is { Category: QuickCategory.Weapons }) OpenWeaponMenu(slot);
+        if (slot.Action is { Weapons.Count: > 0 }) OpenWeaponMenu(slot);
         else Empty(slot);
     }
 
-    private void Empty(QuickSlot slot)
+    /// <summary>A right press in the palette removes a quick purchase (slots that hold it keep it).</summary>
+    private void OnPaletteCleared(QuickSlot slot)
     {
-        slot.SetAction(null);
-        Save();
+        if (_pilot is null || slot.Action is not { Category: QuickCategory.QuickBuy } action) return;
+        ClientSettings.SetQuickBuys(_pilot, ClientSettings.QuickBuys(_pilot).Where(id => id != action.Id).ToArray());
+        ShowCategory(QuickCategory.QuickBuy);
     }
 
-    private void OnDropped(QuickSlot target, string id, int from)
+    /// <summary>The right-press menu of a weapon slot: a group is broken up, a weapon grouped with all of its model, either taken off the bar.</summary>
+    private void OpenWeaponMenu(QuickSlot slot)
     {
-        if (Resolve(id) is not { } action || from == target.Index) return;
-        if (from >= 0 && from < _slots.Length) _slots[from].SetAction(target.Action); // swap between slots
-        target.SetAction(action);
-        _untilRefresh = 0;
-        Save();
+        UpdateWeapons();
+        if (_layout is not { } layout || slot.Action is not { Weapons.Count: > 0 } action) return;
+        _weaponMenu.Clear();
+        _menuActions.Clear();
+        if (action.Weapons.Count > 1)
+            MenuItem("Grubu boz", () =>
+            {
+                layout.BreakUp(slot.Index, action.Weapons[0]);
+                SlotsChanged();
+                if (action.Weapons.Any(key => !Enumerable.Range(0, _slots.Length).Any(i => layout.At(i).Contains(key))))
+                    _notify("Çubukta boş slot kalmadı: açıkta kalan silahlar paletin Silahlar sekmesinde.");
+            });
+        else if (_weapons.Find(action.Weapons[0])?.Type is { } type)
+        {
+            var same = _weapons.All.Where(weapon => weapon.Type == type).Select(weapon => weapon.Key).ToList();
+            if (same.Count > 1)
+                MenuItem($"{same.Count} × {ItemCatalog.Get(type).Name} grupla", () =>
+                {
+                    layout.Join(slot.Index, same);
+                    SlotsChanged();
+                });
+        }
+        MenuItem("Slotu boşalt", () => Empty(slot));
+        // Above the slot: the bars are at the bottom of the screen.
+        _weaponMenu.ResetSize();
+        var at = slot.GetScreenPosition();
+        _weaponMenu.Position = new Vector2I((int)at.X, (int)at.Y - _weaponMenu.Size.Y - 2);
+        _weaponMenu.Popup();
+    }
+
+    private void MenuItem(string text, Action chosen)
+    {
+        _weaponMenu.AddItem(text, _menuActions.Count);
+        _menuActions.Add(chosen);
     }
 
     private void OnCategoryPressed(int place)
@@ -851,7 +767,6 @@ public partial class QuickBar : VBoxContainer
         _category = category;
         _categoryActions = Actions(category);
         _itemOffset = 0;
-        SetPicking(false);
         ShowCategories();
         ShowItems();
     }
@@ -903,7 +818,8 @@ public partial class QuickBar : VBoxContainer
     {
         if (welcome.PilotName == _pilot) return;
         _pilot = welcome.PilotName;
-        _groups = WeaponGroup.Load(_pilot);
+        _layout = null;
+        _weaponsVersion = -1;
         if (_category is QuickCategory.QuickBuy or QuickCategory.Weapons) ShowCategory(_category);
         Load(ClientSettings.QuickBar(_pilot) ?? QuickAction.DefaultBar(SlotCount));
     }
@@ -911,15 +827,15 @@ public partial class QuickBar : VBoxContainer
     private void Load(string[] ids)
     {
         for (var i = 0; i < _slots.Length; i++)
-            _slots[i].SetAction(i < ids.Length ? Resolve(ids[i]) : null);
-        _untilRefresh = 0;
+            _placed[i] = i < ids.Length && QuickAction.Find(ids[i]) is { Weapons.Count: 0 } action ? action : null;
+        ShowSlots();
     }
 
     private void Save()
     {
         if (_pilot is null) return;
         var ids = new string[_slots.Length];
-        for (var i = 0; i < _slots.Length; i++) ids[i] = _slots[i].Action?.Id ?? "";
+        for (var i = 0; i < _slots.Length; i++) ids[i] = _placed[i]?.Id ?? "";
         ClientSettings.SetQuickBar(_pilot, ids);
     }
 

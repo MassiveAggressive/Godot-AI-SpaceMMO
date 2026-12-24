@@ -80,7 +80,7 @@ public partial class MaterialCell : Control
     {
         var stats = MaterialCatalog.Get(material);
         var box = new PanelContainer { CustomMinimumSize = InfoSize, Size = InfoSize, ClipContents = true };
-        box.AddThemeStyleboxOverride("panel", UiStyle.Box(new Color(0.05f, 0.07f, 0.1f, 0.97f), MaterialsWindow.ColorOf(material), 1, 4));
+        box.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.WindowBack with { A = 0.97f }, UiStyle.Edge));
         var margin = new MarginContainer();
         foreach (var side in new[] { "left", "right", "top", "bottom" }) margin.AddThemeConstantOverride($"margin_{side}", 8);
         var column = UiKit.Column(3);
@@ -158,8 +158,8 @@ public partial class MaterialCell : Control
     public override void _Draw()
     {
         var color = MaterialsWindow.ColorOf(Material);
-        var border = _selected ? UiStyle.Amber : _hovered ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f };
-        DrawStyleBox(UiStyle.Box(new Color(0.07f, 0.09f, 0.13f, 0.95f), border, _selected ? 2 : 1, 3),
+        var border = _selected ? UiStyle.Amber : _hovered ? UiStyle.Accent : UiStyle.CellEdge;
+        DrawStyleBox(UiStyle.Box(UiStyle.Cell, border),
             new Rect2(Vector2.Zero, Size));
         if (UiStyle.Icon("Material") is { } icon)
         {

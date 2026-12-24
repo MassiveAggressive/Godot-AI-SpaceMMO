@@ -51,7 +51,7 @@ public class SkillBonusesTests
     [Fact]
     public void A_drone_skill_strengthens_only_the_lasers_on_its_drones()
     {
-        var state = Fresh();
+        var state = Fresh().FlyBastion();
         state.Skills.Lines = [SkillLine.Drones];
         HangarRules.BuyDrone(state, DroneType.Spark);
         HangarRules.SetShipDrone(state, 0, true);

@@ -146,11 +146,14 @@ public static class ClientSettings
 
     public static void SetQuickBuys(string pilot, string[] ids) => Set("quickbuy", pilot, ids);
 
-    /// <summary>The weapon groups pilot <paramref name="pilot"/> made for the quick bar ("number=content"); empty if none.</summary>
-    public static string[] WeaponGroups(string pilot) =>
-        File.HasSectionKey("weapongroups", pilot) ? File.GetValue("weapongroups", pilot).AsStringArray() : [];
+    /// <summary>
+    /// The weapons in the quick bar's slots while <paramref name="pilot"/> flies ship <paramref name="ship"/>
+    /// (<see cref="UI.WeaponLayout"/>); empty if none were saved.
+    /// </summary>
+    public static string[] WeaponSlots(string pilot, int ship) =>
+        File.HasSectionKey("weaponslots", $"{pilot}/{ship}") ? File.GetValue("weaponslots", $"{pilot}/{ship}").AsStringArray() : [];
 
-    public static void SetWeaponGroups(string pilot, string[] groups) => Set("weapongroups", pilot, groups);
+    public static void SetWeaponSlots(string pilot, int ship, string[] slots) => Set("weaponslots", $"{pilot}/{ship}", slots);
 
     private static bool Get(string section, string key, bool fallback) =>
         File.GetValue(section, key, fallback).AsBool();

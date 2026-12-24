@@ -36,8 +36,8 @@ public static class IndustryRules
     public static int MaxRuns(Product product) => product.Kind switch
     {
         ProductKind.Item or ProductKind.Ammo => 100,
-        ProductKind.Drone => HangarRules.MaxDrones,
-        ProductKind.Ship => 10,
+        ProductKind.Drone => 50,
+        ProductKind.Ship or ProductKind.Pet => 10,
         _ => 1,
     };
 
@@ -58,7 +58,7 @@ public static class IndustryRules
             units = Math.Min(units, int.MaxValue - state.DepotCount(material));
             if (units <= 0) continue;
             var left = HangarRules.Take(state.Materials, material, units);
-            if (left > 0 && state is { PetAboard: true, Pet: { } pet }) HangarRules.Take(pet.Materials, material, left);
+            if (left > 0 && state.ActivePet is { } pet) HangarRules.Take(pet.Materials, material, left);
             state.Depot[material] = state.DepotCount(material) + units;
             stored = true;
         }
@@ -372,9 +372,7 @@ public static class IndustryRules
     private static HangarError NoRoomFor(HangarState state, Product product, int count) => product.Kind switch
     {
         ProductKind.Ship when state.Ships.Count + count > HangarRules.MaxShips => HangarError.TooManyShips,
-        ProductKind.Drone when state.Drones.Count + count > HangarRules.MaxDrones => HangarError.TooManyDrones,
         ProductKind.Ammo when state.AmmoCount((AmmoType)product.Type) + count > HangarRules.MaxAmmo => HangarError.AmmoFull,
-        ProductKind.Pet when state.Pet is not null => HangarError.AlreadyOwned,
         _ => HangarError.None,
     };
 
@@ -395,7 +393,7 @@ public static class IndustryRules
                 state.Ammo[(AmmoType)product.Type] = state.AmmoCount((AmmoType)product.Type) + count;
                 break;
             case ProductKind.Pet:
-                state.Pet = new OwnedPet();
+                for (var i = 0; i < count; i++) state.AddPet();
                 break;
         }
     }

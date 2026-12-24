@@ -56,7 +56,7 @@ public partial class HudWindow : PanelContainer
     [Export] public bool RememberOpen { get; set; }
     /// <summary>Whether a window that remembers its state is open the first time.</summary>
     [Export] public bool OpenByDefault { get; set; }
-    [Export(PropertyHint.Range, "0,1")] public float BackgroundAlpha { get; set; } = 0.95f;
+    [Export(PropertyHint.Range, "0,1")] public float BackgroundAlpha { get; set; } = 0.97f;
     [Export] public bool Resizable { get; set; }
     /// <summary>
     /// Resizing keeps the proportions: those of <see cref="AspectContent"/> if the window names one (the map keeps

@@ -30,10 +30,10 @@ public partial class Minimap : Control
     private const double DragResendIntervalMs = 100;
     private const float GridStep = 200f;
 
-    private static readonly Color BackgroundColor = new(0.03f, 0.05f, 0.1f, 0.82f);
-    private static readonly Color BorderColor = new(0.3f, 0.5f, 0.75f, 0.7f);
-    private static readonly Color GridColor = new(0.3f, 0.45f, 0.7f, 0.12f);
-    private static readonly Color ViewColor = new(0.4f, 0.8f, 1f, 0.55f);
+    private static readonly Color BackgroundColor = new(0.035f, 0.036f, 0.038f, 0.85f);
+    private static readonly Color BorderColor = UiStyle.Edge with { A = 0.5f };
+    private static readonly Color GridColor = new(1f, 1f, 1f, 0.045f);
+    private static readonly Color ViewColor = new(0.8f, 0.8f, 0.8f, 0.4f);
     private static readonly Color StationColor = new(0.4f, 0.85f, 1f, 0.9f);
     private static readonly Color GateColor = new(0.75f, 0.55f, 1f);
     private static readonly Color PlayerColor = new(0.35f, 0.9f, 1f);

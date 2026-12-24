@@ -39,10 +39,10 @@ public partial class StarSystemMap : Control
     private const float MaxScale = 4f;
     private const float ZoomStep = 1.2f;
     private static readonly Color PirateColor = new(0.94f, 0.34f, 0.29f);
-    private static readonly Color SharedColor = new(0.72f, 0.74f, 0.8f);
+    private static readonly Color SharedColor = new(0.74f, 0.74f, 0.75f);
     private static readonly Color HereColor = new(0.4f, 1f, 0.55f);
     private static readonly Color SelectedColor = new(1f, 0.75f, 0.25f);
-    private static readonly Color Background = new(0.016f, 0.027f, 0.05f, 0.94f);
+    private static readonly Color Background = new(0.022f, 0.023f, 0.026f, 0.95f);
 
     private static readonly Dictionary<StarSystemDefinition, Chart> Charts = Layout();
 

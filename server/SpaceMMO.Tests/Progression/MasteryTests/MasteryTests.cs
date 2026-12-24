@@ -64,9 +64,9 @@ public class MasteryTests
     [Fact]
     public void The_pets_level_follows_from_pet_control()
     {
-        var state = Hangars.Veteran(credits: 1_000_000);
+        var state = Hangars.VeteranWithHelpers(credits: 1_000_000);
         HangarRules.BuyPet(state);
-        HangarRules.SetShipPet(state, true);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         for (var level = 0; level <= SkillCatalog.MaxLevel; level++)
         {
             state.Skills.Set(SkillType.PetControl, level);

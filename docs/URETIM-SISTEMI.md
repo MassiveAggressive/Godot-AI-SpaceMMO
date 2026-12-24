@@ -157,7 +157,7 @@ Her adımın sonunda oyun oynanabilir ve panelden denenebilir.
 4. İstasyon deposu sınırsızdır, iki üste ortaktır (EVE'de her istasyonun deposu ayrıdır).
 5. Üretim hattı baştan açıktır. Madencilik hattı bugün gerçek oyunda kapalı ve açılış kuralı yok; öneri: Çaylak 1 olunca açılması. Açılmazsa üretim cevhersiz kalır.
 6. Sigortanın %80'lik payı 3. adımda %55'e iner.
-7. Formasyonlar yalnızca görünüş olduğu için, pet modülleri ise bir kez alındığı için üretilmez, mağazada kalır. Çaylak zaten bedava verilir.
+7. Formasyonlar yalnızca görünüş olduğu için, pet modülleri ise bir pette her türden bir tane kullanıldığı için üretilmez, mağazada kalır. Çaylak zaten bedava verilir.
 
 ## Kaynaklar
 

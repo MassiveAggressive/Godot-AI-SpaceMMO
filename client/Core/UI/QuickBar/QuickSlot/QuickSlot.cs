@@ -13,14 +13,12 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class QuickSlot : Control
 {
-    private static readonly Color Back = new(0.07f, 0.09f, 0.13f, 0.95f);
-    private static readonly Color EmptyBack = new(0.04f, 0.05f, 0.07f, 0.85f);
     private static readonly Color FiringColor = new(1f, 0.35f, 0.25f);
 
     /// <summary>The slot's place on the bar, or -1 in the palette.</summary>
     public int Index { get; private set; } = -1;
     public QuickAction? Action { get; private set; }
-    /// <summary>Whether the action may be dragged out (bar slots only while the palette is open).</summary>
+    /// <summary>Whether the action may be dragged out (bar slots only while the palette is open; weapons always, to group them).</summary>
     public bool DragEnabled { get; set; }
 
     public event Action<QuickSlot>? Used;
@@ -40,7 +38,8 @@ public partial class QuickSlot : Control
     private int _boxes;
     private int _loaded;
     private bool _dim;
-    private bool _picked;
+    /// <summary>A weapon is being dragged and would join the one here.</summary>
+    private bool _joins;
 
     public static QuickSlot Create(int index, string keyText)
     {
@@ -64,7 +63,7 @@ public partial class QuickSlot : Control
         if (action != Action)
         {
             _boxes = 0;
-            _dim = _picked = false;
+            _dim = false;
         }
         Action = action;
         TooltipText = action is null
@@ -92,12 +91,11 @@ public partial class QuickSlot : Control
         QueueRedraw();
     }
 
-    /// <summary>Dim: the action cannot be used now (a weapon the ship does not have). Picked: chosen for a new weapon group.</summary>
-    public void SetMarks(bool dim, bool picked)
+    /// <summary>Dim: the action cannot be used now (a weapon the ship's power does not feed).</summary>
+    public void SetDim(bool dim)
     {
-        if (dim == _dim && picked == _picked) return;
+        if (dim == _dim) return;
         _dim = dim;
-        _picked = picked;
         QueueRedraw();
     }
 
@@ -122,14 +120,13 @@ public partial class QuickSlot : Control
     public override void _Draw()
     {
         var rect = new Rect2(Vector2.Zero, Size);
-        var border = _picked ? UiStyle.Good
+        var border = _joins ? UiStyle.Good
             : _firing ? FiringColor
             : _lit ? UiStyle.Amber
             : _hovered ? UiStyle.Accent
-            : UiStyle.Edge with { A = 0.55f };
-        var back = Action is null ? EmptyBack : _hovered ? Back.Lightened(0.08f) : Back;
-        if (_picked) back = back.Lerp(UiStyle.Good, 0.25f);
-        DrawStyleBox(UiStyle.Box(back, border, _picked ? 2 : 1, 0), rect);
+            : UiStyle.CellEdge;
+        var back = Action is null ? UiStyle.CellEmpty : _hovered ? UiStyle.Cell.Lightened(0.08f) : UiStyle.Cell;
+        DrawStyleBox(UiStyle.Box(back, border, 1, 0), rect);
 
         var font = GetThemeDefaultFont();
         if (Action is not null)
@@ -192,7 +189,7 @@ public partial class QuickSlot : Control
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (Action is null || !DragEnabled) return default;
+        if (Action is null || !(DragEnabled || IsWeapons)) return default;
         var preview = new TextureRect
         {
             Texture = Action.Icon,
@@ -210,11 +207,9 @@ public partial class QuickSlot : Control
     }
 
     public override bool _CanDropData(Vector2 atPosition, Variant data) =>
-        Dragged(data) is { } dragged && (Index >= 0 || Groups(dragged.Id));
+        Index >= 0 && Dragged(data) is not null;
 
-    /// <summary>In the palette a weapon or group is dropped onto another to group them.</summary>
-    private bool Groups(string id) => Action is { Category: QuickCategory.Weapons } && Action.Id != id
-                                      && (id.StartsWith("weapon:") || id.StartsWith("group:"));
+    private bool IsWeapons => Action is { Weapons.Count: > 0 };
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
@@ -223,6 +218,15 @@ public partial class QuickSlot : Control
 
     public override void _Notification(int what)
     {
+        if (what is not (int)NotificationDragBegin and not (int)NotificationDragEnd) return;
+        // While a weapon is dragged, the slots it would make a group with are framed.
+        var joins = what == NotificationDragBegin && Index >= 0 && IsWeapons && !_dragging
+                    && Dragged(GetViewport().GuiGetDragData()) is { } dragged && QuickAction.Find(dragged.Id) is { Weapons.Count: > 0 };
+        if (joins != _joins)
+        {
+            _joins = joins;
+            QueueRedraw();
+        }
         if (what != NotificationDragEnd || !_dragging) return;
         _dragging = false;
         if (!GetViewport().GuiIsDragSuccessful()) DraggedOff?.Invoke(this);

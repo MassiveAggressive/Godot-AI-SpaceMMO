@@ -135,10 +135,11 @@ public class MapOreTests
         var map = FieldMap(count: 1, growMs: 600_000);
         map.Update(0);
         var ore = map.Ores[0];
-        var hangar = Hangars.Veteran(credits: 10_000_000);
+        var hangar = Hangars.VeteranWithHelpers(credits: 10_000_000);
         Assert.True(HangarRules.BuyPet(hangar).Ok);
-        HangarRules.SetShipPet(hangar, true);
+        HangarRules.SetShipPet(hangar, hangar.Pets[^1].Id, true);
         Assert.True(HangarRules.BuyPetModule(hangar, PetModule.Collect).Ok);
+        Assert.True(HangarRules.FitPetModule(hangar, PetModule.Collect, true).Ok);
         Assert.True(HangarRules.SetPetModule(hangar, PetModule.Collect).Ok);
         var player = map.SpawnPlayerShip("Alpha", 0, position: ore.Position + new Vector2(40, 0), hangar: hangar);
         Assert.Equal(HangarError.None, map.LaunchPet(player, true, 0));

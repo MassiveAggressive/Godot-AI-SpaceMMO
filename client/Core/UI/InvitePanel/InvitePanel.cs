@@ -36,15 +36,7 @@ public partial class InvitePanel : VBoxContainer
         foreach (var invite in _social.Invites)
         {
             var panel = new PanelContainer();
-            panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-            {
-                BgColor = new Color(0.06f, 0.05f, 0.12f, 0.9f),
-                BorderColor = new Color(1f, 0.5f, 0.9f, 0.7f),
-                BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
-                CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4,
-                CornerRadiusBottomRight = 4,
-                ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6,
-            });
+            panel.AddThemeStyleboxOverride("panel", UiStyle.HudPanel());
             var box = new VBoxContainer();
             box.AddChild(new Label
             {

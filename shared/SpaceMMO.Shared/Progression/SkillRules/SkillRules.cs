@@ -66,7 +66,7 @@ public static class SkillRules
             skills.FreeXp = Math.Round(skills.FreeXp + taken, 4);
             fell |= skills.Level(skill) < before;
         }
-        if (fell) state.Pet?.TrimModules(state.PetLevel);
+        if (fell) state.TrimPetModules();
         return new HangarResult(HangarError.None, LoadoutChanged: fell);
     }
 }

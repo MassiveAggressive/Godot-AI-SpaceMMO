@@ -145,7 +145,7 @@ public sealed class Map
         }
         _ships.Add(ship.Id, ship);
         _events.ShipSpawned(ship);
-        if (hangar is { Pet.Out: true, CanUsePet: true }) SpawnPet(ship, nowMs);
+        if (hangar is { ActivePet.Out: true, CanUsePet: true }) SpawnPet(ship, nowMs);
         return ship;
     }
 
@@ -172,7 +172,8 @@ public sealed class Map
     /// </summary>
     public HangarError LaunchPet(ShipEntity owner, bool launch, long nowMs)
     {
-        if (owner.Hangar?.Pet is not { } pet) return HangarError.NoPet;
+        if (owner.Hangar is not { } hangar) return HangarError.NoPet;
+        if (hangar.ActivePet is not { } pet) return hangar.Pets.Count == 0 ? HangarError.NoPet : HangarError.PetNotOnShip;
         if (!launch)
         {
             pet.Out = false;
@@ -180,8 +181,7 @@ public sealed class Map
             return HangarError.None;
         }
         if (owner.IsDead) return HangarError.ShipDestroyed;
-        if (!owner.Hangar.PetAboard) return HangarError.PetNotOnShip;
-        if (!owner.Hangar.CanUsePet) return HangarError.SkillTooLow;
+        if (!hangar.CanUsePet) return HangarError.SkillTooLow;
         pet.Out = true;
         if (owner.PetId == 0) SpawnPet(owner, nowMs);
         return HangarError.None;
@@ -190,11 +190,13 @@ public sealed class Map
     /// <summary>Takes over the pet's values after its pilot's hangar or ship changed (hull and shield kept within them).</summary>
     public void RefreshPet(ShipEntity owner)
     {
-        if (PetOf(owner) is not { } pet || owner.Hangar is not { } hangar) return;
-        if (!hangar.CanUsePet)
+        if (owner.Hangar is not { } hangar) return;
+        foreach (var other in hangar.Pets)
+            if (!hangar.CanUsePet || other != hangar.ActivePet) other.Out = false; // no longer the one that flies
+        if (PetOf(owner) is not { } pet) return;
+        if (hangar.ActivePet is not { Out: true })
         {
-            if (hangar.Pet is { } owned) owned.Out = false;
-            RemovePet(owner); // taken off the ship, another ship without it, or its line was closed (test servers)
+            RemovePet(owner); // taken off the ship, another ship without it or with another pet, or its line was closed (test servers)
             return;
         }
         var stats = PetCatalog.Stats(hangar, owner.Stats.Speed);
@@ -270,7 +272,7 @@ public sealed class Map
                 loot.Blueprint = null;
                 _events.BlueprintFound(owner, IndustryRules.AddFoundCopy(hangar, copy.Product, copy.Runs));
             }
-            var hold = intoPet ? hangar.Pet?.Materials : hangar.Materials;
+            var hold = intoPet ? hangar.ActivePet?.Materials : hangar.Materials;
             var took = 0;
             foreach (var type in loot.Materials.Keys.ToList())
             {
@@ -1164,7 +1166,7 @@ public sealed class Map
             if (Find(ship.OwnerId) is { } owner)
             {
                 owner.PetId = 0;
-                if (owner.Hangar?.Pet is { } pet) pet.Out = false;
+                if (owner.Hangar?.ActivePet is { } pet) pet.Out = false;
                 _events.PetLost(owner);
             }
         }
@@ -1211,7 +1213,7 @@ public sealed class Map
         ship.XpDamage.Clear();
         ship.ShieldRepairXp = 0;
         _events.ShipSpawned(ship);
-        if (ship.Hangar is { Pet.Out: true, CanUsePet: true } && ship.PetId == 0) SpawnPet(ship, nowMs);
+        if (ship.Hangar is { ActivePet.Out: true, CanUsePet: true } && ship.PetId == 0) SpawnPet(ship, nowMs);
     }
 
     /// <summary>

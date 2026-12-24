@@ -11,13 +11,12 @@ public class HangarGuardTests
 {
     private static HangarState Equipped()
     {
-        var state = Hangars.Veteran(credits: 2_000_000);
-        HangarRules.BuyShip(state, ShipType.Lancer);
+        var state = Hangars.VeteranWithHelpers(credits: 2_000_000);
         HangarRules.BuyItem(state, ItemType.Laser2, 3);
         HangarRules.BuyDrone(state, DroneType.Spark);
         HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyPet(state);
-        HangarRules.SetShipPet(state, true);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         HangarRules.BuyFormation(state, FormationCatalog.All.First(type => type != FormationType.Default));
         HangarRules.BuyAmmo(state, AmmoType.Plasma, 100);
         state.Materials[MaterialType.Lumen] = 5;
@@ -47,7 +46,7 @@ public class HangarGuardTests
         Assert.Equal(HangarState.StarterCredits, load.State!.Credits);
         Assert.Equal([ShipType.Starter], load.State.Ships.Select(owned => owned.Type));
         Assert.Equal(3, load.State.Items.Count);
-        Assert.Null(load.State.Pet);
+        Assert.Empty(load.State.Pets);
 
         // Saved again it is a current hangar: it does not start over twice.
         Assert.False(HangarJson.Load(HangarJson.Write(load.State), credits: 0).Reset);
@@ -109,8 +108,8 @@ public class HangarGuardTests
         HangarRules.BuyAmmo(state, AmmoType.Standard, 500);
         state.Materials[MaterialType.Lumen] = 9;
         state.Eter += 40;
-        state.Pet!.Out = true;
-        state.Pet.Materials[MaterialType.Iron] = 12;
+        state.ActivePet!.Out = true;
+        state.ActivePet.Materials[MaterialType.Iron] = 12;
         state.Skills.FreeXp += 7;
         state.Skills.Xp[SkillType.Shield] = 1600; // within level 2, as before
 

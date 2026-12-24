@@ -22,7 +22,7 @@ namespace SpaceMMO.Client.UI;
 /// and no target panel either (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
-/// with its key: hangar (H), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
+/// with its key: hangar (H), equipment (E), inventory (R), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
 /// (F12), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
 /// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
@@ -57,6 +57,10 @@ public partial class Hud : Control
     /// <summary>Holds every window; shown only in game.</summary>
     [Export] public Control Windows { get; set; } = null!;
     [Export] public HangarWindow HangarWindow { get; set; } = null!;
+    [Export] public EquipmentWindow EquipmentWindow { get; set; } = null!;
+    [Export] public InventoryWindow InventoryWindow { get; set; } = null!;
+    /// <summary>What those three share: the ship being edited and the commands.</summary>
+    private HangarDesk _desk = null!;
     [Export] public ShopWindow ShopWindow { get; set; } = null!;
     [Export] public ChatPanel Chat { get; set; } = null!;
     [Export] public SocialWindow SocialWindow { get; set; } = null!;
@@ -83,7 +87,7 @@ public partial class Hud : Control
     private Label _radiation = null!;
     private double _untilFps;
     private double _jumpAllowedAtMs;
-    /// <summary>Debug builds with <c>--open-hangar[=tab]</c> open the window once in game (screenshot tests).</summary>
+    /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment and the inventory (1) or all three (2) once in game (screenshot tests).</summary>
     private int _openHangarTab = -1;
     /// <summary>Debug builds with <c>--open-shop[=tab]</c> open the shop once in game (screenshot tests).</summary>
     private int _openShopTab = -1;
@@ -116,7 +120,23 @@ public partial class Hud : Control
         Hangar.Refused += OnHangarRefused;
         Hangar.AmmoRanOut += OnAmmoRanOut;
         Theme = UiStyle.CreateTheme();
-        HangarWindow.Setup(Hangar, IsDocked);
+        var selling = new SellPrompt { Name = "SellPrompt" };
+        AddChild(selling);
+        selling.Setup(Hangar);
+        _desk = new HangarDesk(Hangar, IsDocked) { Selling = selling };
+        HangarWindow.Setup(Hangar, _desk);
+        EquipmentWindow.Setup(_desk);
+        InventoryWindow.Setup(_desk);
+        HangarWindow.EditRequested += ship => EditShip(ship);
+        HangarWindow.Selected += ship =>
+        {
+            if (EquipmentWindow.Visible) _desk.Edit(ship);
+        };
+        // Opened on its own the equipment is that of the ship flown.
+        EquipmentWindow.OpenChanged += open =>
+        {
+            if (!open) _desk.Edit(null);
+        };
         ShopWindow.Setup(Hangar);
         MapWindow.Minimap.Setup(Entities, Combat);
         Chat.Setup(Social);
@@ -124,7 +144,7 @@ public partial class Hud : Control
         _pet = new PetControl(Hangar, Entities);
         PetWindow.Setup(Hangar, _pet);
         _pet.Launched += PetWindow.Open;
-        PetWindow.EquipmentRequested += () => HangarWindow.OpenTab(3);
+        PetWindow.EquipmentRequested += () => EditShip(null);
         PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
         StarSystemWindow.Setup(Hangar);
@@ -158,7 +178,7 @@ public partial class Hud : Control
         Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, EquipmentWindow, InventoryWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             LogBookWindow, QuestWindow, SkillWindow, IndustryWindow, SettingsWindow);
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
@@ -229,6 +249,12 @@ public partial class Hud : Control
             case KeyAction.Hangar:
                 HangarWindow.Toggle();
                 break;
+            case KeyAction.Equipment:
+                EquipmentWindow.Toggle();
+                break;
+            case KeyAction.Inventory:
+                InventoryWindow.Toggle();
+                break;
             case KeyAction.Shop:
                 ShopWindow.Toggle();
                 break;
@@ -285,17 +311,20 @@ public partial class Hud : Control
         GetViewport().SetInputAsHandled();
     }
 
+    /// <summary>Shows a ship's equipment (null: the ship flown) with the inventory beside it.</summary>
+    private void EditShip(ShipId? ship)
+    {
+        _desk.Edit(ship);
+        InventoryWindow.Open();
+        EquipmentWindow.Open();
+    }
+
     /// <summary>Launches the pet or calls it back (the pet window's power button does the same).</summary>
     private void LaunchPet()
     {
         if (_pet.Pet is not { } pet)
         {
-            ShowNotice("Petin yok. Mağazanın Pet bölümünden alabilirsin.");
-            return;
-        }
-        if (!_pet.Aboard)
-        {
-            ShowNotice(HangarRules.Message(HangarError.PetNotOnShip));
+            ShowNotice(_pet.WhyNone);
             return;
         }
         _pet.Launch(!pet.Out);
@@ -306,6 +335,8 @@ public partial class Hud : Control
     private void ShowShortcuts()
     {
         HangarWindow.ShortcutText = KeyBindings.Label(KeyAction.Hangar);
+        EquipmentWindow.ShortcutText = KeyBindings.Label(KeyAction.Equipment);
+        InventoryWindow.ShortcutText = KeyBindings.Label(KeyAction.Inventory);
         ShopWindow.ShortcutText = KeyBindings.Label(KeyAction.Shop);
         MaterialsWindow.ShortcutText = KeyBindings.Label(KeyAction.Materials);
         BoostWindow.ShortcutText = KeyBindings.Label(KeyAction.Boosts);
@@ -382,7 +413,8 @@ public partial class Hud : Control
         }
         if (_openHangarTab >= 0)
         {
-            HangarWindow.OpenTab(_openHangarTab);
+            if (_openHangarTab > 0) EditShip(null);
+            if (_openHangarTab != 1) HangarWindow.Open();
             if (CommandLine.Has("maximize")) HangarWindow.ToggleMaximized();
             _openHangarTab = -1;
         }
@@ -490,7 +522,8 @@ public partial class Hud : Control
 
     private void OnHangarRefused(string message)
     {
-        if (!HangarWindow.Visible && !ShopWindow.Visible) ShowNotice(message); // an open window shows it itself
+        if (ShopWindow.Visible || _desk.Speaker is { Visible: true }) return; // the window that asked shows it itself
+        ShowNotice(message);
     }
 
     private void OnAmmoRanOut(AmmoType type, AmmoType? next) =>

@@ -124,8 +124,9 @@ public static class HangarJson
         var node = JsonNode.Parse(json);
         if (node is not JsonObject hangar) return node;
         foreach (var name in Volatile) hangar.Remove(name);
-        if (hangar[nameof(HangarState.Pet)] is JsonObject pet)
-            foreach (var name in VolatilePet) pet.Remove(name);
+        if (hangar[nameof(HangarState.Pets)] is JsonArray pets)
+            foreach (var pet in pets.OfType<JsonObject>())
+                foreach (var name in VolatilePet) pet.Remove(name);
         if (hangar[nameof(HangarState.Skills)] is JsonObject skills)
         {
             // XP comes in all the time: only a level gained (or lost) counts as a change.
@@ -176,6 +177,10 @@ public static class HangarJson
         }
     }
 
+    /// <summary>The pets, the one of a hangar saved when there was only one too.</summary>
+    private static IEnumerable<OwnedPet> AllPets(HangarState state) =>
+        (state.Pets ?? []).Concat(state.OnlyPet is { } only ? [only] : []);
+
     /// <summary>How much of each kind of thing a hangar holds: what loading must not lose.</summary>
     private static Dictionary<string, long> Census(HangarState state) => new()
     {
@@ -185,13 +190,13 @@ public static class HangarJson
         ["formasyon"] = state.Formations.Where(type => type != FormationType.Default).Distinct().Count(),
         ["cephane türü"] = state.Ammo.Count(pair => pair.Value > 0),
         ["hammadde türü"] = state.Materials.Count(pair => pair.Value > 0)
-                            + (state.Pet?.Materials.Count(pair => pair.Value > 0) ?? 0),
+                            + AllPets(state).Sum(pet => pet.Materials.Count(pair => pair.Value > 0)),
         ["depodaki hammadde türü"] = state.Depot.Count(pair => pair.Value > 0),
         ["parça türü"] = state.Parts.Count(pair => pair.Value > 0),
         ["plan"] = state.Blueprints.Count,
         ["üretim işi"] = state.Jobs.Count,
-        ["pet"] = state.Pet is null ? 0 : 1,
-        ["pet modülü"] = state.Pet?.Modules.Distinct().Count() ?? 0,
+        ["pet"] = AllPets(state).Count(),
+        ["pet modülü"] = (state.PetModules?.Values.Sum() ?? 0) + AllPets(state).Sum(pet => (pet.Modules ?? pet.Fitted).Distinct().Count()),
         ["yetenek seviyeleri"] = state.Skills?.Xp.Keys.Where(SkillCatalog.IsKnown).Sum(state.Skills.Level) ?? 0,
         ["ustalık seviyeleri"] = state.Skills?.Mastery?.Values.Sum(Mastery.LevelAt) ?? 0,
         ["açılmış hat"] = state.Skills?.Lines.Distinct().Count() ?? 0,
