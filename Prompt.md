@@ -1,3 +1,2 @@
-silah grubu kurabildiğimiz gibi onları dağıtabilelim de. ayrıca grup kurma işini hızlı erişim çubuğunun üstünde çıkan butonlar ile değil. slotların üstüne sağ tıklayarak yapabilelim.
+gemilerin küçük dönüşlerde yatmasını istemiyorum. bunu ayarla.
 
-5-1 haritasında bir yaratığa saldırarak üzerime çektim ve yaratığı haritanın solundan sağına götürüyordum. tam haritanın yarısına gelip sınırı geçtiğimde yaratık peşimi bırakıp geri dönmeye başladı. ayrıca beni kovayan diğer yaratıklar da haritanın yarısı geçmeden peşimi bırakmıştı. bu daha öncesinde yaratıklarla birbirimize 10 saniye boyunca hasar veremediysek kovalamayı bıraksın kuralından dolayı olabilir. ilk bahsettiğim ise 5-1 e özel bir davranış olmayabilir. muhtemelen direkt yaratıkların kovalama mantıklarında bir sıkıntı var. yada bilmiyorum. sen yaratıkların hareketlerini darkorbitteki yaratıklarından hareketlerine bakarak belirle. en azından onlardan referans al.

@@ -591,3 +591,6 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Silah grupları artık silahlara, gruplara ya da Silahlar sekmesindeki boş yere sağ tıklayınca açılan menüden kurulur, değiştirilir (silah ekle/çıkar) ve dağıtılır; sekmenin üstündeki düğmeler kalktı. Çubuktaki silah slotunun boşaltılması da bu menüde.
 - Yaratıklar hedeflerini gördükleri sürece (150 m, ekranın en uzak köşesi kadar) haritanın her yerine kovalar. Eskiden doğdukları alanın 250 m dışında ya da 10 sn ateş edilmeyince bırakıyorlardı. Kapı ve istasyon korumaları aynı.
 - Protokol ve kayıt sürümü aynı. Testler: 437. Menü gerçek istemcide denendi.
+
+### Küçük dönüşlerde gemi yatmıyor (2026-12-24)
+- Yatma artık dönülen açıya da bağlı: yaklaşık 30 dereceye kadar düz, 90 derecede eskisi gibi (`ShipView.LevelTurn`, `FullBankTurn`). Açı açı hesaplandı, oyunda gözle denenmedi.

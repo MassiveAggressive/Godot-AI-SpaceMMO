@@ -38,11 +38,17 @@ public partial class ShipView : Node3D
     /// <summary>How quickly the turn rate follows its target (1/s).</summary>
     private const float TurnRateSharpness = 40f;
 
-    // Banking: a clear lean into the turn. It is full from a moderate turn rate on (so even a short, quick turn
-    // shows it) and levels out again within about a fifth of a second after the turn.
+    // Banking: a clear lean into a real turn. Small corrections of the course do not lean the ship: the lean grows with
+    // how far it turned just now (LevelTurn, FullBankTurn), and levels out within about a fifth of a second after the turn.
     private const float MaxBank = 0.35f;         // ~20°
     /// <summary>Turn rate (rad/s) from which the ship leans by the full <see cref="MaxBank"/>.</summary>
     private const float FullBankTurnRate = 2.5f;
+    /// <summary>Turned by less than this just now (rad, 15°) the ship stays level...</summary>
+    private const float LevelTurn = 0.26f;
+    /// <summary>...and from this on (45°) it leans fully.</summary>
+    private const float FullBankTurn = 0.79f;
+    /// <summary>How fast the angle turned is forgotten (1/s): a long, steady curve still leans the ship, a slight one does not.</summary>
+    private const float TurnForgetting = 3f;
     /// <summary>Lean per share of the speed that goes sideways; from about two thirds sideways the lean is full.</summary>
     private const float SlideBankGain = 1.5f;
     private const float BankStiffness = 22f;     // natural frequency, rad/s
@@ -138,6 +144,8 @@ public partial class ShipView : Node3D
     private float _yawRate;      // rad/s, positive = turning left (counter-clockwise seen from above)
     private float _bank;         // rad, roll about the ship's forward axis; positive = right wing up
     private float _bankVelocity;
+    /// <summary>How far the ship turned just now (rad; left and right cancel out), fading by <see cref="TurnForgetting"/>.</summary>
+    private float _turned;
     private float _idle;          // 0 flying .. 1 standing: how much of the idle sway shows
     private float _idlePhase;     // seconds; spreads the ships' sway apart
     private GameVector? _predictedTarget;
@@ -196,7 +204,7 @@ public partial class ShipView : Node3D
         _move = _serverMove = spawn.Move;
         _errorOffset = GameVector.Zero;
         if (spawn.Move.Direction != GameVector.Zero) _yaw = YawOf(spawn.Move.Direction);
-        _yawRate = _bank = _bankVelocity = 0f;
+        _yawRate = _bank = _bankVelocity = _turned = 0f;
         UpdateTransform(0.0);
     }
 
@@ -429,6 +437,7 @@ public partial class ShipView : Node3D
         var turn = _yawRate * dt;
         if (Mathf.Abs(turn) > Mathf.Abs(remaining)) turn = remaining;
         _yaw = Mathf.Wrap(_yaw + turn, -Mathf.Pi, Mathf.Pi);
+        _turned = (_turned + turn) * Mathf.Exp(-TurnForgetting * dt);
 
         // Positive bank lifts the right wing (leans left). Turning left (positive rate): lean into the turn.
         float lean;
@@ -438,7 +447,7 @@ public partial class ShipView : Node3D
             var slideLeft = -(direction.X * Mathf.Cos(_yaw) - direction.Y * Mathf.Sin(_yaw));
             lean = slideLeft * SlideBankGain;
         }
-        else lean = _yawRate / FullBankTurnRate;
+        else lean = Mathf.Clamp(_yawRate / FullBankTurnRate, -1f, 1f) * Mathf.SmoothStep(LevelTurn, FullBankTurn, Mathf.Abs(_turned));
         var targetBank = Mathf.Clamp(lean, -1f, 1f) * MaxBank;
         var acceleration = BankStiffness * BankStiffness * (targetBank - _bank)
                            - 2f * BankDamping * BankStiffness * _bankVelocity;
