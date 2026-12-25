@@ -81,8 +81,7 @@ public partial class BoostCell : Control
             color = MaterialsWindow.ColorOf(material);
             break;
         }
-        var border = InUse ? color : _hovered ? UiStyle.Accent : UiStyle.Edge with { A = 0.55f };
-        DrawStyleBox(UiStyle.Box(new Color(0.04f, 0.05f, 0.07f, 0.9f), border, InUse ? 2 : 1, 3), new Rect2(Vector2.Zero, Size));
+        DrawStyleBox(UiStyle.CellBox(filled: true, _hovered, InUse ? color : null), new Rect2(Vector2.Zero, Size));
         if (UiStyle.Icon(_icon) is { } icon)
         {
             var side = Size.X * 0.4f;

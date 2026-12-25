@@ -22,9 +22,6 @@ public partial class ItemCell : Control
 {
     public const float CellSize = 56f;
 
-    private static readonly Color Back = new(0.07f, 0.09f, 0.13f, 0.95f);
-    private static readonly Color EmptyBack = new(0.04f, 0.05f, 0.07f, 0.8f);
-
     public OwnedItem? Item { get; private set; }
     /// <summary>The pet module in this cell (on the pet's module slots or in the inventory), if any.</summary>
     public PetModule? Module { get; private set; }
@@ -148,13 +145,12 @@ public partial class ItemCell : Control
     public override void _Draw()
     {
         var rect = new Rect2(Vector2.Zero, Size);
-        var border = Selected ? UiStyle.Amber : _hovered && IsFilled ? UiStyle.Accent
-            : Offline ? UiStyle.Bad with { A = 0.8f } : UiStyle.Edge with { A = 0.55f };
-        DrawStyleBox(UiStyle.Box(IsFilled ? Back : EmptyBack, border, Selected ? 2 : 1, 3), rect);
+        Color? mark = Selected ? UiStyle.Accent : Offline ? UiStyle.Bad with { A = 0.7f } : null;
+        DrawStyleBox(UiStyle.CellBox(IsFilled, _hovered && IsFilled, mark), rect);
         var font = GetThemeDefaultFont();
         DrawContent(font);
         if (LockText is null) return;
-        DrawRect(rect.Grow(-1), EmptyBack with { A = 0.6f });
+        DrawRect(rect.Grow(-1), UiStyle.WindowBack with { A = 0.6f });
         if (UiStyle.Icon("Lock") is { } padlock) DrawTextureRect(padlock, new Rect2(4, 4, 14, 14), false, UiStyle.Text);
     }
 

@@ -9,7 +9,7 @@ script = ExtResource("1_window")
 Title = "Görevler"
 IconName = "Quest"
 ShortcutText = "Q"
-BackgroundAlpha = 0.9
+BackgroundAlpha = 0.97
 Resizable = true
 metadata/_custom_type_script = "uid://dxldql2gk40km"
 

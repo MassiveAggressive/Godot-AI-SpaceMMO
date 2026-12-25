@@ -65,10 +65,11 @@ public partial class LoginScreen : Control
             {
                 Text = Factions.Name(faction),
                 ToggleMode = true,
+                ThemeTypeVariation = UiStyle.TabButton,
                 ButtonGroup = group,
                 ButtonPressed = faction == _faction,
                 FocusMode = FocusModeEnum.None,
-                CustomMinimumSize = new Vector2(0, 40),
+                CustomMinimumSize = new Vector2(0, 32),
                 SizeFlagsHorizontal = SizeFlags.ExpandFill,
                 ClipText = true,
             };

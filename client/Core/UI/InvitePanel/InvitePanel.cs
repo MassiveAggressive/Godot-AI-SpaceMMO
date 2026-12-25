@@ -36,15 +36,7 @@ public partial class InvitePanel : VBoxContainer
         foreach (var invite in _social.Invites)
         {
             var panel = new PanelContainer();
-            panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-            {
-                BgColor = new Color(0.06f, 0.05f, 0.12f, 0.9f),
-                BorderColor = new Color(1f, 0.5f, 0.9f, 0.7f),
-                BorderWidthLeft = 1, BorderWidthTop = 1, BorderWidthRight = 1, BorderWidthBottom = 1,
-                CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4, CornerRadiusBottomLeft = 4,
-                CornerRadiusBottomRight = 4,
-                ContentMarginLeft = 10, ContentMarginRight = 10, ContentMarginTop = 6, ContentMarginBottom = 6,
-            });
+            panel.AddThemeStyleboxOverride("panel", UiStyle.Floating(10, 6, UiStyle.Accent with { A = 0.6f }));
             var box = new VBoxContainer();
             box.AddChild(new Label
             {
@@ -55,8 +47,8 @@ public partial class InvitePanel : VBoxContainer
             });
             var buttons = new HBoxContainer();
             buttons.AddThemeConstantOverride("separation", 8);
-            var accept = new Button { Text = "Kabul", FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(90, 34) };
-            var decline = new Button { Text = "Reddet", FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(90, 34) };
+            var accept = new Button { Text = "Kabul", FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(90, 26) };
+            var decline = new Button { Text = "Reddet", FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(90, 26) };
             accept.Pressed += () => _social.Answer(invite, accept: true);
             decline.Pressed += () => _social.Answer(invite, accept: false);
             buttons.AddChild(accept);

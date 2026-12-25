@@ -169,7 +169,7 @@ public partial class ShopWindow : HudWindow
 
     private Control MenuBar()
     {
-        var bar = UiKit.Row(6);
+        var bar = UiKit.Row(0);
         for (var i = 0; i < Menus.Length; i++)
         {
             var index = i;
@@ -179,7 +179,7 @@ public partial class ShopWindow : HudWindow
             button.ExpandIcon = false;
             button.AddThemeConstantOverride("icon_max_width", 18);
             button.ToggleMode = true;
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.ThemeTypeVariation = UiStyle.TabButton;
             _menuButtons.Add(button);
             bar.AddChild(button);
         }
@@ -242,12 +242,12 @@ public partial class ShopWindow : HudWindow
         _total = UiKit.Label("", 14, UiStyle.Amber);
         _total.HorizontalAlignment = HorizontalAlignment.Right;
         buy.AddChild(_total);
-        _buyButton = UiKit.Button("Satın Al", OnBuyPressed, 40);
+        _buyButton = UiKit.Button("Satın Al", OnBuyPressed, 26);
         buy.AddChild(_buyButton);
-        _quickBuyButton = UiKit.Button("Hızlı erişime ekle", OnQuickBuyPressed, 30);
+        _quickBuyButton = UiKit.Button("Hızlı erişime ekle", OnQuickBuyPressed, 26);
         _quickBuyButton.TooltipText = "Bu miktarda satın almayı hızlı erişim çubuğuna ekler";
         buy.AddChild(_quickBuyButton);
-        _quickRemoveButton = UiKit.Button("Hızlı erişimden çıkar", OnQuickRemovePressed, 30);
+        _quickRemoveButton = UiKit.Button("Hızlı erişimden çıkar", OnQuickRemovePressed, 26);
         _quickRemoveButton.TooltipText = "Bu miktarda satın almayı hızlı erişim çubuğundan ve paletinden kaldırır";
         buy.AddChild(_quickRemoveButton);
         _buyColumn = buy;
@@ -401,6 +401,7 @@ public partial class ShopWindow : HudWindow
         var button = new Button
         {
             ToggleMode = true,
+            ThemeTypeVariation = UiStyle.RowButton,
             ButtonPressed = entry == _selected,
             FocusMode = FocusModeEnum.None,
             CustomMinimumSize = new Vector2(CardWidth, CardHeight),
@@ -608,7 +609,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Slot", $"{drone.Slots} (lazer)");
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
                 Stat("Birlikte uçan", $"en fazla {Requirements.DroneLimit(state.Skills)}");
-                Stat("Kullanım", "Hangara gelir; gemiye hangarın Dronlar sekmesinden eklenir");
+                Stat("Kullanım", "Hangara gelir; gemiye hangarın Donanım sayfasından eklenir");
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
             }
             case ShopSection.Pet:
@@ -618,7 +619,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Slotlar", $"{PetCatalog.LaserSlots(state.PetLevel)} lazer, {PetCatalog.ModuleSlots(state.PetLevel)} modül");
                 Stat("Seviyesi", $"Pet Kontrolü yeteneğinin {PetCatalog.LevelsPerSkill} katı (en fazla {PetCatalog.MaxLevel}); slot açar, gövdeyi ve kalkanı artırır");
                 Stat("Yakıt", "Gerekmez");
-                Stat("Kullanım", "Hangarın Pet sekmesinden gemiye eklenir; sonra Pet penceresi (L) ve hızlı erişim çubuğu");
+                Stat("Kullanım", "Hangarın Donanım sayfasından gemiye eklenir; sonra Pet penceresi (L) ve hızlı erişim çubuğu");
                 return ("Seninle uçan yardımcı gemi", state.Pet is null ? 1 : 0, 1);
             }
             case ShopSection.PetModules:
