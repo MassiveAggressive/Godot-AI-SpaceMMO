@@ -5,6 +5,7 @@ Oyunun son hâlinden önce kaldırılacak ya da geri alınacak şeyler. Yeni bir
 ## Oyunu değiştirenler (son hâlde mutlaka geri alınacak)
 
 - **Pet modeli olarak piranha.** Petin kendi modeli yok. Yalnızca editörden çalışırken showroom'daki `piranha.glb` kullanılıyor (`ShipView.DevPetModel`). Pete model yapılınca bu kısım ve `DevPetModelScale` silinir.
+- **Sahte jeneratör slotları.** Ekipman penceresinde silahların altındaki "Jeneratörler" bölümü (5 slot, üçü dolu görünür) yalnızca görünüşü denemek için; hiçbir işlevi yok. Bakılınca `EquipmentWindow.AddSampleGenerators` ve `ItemCell.Sample` (`_sample`) silinir.
 
 ## Yalnızca geliştirmede çalışanlar (çıktıda kapalı, istenirse tamamen silinir)
 

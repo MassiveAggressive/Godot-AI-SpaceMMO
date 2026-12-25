@@ -145,6 +145,17 @@ public partial class ItemCell : Control
         MouseFilter = MouseFilterEnum.Stop,
     };
 
+    /// <summary>TEST (docs/TEST-NOTLARI.md): looks filled but holds nothing, only to see how a kind of item would look.</summary>
+    public static ItemCell Sample(string icon, Color tint, string name, int place)
+    {
+        var cell = Empty($"{name}\nTest: yalnızca görüntü", true, place);
+        cell.Look(icon, tint, name, "sample");
+        cell._sample = true;
+        return cell;
+    }
+
+    private bool _sample;
+
     /// <summary>An empty cell shows faintly what goes into it.</summary>
     public void SetHint(string icon) => _icon = UiStyle.Icon(icon);
 
@@ -202,8 +213,8 @@ public partial class ItemCell : Control
     {
         var rect = new Rect2(Vector2.Zero, Size);
         Color? mark = Selected ? UiStyle.Accent : Offline ? UiStyle.Bad with { A = 0.7f } : null;
-        DrawStyleBox(UiStyle.CellBox(IsFilled, _hovered && IsFilled, mark), rect);
-        if (!IsFilled)
+        DrawStyleBox(UiStyle.CellBox(IsFilled || _sample, _hovered && IsFilled, mark), rect);
+        if (!IsFilled && !_sample)
         {
             if (_icon is null) return;
             var hint = Size.X * 0.42f;
