@@ -115,6 +115,7 @@ public partial class SkillWindow : HudWindow
         var button = new Button
         {
             ToggleMode = true,
+            ThemeTypeVariation = UiStyle.RowButton,
             FocusMode = FocusModeEnum.None,
             CustomMinimumSize = new Vector2(CardWidth, CardHeight),
             MouseDefaultCursorShape = CursorShape.PointingHand,

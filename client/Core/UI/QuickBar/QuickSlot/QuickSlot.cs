@@ -13,8 +13,6 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class QuickSlot : Control
 {
-    private static readonly Color Back = new(0.07f, 0.09f, 0.13f, 0.95f);
-    private static readonly Color EmptyBack = new(0.04f, 0.05f, 0.07f, 0.85f);
     private static readonly Color FiringColor = new(1f, 0.35f, 0.25f);
 
     /// <summary>The slot's place on the bar, or -1 in the palette.</summary>
@@ -121,15 +119,9 @@ public partial class QuickSlot : Control
 
     public override void _Draw()
     {
-        var rect = new Rect2(Vector2.Zero, Size);
-        var border = _picked ? UiStyle.Good
-            : _firing ? FiringColor
-            : _lit ? UiStyle.Amber
-            : _hovered ? UiStyle.Accent
-            : UiStyle.Edge with { A = 0.55f };
-        var back = Action is null ? EmptyBack : _hovered ? Back.Lightened(0.08f) : Back;
-        if (_picked) back = back.Lerp(UiStyle.Good, 0.25f);
-        DrawStyleBox(UiStyle.Box(back, border, _picked ? 2 : 1, 0), rect);
+        Color? mark = _picked ? UiStyle.Good : _firing ? FiringColor : _lit ? UiStyle.Accent : null;
+        // A pixel smaller all round: the slots touch, their boxes do not.
+        DrawStyleBox(UiStyle.CellBox(Action is not null, _hovered, mark), new Rect2(Vector2.One, Size - Vector2.One * 2f));
 
         var font = GetThemeDefaultFont();
         if (Action is not null)

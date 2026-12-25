@@ -56,7 +56,7 @@ public partial class HudWindow : PanelContainer
     [Export] public bool RememberOpen { get; set; }
     /// <summary>Whether a window that remembers its state is open the first time.</summary>
     [Export] public bool OpenByDefault { get; set; }
-    [Export(PropertyHint.Range, "0,1")] public float BackgroundAlpha { get; set; } = 0.95f;
+    [Export(PropertyHint.Range, "0,1")] public float BackgroundAlpha { get; set; } = 0.97f;
     [Export] public bool Resizable { get; set; }
     /// <summary>
     /// Resizing keeps the proportions: those of <see cref="AspectContent"/> if the window names one (the map keeps
@@ -65,6 +65,9 @@ public partial class HudWindow : PanelContainer
     [Export] public bool KeepAspect { get; set; }
     [Export] public bool Maximizable { get; set; }
     [Export] public bool Compact { get; set; }
+
+    /// <summary>The window the player used last: only it has a bright title and a line in the accent on top.</summary>
+    private static HudWindow? _active;
 
     /// <summary>The window opened or closed.</summary>
     public event Action<bool>? OpenChanged;
@@ -90,7 +93,7 @@ public partial class HudWindow : PanelContainer
     public bool IsOpen => Visible;
     public bool IsMaximized => _maximized;
 
-    private float TitleHeight => Compact ? 19f : 23f;
+    private float TitleHeight => Compact ? 20f : 26f;
 
     /// <summary>With <see cref="KeepAspect"/>: the part of the window that keeps <see cref="ContentAspect"/>.</summary>
     protected virtual Control? AspectContent => null;
@@ -117,7 +120,40 @@ public partial class HudWindow : PanelContainer
         CallDeferred(MethodName.FinishLayout);
     }
 
-    public override void _ExitTree() => GetViewport().SizeChanged -= OnViewportResized;
+    public override void _ExitTree()
+    {
+        GetViewport().SizeChanged -= OnViewportResized;
+        if (_active == this) _active = null;
+    }
+
+    /// <summary>The line on top of the active window.</summary>
+    public override void _Draw()
+    {
+        if (_active == this) DrawRect(new Rect2(0, 0, Size.X, 1), UiStyle.Accent);
+    }
+
+    private void BringToFront()
+    {
+        MoveToFront();
+        Activate(this);
+    }
+
+    private static void Activate(HudWindow? window)
+    {
+        if (_active == window) return;
+        var before = _active;
+        _active = window;
+        before?.ShowActive();
+        window?.ShowActive();
+    }
+
+    private void ShowActive()
+    {
+        var color = _active == this ? UiStyle.Heading : UiStyle.TextDim;
+        _titleLabel.AddThemeColorOverride("font_color", color);
+        _iconButton?.AddThemeColorOverride("icon_normal_color", color);
+        QueueRedraw();
+    }
 
     public override void _Notification(int what)
     {
@@ -162,7 +198,7 @@ public partial class HudWindow : PanelContainer
         var wasOpen = Visible;
         Visible = true;
         if (!Resizable && !_maximized) ResetSize(); // as small as the content: it may have needed more before
-        MoveToFront();
+        BringToFront();
         KeepOnScreen();
         OnOpened();
         if (wasOpen) return;
@@ -174,6 +210,7 @@ public partial class HudWindow : PanelContainer
     {
         if (!Visible) return;
         Visible = false;
+        if (_active == this) Activate(null);
         _dragging = false;
         _resizing = false;
         GetViewport()?.GuiReleaseFocus();
@@ -222,8 +259,8 @@ public partial class HudWindow : PanelContainer
         // mouse, so only the window that was really pressed rises. The event is not used up.
         if (!Visible || @event is not InputEventMouseButton { Pressed: true }) return;
         var hovered = GetViewport().GuiGetHoveredControl();
-        if (hovered is not null && (hovered == this || IsAncestorOf(hovered)) && GetIndex() != GetParent().GetChildCount() - 1)
-            MoveToFront();
+        if (hovered is not null && (hovered == this || IsAncestorOf(hovered))) BringToFront();
+        else if (_active == this) Activate(null); // a press on space or another window
     }
 
     public override void _GuiInput(InputEvent @event)
@@ -237,7 +274,7 @@ public partial class HudWindow : PanelContainer
     private Control BuildTitleBar()
     {
         var bar = new PanelContainer { CustomMinimumSize = new Vector2(0, TitleHeight), MouseFilter = MouseFilterEnum.Stop };
-        bar.AddThemeStyleboxOverride("panel", UiStyle.TitleBar(Mathf.Min(1f, BackgroundAlpha + 0.05f)));
+        bar.AddThemeStyleboxOverride("panel", UiStyle.TitleBar());
         bar.MouseDefaultCursorShape = CursorShape.Move;
         bar.GuiInput += OnTitleBarInput;
 
@@ -245,12 +282,11 @@ public partial class HudWindow : PanelContainer
         row.AddThemeConstantOverride("separation", Compact ? 4 : 6);
         bar.AddChild(row);
 
-        var iconSize = Compact ? 14f : 17f;
+        var iconSize = Compact ? 13f : 16f;
         if (UiStyle.Icon(IconName) is { } icon)
         {
             var iconButton = TitleButton(icon, CloseTooltip, iconSize);
             _iconButton = iconButton;
-            iconButton.AddThemeColorOverride("icon_normal_color", UiStyle.Heading);
             iconButton.Pressed += Close;
             row.AddChild(iconButton);
         }
@@ -263,33 +299,21 @@ public partial class HudWindow : PanelContainer
             ClipText = true,
             MouseFilter = MouseFilterEnum.Ignore,
         };
-        _titleLabel.AddThemeColorOverride("font_color", UiStyle.Heading);
+        _titleLabel.AddThemeColorOverride("font_color", UiStyle.TextDim);
         _titleLabel.AddThemeFontSizeOverride("font_size", Compact ? 12 : 14);
         row.AddChild(_titleLabel);
 
         if (Maximizable && UiStyle.Icon("Maximize") is { } maximize)
         {
-            _maximizeButton = TitleButton(maximize, "Tam ekran", iconSize - 4);
+            _maximizeButton = TitleButton(maximize, "Tam ekran", iconSize - 5);
             _maximizeButton.Pressed += ToggleMaximized;
             row.AddChild(_maximizeButton);
         }
 
-        var close = new Button
-        {
-            Text = "✕",
-            FocusMode = FocusModeEnum.None,
-            Flat = true,
-            CustomMinimumSize = new Vector2(TitleHeight, TitleHeight - 2),
-            TooltipText = CloseTooltip,
-            MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        _closeButton = close;
-        close.AddThemeFontSizeOverride("font_size", Compact ? 11 : 13);
-        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" })
-            close.AddThemeStyleboxOverride(state, new StyleBoxEmpty()); // the theme's margins would make the bar taller
-        close.AddThemeColorOverride("font_hover_color", UiStyle.Bad);
-        close.Pressed += Close;
-        row.AddChild(close);
+        _closeButton = TitleButton(UiStyle.Icon("Close")!, CloseTooltip, iconSize - 2);
+        _closeButton.AddThemeColorOverride("icon_hover_color", UiStyle.Bad);
+        _closeButton.Pressed += Close;
+        row.AddChild(_closeButton);
         return bar;
     }
 
@@ -318,8 +342,9 @@ public partial class HudWindow : PanelContainer
         // No frame and no margins: the theme's button margins would squeeze the icon to nothing.
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
             button.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        button.AddThemeColorOverride("icon_normal_color", UiStyle.TextDim);
         button.AddThemeColorOverride("icon_hover_color", Colors.White);
-        button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
+        button.AddThemeColorOverride("icon_pressed_color", UiStyle.Accent);
         return button;
     }
 
@@ -398,7 +423,7 @@ public partial class HudWindow : PanelContainer
                 _resizeFrom = GetGlobalMousePosition();
                 _rectFrom = new Rect2(Position, Size);
                 _resizeSide = side;
-                if (button.Pressed) MoveToFront();
+                if (button.Pressed) BringToFront();
                 if (!button.Pressed && !_maximized)
                 {
                     ClientSettings.SetPanelSize(Name, Size);

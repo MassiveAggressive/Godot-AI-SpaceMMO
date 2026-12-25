@@ -145,10 +145,11 @@ public partial class QuickBar : VBoxContainer
                 MouseDefaultCursorShape = CursorShape.PointingHand,
             };
             button.AddThemeConstantOverride("icon_max_width", 18);
-            button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
-            button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Amber);
+            button.AddThemeColorOverride("icon_normal_color", UiStyle.TextDim);
+            button.AddThemeColorOverride("icon_pressed_color", UiStyle.Heading);
+            button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Heading);
             foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
-                button.AddThemeStyleboxOverride(state, UiStyle.ButtonBox(state, radius: 0));
+                button.AddThemeStyleboxOverride(state, UiStyle.IconButtonBox(state));
             button.Pressed += () => OnCategoryPressed(place);
             categories.AddChild(button);
             _categoryButtons[i] = button;
@@ -177,11 +178,9 @@ public partial class QuickBar : VBoxContainer
         };
         _toggle.AddThemeFontSizeOverride("font_size", 11);
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" })
-        {
-            var box = UiStyle.ButtonBox(state, radius: 0);
-            box.ContentMarginLeft = box.ContentMarginRight = 2;
-            _toggle.AddThemeStyleboxOverride(state, box);
-        }
+            _toggle.AddThemeStyleboxOverride(state, state.StartsWith("hover")
+                ? UiStyle.CellBox(filled: true, hovered: true) : UiStyle.BarBack());
+        _toggle.AddThemeColorOverride("font_color", UiStyle.TextDim);
         _toggle.Pressed += TogglePalette;
         AddChild(Beside(barPanel, _toggle));
 
@@ -946,11 +945,8 @@ public partial class QuickBar : VBoxContainer
         };
         button.AddThemeFontSizeOverride("font_size", 10);
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
-        {
-            var box = UiStyle.ButtonBox(state, radius: 0);
-            box.ContentMarginLeft = box.ContentMarginRight = 1;
-            button.AddThemeStyleboxOverride(state, box);
-        }
+            button.AddThemeStyleboxOverride(state, UiStyle.IconButtonBox(state, margin: 1));
+        button.AddThemeColorOverride("font_color", UiStyle.TextDim);
         button.Pressed += scroll;
         return button;
     }
@@ -958,15 +954,7 @@ public partial class QuickBar : VBoxContainer
     private static PanelContainer Panel()
     {
         var panel = new PanelContainer();
-        panel.AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = UiStyle.WindowBack with { A = 0.85f },
-            BorderColor = UiStyle.Edge with { A = 0.6f },
-            BorderWidthLeft = 1,
-            BorderWidthTop = 1,
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-        });
+        panel.AddThemeStyleboxOverride("panel", UiStyle.BarBack()); // its unseen 1 px edge is part of the bars' measures
         return panel;
     }
 

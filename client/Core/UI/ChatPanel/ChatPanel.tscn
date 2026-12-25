@@ -39,9 +39,9 @@ layout_mode = 2
 size_flags_vertical = 3
 focus_mode = 0
 theme_override_colors/font_outline_color = Color(0, 0, 0, 1)
-theme_override_constants/outline_size = 3
-theme_override_font_sizes/normal_font_size = 14
-theme_override_font_sizes/bold_font_size = 14
+theme_override_constants/outline_size = 2
+theme_override_font_sizes/normal_font_size = 13
+theme_override_font_sizes/bold_font_size = 13
 bbcode_enabled = true
 scroll_following = true
 
@@ -50,18 +50,18 @@ layout_mode = 2
 theme_override_constants/separation = 6
 
 [node name="Channel" type="OptionButton" parent="Frame/Body/Box/Bottom"]
-custom_minimum_size = Vector2(96, 34)
+custom_minimum_size = Vector2(96, 26)
 layout_mode = 2
 focus_mode = 0
 tooltip_text = "Kanal. Özel mesaj için: /w Ad mesaj, cevap için: /r mesaj"
 
 [node name="Input" type="LineEdit" parent="Frame/Body/Box/Bottom"]
-custom_minimum_size = Vector2(0, 34)
+custom_minimum_size = Vector2(0, 26)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="Send" type="Button" parent="Frame/Body/Box/Bottom"]
-custom_minimum_size = Vector2(70, 34)
+custom_minimum_size = Vector2(70, 26)
 layout_mode = 2
 focus_mode = 0
 text = "Gönder"

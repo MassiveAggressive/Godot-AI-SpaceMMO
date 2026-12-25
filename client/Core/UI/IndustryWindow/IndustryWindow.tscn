@@ -9,7 +9,7 @@ script = ExtResource("1_window")
 Title = "Üretim"
 IconName = "Industry"
 ShortcutText = "U"
-BackgroundAlpha = 0.95
+BackgroundAlpha = 0.97
 Resizable = true
 metadata/_custom_type_script = "uid://k0d2ayayfs75"
 

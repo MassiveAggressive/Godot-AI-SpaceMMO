@@ -9,7 +9,7 @@ script = ExtResource("1_window")
 Title = "Yetenekler"
 IconName = "Skill"
 ShortcutText = "V"
-BackgroundAlpha = 0.9
+BackgroundAlpha = 0.97
 Resizable = true
 metadata/_custom_type_script = "uid://bu6l088dwmxe0"
 
