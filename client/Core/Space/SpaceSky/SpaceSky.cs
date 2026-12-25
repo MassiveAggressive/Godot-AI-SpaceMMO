@@ -10,8 +10,7 @@ namespace SpaceMMO.Client.Space;
 /// What lies far below the ships of the current map (the camera never sees the horizon, so the sky is down there):
 /// its planet with its moons, or its moon with the planet behind it, and a nebula and stars that never move. The
 /// system's own star is not shown: it shines from behind the camera, on the ships and the planets alike. Purely visual. Bodies stand at real places, about twice the map's width away, so they drift slowly as
-/// the ship crosses the map. Also tints the scene's sun with the star's light. Maps without a
-/// <see cref="PlanetLook"/> keep the plain space.
+/// the ship crosses the map. Also tints the scene's sun with the star's light.
 /// </summary>
 [GlobalClass]
 public partial class SpaceSky : Node3D
@@ -105,13 +104,14 @@ public partial class SpaceSky : Node3D
         var toCamera = -Direction(right, down);
         var side = Vector3.Up.Cross(toCamera).Normalized();
         var material = new ShaderMaterial { Shader = PlanetShader, RenderPriority = -10 };
-        // About a texel to a pixel where the body faces the camera, finer on large screens.
-        var pixels = GetViewport().GetVisibleRect().Size.Y / (GetViewport().GetCamera3D()?.Fov ?? 50f) * radius * Mathf.Tau;
+        // At least a texel to each of the screen's real pixels where the body faces the camera.
+        var pixels = GetWindow().Size.Y / (GetViewport().GetCamera3D()?.Fov ?? 50f) * radius * Mathf.Tau;
         PlanetMaps.Paint(this, look, material, Mathf.Clamp(Mathf.NearestPo2((int)pixels), 256, 4096));
         material.SetShaderParameter("kind", (int)look.Kind);
         // A giant's bands are seen from the side, a little tilted, not from above its pole.
-        if (look.Kind == PlanetKind.GasGiant)
-            material.SetShaderParameter("axis", (toCamera.Cross(side) + side * 0.32f + toCamera * (look.Ring is null ? 0.16f : 0.42f)).Normalized());
+        if (look.Kind == PlanetKind.GasGiant || look.Ring is not null)
+            material.SetShaderParameter("axis", (toCamera.Cross(side) + side * look.Tilt.X + toCamera * look.Tilt.Y).Normalized());
+        else material.SetShaderParameter("axis", new Vector3(look.Tilt.X, 0.9f, look.Tilt.Y).Normalized());
         material.SetShaderParameter("air", look.Air.A);
         material.SetShaderParameter("air_color", look.Air with { A = 1f });
         material.SetShaderParameter("sun_direction", ((Sun?.GlobalBasis.Z ?? toCamera) + side * 0.5f).Normalized());
@@ -119,8 +119,11 @@ public partial class SpaceSky : Node3D
         if (look.Kind == PlanetKind.Crystal) material.SetShaderParameter("light_color", look.Accent);
         if (look.Ring is { } ring)
         {
-            material.SetShaderParameter("ring", 0.9f);
-            material.SetShaderParameter("ring_color", ring);
+            material.SetShaderParameter("ring", ring.A);
+            material.SetShaderParameter("ring_in", look.RingEdges.X);
+            material.SetShaderParameter("ring_out", look.RingEdges.Y);
+            material.SetShaderParameter("ring_seed", look.Seed);
+            material.SetShaderParameter("ring_color", ring with { A = 1f });
             material.SetShaderParameter("margin", 2.4f);
         }
         AddDisc(material, At(map, right, down, distance), radius, distance * map.Width);

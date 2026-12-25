@@ -23,8 +23,9 @@ uniform float ring = 0.0; // the ring's density; 0 for none
 uniform vec3 ring_color : source_color = vec3(0.9, 0.8, 0.6);
 uniform float margin = 1.1; // how far the square reaches, in radii: room for the air or the ring
 
-const float RING_IN = 1.32;
-const float RING_OUT = 2.25;
+uniform float ring_in = 1.32; // its edges, in radii
+uniform float ring_out = 2.25;
+uniform float ring_seed = 0.0;
 
 varying flat vec3 center_view;
 
@@ -59,10 +60,15 @@ float wave1(float x) {
 // How much of the light the ring stops at this distance from the planet's middle; blur is a pixel's width there.
 float ring_at(float r, float blur) {
 	float fine = 1.0 - smoothstep(0.004, 0.02, blur);
-	float bands = 0.42 + 0.55 * wave1(r * 11.0) + 0.35 * (wave1(r * 47.0) - 0.5) + 0.35 * (wave1(r * 170.0) - 0.5) * fine;
-	bands *= smoothstep(RING_IN, RING_IN + 0.16, r) * 0.6 + 0.4;
-	float gap = smoothstep(0.012, 0.03, abs(r - 1.93)) * (1.0 - 0.7 * smoothstep(0.02, 0.0, abs(r - 2.16)));
-	return clamp(bands, 0.04, 1.0) * gap * smoothstep(RING_IN, RING_IN + 0.02, r) * smoothstep(RING_OUT, RING_OUT - 0.02, r) * ring;
+	float bands = 0.42 + 0.55 * wave1(r * 11.0 + ring_seed) + 0.35 * (wave1(r * 47.0 + ring_seed) - 0.5) + 0.35 * (wave1(r * 170.0 + ring_seed) - 0.5) * fine;
+	bands *= smoothstep(ring_in, ring_in + 0.16, r) * 0.6 + 0.4;
+	float gap = smoothstep(0.012, 0.03, abs(r - mix(ring_in, ring_out, 0.45 + 0.35 * hash1(ring_seed)))) * (1.0 - 0.7 * smoothstep(0.02, 0.0, abs(r - mix(ring_in, ring_out, 0.2 + 0.7 * hash1(ring_seed + 3.0)))));
+	return clamp(bands, 0.04, 1.0) * gap * smoothstep(ring_in, ring_in + 0.02, r) * smoothstep(ring_out, ring_out - 0.02, r) * ring;
+}
+
+// Dull red where lava cools, orange and then yellow where it is hottest.
+vec3 molten(float heat) {
+	return vec3(1.35, 0.62 * heat * heat + 0.03, 0.22 * heat * heat * heat) * pow(heat, 1.35);
 }
 
 void fragment() {
@@ -128,16 +134,16 @@ void fragment() {
 				* day * pow(facing + 0.02, 0.28) * 1.12;
 			surface += air_color * air * pow(1.0 - facing, 4.0) * max(height_of_sun, 0.0) * 0.25;
 		} else if (air < 0.01) {
-			// Bare dust sends light back evenly: the disc does not darken towards its edge, as on our own Moon.
-			surface = color * mix(vec3(1.0), sun_color, 0.3) * lit / (lit + facing + 0.12) * 1.3;
-			surface += light_color * towns * 0.5;
+			// Bare dust sends light back almost evenly: the disc hardly darkens towards its edge, as on our own Moon.
+			surface = color * mix(vec3(1.0), sun_color, 0.3) * (lit / (lit + facing + 0.12) * 0.55 + lit * 0.75);
+			surface += kind == 4 ? molten(towns) : light_color * towns * 0.35;
 		} else {
 			// Low sun shines through more air and turns red.
 			float path = 1.0 / (max(height_of_sun, 0.0) + 0.07);
 			vec3 light = mix(vec3(1.0), sun_color, 0.15) * exp(-vec3(0.012, 0.028, 0.062) * path) * 1.2;
 			float shade = textureLod(clouds, chart(cloud_turn * normalize(n + sun * 0.012)), 0.0).r;
 			vec3 glint = normalize(sun + to_eye);
-			float shine = pow(max(dot(n, glint), 0.0), 180.0) * 0.55 + pow(max(dot(n, glint), 0.0), 24.0) * 0.09;
+			float shine = pow(max(dot(n, glint), 0.0), 260.0) * 0.4 + pow(max(dot(n, glint), 0.0), 20.0) * 0.07;
 			vec3 ground = (color * lit * 1.35 + water * shine * smoothstep(0.0, 0.2, height_of_sun)) * light * (1.0 - 0.6 * shade);
 			// Thick cloud is bright on the side that looks at the sun.
 			float thicker = textureLod(clouds, chart(cloud_turn * normalize(n + sun * 0.006)), 0.0).r;
@@ -145,7 +151,7 @@ void fragment() {
 			vec3 cloud = vec3(0.80) * puff * light * smoothstep(-0.08, 0.95, height_of_sun);
 			surface = mix(ground, cloud, cover * cover * (3.0 - 2.0 * cover) * 0.96);
 			// Lava glows by day as well: dull red where it cools, yellow where it is hottest.
-			surface += kind == 4 ? vec3(1.25, 0.36 * towns + 0.05, 0.10 * towns * towns) * towns * 1.15
+			surface += kind == 4 ? molten(towns)
 				: light_color * towns * (1.0 - cover * 0.85) * max(smoothstep(0.02, -0.16, height_of_sun) * 1.1, kind == 6 ? smoothstep(0.7, 0.0, height_of_sun) * 0.7 : 0.0);
 			// The air itself: a blue veil, thick towards the edge.
 			vec3 through = exp(-(0.2 + air_color * 0.95) * 0.10 * air / (facing + 0.06));

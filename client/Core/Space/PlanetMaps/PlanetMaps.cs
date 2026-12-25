@@ -46,6 +46,8 @@ public static class PlanetMaps
         paint.SetShaderParameter("high_color", look.High);
         paint.SetShaderParameter("accent_color", look.Accent);
         paint.SetShaderParameter("amount", look.Amount);
+        paint.SetShaderParameter("chance", look.Chance);
+        paint.SetShaderParameter("chance_b", look.ChanceB);
         paint.SetShaderParameter("texel", Mathf.Tau / width);
         var size = new Vector2I(width, width / 2);
         var canvas = new SubViewport
