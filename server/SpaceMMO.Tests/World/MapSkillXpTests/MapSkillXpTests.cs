@@ -86,7 +86,8 @@ public class MapSkillXpTests
     [Fact]
     public void Drones_teach_drone_control_and_their_model_their_share()
     {
-        var hangar = Fresh(SkillLine.Drones);
+        var hangar = Fresh(SkillLine.Drones).FlyBastion();
+        hangar.Skills.Set(SkillType.ShipLancer, 3); // so the Bastion's skill can learn
         HangarRules.BuyDrone(hangar, DroneType.Spark);
         HangarRules.SetShipDrone(hangar, 0, true);
         HangarRules.BuyItem(hangar, ItemType.Laser1);
@@ -98,15 +99,15 @@ public class MapSkillXpTests
         Assert.Equal(0.6, Xp(player, SkillType.Laser), 2);
         Assert.Equal(0.15, Xp(player, SkillType.DroneControl), 2); // one of four lasers
         Assert.Equal(0.15, Xp(player, SkillType.DroneSpark), 2);
-        Assert.Equal(0.3, Xp(player, SkillType.ShipStarter), 2); // the deed once
+        Assert.Equal(0.3, Xp(player, SkillType.ShipBastion), 2); // the deed once
     }
 
     [Fact]
     public void The_pet_teaches_pet_control_and_firing_at_ones_own_pet_teaches_nothing()
     {
-        var hangar = Fresh(SkillLine.Pet);
+        var hangar = Fresh(SkillLine.Pet).FlyBastion();
         HangarRules.BuyPet(hangar);
-        HangarRules.SetShipPet(hangar, true);
+        HangarRules.SetShipPet(hangar, hangar.Pets[^1].Id, true);
         var map = NewMap(ShipType.Ikarus);
         map.Update(0);
         var npc = map.AliveShips.Single();

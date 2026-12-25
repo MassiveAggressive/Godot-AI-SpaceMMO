@@ -126,7 +126,7 @@ public class HangarRulesTests
     [Fact]
     public void Drones_carry_lasers_and_count_for_the_ship()
     {
-        var state = Hangars.Veteran(credits: 200_000).Without(SkillType.ShipStarter);
+        var state = Hangars.VeteranWithHelpers(credits: 200_000).Without(SkillType.ShipBastion);
         var before = LoadoutMath.Compute(state);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Spark).Ok);
         Assert.True(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
@@ -158,23 +158,24 @@ public class HangarRulesTests
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.Equip(state, laser.Id).Error);
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipDrone(state, state.Items[0].Id, sentinel.Id).Error);
         Assert.True(HangarRules.EquipDrone(state, laser.Id, sentinel.Id).Ok);
-        Assert.True(laser.IsOnDrone(sentinel.Id, ShipType.Starter) && !laser.IsOnDrone(spark.Id, ShipType.Starter));
+        Assert.True(laser.IsOnDrone(sentinel.Id, ShipType.Bastion) && !laser.IsOnDrone(spark.Id, ShipType.Bastion));
         Assert.True(HangarRules.Unequip(state, laser.Id).Ok);
-        Assert.Empty(state.ItemsOnDrone(spark.Id, ShipType.Starter));
+        Assert.Empty(state.ItemsOnDrone(spark.Id, ShipType.Bastion));
         Assert.True(laser.IsStored);
 
-        for (var i = state.Drones.Count; i < HangarRules.MaxDrones; i++) state.Drones.Add(new OwnedDrone { Id = 1000 + i });
-        Assert.Equal(HangarError.TooManyDrones, HangarRules.BuyDrone(state, DroneType.Spark).Error);
+        state.Credits = 10_000_000; // as many as one likes
+        for (var i = 0; i < 3; i++) Assert.True(HangarRules.BuyDrone(state, DroneType.Spark, HangarRules.MaxItemsPerPurchase).Ok);
+        Assert.Equal(302, state.Drones.Count);
     }
 
     [Fact]
     public void Sold_drones_pay_back_half_and_leave_their_items_in_the_inventory()
     {
-        var state = Hangars.Veteran(credits: 100_000);
+        var state = Hangars.VeteranWithHelpers(credits: 100_000);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         HangarRules.SetShipDrone(state, 0, true);
         var drone = state.Drones[0];
-        var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
+        var laser = state.ItemsOn(ShipType.Bastion).First(i => i.Type == ItemType.Laser1);
         HangarRules.Unequip(state, laser.Id);
         HangarRules.EquipDrone(state, laser.Id, drone.Id);
 
@@ -183,7 +184,7 @@ public class HangarRulesTests
         Assert.Equal(-37_500, sold.Spent.Credits);
         Assert.Equal(100_000 - 75_000 + 37_500, state.Credits);
         Assert.Empty(state.Drones);
-        Assert.Null(laser.DroneIn(ShipType.Starter));
+        Assert.Null(laser.DroneIn(ShipType.Bastion));
         Assert.True(laser.IsStored);
         Assert.Equal(HangarError.NotOwned, HangarRules.SellDrone(state, drone.Id).Error);
     }
@@ -191,7 +192,7 @@ public class HangarRulesTests
     [Fact]
     public void Unequip_all_empties_the_ship_and_the_drones_and_the_saved_layout_comes_back()
     {
-        var state = Hangars.Veteran(credits: 100_000);
+        var state = Hangars.VeteranWithHelpers(credits: 100_000);
         HangarRules.BuyDrone(state, DroneType.Spark);
         HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyItem(state, ItemType.Laser1);
@@ -209,7 +210,7 @@ public class HangarRulesTests
         HangarRules.Equip(state, bought.Id);
         Assert.True(HangarRules.RestoreLayout(state).LoadoutChanged);
         Assert.Equal(3, state.ActiveItems.Count());
-        Assert.Equal(state.Drones[0].Id, droneLaser.DroneIn(ShipType.Starter));
+        Assert.Equal(state.Drones[0].Id, droneLaser.DroneIn(ShipType.Bastion));
         Assert.True(bought.IsStored); // bought after the save
 
         // A drone sold since the save leaves its place empty.
@@ -221,51 +222,51 @@ public class HangarRulesTests
     [Fact]
     public void Every_ship_has_its_own_layout_drones_and_pet_included_and_can_be_edited_without_flying_it()
     {
-        var state = Hangars.Veteran(credits: 10_000_000);
-        HangarRules.BuyShip(state, ShipType.Lancer);
+        var state = Hangars.VeteranWithHelpers(credits: 10_000_000);
+        HangarRules.BuyShip(state, ShipType.Falcon);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyPet(state);
-        HangarRules.SetShipPet(state, true);
-        HangarRules.SetShipDrone(state, 0, true, ShipType.Lancer);
-        HangarRules.SetShipPet(state, true, ShipType.Lancer);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
+        HangarRules.SetShipDrone(state, 0, true, ShipType.Falcon);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true, ShipType.Falcon);
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(state, ItemType.Laser1);
         var drone = state.Drones[0].Id;
         var (a, b, c) = (state.Items[^3], state.Items[^2], state.Items[^1]);
 
-        // The starter (flown): one laser on its drone, one on its pet.
+        // The Bastion (flown): one laser on its drone, one on its pet.
         Assert.True(HangarRules.EquipDrone(state, a.Id, drone).LoadoutChanged);
         Assert.True(HangarRules.EquipPet(state, b.Id).Ok);
 
-        // The Lancer, edited without flying it: its drone and pet start empty, the same items are free for it.
-        Assert.Empty(state.ItemsOnDrone(drone, ShipType.Lancer));
-        Assert.Empty(state.ItemsOnPet(ShipType.Lancer));
-        var lancerDrone = HangarRules.EquipDrone(state, b.Id, drone, ShipType.Lancer);
-        Assert.True(lancerDrone.Ok);
-        Assert.False(lancerDrone.LoadoutChanged); // not the ship flown
-        Assert.True(HangarRules.EquipPet(state, a.Id, ShipType.Lancer).Ok);
-        Assert.True(HangarRules.Equip(state, c.Id, ShipType.Lancer).Ok);
-        Assert.Equal(ShipType.Starter, state.ActiveShip);
+        // The Falcon, edited without flying it: its drone and pet start empty, the same items are free for it.
+        Assert.Empty(state.ItemsOnDrone(drone, ShipType.Falcon));
+        Assert.Empty(state.ItemsOnPet(ShipType.Falcon));
+        var falconDrone = HangarRules.EquipDrone(state, b.Id, drone, ShipType.Falcon);
+        Assert.True(falconDrone.Ok);
+        Assert.False(falconDrone.LoadoutChanged); // not the ship flown
+        Assert.True(HangarRules.EquipPet(state, a.Id, ShipType.Falcon).Ok);
+        Assert.True(HangarRules.Equip(state, c.Id, ShipType.Falcon).Ok);
+        Assert.Equal(ShipType.Bastion, state.ActiveShip);
 
         // The starter's layout is untouched.
-        Assert.True(a.IsOnDrone(drone, ShipType.Starter) && b.IsOnPet(ShipType.Starter));
-        Assert.True(b.IsOnDrone(drone, ShipType.Lancer) && a.IsOnPet(ShipType.Lancer) && c.IsIn(ShipType.Lancer));
+        Assert.True(a.IsOnDrone(drone, ShipType.Bastion) && b.IsOnPet(ShipType.Bastion));
+        Assert.True(b.IsOnDrone(drone, ShipType.Falcon) && a.IsOnPet(ShipType.Falcon) && c.IsIn(ShipType.Falcon));
         Assert.DoesNotContain(c, state.ActiveItems);
 
         // Flying the Lancer brings its own drone and pet layout.
-        HangarRules.ActivateShip(state, ShipType.Lancer);
+        HangarRules.ActivateShip(state, ShipType.Falcon);
         Assert.Contains(b, state.ActiveItems);
         Assert.Contains(c, state.ActiveItems);
         Assert.DoesNotContain(a, state.ActiveItems); // on the pet
         Assert.Equal([a], state.ItemsOnPet(state.ActiveShip));
 
         // Taking everything off the starter leaves the Lancer alone.
-        Assert.True(HangarRules.UnequipAll(state, ShipType.Starter).Ok);
-        Assert.False(a.IsTakenIn(ShipType.Starter));
-        Assert.True(a.IsOnPet(ShipType.Lancer));
+        Assert.True(HangarRules.UnequipAll(state, ShipType.Bastion).Ok);
+        Assert.False(a.IsTakenIn(ShipType.Bastion));
+        Assert.True(a.IsOnPet(ShipType.Falcon));
 
         // A sold drone leaves every ship.
         HangarRules.SellDrone(state, drone);
-        Assert.False(b.IsTakenIn(ShipType.Lancer));
+        Assert.False(b.IsTakenIn(ShipType.Falcon));
     }
 }

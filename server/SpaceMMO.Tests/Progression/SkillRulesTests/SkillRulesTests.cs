@@ -121,17 +121,20 @@ public class SkillRulesTests
     [Fact]
     public void A_pet_that_falls_in_level_loses_the_modules_it_has_no_slot_for()
     {
-        var state = Hangars.Veteran(credits: 100_000_000);
+        var state = Hangars.VeteranWithHelpers(credits: 100_000_000);
         HangarRules.BuyPet(state);
-        HangarRules.SetShipPet(state, true);
-        HangarRules.BuyPetModule(state, PetModule.Defense);
-        HangarRules.BuyPetModule(state, PetModule.Collect);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
+        foreach (var module in new[] { PetModule.Defense, PetModule.Collect })
+        {
+            HangarRules.BuyPetModule(state, module);
+            HangarRules.FitPetModule(state, module, true);
+        }
         HangarRules.SetPetModule(state, PetModule.Collect);
-        Assert.Equal(2, state.Pet!.Fitted.Count);
+        Assert.Equal(2, state.ActivePet!.Fitted.Count);
 
         SkillRules.TakeBackAll(state);
-        Assert.Equal([PetModule.Defense], state.Pet.Fitted);
-        Assert.Equal(PetModule.None, state.Pet.ActiveModule);
-        Assert.Equal(2, state.Pet.Modules.Count);
+        Assert.Equal([PetModule.Defense], state.ActivePet.Fitted);
+        Assert.Equal(PetModule.None, state.ActivePet.ActiveModule);
+        Assert.Equal(1, state.PetModules[PetModule.Collect]); // back in the inventory
     }
 }

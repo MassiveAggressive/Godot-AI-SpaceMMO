@@ -34,10 +34,8 @@ public sealed class QuickAction
     /// <summary>The pet module this action chooses, if it is one.</summary>
     public PetModule? PetModule { get; private init; }
 
-    /// <summary>The weapon this action turns on and off, if it is one (<see cref="ShipWeapons"/> key).</summary>
-    public string? WeaponKey { get; private init; }
-    /// <summary>The weapon group this action turns on and off, if it is one.</summary>
-    public WeaponGroup? Group { get; private init; }
+    /// <summary>The weapons this action turns on and off together (<see cref="ShipWeapons"/> keys); empty for anything else.</summary>
+    public IReadOnlyList<string> Weapons { get; private init; } = [];
 
     /// <summary>What the slot shows: the named icon, or the formation's own drawing.</summary>
     public Texture2D? Icon => Formation is { } formation ? FormationIcon.Of(formation) : UiStyle.Icon(IconName);
@@ -66,28 +64,40 @@ public sealed class QuickAction
             QuickCategory.Pet, QuickCategory.Formations];
 
     /// <summary>
-    /// The action with <paramref name="id"/>: a fixed one, a weapon ("weapon:Laser1#2") or a purchase ("buy:Dense:500").
-    /// Groups are the player's own (<see cref="OfGroup"/>).
+    /// The action with <paramref name="id"/>: a fixed one, weapons ("weapons:Laser1#1,Laser1#2") or a purchase
+    /// ("buy:Dense:500").
     /// </summary>
     public static QuickAction? Find(string id) =>
-        All.FirstOrDefault(a => a.Id == id) ?? (id.StartsWith("weapon:") ? Weapon(id["weapon:".Length..]) : ParsePurchase(id));
+        All.FirstOrDefault(a => a.Id == id) ?? (id.StartsWith(WeaponsPrefix) ? OfWeapons(id[WeaponsPrefix.Length..].Split(',')) : ParsePurchase(id));
 
-    /// <summary>The weapon with <paramref name="key"/> (<see cref="ShipWeapons"/>), or null if there is no such weapon.</summary>
-    public static QuickAction? Weapon(string key)
+    private const string WeaponsPrefix = "weapons:";
+
+    /// <summary>The weapon with this key (<see cref="ShipWeapons"/>), or several fired together: a group. Null if none of them is a weapon.</summary>
+    public static QuickAction? OfWeapons(IReadOnlyList<string> keys)
     {
-        if (key == ShipWeapons.DronesKey)
-            return new QuickAction($"weapon:{key}", QuickCategory.Weapons, "Dronların lazerleri: hedefe ateş eder, yeniden basınca durur",
-                "Drone", UiStyle.Accent, "DRON", null) { WeaponKey = key };
-        if (ShipWeapons.Parse(key) is not { } weapon) return null;
-        var item = ItemCatalog.Get(weapon.Type);
-        return new QuickAction($"weapon:{key}", QuickCategory.Weapons,
-            $"{weapon.Number}. {item.Name}: {(item.IsMiningTool ? "hedefteki madeni kazar" : "hedefe ateş eder")}, yeniden basınca durur",
-            UiStyle.IconName(item.Category), UiStyle.TierColor(weapon.Type), item.Name.Split(' ')[0], null) { WeaponKey = key };
+        var weapons = keys.Where(key => key == ShipWeapons.DronesKey || ShipWeapons.Parse(key) is not null)
+            .Select(key => (Key: key, Model: ShipWeapons.Parse(key)?.Type, Look: LookOf(key))).ToList();
+        if (weapons.Count == 0) return null;
+        var first = weapons[0];
+        var mixed = weapons.Exists(weapon => weapon.Model != first.Model);
+        var name = weapons.Count == 1
+            ? first.Model is null ? "Dronların lazerleri" : $"{ShipWeapons.Parse(first.Key)!.Value.Number}. {first.Look.Name}"
+            : "Grup: " + string.Join(", ", weapons.GroupBy(weapon => weapon.Look.Name)
+                .Select(model => model.Count() > 1 ? $"{model.Count()} × {model.Key}" : model.Key));
+        var tools = weapons.TrueForAll(weapon => weapon.Model is { } type && ItemCatalog.Get(type).IsMiningTool);
+        return new QuickAction(WeaponsPrefix + string.Join(',', weapons.Select(weapon => weapon.Key)), QuickCategory.Weapons,
+            $"{name}. {(tools ? "Hedefteki madeni kazar" : "Hedefe ateş eder")}, yeniden basınca durur",
+            weapons.TrueForAll(weapon => weapon.Look.Icon == first.Look.Icon) ? first.Look.Icon : "Weapon",
+            mixed ? UiStyle.Text : first.Look.Tint, mixed ? "GRUP" : first.Look.Badge, null)
+        { Weapons = weapons.Select(weapon => weapon.Key).ToList() };
     }
 
-    public static QuickAction OfGroup(WeaponGroup group) =>
-        new(group.ActionId, QuickCategory.Weapons, $"Grup {group.Id}: {group.Describe()} (sağ tıkla: dağıt)", "Weapon", UiStyle.Good, $"G{group.Id}", null)
-        { Group = group };
+    private static (string Name, string Icon, Color Tint, string Badge) LookOf(string key)
+    {
+        if (ShipWeapons.Parse(key) is not { } weapon) return ("dronların lazerleri", "Drone", UiStyle.Accent, "DRON");
+        var item = ItemCatalog.Get(weapon.Type);
+        return (item.Name, UiStyle.IconName(item.Category), UiStyle.TierColor(weapon.Type), item.Name.Split(' ')[0]);
+    }
 
     /// <summary>The purchase of <paramref name="count"/> rounds of <paramref name="type"/>.</summary>
     public static QuickAction Purchase(AmmoType type, int count)
@@ -134,7 +144,7 @@ public sealed class QuickAction
     {
         QuickCategory.LaserAmmo => "Lazer cephanesi",
         QuickCategory.Rockets => "Roketler",
-        QuickCategory.Weapons => "Silahlar (sağ tıkla: grup kur, değiştir, dağıt)",
+        QuickCategory.Weapons => "Silahlar (çubuğa sürükle; bir silahın üstüne bırakınca birlikte ateş ederler)",
         QuickCategory.Mining => "Maden silahları",
         QuickCategory.Automation => "Otomasyon",
         QuickCategory.Pet => "Pet",

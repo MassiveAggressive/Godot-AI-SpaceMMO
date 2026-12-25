@@ -10,7 +10,8 @@ namespace SpaceMMO.Shared.Gameplay;
 /// share of each hit the shield takes while it has points left.
 /// <see cref="Cargo"/>: how many units of raw materials a player ship holds. <see cref="MiningBonus"/>: how much more its mining tools
 /// bring (a share; mining ships only). <see cref="Power"/>, <see cref="Cpu"/>: what a player ship has to feed the items fitted to
-/// it (<see cref="Economy.Fitting"/>).
+/// it (<see cref="Economy.Fitting"/>). <see cref="DroneBays"/>, <see cref="PetBay"/>: how many drones may be put with a player
+/// ship, and whether a pet may; weak ships take neither.
 /// </para>
 /// </summary>
 public sealed record ShipStats(
@@ -34,8 +35,13 @@ public sealed record ShipStats(
     int Cargo = 0,
     float MiningBonus = 0f,
     int Power = 0,
-    int Cpu = 0)
+    int Cpu = 0,
+    int DroneBays = 0,
+    bool PetBay = false)
 {
     /// <summary>Slots of one kind.</summary>
     public int SlotsOf(Economy.SlotKind kind) => kind == Economy.SlotKind.Weapon ? WeaponSlots : 0;
+
+    /// <summary>Whether drones or a pet may be put with the ship.</summary>
+    public bool CarriesHelpers => DroneBays > 0 || PetBay;
 }

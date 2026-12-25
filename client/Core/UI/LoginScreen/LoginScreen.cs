@@ -277,6 +277,6 @@ public partial class LoginScreen : Control
     private void SetStatus(string text, bool error = false)
     {
         StatusLabel.Text = text;
-        StatusLabel.Modulate = error ? new Color(1f, 0.55f, 0.5f) : Colors.White;
+        StatusLabel.Modulate = error ? UiStyle.Bad : Colors.White;
     }
 }

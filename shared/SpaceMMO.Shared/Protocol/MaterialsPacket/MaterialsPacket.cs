@@ -14,10 +14,12 @@ public readonly record struct MaterialsPacket(HangarState State) : IPacket
 
     public void Serialize(NetDataWriter writer) => State.SerializeMaterials(writer);
 
-    /// <summary>A hangar holding only the materials part (and a pet holding only its hold).</summary>
+    /// <summary>A hangar holding only the materials part (and an active pet holding only its hold).</summary>
     public static MaterialsPacket Read(NetDataReader reader)
     {
-        var state = new HangarState { Pet = new OwnedPet() };
+        var pet = new OwnedPet { Id = 1 };
+        var state = new HangarState { Pets = [pet] };
+        state.Ships.Add(new OwnedShip { Id = state.ActiveShip, Type = state.ActiveType, Pet = pet.Id });
         state.ReadMaterials(reader);
         return new MaterialsPacket(state);
     }

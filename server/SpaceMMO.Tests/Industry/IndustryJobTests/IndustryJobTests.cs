@@ -90,7 +90,7 @@ public class IndustryJobTests
                 ProductKind.Ship => state.CountShips((ShipType)type),
                 ProductKind.Drone => state.Drones.Count(drone => drone.Type == (DroneType)type),
                 ProductKind.Ammo => state.AmmoCount((AmmoType)type),
-                _ => state.Pet is null ? 0 : 1,
+                _ => state.Pets.Count,
             };
             var before = Owned();
             Assert.True(IndustryRules.StartJob(state, blueprint, 1).Ok, product.ToString());
@@ -141,16 +141,14 @@ public class IndustryJobTests
     }
 
     [Fact]
-    public void A_pet_bought_meanwhile_leaves_the_job_to_be_called_off()
+    public void Several_pets_are_built_in_one_job()
     {
         var (state, blueprint) = Builder(Product.Pet);
-        Assert.True(IndustryRules.StartJob(state, blueprint, 1).Ok);
         Assert.True(HangarRules.BuyPet(state).Ok);
+        Assert.True(IndustryRules.StartJob(state, blueprint, 3).Ok);
         Finish(state);
-        Assert.Equal(HangarError.AlreadyOwned, IndustryRules.Collect(state, 0).Error);
-        Assert.Single(state.Jobs);
-        Assert.True(IndustryRules.Cancel(state, state.Jobs[0].Id).Ok);
-        Assert.Equal(100_000, state.PartCount(PartType.HullPlate));
+        Assert.True(IndustryRules.Collect(state, 0).Ok);
+        Assert.Equal(4, state.Pets.Select(pet => pet.Id).Distinct().Count());
     }
 
     [Fact]

@@ -33,7 +33,7 @@ public enum HangarActionType : byte
     SaveLayout = 15,
     /// <summary>Puts every item back where <see cref="SaveLayout"/> kept it.</summary>
     RestoreLayout = 16,
-    /// <summary>Arg: item id. Needs selling unlocked; works anywhere.</summary>
+    /// <summary>Arg: item id (in a <see cref="HangarBulkPacket"/> drones too). Needs selling unlocked; works anywhere.</summary>
     SellItem = 17,
     // 18 was UpgradeDrone (paid upgrades were removed); not to be used again.
     /// <summary>
@@ -53,12 +53,12 @@ public enum HangarActionType : byte
     /// Turns the launchers joining in a laser attack on (Count 1) or off (Count 0) (Arg 1; 2 was the multi rocket launcher); allowed anywhere.
     /// </summary>
     SetAutomation = 24,
-    /// <summary>Buys the pet (once); allowed anywhere.</summary>
+    /// <summary>Buys Count pets (0 means one); allowed anywhere.</summary>
     BuyPet = 25,
     // 26 was UpgradePet (paid upgrades were removed); not to be used again.
-    /// <summary>Buys pet module Arg (a <see cref="Economy.PetModule"/>); allowed anywhere.</summary>
+    /// <summary>Buys Count (0 means one) of pet module Arg (a <see cref="Economy.PetModule"/>); allowed anywhere.</summary>
     BuyPetModule = 27,
-    /// <summary>Puts pet module Arg into a slot (Count 1) or takes it out (Count 0); only at a station.</summary>
+    /// <summary>Puts pet module Arg into a slot of the ship's pet (Count 1) or takes it out (Count 0); only at a station.</summary>
     FitPetModule = 28,
     /// <summary>Arg: item id. Fits a laser to the pet; only at a station.</summary>
     EquipPet = 29,
@@ -112,7 +112,7 @@ public enum HangarActionType : byte
     /// station.
     /// </summary>
     SetShipDrone = 47,
-    /// <summary>Puts the pet with the ship (Count 1) or takes it off (Count 0); only at a base station.</summary>
+    /// <summary>Puts pet Arg with the ship, in place of the one there (Count 1), or takes the ship's off (Count 0); only at a base station.</summary>
     SetShipPet = 48,
     /// <summary>
     /// Puts Count units (0: all) of material Arg (0: of every one) from the ship's and the pet's holds into the station
@@ -146,4 +146,11 @@ public enum HangarActionType : byte
     Dismantle = 59,
     /// <summary>Throws blueprint copy Arg away; anywhere.</summary>
     DiscardBlueprint = 60,
+    /// <summary>
+    /// Only in a <see cref="HangarBulkPacket"/>: puts the things (items, drones, a pet, spare pet modules; <see cref="Economy.LoadoutRules"/>)
+    /// on the ship, wherever there is room or first at the packet's target; only at a base station.
+    /// </summary>
+    PutOn = 61,
+    /// <summary>Only in a <see cref="HangarBulkPacket"/>: takes the things off the ship again; only at a base station.</summary>
+    TakeOff = 62,
 }

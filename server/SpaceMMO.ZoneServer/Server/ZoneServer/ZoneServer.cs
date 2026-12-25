@@ -780,9 +780,9 @@ public sealed class ZoneServer
             map.RefreshWeapons(ship);
         }
         else if (action.Action == HangarActionType.BuyPet)
-            result = HangarRules.BuyPet(hangar);
+            result = HangarRules.BuyPet(hangar, action.Count);
         else if (action.Action == HangarActionType.BuyPetModule)
-            result = HangarRules.BuyPetModule(hangar, (PetModule)action.Arg);
+            result = HangarRules.BuyPetModule(hangar, (PetModule)action.Arg, action.Count);
         else if (action.Action == HangarActionType.SetPetModule)
             result = HangarRules.SetPetModule(hangar, (PetModule)action.Arg);
         else if (action.Action == HangarActionType.SetPetCollect)
@@ -864,8 +864,8 @@ public sealed class ZoneServer
                 HangarActionType.Rebuy => HangarRules.Rebuy(hangar, action.Arg),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Ship),
                 HangarActionType.SetShipDrone => HangarRules.SetShipDrone(hangar, action.Arg, action.Count != 0, action.Ship),
-                HangarActionType.SetShipPet => HangarRules.SetShipPet(hangar, action.Count != 0, action.Ship),
-                HangarActionType.FitPetModule => HangarRules.FitPetModule(hangar, (PetModule)action.Arg, action.Count != 0),
+                HangarActionType.SetShipPet => HangarRules.SetShipPet(hangar, action.Arg, action.Count != 0, action.Ship),
+                HangarActionType.FitPetModule => HangarRules.FitPetModule(hangar, (PetModule)action.Arg, action.Count != 0, action.Ship),
                 HangarActionType.EquipPet => HangarRules.EquipPet(hangar, action.Arg, action.Ship),
                 HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, action.Arg, action.Ship),
                 _ => HangarError.UnknownItem,
@@ -886,9 +886,9 @@ public sealed class ZoneServer
     }
 
     /// <summary>
-    /// Fitting, taking off or selling several items at once (picked together in the inventory): the same rules as one
-    /// by one (fitting at the station only, selling once unlocked). Items that cannot go are skipped; the first
-    /// refusal is reported.
+    /// Putting several things on a ship, taking them off or selling them at once (picked together in the inventory or the
+    /// equipment): the same rules as one by one (fitting at the station only, selling once unlocked). What cannot go is
+    /// skipped; the first refusal is reported.
     /// </summary>
     private void HandleHangarBulk(Session session, HangarBulkPacket bulk)
     {
@@ -907,20 +907,22 @@ public sealed class ZoneServer
             error = HangarError.NotDocked;
         else if (bulk.Action != HangarActionType.SellItem && map.Definition.Outpost)
             error = HangarError.NoHangar;
+        else if (bulk.Action != HangarActionType.SellItem)
+        {
+            var result = bulk.Action switch
+            {
+                HangarActionType.PutOn => LoadoutRules.PutOn(hangar, bulk.ItemIds, bulk.Target, bulk.Ship),
+                HangarActionType.TakeOff => LoadoutRules.TakeOff(hangar, bulk.ItemIds, bulk.Ship),
+                _ => HangarError.UnknownItem,
+            };
+            changed = result.Ok;
+            (error, missing) = (result.Error, result.Missing);
+            if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
+        }
         else
             foreach (var id in bulk.ItemIds)
             {
-                var result = bulk.Action switch
-                {
-                    HangarActionType.Equip => HangarRules.Equip(hangar, id, bulk.Ship),
-                    HangarActionType.Unequip => HangarRules.Unequip(hangar, id, bulk.Ship),
-                    HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, id,
-                        HangarRules.DroneWithRoom(hangar, bulk.Target, bulk.Ship), bulk.Ship),
-                    HangarActionType.EquipPet => HangarRules.EquipPet(hangar, id, bulk.Ship),
-                    HangarActionType.UnequipPet => HangarRules.UnequipPet(hangar, id, bulk.Ship),
-                    HangarActionType.SellItem => HangarRules.SellItem(hangar, id),
-                    _ => HangarError.UnknownItem,
-                };
+                var result = hangar.FindDrone(id) is not null ? HangarRules.SellDrone(hangar, id) : HangarRules.SellItem(hangar, id);
                 if (result.Ok)
                 {
                     changed = true;

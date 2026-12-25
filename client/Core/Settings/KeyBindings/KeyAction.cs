@@ -4,6 +4,8 @@ namespace SpaceMMO.Client.Settings;
 public enum KeyAction
 {
     Hangar,
+    Equipment,
+    Inventory,
     Shop,
     Materials,
     Boosts,

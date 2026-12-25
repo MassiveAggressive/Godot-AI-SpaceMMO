@@ -110,7 +110,7 @@ public sealed class PetBrain
     public void Update(Map map, ShipEntity pet, long nowMs)
     {
         if (_ramTargetId != 0 && RamHit(map, pet, nowMs)) return;
-        if (map.Find(pet.OwnerId) is not { IsDead: false, Hangar.Pet: { } owned } owner)
+        if (map.Find(pet.OwnerId) is not { IsDead: false, Hangar.ActivePet: { } owned } owner)
             return; // the map takes the pet away with its pilot
         // It thinks at once when the pilot sets off, stops or turns, and right when a following correction is due.
         if (nowMs < _nextThinkMs && !Turned(_ownerMove, owner.Move, nowMs)
@@ -319,7 +319,7 @@ public sealed class PetBrain
     private bool RamHit(Map map, ShipEntity pet, long nowMs)
     {
         if (map.Find(_ramTargetId) is not { IsDead: false } target
-            || map.Find(pet.OwnerId) is not { Hangar.Pet.ActiveModule: PetModule.Kamikaze })
+            || map.Find(pet.OwnerId) is not { Hangar.ActivePet.ActiveModule: PetModule.Kamikaze })
         {
             _ramLastRelative = null;
             return false;

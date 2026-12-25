@@ -36,7 +36,8 @@ public sealed class ShipLoss
         writer.Put((ushort)Items.Count);
         foreach (var item in Items) HangarState.PutItem(writer, item);
         HangarState.PutDrones(writer, Drones);
-        HangarState.PutPet(writer, Pet);
+        writer.Put(Pet is not null);
+        if (Pet is not null) HangarState.PutPet(writer, Pet);
         writer.Put(InsuredCredits);
         writer.Put(InsuredEter);
     }
@@ -49,7 +50,7 @@ public sealed class ShipLoss
         int items = reader.GetUShort();
         for (var i = 0; i < items; i++) loss.Items.Add(HangarState.GetItem(reader));
         loss.Drones = HangarState.GetDrones(reader);
-        loss.Pet = HangarState.GetPet(reader);
+        loss.Pet = reader.GetBool() ? HangarState.GetPet(reader) : null;
         loss.InsuredCredits = reader.GetLong();
         loss.InsuredEter = reader.GetLong();
         return loss;

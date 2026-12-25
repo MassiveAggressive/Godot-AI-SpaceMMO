@@ -112,13 +112,10 @@ public partial class PlayerHangar : Node
     public void Send(HangarActionType action, int arg, int count = 0, int target = 0, ShipId? ship = null) =>
         NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target, ship));
 
-    /// <summary>One action on several items at once (fitting, taking off or selling them).</summary>
-    public void SendBulk(HangarActionType action, IReadOnlyList<int> itemIds, int target = 0, ShipId? ship = null)
+    /// <summary>One action on several things at once (putting them on a ship, taking them off, selling them), by their <see cref="LoadoutRules"/> keys.</summary>
+    public void SendBulk(HangarActionType action, IReadOnlyList<int> keys, int target = 0, ShipId? ship = null)
     {
-        if (itemIds.Count == 1 && action != HangarActionType.EquipDrone)
-            Send(action, itemIds[0], 0, 0, ship);
-        else if (itemIds.Count > 0)
-            NetworkClient.Instance.Send(new HangarBulkPacket(action, target, itemIds, ship));
+        if (keys.Count > 0) NetworkClient.Instance.Send(new HangarBulkPacket(action, target, keys, ship));
     }
 
     /// <summary>
@@ -261,15 +258,12 @@ public partial class PlayerHangar : Node
     private void OnMaterials(MaterialsPacket packet)
     {
         if (State is null) return;
-        // Both holds as they are: the packet's state does not know which ship the pet is with.
-        static int Held(HangarState state, MaterialType type) =>
-            state.MaterialCount(type) + (state.Pet?.Materials.GetValueOrDefault(type) ?? 0);
         var gained = MaterialCatalog.All
-            .Select(type => (type, count: Held(packet.State, type) - Held(State, type)))
+            .Select(type => (type, count: packet.State.AllMaterialCount(type) - State.AllMaterialCount(type)))
             .Where(change => change.count > 0)
             .ToList();
         State.Materials = packet.State.Materials;
-        if (State.Pet is { } pet) pet.Materials = packet.State.Pet!.Materials;
+        if (State.ActivePet is { } pet) pet.Materials = packet.State.ActivePet!.Materials;
         State.BoostEndsMs = packet.State.BoostEndsMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;
         State.RocketBoostRounds = packet.State.RocketBoostRounds;

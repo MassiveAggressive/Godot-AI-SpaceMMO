@@ -4,7 +4,7 @@ using SpaceMMO.Shared.Progression;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// The pet: a small ship of the pilot's that flies with it, bought once in the shop. It carries lasers
+/// Pets: small ships of the pilot's, of which one flies with its ship; bought in the shop, as many as it likes. A pet carries lasers
 /// (like drones) in its own slots, and modules that say what it does (<see cref="PetModule"/>). Its
 /// level (0..<see cref="MaxLevel"/>) follows from pet control (<see cref="LevelOf"/>): it raises its hull and shield and opens more slots. It needs no fuel; destroyed (or after
 /// a kamikaze run) it is repaired at once and can be launched again right away. Client and server read the same values.

@@ -7,6 +7,7 @@ Sonraya bırakılan fikirler. Hiçbiri kararlaştırılmış iş değildir: yap�
 Bunlar fikir değil, oyunun eksik kalan kararları; bir gün mutlaka verilmesi gerekir.
 
 - **Kapalı hatlar nasıl açılacak:** Roketatar, Dronlar, Pet ve Madencilik yetenekleri kapalı başlıyor ve ilk açılışlarının kuralı yok. Kural gelene kadar gerçek oyunda roketatar, dron ve pet alınamaz, maden kazılamaz (test sunucusunda hepsi açık).
+- **Hangi gemi kaç dron ve hangi peti taşıyacak:** şimdilik Çaylak, Mızrak ve Köstebek hiç taşımıyor, öbür gemilerin hepsi 10 dron ve bir pet taşıyor (`ShipStats.DroneBays`, `PetBay`). Gemi başına ayrıntılar sonra belirlenecek.
 - **Enerji ne işe yarayacak:** korsan hammaddeleri karakolda Enerjiye çevriliyor ama Enerjiyle henüz hiçbir şey alınmıyor.
 - **Savaş ve madencilik geliri:** savaş çoğu aşamada 2–5 kat çok kazandırıyor ve para genel olarak bol (`GELIR-RAPORU.md`, öneriler orada). Ödüller ve maden fiyatları değişecek mi?
 - **Para kazanma modeli:** premium para olup olmayacağı. Ekonomi kodu yeni bir para birimine hazır.

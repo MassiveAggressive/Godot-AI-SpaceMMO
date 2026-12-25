@@ -22,11 +22,13 @@ public class MapWeaponsTests
     }
 
     /// <summary>A Lancer with these in its weapon slots, 25 m from a Spartakus it has locked; nobody dies.</summary>
-    private (Map Map, ShipEntity Player, ShipEntity Npc, HangarState Hangar, int[] Ids) Setup(params ItemType[] weapons)
+    private (Map Map, ShipEntity Player, ShipEntity Npc, HangarState Hangar, int[] Ids) Setup(params ItemType[] weapons) => Setup(ShipType.Lancer, weapons);
+
+    private (Map Map, ShipEntity Player, ShipEntity Npc, HangarState Hangar, int[] Ids) Setup(ShipType ship, params ItemType[] weapons)
     {
         var hangar = Hangars.Veteran(credits: 10_000_000).Without(SkillType.QuickLoading, SkillType.Guidance);
-        HangarRules.BuyShip(hangar, ShipType.Lancer);
-        HangarRules.ActivateShip(hangar, ShipType.Lancer);
+        HangarRules.BuyShip(hangar, ship);
+        HangarRules.ActivateShip(hangar, ship);
         var ids = new List<int>();
         foreach (var weapon in weapons)
         {
@@ -164,7 +166,7 @@ public class MapWeaponsTests
     [Fact]
     public void The_drones_lasers_are_one_weapon()
     {
-        var (map, player, _, hangar, ids) = Setup(ItemType.Laser1);
+        var (map, player, _, hangar, ids) = Setup(ShipType.Bastion, ItemType.Laser1);
         Assert.True(HangarRules.BuyDrone(hangar, DroneType.Spark).Ok);
         var drone = hangar.Drones[^1].Id;
         Assert.True(HangarRules.SetShipDrone(hangar, drone, true, hangar.ActiveShip).Ok);

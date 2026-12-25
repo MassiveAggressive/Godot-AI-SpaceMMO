@@ -18,7 +18,7 @@ public partial class QuickSlot : Control
     /// <summary>The slot's place on the bar, or -1 in the palette.</summary>
     public int Index { get; private set; } = -1;
     public QuickAction? Action { get; private set; }
-    /// <summary>Whether the action may be dragged out (bar slots only while the palette is open).</summary>
+    /// <summary>Whether the action may be dragged out (bar slots only while the palette is open; weapons always, to group them).</summary>
     public bool DragEnabled { get; set; }
 
     public event Action<QuickSlot>? Used;
@@ -38,7 +38,8 @@ public partial class QuickSlot : Control
     private int _boxes;
     private int _loaded;
     private bool _dim;
-    private bool _picked;
+    /// <summary>A weapon is being dragged and would join the one here.</summary>
+    private bool _joins;
 
     public static QuickSlot Create(int index, string keyText)
     {
@@ -62,7 +63,7 @@ public partial class QuickSlot : Control
         if (action != Action)
         {
             _boxes = 0;
-            _dim = _picked = false;
+            _dim = false;
         }
         Action = action;
         TooltipText = action is null
@@ -90,12 +91,11 @@ public partial class QuickSlot : Control
         QueueRedraw();
     }
 
-    /// <summary>Dim: the action cannot be used now (a weapon the ship does not have). Picked: chosen for a new weapon group.</summary>
-    public void SetMarks(bool dim, bool picked)
+    /// <summary>Dim: the action cannot be used now (a weapon the ship's power does not feed).</summary>
+    public void SetDim(bool dim)
     {
-        if (dim == _dim && picked == _picked) return;
+        if (dim == _dim) return;
         _dim = dim;
-        _picked = picked;
         QueueRedraw();
     }
 
@@ -119,7 +119,7 @@ public partial class QuickSlot : Control
 
     public override void _Draw()
     {
-        Color? mark = _picked ? UiStyle.Good : _firing ? FiringColor : _lit ? UiStyle.Accent : null;
+        Color? mark = _joins ? UiStyle.Good : _firing ? FiringColor : _lit ? UiStyle.Accent : null;
         // A pixel smaller all round: the slots touch, their boxes do not.
         DrawStyleBox(UiStyle.CellBox(Action is not null, _hovered, mark), new Rect2(Vector2.One, Size - Vector2.One * 2f));
 
@@ -184,7 +184,7 @@ public partial class QuickSlot : Control
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (Action is null || !DragEnabled) return default;
+        if (Action is null || !(DragEnabled || IsWeapons)) return default;
         var preview = new TextureRect
         {
             Texture = Action.Icon,
@@ -202,11 +202,9 @@ public partial class QuickSlot : Control
     }
 
     public override bool _CanDropData(Vector2 atPosition, Variant data) =>
-        Dragged(data) is { } dragged && (Index >= 0 || Groups(dragged.Id));
+        Index >= 0 && Dragged(data) is not null;
 
-    /// <summary>In the palette a weapon or group is dropped onto another to group them.</summary>
-    private bool Groups(string id) => Action is { Category: QuickCategory.Weapons } && Action.Id != id
-                                      && (id.StartsWith("weapon:") || id.StartsWith("group:"));
+    private bool IsWeapons => Action is { Weapons.Count: > 0 };
 
     public override void _DropData(Vector2 atPosition, Variant data)
     {
@@ -215,6 +213,15 @@ public partial class QuickSlot : Control
 
     public override void _Notification(int what)
     {
+        if (what is not (int)NotificationDragBegin and not (int)NotificationDragEnd) return;
+        // While a weapon is dragged, the slots it would make a group with are framed.
+        var joins = what == NotificationDragBegin && Index >= 0 && IsWeapons && !_dragging
+                    && Dragged(GetViewport().GuiGetDragData()) is { } dragged && QuickAction.Find(dragged.Id) is { Weapons.Count: > 0 };
+        if (joins != _joins)
+        {
+            _joins = joins;
+            QueueRedraw();
+        }
         if (what != NotificationDragEnd || !_dragging) return;
         _dragging = false;
         if (!GetViewport().GuiIsDragSuccessful()) DraggedOff?.Invoke(this);

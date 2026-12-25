@@ -103,16 +103,16 @@ public class FittingTests
     [Fact]
     public void Drones_and_the_pet_run_on_their_own_power()
     {
-        var (state, _) = Fly(ShipType.Starter, ItemType.Laser4);
+        var (state, _) = Fly(ShipType.Bastion, ItemType.Laser4);
         HangarRules.BuyDrone(state, DroneType.Guardian);
         HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyPet(state);
-        HangarRules.SetShipPet(state, true);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         HangarRules.BuyItem(state, ItemType.Laser4, 4);
         var bought = state.Items.TakeLast(4).ToList();
         foreach (var laser in bought.Take(3)) Assert.True(HangarRules.EquipDrone(state, laser.Id, state.Drones[0].Id).Ok);
         Assert.True(HangarRules.EquipPet(state, bought[3].Id).Ok);
-        Assert.Equal(52, Fitting.Of(state, ShipType.Starter).PowerFitted);
+        Assert.Equal(52, Fitting.Of(state, ShipType.Bastion).PowerFitted);
         Assert.Equal(4, LoadoutMath.LaserCount(state));
         Assert.Single(LoadoutMath.PetItems(state));
     }

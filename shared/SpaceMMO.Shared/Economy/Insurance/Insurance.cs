@@ -29,7 +29,7 @@ public static class Insurance
     public static Payment ValueOf(ShipLoss loss) =>
         Sum(ShipCatalog.Get(loss.Type).Price, loss.Items, loss.Drones, loss.Pet is { } pet ? PetPrice(pet) : 0);
 
-    internal static long PetPrice(OwnedPet pet) => PetCatalog.Price + pet.Modules.Sum(PetCatalog.ModulePrice);
+    internal static long PetPrice(OwnedPet pet) => PetCatalog.Price + pet.Fitted.Sum(PetCatalog.ModulePrice);
 
     internal static Payment Sum(long credits, IEnumerable<OwnedItem> items, IEnumerable<OwnedDrone> drones, long pet)
     {

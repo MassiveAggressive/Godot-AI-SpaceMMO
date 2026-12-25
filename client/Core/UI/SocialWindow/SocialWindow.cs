@@ -15,7 +15,7 @@ namespace SpaceMMO.Client.UI;
 public partial class SocialWindow : HudWindow
 {
     private static readonly Color OnlineColor = new(0.6f, 1f, 0.6f);
-    private static readonly Color OfflineColor = new(0.6f, 0.62f, 0.7f);
+    private static readonly Color OfflineColor = new(0.6f, 0.6f, 0.6f);
 
     [Export] public TabContainer Tabs { get; set; } = null!;
     [Export] public VBoxContainer GroupTab { get; set; } = null!;

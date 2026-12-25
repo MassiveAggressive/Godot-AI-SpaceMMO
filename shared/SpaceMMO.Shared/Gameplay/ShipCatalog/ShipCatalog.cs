@@ -7,7 +7,8 @@ namespace SpaceMMO.Shared.Gameplay;
 /// speeds are about those of the ships half fitted when generators still gave them. A ship's power and CPU
 /// (<see cref="Economy.Fitting"/>) feed its slots full of the lasers of its own class (Mızrak LZ-2, Kale LZ-3 … Amiral
 /// EL-1) with little to spare: of stronger ones it feeds fewer, and launchers want more CPU than a warship full of
-/// them has. Mining ships have CPU for the tools and little power for weapons.
+/// them has. Mining ships have CPU for the tools and little power for weapons. The weak ships (Çaylak, Mızrak, Köstebek)
+/// take neither drones nor a pet (<see cref="ShipStats.DroneBays"/>); for now the others all take as many.
 /// <para>
 /// Every NPC kind also has a boss (<see cref="ShipRank.Boss"/>, a few on each map) and an uber
 /// (<see cref="ShipRank.Uber"/>, only on map 4-5): the same ship made stronger and paying more (<see cref="Ranked"/>).
@@ -28,22 +29,22 @@ public static class ShipCatalog
     private static readonly ShipStats Bastion = new(
         Name: "Kale", MaxHull: 16_000, MaxShield: 10_000, Speed: 39f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 7, Power: 250, Cpu: 250, Price: 50_000, Cargo: 1200, XpReward: 7500);
+        WeaponSlots: 7, Power: 250, Cpu: 250, Price: 50_000, Cargo: 1200, XpReward: 7500, DroneBays: Economy.HangarRules.MaxDronesPerShip, PetBay: true);
 
     private static readonly ShipStats Falcon = new(
         Name: "Şahin", MaxHull: 24_000, MaxShield: 16_000, Speed: 46f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 9, Power: 380, Cpu: 375, Price: 150_000, Cargo: 1400, XpReward: 16_000);
+        WeaponSlots: 9, Power: 380, Cpu: 375, Price: 150_000, Cargo: 1400, XpReward: 16_000, DroneBays: Economy.HangarRules.MaxDronesPerShip, PetBay: true);
 
     private static readonly ShipStats Titan = new(
         Name: "Titan", MaxHull: 40_000, MaxShield: 28_000, Speed: 40f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 11, Power: 540, Cpu: 530, Price: 400_000, Cargo: 1800, XpReward: 22_000);
+        WeaponSlots: 11, Power: 540, Cpu: 530, Price: 400_000, Cargo: 1800, XpReward: 22_000, DroneBays: Economy.HangarRules.MaxDronesPerShip, PetBay: true);
 
     private static readonly ShipStats Admiral = new(
         Name: "Amiral", MaxHull: 60_000, MaxShield: 40_000, Speed: 36f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 13, Power: 720, Cpu: 700, Price: 1_000_000, Cargo: 2400, XpReward: 30_000);
+        WeaponSlots: 13, Power: 720, Cpu: 700, Price: 1_000_000, Cargo: 2400, XpReward: 30_000, DroneBays: Economy.HangarRules.MaxDronesPerShip, PetBay: true);
 
     // The mining line: slow, with the biggest holds by far, and tools that bring 3.5 times as much: even the smallest,
     // with 4 slots, mines more than the 13 slots of an Admiral.
@@ -55,12 +56,12 @@ public static class ShipCatalog
     private static readonly ShipStats Mule = new(
         Name: "Katır", MaxHull: 18_000, MaxShield: 11_000, Speed: 34f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 6, Power: 160, Cpu: 260, Price: 100_000, Cargo: 22_000, XpReward: 7500, MiningBonus: 2.5f);
+        WeaponSlots: 6, Power: 160, Cpu: 260, Price: 100_000, Cargo: 22_000, XpReward: 7500, MiningBonus: 2.5f, DroneBays: Economy.HangarRules.MaxDronesPerShip, PetBay: true);
 
     private static readonly ShipStats Mammoth = new(
         Name: "Mamut", MaxHull: 45_000, MaxShield: 28_000, Speed: 32f,
         LaserDamageMin: 0, LaserDamageMax: 0, LaserRange: 45f, FireIntervalMs: 1000, HitChance: 0.85f,
-        WeaponSlots: 9, Power: 290, Cpu: 460, Price: 500_000, Cargo: 50_000, XpReward: 20_000, MiningBonus: 2.5f);
+        WeaponSlots: 9, Power: 290, Cpu: 460, Price: 500_000, Cargo: 50_000, XpReward: 20_000, MiningBonus: 2.5f, DroneBays: Economy.HangarRules.MaxDronesPerShip, PetBay: true);
 
     /// <summary>The pet's bare hull; its real values come from <see cref="Economy.PetCatalog.Stats"/>.</summary>
     private static readonly ShipStats Pet = new(

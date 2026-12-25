@@ -198,7 +198,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
   |---|---|---|---|---|---|---|
   | Kullanılabilen dron | 2 | 3 | 4 | 6 | 8 | 10 |
 
-  İlk seviyeler yavaş artar ki dronlar gemiyi bir anda ikiye katlamasın. Sınırdan fazla dron alınabilir ama yalnızca sınır kadarı uçar.
+  İlk seviyeler yavaş artar ki dronlar gemiyi bir anda ikiye katlamasın. Sınırdan fazla dron alınabilir ama yalnızca sınır kadarı uçar. Güçsüz gemiler (Çaylak, Mızrak, Köstebek) dron taşımaz.
 - **Modeller ve yuvaları** (gemiler gibi, her modelin kendi yeteneği):
 
   | Model | Yuva | Açılma |
@@ -212,7 +212,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
 
 ## 11. Pet
 
-- **Açılma:** ertelendi (bölüm 8). Açılınca pet satın alınır (bugün 50.000 kredi).
+- **Açılma:** ertelendi (bölüm 8). Açılınca pet satın alınır (bugün 50.000 kredi, istenen sayıda). Güçsüz gemiler (Çaylak, Mızrak, Köstebek) pet taşımaz.
 - **Petin seviyesi Pet Kontrolü'nden gelir:** pet seviyesi = 2 × Pet Kontrolü (0–10). Gövde ve kalkan seviyeyle artar; lazer ve modül yuvaları bugünkü gibi seviyeyle açılır. Parayla yükseltme kalkar.
 - **Modüller:** Savunma (Pet Kontrolü 0), Toplama (2), Kamikaze (4). Modüller yine satın alınır.
 

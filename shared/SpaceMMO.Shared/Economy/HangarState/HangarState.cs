@@ -9,7 +9,7 @@ namespace SpaceMMO.Shared.Economy;
 /// <summary>
 /// What a pilot owns: credits, Eter, energy, ships (one of them active), drones, items, ammunition and raw materials.
 /// Every ship has one layout of fitted items, on itself, its drones and its pet (see <see cref="OwnedItem"/>: items are
-/// a shared pool, one item can be fitted to several ships). Drones and the pet follow the active ship. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
+/// a shared pool, one item can be fitted to several ships). The drones and the pet put with the active ship fly with it. Changed only through <see cref="HangarRules"/>, on the server; the client gets a copy in every
 /// <c>HangarPacket</c>.
 /// <para>
 /// Plain properties so the server can store it as JSON. <see cref="Credits"/> is stored in its own column and
@@ -23,7 +23,7 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 15;
+    public const int CurrentSchemaVersion = 16;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -54,7 +54,7 @@ public sealed class HangarState
     public AmmoType SelectedAmmo { get; set; } = AmmoType.Standard;
     /// <summary>The rockets the launchers fire.</summary>
     public AmmoType SelectedRocket { get; set; } = AmmoType.Rocket1;
-    /// <summary>The next id for an item or a drone.</summary>
+    /// <summary>The next id for an item, a drone, a pet...</summary>
     public int NextItemId { get; set; } = 1;
     /// <summary>Where every item was fitted when the pilot last saved the layout (null: never saved).</summary>
     public List<ItemPlacement>? SavedLayout { get; set; }
@@ -84,8 +84,13 @@ public sealed class HangarState
     public int RocketBoostRounds { get; set; }
     /// <summary>Drone formations bought (the default one is everyone's and not listed).</summary>
     public List<FormationType> Formations { get; set; } = [];
-    /// <summary>The pet, once bought (null before).</summary>
-    public OwnedPet? Pet { get; set; }
+    /// <summary>The pets owned, as many as the pilot likes; one flies at a time (<see cref="ActivePet"/>).</summary>
+    public List<OwnedPet> Pets { get; set; } = [];
+    /// <summary>Pet modules that are in no pet, by kind.</summary>
+    public Dictionary<PetModule, int> PetModules { get; set; } = new();
+    /// <summary>Only in hangars saved when a pilot had one pet: <see cref="Normalize"/> moves it to <see cref="Pets"/>.</summary>
+    [JsonPropertyName("Pet"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public OwnedPet? OnlyPet { get; set; }
     /// <summary>The last ships lost with all that was on them, newest last (at most <see cref="MaxLosses"/>), to buy again.</summary>
     public List<ShipLoss> Losses { get; set; } = [];
     public const int MaxLosses = 3;
@@ -193,8 +198,14 @@ public sealed class HangarState
     public IEnumerable<OwnedDrone> DronesOf(ShipId ship) =>
         FindShip(ship) is { } owned ? Drones.Where(drone => owned.Drones.Contains(drone.Id)) : [];
 
-    /// <summary>Whether the pilot has a pet and it goes with <paramref name="ship"/>.</summary>
-    public bool HasPet(ShipId ship) => Pet is not null && FindShip(ship) is { Pet: true };
+    public OwnedPet? FindPet(int id) => Pets.Find(pet => pet.Id == id);
+
+    /// <summary>The pet put with <paramref name="ship"/>, if any.</summary>
+    public OwnedPet? PetOf(ShipId ship) => FindShip(ship) is { Pet: > 0 } owned ? FindPet(owned.Pet) : null;
+
+    /// <summary>The pet that goes with the ship flown (the others wait in the hangar, with what they hold).</summary>
+    [JsonIgnore]
+    public OwnedPet? ActivePet => PetOf(ActiveShip);
 
     public OwnedItem? FindItem(int id) => Items.Find(item => item.Id == id);
 
@@ -243,15 +254,11 @@ public sealed class HangarState
     public bool CanUse(ItemType type) => Requirements.Meets(Skills, Requirements.For(type));
     public bool CanUse(AmmoType type) => Requirements.Meets(Skills, Requirements.For(type));
 
-    /// <summary>Whether the pet goes with the active ship: otherwise it waits in the hangar, with what it holds.</summary>
-    [JsonIgnore]
-    public bool PetAboard => HasPet(ActiveShip);
-
     /// <summary>Whether the pilot has a pet with the active ship and may use it.</summary>
     [JsonIgnore]
-    public bool CanUsePet => PetAboard && Requirements.Meets(Skills, Requirements.Pet);
+    public bool CanUsePet => ActivePet is not null && Requirements.Meets(Skills, Requirements.Pet);
 
-    /// <summary>The pet's level: it follows from pet control (<see cref="PetCatalog.LevelOf"/>).</summary>
+    /// <summary>The level of the pilot's pets: it follows from pet control (<see cref="PetCatalog.LevelOf"/>).</summary>
     [JsonIgnore]
     public int PetLevel => PetCatalog.LevelOf(Skills);
 
@@ -277,11 +284,11 @@ public sealed class HangarState
     [JsonIgnore]
     public int CargoRoom => Math.Max(0, CargoCapacity - MaterialsHeld);
 
-    /// <summary>The pet's hold: its size, what is in it and the room left (0 without the pet aboard, <see cref="PetAboard"/>).</summary>
-    public int PetCargoCapacity => !PetAboard ? 0 : PetCatalog.Cargo(PetLevel);
-    public int PetMaterialsHeld => PetAboard ? Pet!.Materials.Values.Sum() : 0;
+    /// <summary>The active pet's hold: its size, what is in it and the room left (0 without one, <see cref="ActivePet"/>).</summary>
+    public int PetCargoCapacity => ActivePet is null ? 0 : PetCatalog.Cargo(PetLevel);
+    public int PetMaterialsHeld => ActivePet?.Materials.Values.Sum() ?? 0;
     public int PetCargoRoom => Math.Max(0, PetCargoCapacity - PetMaterialsHeld);
-    public int PetMaterialCount(MaterialType type) => PetAboard ? Pet!.Materials.GetValueOrDefault(type) : 0;
+    public int PetMaterialCount(MaterialType type) => ActivePet?.Materials.GetValueOrDefault(type) ?? 0;
 
     /// <summary>Units of a material in the ship's and the pet's holds together (what can be sold).</summary>
     public int AllMaterialCount(MaterialType type) => MaterialCount(type) + PetMaterialCount(type);
@@ -331,9 +338,6 @@ public sealed class HangarState
         foreach (var job in Jobs)
             foreach (var type in job.Parts.Keys.Where(type => !RefineCatalog.IsKnown(type)).ToList()) job.Parts.Remove(type);
         foreach (var id in Blueprints.Select(owned => owned.Id).Concat(Jobs.Select(job => job.Id))) NextItemId = Math.Max(NextItemId, id + 1);
-        if (Pet is { } petHold)
-            foreach (var type in petHold.Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || petHold.Materials[type] <= 0).ToList())
-                petHold.Materials.Remove(type);
         foreach (var type in BoostEndsMs.Keys.Where(type => !MaterialCatalog.IsKnown(type) || !MaterialCatalog.IsTimed(type)).ToList())
             BoostEndsMs.Remove(type);
         Formations = Formations.Where(type => type != FormationType.Default && FormationCatalog.IsKnown(type)).Distinct().ToList();
@@ -345,28 +349,72 @@ public sealed class HangarState
             loss.ShipDrones ??= loss.Drones.Select(drone => drone.Id).ToList();
         }
         Losses.RemoveAll(loss => !ShipCatalog.IsPlayerShip(loss.Type));
+        foreach (var id in Items.Select(item => item.Id).Concat(Drones.Select(drone => drone.Id))) NextItemId = Math.Max(NextItemId, id + 1);
+        Skills ??= new SkillState();
+        Skills.Normalize(); // the pets and the rockets need them
+        NormalizePets();
         NormalizeShips();
         NormalizeOrder();
         foreach (var loss in Losses)
         {
             loss.Items.RemoveAll(item => !ItemCatalog.IsKnown(item.Type));
             loss.Drones.RemoveAll(drone => !DroneCatalog.IsKnown(drone.Type));
-            loss.Pet?.Modules.RemoveAll(module => !PetCatalog.IsKnown(module));
         }
-        foreach (var drone in Drones) NextItemId = Math.Max(NextItemId, drone.Id + 1);
         foreach (var type in Ammo.Keys.Where(type => !AmmoCatalog.IsKnown(type) || Ammo[type] <= 0).ToList())
             Ammo.Remove(type);
-        Skills ??= new SkillState();
-        Skills.Normalize(); // the pet and the rockets need them
-        if (Pet is { } pet)
-        {
-            pet.CollectGroups &= PetCollectGroup.All;
-            pet.Modules = pet.Modules.Where(PetCatalog.IsKnown).Distinct().ToList();
-            pet.TrimModules(PetLevel);
-        }
         PickRocketInStock();
         Quests ??= new QuestState();
         Quests.Normalize();
+    }
+
+    /// <summary>
+    /// Brings the one pet of older hangars, and the pets among the losses, up to date: each has an id, and modules in no
+    /// slot are the pilot's (<see cref="PetModules"/>).
+    /// </summary>
+    private void NormalizePets()
+    {
+        Pets ??= [];
+        PetModules ??= new();
+        foreach (var type in PetModules.Keys.Where(type => !PetCatalog.IsKnown(type) || PetModules[type] <= 0).ToList()) PetModules.Remove(type);
+        foreach (var id in Pets.Select(pet => pet.Id).Concat(Losses.Select(loss => loss.Pet?.Id ?? 0))) NextItemId = Math.Max(NextItemId, id + 1);
+        if (OnlyPet is { } only)
+        {
+            only.Id = NextItemId++;
+            foreach (var module in only.Modules?.Distinct().Except(only.Fitted).Where(PetCatalog.IsKnown) ?? []) StorePetModule(module);
+            Pets.Add(only);
+            foreach (var ship in Ships.Where(ship => ship.Pet == OwnedShip.TheOnlyPet || ship.Drones is null)) ship.Pet = only.Id;
+            OnlyPet = null;
+        }
+        foreach (var pet in Losses.Select(loss => loss.Pet).OfType<OwnedPet>())
+        {
+            if (pet.Modules is { } lost) pet.Fitted = lost.Distinct().ToList(); // all of them were lost with it
+            if (pet.Id == 0) pet.Id = NextItemId++;
+            pet.Modules = null;
+            pet.Fitted.RemoveAll(module => !PetCatalog.IsKnown(module));
+        }
+        foreach (var pet in Pets)
+        {
+            pet.Modules = null;
+            pet.CollectGroups &= PetCollectGroup.All;
+            foreach (var type in pet.Materials.Keys.Where(type => !MaterialCatalog.IsKnown(type) || pet.Materials[type] <= 0).ToList())
+                pet.Materials.Remove(type);
+        }
+        TrimPetModules();
+    }
+
+    internal void StorePetModule(PetModule module, int count = 1) => PetModules[module] = PetModules.GetValueOrDefault(module) + count;
+
+    /// <summary>Puts pet modules there is no slot for (any more) back with those in no pet.</summary>
+    internal void TrimPetModules()
+    {
+        foreach (var pet in Pets)
+        {
+            var kept = pet.Fitted.Where(PetCatalog.IsKnown).Distinct().Take(PetCatalog.ModuleSlots(PetLevel)).ToList();
+            foreach (var kind in pet.Fitted.Where(PetCatalog.IsKnown).GroupBy(module => module))
+                if (kind.Count() - (kept.Contains(kind.Key) ? 1 : 0) is > 0 and var over) StorePetModule(kind.Key, over);
+            pet.Fitted = kept;
+            if (pet.ActiveModule != PetModule.None && !kept.Contains(pet.ActiveModule)) pet.ActiveModule = PetModule.None;
+        }
     }
 
     private void NormalizeShips()
@@ -374,19 +422,26 @@ public sealed class HangarState
         Ships = Ships.Where(ship => ShipCatalog.IsPlayerShip(ship.Type)).DistinctBy(ship => ship.Id).ToList();
         foreach (var ship in Ships)
         {
-            if (ship.Drones is null) // drones and the pet went with every ship then
-            {
-                ship.Drones = Drones.Select(drone => drone.Id).ToList();
-                ship.Pet = Pet is not null;
-            }
-            ship.Drones = ship.Drones.Where(id => FindDrone(id) is not null).Distinct().Take(HangarRules.MaxDronesPerShip).ToList();
-            ship.Pet &= Pet is not null;
+            ship.Drones ??= Drones.Select(drone => drone.Id).ToList(); // drones and the pet went with every ship then
+            var stats = ShipCatalog.Get(ship.Type); // what the ship does not take (any more) waits in the hangar
+            ship.Drones = ship.Drones.Where(id => FindDrone(id) is not null).Distinct().Take(stats.DroneBays).ToList();
+            if (!stats.PetBay || FindPet(ship.Pet) is null) ship.Pet = 0;
         }
+        TakeOffWhatIsGone();
         if (Ships.Count == 0) AddShip(ShipType.Starter);
         if (!Owns(ActiveShip)) ActiveShip = Ships[0].Id;
         foreach (var id in Ships.Select(ship => ship.Id).Concat(Losses.Select(loss => loss.Ship)))
             NextShipId = Math.Max(NextShipId, id.Value + 1);
         NextShipId = Math.Max(NextShipId, FirstShipId);
+    }
+
+    /// <summary>Items on a drone or a pet that is not with that ship (any more) go back to its inventory.</summary>
+    internal void TakeOffWhatIsGone()
+    {
+        foreach (var ship in Ships)
+            foreach (var item in Items.Where(item => item.FitOn(ship.Id) is { } fit
+                         && ((fit.Drone > 0 && !ship.Drones.Contains(fit.Drone)) || (fit.Pet && ship.Pet == 0))))
+                item.TakeOff(ship.Id);
     }
 
     /// <summary>
@@ -438,6 +493,13 @@ public sealed class HangarState
         return drone;
     }
 
+    internal OwnedPet AddPet()
+    {
+        var pet = new OwnedPet { Id = NextItemId++ };
+        Pets.Add(pet);
+        return pet;
+    }
+
     // ---- Protocol ----
 
     public void Serialize(NetDataWriter writer)
@@ -470,7 +532,14 @@ public sealed class HangarState
         foreach (var formation in Formations) writer.Put((byte)formation);
         writer.Put((byte)ActiveFormation);
         writer.Put(AutoRockets);
-        PutPet(writer, Pet);
+        writer.Put((ushort)Pets.Count);
+        foreach (var pet in Pets) PutPet(writer, pet);
+        writer.Put((byte)PetModules.Count);
+        foreach (var (module, count) in PetModules)
+        {
+            writer.Put((byte)module);
+            writer.Put(count);
+        }
         writer.Put((byte)Losses.Count);
         foreach (var loss in Losses) loss.Serialize(writer);
         SerializeMaterials(writer);
@@ -513,12 +582,7 @@ public sealed class HangarState
     /// <summary>The materials part (also sent alone in a <c>MaterialsPacket</c>).</summary>
     public void SerializeMaterials(NetDataWriter writer)
     {
-        writer.Put((byte)Materials.Count);
-        foreach (var (type, count) in Materials)
-        {
-            writer.Put((byte)type);
-            writer.Put(count);
-        }
+        PutMaterials(writer, Materials);
         // Boosts go as the time left, so the reader's clock may differ from this one.
         var running = BoostEndsMs.Keys.Where(IsBoosted).ToList();
         writer.Put((byte)running.Count);
@@ -529,30 +593,36 @@ public sealed class HangarState
         }
         writer.Put(LaserBoostRounds);
         writer.Put(RocketBoostRounds);
-        var pet = Pet?.Materials ?? [];
-        writer.Put((byte)pet.Count);
-        foreach (var (type, count) in pet)
+        PutMaterials(writer, ActivePet?.Materials ?? []);
+    }
+
+    private static void PutMaterials(NetDataWriter writer, Dictionary<MaterialType, int> materials)
+    {
+        writer.Put((byte)materials.Count);
+        foreach (var (type, count) in materials)
         {
             writer.Put((byte)type);
             writer.Put(count);
         }
     }
 
+    private static void GetMaterials(NetDataReader reader, Dictionary<MaterialType, int> into)
+    {
+        into.Clear();
+        int count = reader.GetByte();
+        for (var i = 0; i < count; i++) into[(MaterialType)reader.GetByte()] = reader.GetInt();
+    }
+
     /// <summary>Replaces the materials part with what <see cref="SerializeMaterials"/> wrote.</summary>
     public void ReadMaterials(NetDataReader reader)
     {
-        Materials.Clear();
-        int count = reader.GetByte();
-        for (var i = 0; i < count; i++) Materials[(MaterialType)reader.GetByte()] = reader.GetInt();
+        GetMaterials(reader, Materials);
         BoostEndsMs.Clear();
-        count = reader.GetByte();
+        int count = reader.GetByte();
         for (var i = 0; i < count; i++) BoostEndsMs[(MaterialType)reader.GetByte()] = UtcNowMs() + reader.GetInt();
         LaserBoostRounds = reader.GetInt();
         RocketBoostRounds = reader.GetInt();
-        var pet = Pet?.Materials ?? new Dictionary<MaterialType, int>();
-        pet.Clear();
-        count = reader.GetByte();
-        for (var i = 0; i < count; i++) pet[(MaterialType)reader.GetByte()] = reader.GetInt();
+        GetMaterials(reader, ActivePet?.Materials ?? new Dictionary<MaterialType, int>());
     }
 
     public static HangarState Read(NetDataReader reader)
@@ -569,7 +639,7 @@ public sealed class HangarState
         int ships = reader.GetByte();
         for (var i = 0; i < ships; i++)
         {
-            var ship = new OwnedShip { Id = new ShipId(reader.GetInt()), Type = (ShipType)reader.GetByte(), Pet = reader.GetBool() };
+            var ship = new OwnedShip { Id = new ShipId(reader.GetInt()), Type = (ShipType)reader.GetByte(), Pet = reader.GetInt() };
             int with = reader.GetByte();
             for (var n = 0; n < with; n++) ship.Drones.Add(reader.GetInt());
             state.Ships.Add(ship);
@@ -589,7 +659,11 @@ public sealed class HangarState
         for (var i = 0; i < formations; i++) state.Formations.Add((FormationType)reader.GetByte());
         state.ActiveFormation = (FormationType)reader.GetByte();
         state.AutoRockets = reader.GetBool();
-        state.Pet = GetPet(reader);
+        int pets = reader.GetUShort();
+        for (var i = 0; i < pets; i++) state.Pets.Add(GetPet(reader));
+        int modules = reader.GetByte();
+        for (var i = 0; i < modules; i++) state.PetModules[(PetModule)reader.GetByte()] = reader.GetInt();
+        foreach (var pet in state.Pets) state.NextItemId = Math.Max(state.NextItemId, pet.Id + 1);
         int losses = reader.GetByte();
         for (var i = 0; i < losses; i++) state.Losses.Add(ShipLoss.Read(reader));
         state.ReadMaterials(reader);
@@ -624,7 +698,7 @@ public sealed class HangarState
 
     internal static void PutDrones(NetDataWriter writer, List<OwnedDrone> drones)
     {
-        writer.Put((byte)drones.Count);
+        writer.Put((ushort)drones.Count);
         foreach (var drone in drones)
         {
             writer.Put(drone.Id);
@@ -634,7 +708,7 @@ public sealed class HangarState
 
     internal static List<OwnedDrone> GetDrones(NetDataReader reader)
     {
-        int count = reader.GetByte();
+        int count = reader.GetUShort();
         var drones = new List<OwnedDrone>(count);
         for (var i = 0; i < count; i++) drones.Add(new OwnedDrone { Id = reader.GetInt(), Type = (DroneType)reader.GetByte() });
         return drones;
@@ -650,33 +724,29 @@ public sealed class HangarState
     internal static OwnedItem GetItem(NetDataReader reader) =>
         new() { Id = reader.GetInt(), Type = (ItemType)reader.GetByte(), Fits = GetFits(reader) };
 
-    /// <summary>The pet without its hold (<see cref="SerializeMaterials"/>), or that there is none.</summary>
-    internal static void PutPet(NetDataWriter writer, OwnedPet? owned)
+    internal static void PutPet(NetDataWriter writer, OwnedPet pet)
     {
-        writer.Put(owned is not null);
-        if (owned is not { } pet) return;
+        writer.Put(pet.Id);
         writer.Put((byte)pet.ActiveModule);
         writer.Put((byte)pet.CollectGroups);
         writer.Put(pet.Out);
-        writer.Put((byte)pet.Modules.Count);
-        foreach (var module in pet.Modules) writer.Put((byte)module);
         writer.Put((byte)pet.Fitted.Count);
         foreach (var module in pet.Fitted) writer.Put((byte)module);
+        PutMaterials(writer, pet.Materials);
     }
 
-    internal static OwnedPet? GetPet(NetDataReader reader)
+    internal static OwnedPet GetPet(NetDataReader reader)
     {
-        if (!reader.GetBool()) return null;
         var pet = new OwnedPet
         {
+            Id = reader.GetInt(),
             ActiveModule = (PetModule)reader.GetByte(),
             CollectGroups = (PetCollectGroup)reader.GetByte(),
             Out = reader.GetBool(),
         };
-        int modules = reader.GetByte();
-        for (var i = 0; i < modules; i++) pet.Modules.Add((PetModule)reader.GetByte());
         int fitted = reader.GetByte();
         for (var i = 0; i < fitted; i++) pet.Fitted.Add((PetModule)reader.GetByte());
+        GetMaterials(reader, pet.Materials);
         return pet;
     }
 

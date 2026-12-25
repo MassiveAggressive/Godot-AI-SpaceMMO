@@ -43,7 +43,7 @@ public class LauncherRulesTests
     [Fact]
     public void Drones_carry_no_launchers()
     {
-        var state = Hangars.Veteran(credits: 1_000_000);
+        var state = Hangars.VeteranWithHelpers(credits: 1_000_000);
         HangarRules.BuyDrone(state, DroneType.Spark);
         HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyItem(state, ItemType.RocketLauncher1);
@@ -54,7 +54,7 @@ public class LauncherRulesTests
     [Fact]
     public void Several_items_and_drones_are_bought_at_once()
     {
-        var state = Hangars.Veteran(credits: 100_000);
+        var state = Hangars.VeteranWithHelpers(credits: 100_000);
         var items = state.Items.Count;
         var result = HangarRules.BuyItem(state, ItemType.Laser1, 3);
         Assert.True(result.Ok);
@@ -65,7 +65,7 @@ public class LauncherRulesTests
         Assert.True(HangarRules.BuyDrone(state, DroneType.Spark, 4).Ok);
         HangarRules.SetShipDrone(state, 0, true);
         Assert.Equal(4, state.Drones.Count);
-        Assert.Equal(HangarError.TooManyDrones, HangarRules.BuyDrone(state, DroneType.Spark, HangarRules.MaxDrones).Error);
+        Assert.Equal(HangarError.InvalidCount, HangarRules.BuyDrone(state, DroneType.Spark, HangarRules.MaxItemsPerPurchase + 1).Error);
         Assert.Equal(HangarError.InvalidCount, HangarRules.BuyItem(state, ItemType.Laser1, -1).Error);
         Assert.Equal(HangarError.InvalidCount,
             HangarRules.BuyItem(state, ItemType.Laser1, HangarRules.MaxItemsPerPurchase + 1).Error);
@@ -74,7 +74,7 @@ public class LauncherRulesTests
     [Fact]
     public void The_inventory_has_no_item_limit()
     {
-        var state = Hangars.Veteran(credits: 10_000_000);
+        var state = Hangars.VeteranWithHelpers(credits: 10_000_000);
         for (var i = 0; i < 3; i++)
             Assert.True(HangarRules.BuyItem(state, ItemType.Laser1, HangarRules.MaxItemsPerPurchase).Ok);
         Assert.True(state.Items.Count > 3 * HangarRules.MaxItemsPerPurchase);
@@ -83,7 +83,7 @@ public class LauncherRulesTests
     [Fact]
     public void Rockets_are_selected_and_used_apart_from_laser_ammunition()
     {
-        var state = Hangars.Veteran(credits: 10_000);
+        var state = Hangars.VeteranWithHelpers(credits: 10_000);
         Assert.True(HangarRules.BuyAmmo(state, AmmoType.Rocket2, 5).Ok);
         Assert.Equal(125, 10_000 - state.Credits);
         HangarRules.SelectAmmo(state, AmmoType.Rocket2);
@@ -99,7 +99,7 @@ public class LauncherRulesTests
     [Fact]
     public void A_saved_hangar_selects_rockets_it_has()
     {
-        var state = Hangars.Veteran(credits: 10_000);
+        var state = Hangars.VeteranWithHelpers(credits: 10_000);
         HangarRules.BuyAmmo(state, AmmoType.Rocket3, 10);
         Assert.Equal(AmmoType.Rocket1, state.SelectedRocket);
         state.Normalize();

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
@@ -8,9 +9,9 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The pet panel (L), small and fixed in size: on the left the pet's picture with its level; on the right its name,
 /// where it is (in space or in the hangar) and its hull and shield bars. Below: the launch / call back
-/// button, a button that opens its equipment in the hangar (Donanım ▸ Pet), the module it uses (its fitted modules,
-/// or none: it only follows) and, while the collecting module is chosen, what it collects. Without a pet it points to
-/// the shop.
+/// button, a button that opens the ship's equipment and the inventory, the module it uses (its fitted modules,
+/// or none: it only follows) and, while the collecting module is chosen, what it collects. It shows the pet put with the
+/// ship flown; without one it points to the equipment, and without any pet to the shop.
 /// </summary>
 [GlobalClass]
 public partial class PetWindow : HudWindow
@@ -18,11 +19,10 @@ public partial class PetWindow : HudWindow
     private const double RefreshSeconds = 0.25;
     private const float PortraitSize = 58;
     private const float ButtonSize = 28;
-    private static readonly Color PetTint = new(0.45f, 1f, 0.85f);
     private static readonly Color HullColor = new(0.35f, 0.85f, 0.45f);
     private static readonly Color ShieldColor = new(0.35f, 0.6f, 1f);
 
-    /// <summary>The player wants to change the pet's equipment (the hangar, on its pet tab).</summary>
+    /// <summary>The player wants to change the pet's equipment or put one with the ship (the equipment and the inventory).</summary>
     public event Action? EquipmentRequested;
 
     /// <summary>The player without a pet wants to buy one (the shop, on its pet menu).</summary>
@@ -34,6 +34,9 @@ public partial class PetWindow : HudWindow
 
     private Control _owned = null!;
     private Control _none = null!;
+    private Label _whyNone = null!;
+    private Button _getOne = null!;
+    private bool _hasSpare;
     private Label _level = null!;
     private Label _status = null!;
     private ProgressBar _hull = null!;
@@ -45,7 +48,7 @@ public partial class PetWindow : HudWindow
     private Button _collect = null!;
     /// <summary>What the collecting pet picks up, sorted into tabs (<see cref="PetCatalog.CollectTabs"/>).</summary>
     private PopupPanel _collectPopup = null!;
-    private readonly System.Collections.Generic.Dictionary<PetCollectGroup, CheckBox> _collectChecks = new();
+    private readonly Dictionary<PetCollectGroup, CheckBox> _collectChecks = new();
 
     public override void _Ready()
     {
@@ -59,12 +62,16 @@ public partial class PetWindow : HudWindow
         root.AddChild(_owned);
 
         var none = UiKit.Column(8);
-        var about = UiKit.Label("Petin yok. Seninle uçan, savaşan ve toplayan bir yardımcı gemi.", 13, UiStyle.TextDim, wrap: true);
-        about.CustomMinimumSize = new Vector2(190, 0); // wrapped text needs a width to know its height
-        none.AddChild(about);
-        var shop = UiKit.Button("Mağazada Gör", () => ShopRequested?.Invoke(), ButtonSize);
-        shop.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        none.AddChild(shop);
+        _whyNone = UiKit.Label("", 13, UiStyle.TextDim, wrap: true);
+        _whyNone.CustomMinimumSize = new Vector2(190, 0); // wrapped text needs a width to know its height
+        none.AddChild(_whyNone);
+        _getOne = UiKit.Button("", () =>
+        {
+            if (_hasSpare) EquipmentRequested?.Invoke();
+            else ShopRequested?.Invoke();
+        }, ButtonSize);
+        _getOne.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        none.AddChild(_getOne);
         _none = none;
         root.AddChild(_none);
     }
@@ -81,7 +88,7 @@ public partial class PetWindow : HudWindow
             Texture = UiStyle.Icon("Pet"),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            Modulate = PetTint,
+            Modulate = ItemCell.PetTint,
         });
         _level = UiKit.Label("", 12, UiStyle.Amber);
         _level.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
@@ -113,7 +120,7 @@ public partial class PetWindow : HudWindow
             if (_pet.Pet is { } pet) _pet.Launch(!pet.Out);
         });
         bottom.AddChild(_power);
-        bottom.AddChild(IconButton("Hangar", "Donanım: lazerler, kalkanlar ve modüller (hangar ▸ Donanım ▸ Pet)",
+        bottom.AddChild(IconButton("Equipment", "Ekipman: petin lazerleri ve modülleri",
             () => EquipmentRequested?.Invoke()));
         _module = new OptionButton
         {
@@ -242,11 +249,18 @@ public partial class PetWindow : HudWindow
     private void Refresh()
     {
         if (!Visible || _owned is null || _hangar is null) return;
-        var pet = _hangar.State?.Pet;
+        var pet = _pet.Pet;
         var owned = pet is not null;
         var none = pet is null && _hangar.State is not null;
-        if (_owned.Visible != owned || _none.Visible != none)
+        var spare = _hangar.State is { Pets.Count: > 0 };
+        if (none)
         {
+            _whyNone.Text = spare ? _pet.WhyNone : "Petin yok. Seninle uçan, savaşan ve toplayan bir yardımcı gemi.";
+            _getOne.Text = spare ? "Ekipmanı Aç" : "Mağazada Gör";
+        }
+        if (_owned.Visible != owned || _none.Visible != none || _hasSpare != spare)
+        {
+            _hasSpare = spare;
             _owned.Visible = owned;
             _none.Visible = none;
             CallDeferred(Control.MethodName.ResetSize); // as small as what is shown now
@@ -255,7 +269,7 @@ public partial class PetWindow : HudWindow
 
         _level.Text = $"Sv {_hangar.State!.PetLevel}";
         var ship = _pet.Ship;
-        _status.Text = ship is not null ? "Uzayda" : !_pet.Aboard ? "Gemide değil" : pet.Out ? "Çıkıyor..." : "Hangarda";
+        _status.Text = ship is not null ? "Uzayda" : pet.Out ? "Çıkıyor..." : "Gemide";
         var maxHull = ship?.Stats.MaxHull ?? PetCatalog.MaxHull(_hangar.State!.PetLevel);
         var hull = ship?.HullPoints ?? maxHull;
         UiKit.SetBar(_hull, hull, maxHull);
@@ -264,8 +278,7 @@ public partial class PetWindow : HudWindow
         UiKit.SetBar(_shield, ship?.ShieldPoints ?? 0, maxShield);
         _shieldText.Text = ship is null ? "-" : maxShield == 0 ? "Kalkan yok" : $"{ship.ShieldPoints:N0} / {maxShield:N0}";
 
-        _power.Disabled = _module.Disabled = !_pet.Aboard;
-        _power.TooltipText = !_pet.Aboard ? HangarRules.Message(HangarError.PetNotOnShip) : pet.Out ? "Geri çağır" : "Uzaya çıkar";
+        _power.TooltipText = pet.Out ? "Geri çağır" : "Uzaya çıkar";
         _power.Modulate = pet.Out ? UiStyle.Good : Colors.White;
 
         for (var i = 0; i < _module.ItemCount; i++)
@@ -274,7 +287,7 @@ public partial class PetWindow : HudWindow
             var usable = module == PetModule.None || pet.Fitted.Contains(module);
             _module.SetItemDisabled(i, !usable);
             _module.SetItemTooltip(i, usable ? PetCatalog.ModuleText(module)
-                : pet.Modules.Contains(module) ? "Önce modül slotuna tak (hangar ▸ Donanım ▸ Pet)."
+                : _hangar.State!.PetModules.GetValueOrDefault(module) > 0 ? "Önce envanterden petin modül slotuna sürükle."
                 : "Bu modül sende yok (mağaza: Pet ▸ Modüller).");
             if (module == pet.ActiveModule && _module.Selected != i) _module.Select(i);
         }

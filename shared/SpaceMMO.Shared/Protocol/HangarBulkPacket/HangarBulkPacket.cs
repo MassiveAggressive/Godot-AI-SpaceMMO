@@ -4,11 +4,12 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Shared.Protocol;
 
 /// <summary>
-/// Client -> server: one hangar action on several items at once (items picked together in the inventory):
-/// <see cref="HangarActionType.Equip"/>, <see cref="HangarActionType.Unequip"/> or
-/// <see cref="HangarActionType.EquipDrone"/> (<see cref="Target"/> is the drone tried first; when full the items go to other drones with room),
-/// <see cref="HangarActionType.EquipPet"/> or <see cref="HangarActionType.UnequipPet"/>, on <see cref="Ship"/> (null: the active ship), or <see cref="HangarActionType.SellItem"/>.
-/// Items that cannot go are skipped; the server answers with one <see cref="HangarPacket"/>.
+/// Client -> server: one hangar action on several things at once (picked together in the inventory or the equipment):
+/// <see cref="HangarActionType.PutOn"/> or <see cref="HangarActionType.TakeOff"/> on <see cref="Ship"/> (null: the active ship),
+/// <see cref="ItemIds"/> being the keys of <see cref="LoadoutRules"/> and <see cref="Target"/> the place tried first
+/// (<see cref="LoadoutRules.Anywhere"/>, <see cref="LoadoutRules.ShipItself"/>, a drone's or the pet's id), or
+/// <see cref="HangarActionType.SellItem"/> (items and drones).
+/// What cannot go is skipped; the server answers with one <see cref="HangarPacket"/>.
 /// </summary>
 public readonly record struct HangarBulkPacket(HangarActionType Action, int Target, IReadOnlyList<int> ItemIds,
     ShipId? Ship = null) : IPacket

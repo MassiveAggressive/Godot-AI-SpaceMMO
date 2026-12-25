@@ -3,6 +3,8 @@
 [ext_resource type="Script" uid="uid://4ad4e1ryj1wo" path="res://Core/UI/Hud/Hud.cs" id="1_hud"]
 [ext_resource type="Script" uid="uid://dk74pd4dtpi23" path="res://Core/UI/ConnectionStatus/ConnectionStatus.cs" id="2_status"]
 [ext_resource type="PackedScene" path="res://Core/UI/HangarWindow/HangarWindow.tscn" id="3_hangar"]
+[ext_resource type="PackedScene" path="res://Core/UI/EquipmentWindow/EquipmentWindow.tscn" id="24_equipment"]
+[ext_resource type="PackedScene" path="res://Core/UI/InventoryWindow/InventoryWindow.tscn" id="25_inventory"]
 [ext_resource type="Script" uid="uid://bm5bqr1vy65ie" path="res://Core/UI/WindowBar/WindowBar.cs" id="4_bar"]
 [ext_resource type="Script" uid="uid://iwiqg8u2mumb" path="res://Core/UI/QuickBar/QuickBar.cs" id="13_quick"]
 [ext_resource type="PackedScene" path="res://Core/UI/ShopWindow/ShopWindow.tscn" id="9_shop"]
@@ -23,7 +25,7 @@
 [ext_resource type="PackedScene" path="res://Core/UI/SkillWindow/SkillWindow.tscn" id="22_skills"]
 [ext_resource type="PackedScene" path="res://Core/UI/IndustryWindow/IndustryWindow.tscn" id="23_industry"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "StarSystemWindow", "PetWindow", "LogBookWindow", "BoostWindow", "QuestWindow", "SkillWindow", "IndustryWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "EquipmentWindow", "InventoryWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "StarSystemWindow", "PetWindow", "LogBookWindow", "BoostWindow", "QuestWindow", "SkillWindow", "IndustryWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -40,6 +42,8 @@ Invites = NodePath("InvitePanel")
 Bar = NodePath("WindowBar")
 Windows = NodePath("Windows")
 HangarWindow = NodePath("Windows/HangarWindow")
+EquipmentWindow = NodePath("Windows/EquipmentWindow")
+InventoryWindow = NodePath("Windows/InventoryWindow")
 ShopWindow = NodePath("Windows/ShopWindow")
 Chat = NodePath("Windows/ChatPanel")
 SocialWindow = NodePath("Windows/SocialWindow")
@@ -232,6 +236,12 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="HangarWindow" parent="Windows" instance=ExtResource("3_hangar")]
+layout_mode = 1
+
+[node name="EquipmentWindow" parent="Windows" instance=ExtResource("24_equipment")]
+layout_mode = 1
+
+[node name="InventoryWindow" parent="Windows" instance=ExtResource("25_inventory")]
 layout_mode = 1
 
 [node name="SettingsWindow" parent="Windows" instance=ExtResource("8_settings")]

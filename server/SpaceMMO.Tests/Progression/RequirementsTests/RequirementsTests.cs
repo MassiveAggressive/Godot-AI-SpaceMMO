@@ -81,7 +81,7 @@ public class RequirementsTests
     [Fact]
     public void Opened_lines_go_on_from_their_first_model()
     {
-        var state = Rich();
+        var state = Rich().FlyBastion();
         state.Skills.Lines = [SkillLine.Launchers, SkillLine.Drones, SkillLine.Pet];
         Assert.True(HangarRules.BuyItem(state, ItemType.RocketLauncher1).Ok);
         Assert.False(HangarRules.BuyItem(state, ItemType.RocketLauncher2).Ok);
@@ -89,7 +89,7 @@ public class RequirementsTests
         HangarRules.SetShipDrone(state, 0, true);
         Assert.False(HangarRules.BuyDrone(state, DroneType.Sentinel).Ok);
         Assert.True(HangarRules.BuyPet(state).Ok);
-        HangarRules.SetShipPet(state, true);
+        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         Assert.True(HangarRules.BuyPetModule(state, PetModule.Defense).Ok);
         Assert.Equal(new Requirement(SkillType.PetControl, 4), HangarRules.BuyPetModule(state, PetModule.Kamikaze).Missing);
     }
@@ -126,7 +126,7 @@ public class RequirementsTests
     [Fact]
     public void Drone_control_says_how_many_drones_fly_the_best_first()
     {
-        var state = Hangars.Veteran(100_000_000);
+        var state = Hangars.VeteranWithHelpers(100_000_000);
         HangarRules.BuyDrone(state, DroneType.Spark, 4);
         HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyDrone(state, DroneType.Sentinel, 1);
@@ -149,7 +149,7 @@ public class RequirementsTests
     [Fact]
     public void Lasers_go_to_the_drones_that_fly_first()
     {
-        var state = Hangars.Veteran(100_000_000);
+        var state = Hangars.VeteranWithHelpers(100_000_000);
         HangarRules.BuyDrone(state, DroneType.Spark, 3);
         HangarRules.SetShipDrone(state, 0, true);
         HangarRules.BuyDrone(state, DroneType.Sentinel, 1);
@@ -198,7 +198,7 @@ public class RequirementsTests
     [Fact]
     public void The_guardian_asks_for_two_skills_and_carries_three_lasers()
     {
-        var state = Rich();
+        var state = Rich().FlyBastion();
         state.Skills.Lines = [SkillLine.Drones];
         state.Skills.Set(SkillType.DroneSentinel, 4);
         state.Skills.Set(SkillType.DroneControl, 2);

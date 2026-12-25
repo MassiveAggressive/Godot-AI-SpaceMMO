@@ -318,7 +318,6 @@ public partial class IndustryBuildPanel : HBoxContainer
         var why = locked is not null ? ""
             : state.Jobs.Exists(job => job.Blueprint == blueprint.Id) ? "Bu plan bir işte kullanılıyor."
             : state.Jobs.Count(job => job.IsBuild) >= IndustryRules.JobSlots(state) ? "Süren iş bitip teslim alınınca yenisi başlar."
-            : _selected.Kind == ProductKind.Pet && state.Pet is not null ? "Petin zaten var."
             : IndustryRules.RunsInStock(state, blueprint) < runs ? "Parçalar yetmiyor; Rafineri sekmesinde yapılır."
             : state.Credits < fee ? "Kredin iş ücretine yetmiyor."
             : "";

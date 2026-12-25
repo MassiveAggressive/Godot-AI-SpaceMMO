@@ -1,4 +1,5 @@
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Tests;
@@ -17,6 +18,23 @@ internal static class Hangars
         state.NextItemId--;
         state.Skills.Lines = Enum.GetValues<SkillLine>().Where(line => line != SkillLine.Open).ToList();
         foreach (var skill in SkillCatalog.All) state.Skills.Xp[skill] = SkillCatalog.XpFor(skill, SkillCatalog.MaxLevel);
+        return state;
+    }
+
+    /// <summary><see cref="Veteran"/> flying a Bastion, the weakest warship that takes drones and a pet, with the starter's lasers on it.</summary>
+    public static HangarState VeteranWithHelpers(long credits = 0) => Veteran(credits).FlyBastion();
+
+    /// <summary>Gives the pilot a Bastion for free and moves what is on the ship flown over to it.</summary>
+    public static HangarState FlyBastion(this HangarState state)
+    {
+        var order = 0;
+        foreach (var item in state.ItemsOn(state.ActiveShip).ToList())
+        {
+            item.TakeOff(state.ActiveShip);
+            item.Place(ShipType.Bastion, order: ++order);
+        }
+        state.Ships.Add(new OwnedShip { Id = ShipType.Bastion, Type = ShipType.Bastion });
+        state.ActiveShip = ShipType.Bastion;
         return state;
     }
 

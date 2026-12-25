@@ -604,3 +604,14 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Donanım sayfasında Dronlar sekmesi yalnızca gemiye ekli dron, Pet sekmesi yalnızca gemiye ekli pet varken görünür; dronlar ve pet orada düzenlenir.
 - Gemide dron ya da pet yoksa eldekiler Gemi sekmesinde, silahların altından eklenir; ilki eklenince kendi sekmesi açılır, sonuncusu kaldırılınca Gemi sekmesine dönülür.
 - Protokol ve kayıt sürümü aynı. Testler: 437. Ekleme ve kaldırma gerçek istemcide denendi.
+
+### Ayrı hangar pencereleri, sınırsız dron ve pet, sürükleyerek gruplama, sade arayüz (2026-12-25, dal `hangar-pencereleri`)
+- Hangar üç pencereye ayrıldı, sekmeler kalktı: Hangar (H, gemi seçme), Ekipman (E, seçilen geminin silahları, dronları ve peti tek sayfada), Envanter (R). Eşya, dron, pet ve modüller Envanter'den Ekipman'a sürüklenir.
+- Dron, pet ve pet modülü istenen sayıda alınır. Çaylak, Mızrak ve Köstebek dron ve pet taşımaz; eski kayıtlarda onlara ekli olanlar hangara iner.
+- Hızlı erişimde gemideki her silah kendiliğinden bir slot alır; bir silahı öbürünün üstüne bırakmak gruplar, gruba sağ tık ▸ "Grubu boz" dağıtır. Dizilim gemi başına saklanır. Eski gruplar taşınmadı.
+- Bütün pencereler gri ve sade: mavi çerçeveler kalktı, iç çerçeveler azaldı, sekmeler altı çizili yazı oldu.
+- Protokol 56, kayıt sürümü 16. Testler: 445. Ayrı veritabanıyla gerçek istemcide takma, çıkarma, gruplama, grupla ateş, gemi kaybı ve yeniden alma denendi; bütün pencereler görüntülendi. Gelir yeniden ölçüldü (`docs/GELIR-RAPORU.md`).
+
+### Üç hangar penceresi EVE görünüşüyle (2026-12-26, `main`'de birleştirildi)
+- `hangar-pencereleri` `main`'e birleştirildi: işleyiş ondan (üç pencere, istenen sayıda dron ve pet, sürükleyerek gruplama), görünüş EVE tarzından (turkuaz vurgu, yazı tipi, ikonlar, kesik köşeli düğmeler). Gri görünüş ve hangarın dron ve pet sekmeleri kalktı.
+- Protokol 56, kayıt sürümü 16. Testler: 445. Ayrı veritabanıyla gerçek istemcide Hangar, Ekipman, Envanter, Mağaza, Pet, Hammaddeler, Üretim, Yetenekler ve hızlı erişim çubuğu görüntülendi; sürükleme birleştirmeden sonra elle denenmedi.

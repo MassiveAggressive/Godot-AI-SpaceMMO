@@ -34,11 +34,12 @@ public class MapPetTests
     /// <summary>A hangar with a level 6 pet (8 for the kamikaze module), <paramref name="module"/> chosen and three LZ-3 on it.</summary>
     private static HangarState PetHangar(PetModule module)
     {
-        var hangar = Hangars.Veteran(credits: 100_000_000).Without(SkillType.ShipStarter);
+        var hangar = Hangars.VeteranWithHelpers(credits: 100_000_000).Without(SkillType.ShipBastion);
         HangarRules.BuyPet(hangar);
-        HangarRules.SetShipPet(hangar, true);
+        HangarRules.SetShipPet(hangar, hangar.Pets[^1].Id, true);
         hangar.Skills.Set(SkillType.PetControl, module == PetModule.Kamikaze ? 4 : 3);
         HangarRules.BuyPetModule(hangar, module);
+        HangarRules.FitPetModule(hangar, module, true);
         HangarRules.SetPetModule(hangar, module);
         for (var i = 0; i < 3; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
         foreach (var item in hangar.Items.Where(item => item.Type == ItemType.Laser3).ToList())
@@ -64,7 +65,36 @@ public class MapPetTests
 
         map.RemovePlayerShip(player);
         Assert.Null(map.Find(pet.Id));
-        Assert.True(player.Hangar!.Pet!.Out); // comes out again on the next map
+        Assert.True(player.Hangar!.ActivePet!.Out); // comes out again on the next map
+    }
+
+    [Fact]
+    public void Another_pet_put_with_the_ship_calls_the_one_outside_back()
+    {
+        var (map, player, _) = Setup(PetModule.Defense, ShipType.Ikarus);
+        var hangar = player.Hangar!;
+        Assert.Equal(HangarError.None, map.LaunchPet(player, true, 0));
+        var first = map.PetOf(player)!;
+        HangarRules.BuyPet(hangar);
+        HangarRules.SetShipPet(hangar, hangar.Pets[1].Id, true);
+        map.RefreshPet(player);
+        Assert.Null(map.PetOf(player));
+        Assert.Null(map.Find(first.Id));
+        Assert.All(hangar.Pets, pet => Assert.False(pet.Out));
+        Assert.Equal(HangarError.None, map.LaunchPet(player, true, 0));
+        Assert.True(hangar.Pets[1].Out);
+
+        // Another ship with the same pet: it stays out. One that takes none: it goes in.
+        HangarRules.BuyShip(hangar, ShipType.Falcon);
+        HangarRules.SetShipPet(hangar, hangar.Pets[1].Id, true, ShipType.Falcon);
+        HangarRules.ActivateShip(hangar, ShipType.Falcon);
+        map.ApplyLoadout(player, 0);
+        Assert.NotNull(map.PetOf(player));
+        HangarRules.ActivateShip(hangar, ShipType.Starter);
+        map.ApplyLoadout(player, 0);
+        Assert.Null(map.PetOf(player));
+        Assert.False(hangar.Pets[1].Out);
+        Assert.Equal(HangarError.PetNotOnShip, map.LaunchPet(player, true, 0));
     }
 
     /// <summary>Its rest spot by the pilot (as the brain keeps it now).</summary>
@@ -243,8 +273,8 @@ public class MapPetTests
             }
             last = pet.Move;
         }
-        // On a curve that never ends it corrects only once a second: somewhat wider, never left behind.
-        Assert.True(farthest <= PetBrain.RestMaxDistance + 4 * PetBrain.CatchUpFrom, $"{farthest} m away");
+        // On a curve that never ends it corrects only once a second: about a second of the ship's flight behind, never more.
+        Assert.True(farthest <= player.Stats.Speed * PetBrain.FollowEveryMs / 1000f + 1f, $"{farthest} m away");
         // It does not follow each small bend (ten a second): about one course a second, and one when it catches up
         // or falls behind.
         Assert.True(courses <= 16 * 1000 / PetBrain.FollowEveryMs + 6, $"{courses} courses in 16 s");
@@ -443,7 +473,7 @@ public class MapPetTests
         Assert.Null(map.PetOf(player));
         Assert.Contains(_events.RocketHits, h => h.attacker == pet.Id && h.damage == PetCatalog.MaxHull(8) * PetCatalog.KamikazeHullFactor);
         Assert.Contains($"pet lost {player.Id}", _events.Log);
-        Assert.False(player.Hangar!.Pet!.Out);
+        Assert.False(player.Hangar!.ActivePet!.Out);
         Assert.Equal(HangarError.None, map.LaunchPet(player, true, 10_000));
     }
 
@@ -470,7 +500,7 @@ public class MapPetTests
     public void A_collecting_pet_with_a_full_hold_leaves_the_loot_and_follows()
     {
         var (map, player, npc) = Setup(PetModule.Collect, ShipType.Ikarus);
-        player.Hangar!.Pet!.Materials[MaterialType.Quartz] = player.Hangar.PetCargoCapacity;
+        player.Hangar!.ActivePet!.Materials[MaterialType.Quartz] = player.Hangar.PetCargoCapacity;
         player.Stats = player.Stats with { LaserDamageMin = 2000, LaserDamageMax = 2000, HitChance = 1f };
         map.LaunchPet(player, true, 0);
         map.SelectTarget(player, npc.Id, 0);

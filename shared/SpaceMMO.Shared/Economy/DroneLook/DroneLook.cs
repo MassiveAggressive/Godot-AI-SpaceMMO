@@ -8,7 +8,7 @@ namespace SpaceMMO.Shared.Economy;
 public static class DroneLook
 {
     private const int FormationShift = 24;
-    /// <summary>As many as fit (<see cref="HangarRules.MaxDrones"/>).</summary>
+    /// <summary>As many as fit (<see cref="HangarRules.MaxDronesPerShip"/> fly at most).</summary>
     private const int Most = 10;
 
     public static int Pack(IEnumerable<OwnedDrone> drones, FormationType formation = FormationType.Default)

@@ -28,12 +28,12 @@ public class ShipCarryTests
     private (Map map, ShipEntity ship, FakeSession session) Pilot(bool pet)
     {
         var map = new Map(_events, new Random(1), definition: MapCatalog.Get(MapCatalog.IdOf(1, 2)));
-        var hangar = Hangars.Veteran(credits: 10_000_000);
+        var hangar = Hangars.VeteranWithHelpers(credits: 10_000_000);
         if (pet)
         {
             HangarRules.BuyPet(hangar);
-            HangarRules.SetShipPet(hangar, true);
-            hangar.Pet!.Out = true;
+            HangarRules.SetShipPet(hangar, hangar.Pets[^1].Id, true);
+            hangar.ActivePet!.Out = true;
         }
         var ship = map.SpawnPlayerShip("Alpha", OldNow, new Vector2(1000, 600), hangar);
         return (map, ship, new FakeSession());
