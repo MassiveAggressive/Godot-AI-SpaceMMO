@@ -1,6 +1,6 @@
 {
   "solution": {
-    "path": "SpaceMMO.sln",
+    "path": "SpaceMMO.slnx",
     "projects": [
       "shared\\SpaceMMO.Shared\\SpaceMMO.Shared.csproj",
       "server\\SpaceMMO.Data\\SpaceMMO.Data.csproj",

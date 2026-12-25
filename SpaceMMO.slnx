@@ -1,0 +1,25 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/client/">
+    <Project Path="client/SpaceMMO.Client.csproj">
+      <BuildType Project="Debug" />
+    </Project>
+  </Folder>
+  <Folder Name="/server/">
+    <Project Path="server/SpaceMMO.AccountApi/SpaceMMO.AccountApi.csproj" />
+    <Project Path="server/SpaceMMO.Data/SpaceMMO.Data.csproj" />
+    <Project Path="server/SpaceMMO.Tests/SpaceMMO.Tests.csproj" />
+    <Project Path="server/SpaceMMO.ZoneServer/SpaceMMO.ZoneServer.csproj" />
+  </Folder>
+  <Folder Name="/shared/">
+    <Project Path="shared/SpaceMMO.Shared/SpaceMMO.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/SpaceMMO.Bots/SpaceMMO.Bots.csproj" />
+    <Project Path="tools/SpaceMMO.EconomySim/SpaceMMO.EconomySim.csproj" />
+  </Folder>
+</Solution>

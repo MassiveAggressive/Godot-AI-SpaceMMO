@@ -92,7 +92,7 @@ Godot-AI-SpaceMMO/
 │  └─ SpaceMMO.Bots/          Yük testi: yüzlerce sahte oyuncu bağlayan konsol uygulaması
 ├─ docs/                      Bu plan ve tasarım notları
 ├─ docker-compose.yml         Yerel Postgres (Faz 8)
-└─ SpaceMMO.sln
+└─ SpaceMMO.slnx
 ```
 
 `SpaceMMO.Shared`, Godot projesinin hedeflediği .NET sürümüyle uyumlu olmalı. Godot 4.8 ile bütün projeler .NET 10 (LTS, `net10.0`) kullanıyor.

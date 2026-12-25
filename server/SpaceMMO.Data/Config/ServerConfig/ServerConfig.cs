@@ -54,15 +54,15 @@ public static class ServerConfig
 
     private static string DevFilePath(string name) => Path.Combine(RepositoryRoot(), ".dev", name);
 
-    /// <summary>The folder holding SpaceMMO.sln, found by walking up from the program's folder.</summary>
+    /// <summary>The folder holding SpaceMMO.slnx, found by walking up from the program's folder.</summary>
     private static string RepositoryRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "SpaceMMO.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "SpaceMMO.slnx")))
                 return dir.FullName;
         for (var dir = new DirectoryInfo(Directory.GetCurrentDirectory()); dir is not null; dir = dir.Parent)
-            if (File.Exists(Path.Combine(dir.FullName, "SpaceMMO.sln")))
+            if (File.Exists(Path.Combine(dir.FullName, "SpaceMMO.slnx")))
                 return dir.FullName;
-        throw new InvalidOperationException("Repository root (SpaceMMO.sln) not found; set the environment variables.");
+        throw new InvalidOperationException("Repository root (SpaceMMO.slnx) not found; set the environment variables.");
     }
 }
