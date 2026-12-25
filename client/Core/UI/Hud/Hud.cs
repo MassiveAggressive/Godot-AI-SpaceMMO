@@ -87,7 +87,7 @@ public partial class Hud : Control
     private Label _radiation = null!;
     private double _untilFps;
     private double _jumpAllowedAtMs;
-    /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment and the inventory (1) or all three (2) once in game (screenshot tests).</summary>
+    /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment and the inventory (1; 3 and 4 on the drones and pet tabs) or all three (2) once in game (screenshot tests).</summary>
     private int _openHangarTab = -1;
     /// <summary>Debug builds with <c>--open-shop[=tab]</c> open the shop once in game (screenshot tests).</summary>
     private int _openShopTab = -1;
@@ -144,7 +144,7 @@ public partial class Hud : Control
         _pet = new PetControl(Hangar, Entities);
         PetWindow.Setup(Hangar, _pet);
         _pet.Launched += PetWindow.Open;
-        PetWindow.EquipmentRequested += () => EditShip(null);
+        PetWindow.EquipmentRequested += () => EditShip(null, EquipmentWindow.PetTab);
         PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
         StarSystemWindow.Setup(Hangar);
@@ -312,9 +312,10 @@ public partial class Hud : Control
     }
 
     /// <summary>Shows a ship's equipment (null: the ship flown) with the inventory beside it.</summary>
-    private void EditShip(ShipId? ship)
+    private void EditShip(ShipId? ship, int tab = EquipmentWindow.ShipTab)
     {
         _desk.Edit(ship);
+        EquipmentWindow.ShowTab(tab);
         InventoryWindow.Open();
         EquipmentWindow.Open();
     }
@@ -413,8 +414,9 @@ public partial class Hud : Control
         }
         if (_openHangarTab >= 0)
         {
-            if (_openHangarTab > 0) EditShip(null);
-            if (_openHangarTab != 1) HangarWindow.Open();
+            if (_openHangarTab > 0)
+                EditShip(null, _openHangarTab switch { 3 => EquipmentWindow.DronesTab, 4 => EquipmentWindow.PetTab, _ => EquipmentWindow.ShipTab });
+            if (_openHangarTab is 0 or 2) HangarWindow.Open();
             if (CommandLine.Has("maximize")) HangarWindow.ToggleMaximized();
             _openHangarTab = -1;
         }

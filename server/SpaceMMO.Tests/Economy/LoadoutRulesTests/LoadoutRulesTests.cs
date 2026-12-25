@@ -40,6 +40,26 @@ public class LoadoutRulesTests
     }
 
     [Fact]
+    public void Aimed_at_the_drones_lasers_fill_them_before_the_ship()
+    {
+        var state = Hangars.VeteranWithHelpers(Rich); // a Bastion: two of seven weapon slots in use
+        HangarRules.BuyDrone(state, DroneType.Sentinel, 2);
+        LoadoutRules.PutOn(state, state.Drones.Select(drone => drone.Id).ToList());
+        var ship = state.ActiveShip;
+        var launcher = Buy(state, ItemType.RocketLauncher1, 1);
+        var lasers = Buy(state, ItemType.Laser2, 5);
+
+        Assert.True(LoadoutRules.PutOn(state, [.. launcher, .. lasers], LoadoutRules.Drones).Ok);
+
+        // Two drones of two slots; the fifth laser and the launcher, which drones do not carry, go to the ship.
+        Assert.All(state.Drones, drone => Assert.Equal(2, state.ItemsOnDrone(drone.Id, ship).Count()));
+        Assert.True(state.FindItem(launcher[0])!.IsIn(ship));
+        Assert.Equal(4, state.ItemsOn(ship).Count());
+        // Already on the drones: nothing moves.
+        Assert.False(LoadoutRules.PutOn(state, lasers.Take(4).ToList(), LoadoutRules.Drones).Ok);
+    }
+
+    [Fact]
     public void A_place_named_fills_first_and_what_is_in_use_moves_only_there()
     {
         var state = Hangars.VeteranWithHelpers(Rich);

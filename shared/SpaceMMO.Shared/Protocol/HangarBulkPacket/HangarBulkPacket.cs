@@ -7,7 +7,7 @@ namespace SpaceMMO.Shared.Protocol;
 /// Client -> server: one hangar action on several things at once (picked together in the inventory or the equipment):
 /// <see cref="HangarActionType.PutOn"/> or <see cref="HangarActionType.TakeOff"/> on <see cref="Ship"/> (null: the active ship),
 /// <see cref="ItemIds"/> being the keys of <see cref="LoadoutRules"/> and <see cref="Target"/> the place tried first
-/// (<see cref="LoadoutRules.Anywhere"/>, <see cref="LoadoutRules.ShipItself"/>, a drone's or the pet's id), or
+/// (<see cref="LoadoutRules.Anywhere"/>, <see cref="LoadoutRules.ShipItself"/>, <see cref="LoadoutRules.Drones"/>, a drone's or the pet's id), or
 /// <see cref="HangarActionType.SellItem"/> (items and drones).
 /// What cannot go is skipped; the server answers with one <see cref="HangarPacket"/>.
 /// </summary>

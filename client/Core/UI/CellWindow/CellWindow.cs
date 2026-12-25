@@ -55,6 +55,8 @@ public abstract partial class CellWindow : HudWindow
     private ulong _collapsedAtMs;
     private Vector2? _boxFrom;
     private Vector2 _pointer;
+    /// <summary>Where the pointer is, in this window's canvas.</summary>
+    protected Vector2 Pointer => _pointer;
     private List<int> _boxBase = new();
 
     /// <summary>What is above the cells.</summary>

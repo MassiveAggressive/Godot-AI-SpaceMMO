@@ -29,6 +29,9 @@ public sealed class HangarDesk
     /// <summary>Asks before selling (set by the HUD).</summary>
     public SellPrompt Selling { get; set; } = null!;
 
+    /// <summary>Where things put on the ship without a place named go first: what the equipment window shows (set by it).</summary>
+    public Func<int>? Aim { get; set; }
+
     public HangarDesk(PlayerHangar hangar, Func<bool> isDocked)
     {
         Hangar = hangar;
@@ -60,6 +63,7 @@ public sealed class HangarDesk
         if (State is not { } state || keys.Count == 0) return "";
         if (!Docked) return NotDocked;
         var ship = Ship(state);
+        if (place == LoadoutRules.Anywhere && Aim is { } aim) place = aim();
         var fits = Fits(keys, place);
         if (fits.Count == 0)
         {

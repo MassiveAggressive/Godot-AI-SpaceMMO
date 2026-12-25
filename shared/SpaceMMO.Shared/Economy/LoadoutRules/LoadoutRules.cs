@@ -16,6 +16,8 @@ public static class LoadoutRules
     public const int Anywhere = 0;
     /// <summary>As the target of <see cref="PutOn"/>: the ship's own weapon slots (else a drone's or the pet's id).</summary>
     public const int ShipItself = -1;
+    /// <summary>As the target of <see cref="PutOn"/>: the ship's drones, those that fly first.</summary>
+    public const int Drones = -2;
 
     public static int ModuleKey(PetModule module) => -(int)module;
 
@@ -84,10 +86,11 @@ public static class LoadoutRules
                                      && (place == ShipItself || (place == pet?.Id ? PetCatalog.Carries(category) : DroneCatalog.Carries(category)));
             if (!state.CanUse(item.Type)) continue;
             int? place = target != Anywhere && Takes(target) ? target : null;
+            if (target == Drones && places.FindIndex(at => at != ShipItself && at != pet?.Id && Takes(at)) is >= 0 and var free) place = places[free];
             if (item.FitOn(on) is { } now)
             {
                 var from = now.OnShip ? ShipItself : now.Pet ? pet?.Id ?? Anywhere : now.Drone;
-                if (place is null || place == from) continue;
+                if (place is null || place == from || (target == Drones && drones.Exists(drone => drone.Id == from))) continue;
                 if (room.ContainsKey(from)) room[from]++;
             }
             else if (places.FindIndex(Takes) is >= 0 and var first) place ??= places[first];

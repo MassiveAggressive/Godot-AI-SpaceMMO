@@ -617,3 +617,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Protokol 56, kayıt sürümü 16. Testler: 445. Ayrı veritabanıyla gerçek istemcide Hangar, Ekipman, Envanter, Mağaza, Pet, Hammaddeler, Üretim, Yetenekler ve hızlı erişim çubuğu görüntülendi; sürükleme birleştirmeden sonra elle denenmedi.
 - Silahlar hızlı erişim çubuğunda yalnızca çubuk genişletilmişken (palet açıkken) sürüklenip gruplanır, öbür slotlar gibi.
 - Çözüm dosyası `SpaceMMO.slnx` oldu (`SpaceMMO.sln` kalktı); sunucular ve `SpaceMMO.Servers.slnf` onu kullanır.
+
+### Ekipman penceresinde Gemi, Dronlar ve Pet sekmeleri (2026-12-26)
+- Birleştirmede kalkan sekmeler geri geldi, bu kez Ekipman penceresinde; Hangar, Ekipman ve Envanter ayrı pencereler olarak kaldı. Dronlar ve Pet sekmesi yalnızca gemide dron ya da pet varken görünür.
+- Takılan eşya önce açık sekmenin gösterdiğine gider; sürüklerken bir sekmenin üstünde beklemek onu açar.
+- Protokol ve kayıt sürümü aynı. Testler: 446. Takma, sürükleme, ilk dronu ve peti ekleme ve kaldırma ayrı veritabanıyla gerçek istemcide denendi.
