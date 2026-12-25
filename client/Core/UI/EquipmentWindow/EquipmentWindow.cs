@@ -190,24 +190,10 @@ public partial class EquipmentWindow : CellWindow
             Sections.AddChild(UiKit.Label("Kırmızı çerçeveli silahlar kapalı: geminin gücü ya da CPU'su onlara yetmiyor.", 12,
                 UiStyle.TextDim, wrap: true));
 
-        AddSampleGenerators();
-
         if (stats.DroneBays > 0 && !state.DronesOf(ship).Any()) FillDrones(state, ship, stats.DroneBays);
         if (stats.PetBay && state.PetOf(ship) is null) FillPet(state, ship);
         if (!stats.CarriesHelpers)
             Sections.AddChild(UiKit.Label("Bu gemi dron ve pet taşımaz; daha güçlü bir gemi gerekir.", 12, UiStyle.TextDim, wrap: true));
-    }
-
-    /// <summary>TEST (docs/TEST-NOTLARI.md): a second kind of slot under the weapons, only to see how it looks. To be removed.</summary>
-    private void AddSampleGenerators()
-    {
-        AddSection("Jeneratörler", "3 / 5");
-        var slots = Flow();
-        Add(slots, ItemCell.Sample("Shield", new Color(0.4f, 0.7f, 1f), "KJ-2", LoadoutRules.ShipItself));
-        Add(slots, ItemCell.Sample("Shield", new Color(0.4f, 0.7f, 1f), "KJ-2", LoadoutRules.ShipItself));
-        Add(slots, ItemCell.Sample("Engine", new Color(0.55f, 1f, 0.65f), "HJ-1", LoadoutRules.ShipItself));
-        for (var i = 3; i < 5; i++) AddEmpty(slots, "Boş jeneratör slotu (test)", "Power", LoadoutRules.ShipItself);
-        Sections.AddChild(slots);
     }
 
     private void FillButtons(HangarState state, ShipId ship, string name)
