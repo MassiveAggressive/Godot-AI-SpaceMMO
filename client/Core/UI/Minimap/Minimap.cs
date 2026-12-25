@@ -30,10 +30,9 @@ public partial class Minimap : Control
     private const double DragResendIntervalMs = 100;
     private const float GridStep = 200f;
 
-    private static readonly Color BackgroundColor = new(0.03f, 0.05f, 0.1f, 0.82f);
-    private static readonly Color BorderColor = new(0.3f, 0.5f, 0.75f, 0.7f);
-    private static readonly Color GridColor = new(0.3f, 0.45f, 0.7f, 0.12f);
-    private static readonly Color ViewColor = new(0.4f, 0.8f, 1f, 0.55f);
+    private static readonly Color BackgroundColor = new(0f, 0f, 0f, 0.35f);
+    private static readonly Color GridColor = new(0.62f, 0.7f, 0.73f, 0.07f);
+    private static readonly Color ViewColor = new(0.8f, 0.9f, 0.94f, 0.35f);
     private static readonly Color StationColor = new(0.4f, 0.85f, 1f, 0.9f);
     private static readonly Color GateColor = new(0.75f, 0.55f, 1f);
     private static readonly Color PlayerColor = new(0.35f, 0.9f, 1f);
@@ -158,7 +157,6 @@ public partial class Minimap : Control
             DrawLine(ToMinimap(new GameVector(x, 0)), ToMinimap(new GameVector(x, Shown.Height)), GridColor);
         for (var y = GridStep; y < Shown.Height; y += GridStep)
             DrawLine(ToMinimap(new GameVector(0, y)), ToMinimap(new GameVector(Shown.Width, y)), GridColor);
-        DrawRect(rect, BorderColor, filled: false);
 
         if (map.HasStation)
         {

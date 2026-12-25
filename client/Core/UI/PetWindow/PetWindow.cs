@@ -75,7 +75,7 @@ public partial class PetWindow : HudWindow
 
         var top = UiKit.Row(8);
         var portrait = new PanelContainer { CustomMinimumSize = new Vector2(PortraitSize, PortraitSize) };
-        portrait.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Inset, radius: 4));
+        portrait.AddThemeStyleboxOverride("panel", UiStyle.InsetBox(0));
         portrait.AddChild(new TextureRect
         {
             Texture = UiStyle.Icon("Pet"),
@@ -142,6 +142,7 @@ public partial class PetWindow : HudWindow
             TooltipText = "Toplanacaklar",
             FocusMode = FocusModeEnum.None,
         };
+        FitIcon(_collect);
         _collect.AddThemeColorOverride("icon_normal_color", UiStyle.Good);
         _collect.Pressed += OnCollectButton;
         bottom.AddChild(_collect);
@@ -198,8 +199,20 @@ public partial class PetWindow : HudWindow
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
+        FitIcon(button);
         button.Pressed += pressed;
         return button;
+    }
+
+    /// <summary>The theme's side margins are for texts; they would leave an icon almost no room.</summary>
+    private static void FitIcon(Button button)
+    {
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
+        {
+            var box = UiStyle.ButtonBox(state);
+            box.SetContentMarginAll(5);
+            button.AddThemeStyleboxOverride(state, box);
+        }
     }
 
     public void Setup(PlayerHangar hangar, PetControl pet)

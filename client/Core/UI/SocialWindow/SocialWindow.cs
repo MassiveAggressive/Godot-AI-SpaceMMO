@@ -220,7 +220,7 @@ public partial class SocialWindow : HudWindow
     private static Label AddLabel(VBoxContainer parent)
     {
         var label = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart };
-        label.AddThemeColorOverride("font_color", new Color(0.75f, 0.88f, 1f));
+        label.AddThemeColorOverride("font_color", UiStyle.Heading);
         parent.AddChild(label);
         return label;
     }
@@ -274,7 +274,7 @@ public partial class SocialWindow : HudWindow
 
     private static Button NewButton(string text, Action pressed)
     {
-        var button = new Button { Text = text, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 34) };
+        var button = new Button { Text = text, FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 26) };
         button.Pressed += pressed;
         return button;
     }

@@ -116,9 +116,10 @@ public partial class IndustryBuildPanel : HBoxContainer
             Text = BlueprintCatalog.Name(product),
             Icon = UiStyle.Icon(icon),
             ToggleMode = true,
+            ThemeTypeVariation = UiStyle.RowButton,
             FocusMode = FocusModeEnum.None,
             Alignment = HorizontalAlignment.Left,
-            CustomMinimumSize = new Vector2(0, 26),
+            CustomMinimumSize = new Vector2(0, 24),
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
         button.AddThemeFontSizeOverride("font_size", 13);
@@ -214,7 +215,7 @@ public partial class IndustryBuildPanel : HBoxContainer
         column.AddChild(room);
         _why = UiKit.Label("", 12, UiStyle.Amber);
         column.AddChild(_why);
-        _start = UiKit.Button("", OnStartPressed, 36);
+        _start = UiKit.Button("", OnStartPressed, 30);
         column.AddChild(_start);
         var panel = UiKit.Inset(column, 10);
         panel.SizeFlagsHorizontal = SizeFlags.ExpandFill;

@@ -12,7 +12,7 @@ Title = "Pet"
 IconName = "Pet"
 ShortcutText = "L"
 Compact = true
-BackgroundAlpha = 0.9
+BackgroundAlpha = 0.97
 metadata/_custom_type_script = "uid://i6rwsw4jie6d"
 
 [node name="Frame" type="VBoxContainer" parent="."]

@@ -9,7 +9,7 @@ script = ExtResource("1_window")
 Title = "Hammaddeler"
 IconName = "Material"
 ShortcutText = "K"
-BackgroundAlpha = 0.9
+BackgroundAlpha = 0.97
 Resizable = true
 metadata/_custom_type_script = "uid://ddcssfdubqsnq"
 

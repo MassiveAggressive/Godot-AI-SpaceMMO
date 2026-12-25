@@ -20,14 +20,7 @@ public partial class WindowBar : PanelContainer
 
     public override void _Ready()
     {
-        AddThemeStyleboxOverride("panel", new StyleBoxFlat
-        {
-            BgColor = UiStyle.WindowBack with { A = 0.85f },
-            BorderColor = UiStyle.Edge with { A = 0.6f },
-            BorderWidthRight = 1,
-            BorderWidthBottom = 1,
-            CornerRadiusBottomRight = 4,
-        });
+        AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.WindowBack with { A = 0.8f }));
         _row = new HBoxContainer();
         _row.AddThemeConstantOverride("separation", 0);
         AddChild(_row);
@@ -70,18 +63,14 @@ public partial class WindowBar : PanelContainer
             TooltipText = tooltip,
             MouseDefaultCursorShape = CursorShape.PointingHand,
         };
-        button.AddThemeConstantOverride("icon_max_width", 20);
-        button.AddThemeColorOverride("icon_normal_color", UiStyle.Text);
+        button.AddThemeConstantOverride("icon_max_width", 18);
+        button.AddThemeColorOverride("icon_normal_color", UiStyle.TextDim);
         button.AddThemeColorOverride("icon_hover_color", Colors.White);
-        button.AddThemeColorOverride("icon_pressed_color", UiStyle.Amber);
-        button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Amber);
-        // Square, touching buttons: only the frame separates them.
+        button.AddThemeColorOverride("icon_pressed_color", UiStyle.Heading);
+        button.AddThemeColorOverride("icon_hover_pressed_color", UiStyle.Heading);
+        // Bare icons side by side; an open window's has a line under it.
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled" })
-        {
-            var box = UiStyle.ButtonBox(state, radius: 0);
-            box.ContentMarginLeft = box.ContentMarginRight = 4;
-            button.AddThemeStyleboxOverride(state, box);
-        }
+            button.AddThemeStyleboxOverride(state, UiStyle.IconButtonBox(state));
         return button;
     }
 

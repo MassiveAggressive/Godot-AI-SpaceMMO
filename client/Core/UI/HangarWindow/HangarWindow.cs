@@ -157,12 +157,12 @@ public partial class HangarWindow : HudWindow
         _message.TopLevel = true;
         _message.Visible = false;
         _message.AddThemeStyleboxOverride("normal", UiStyle.Box(UiStyle.WindowBack with { A = 0.95f },
-            UiStyle.Bad with { A = 0.7f }, radius: 4, marginX: 12, marginY: 6));
+            UiStyle.Bad with { A = 0.7f }, marginX: 12, marginY: 6));
         AddChild(_message);
 
         // The box drawn to pick items, over everything, letting the mouse through.
         _box = new Panel { MouseFilter = MouseFilterEnum.Ignore, Visible = false, TopLevel = true };
-        _box.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Amber with { A = 0.12f }, UiStyle.Amber with { A = 0.8f }));
+        _box.AddThemeStyleboxOverride("panel", UiStyle.Box(UiStyle.Accent with { A = 0.12f }, UiStyle.Accent with { A = 0.8f }));
         AddChild(_box);
     }
 
@@ -389,8 +389,8 @@ public partial class HangarWindow : HudWindow
         var details = UiKit.Column(8);
         _shipName = UiKit.Label("", 20, UiStyle.Heading);
         _shipStats = UiKit.StatGrid();
-        _useShip = UiKit.Button("Aktif Et", OnUseShipPressed, 40);
-        _editShipButton = UiKit.Button("Düzenle", OnEditShipPressed, 40);
+        _useShip = UiKit.Button("Aktif Et", OnUseShipPressed, 30);
+        _editShipButton = UiKit.Button("Düzenle", OnEditShipPressed, 30);
         _editShipButton.TooltipText = "Bu geminin dizilimini (dronlar ve pet dahil) düzenler; gemiyi etkin etmez.";
         details.AddChild(_shipName);
         details.AddChild(_shipStats);
@@ -425,6 +425,7 @@ public partial class HangarWindow : HudWindow
                 IconAlignment = HorizontalAlignment.Center,
                 VerticalIconAlignment = VerticalAlignment.Top,
                 ToggleMode = true,
+                ThemeTypeVariation = UiStyle.RowButton,
                 ButtonPressed = id == selected,
                 FocusMode = FocusModeEnum.None,
                 CustomMinimumSize = new Vector2(132, 122),
@@ -435,7 +436,7 @@ public partial class HangarWindow : HudWindow
             card.AddThemeColorOverride("icon_hover_color", ShipTint(type).Lightened(0.2f));
             card.AddThemeColorOverride("icon_pressed_color", ShipTint(type).Lightened(0.2f));
             card.AddThemeColorOverride("icon_hover_pressed_color", ShipTint(type).Lightened(0.2f));
-            if (active) card.AddThemeColorOverride("font_color", UiStyle.Amber);
+            if (active) card.AddThemeColorOverride("font_color", UiStyle.Accent);
             if (UiKit.LockText(state.Skills, Requirements.For(type)) is { } locked)
             {
                 card.TooltipText = locked;
@@ -622,7 +623,7 @@ public partial class HangarWindow : HudWindow
         left.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _equipmentColumn = left;
         var top = UiKit.Row(8);
-        var back = UiKit.Button("◂ Gemiler", OnBackPressed, 30);
+        var back = UiKit.Button("◂ Gemiler", OnBackPressed);
         back.TooltipText = "Gemilere dön";
         top.AddChild(back);
         _equipmentTitle = UiKit.Label("Ekipman", 16, UiStyle.Heading);
@@ -665,7 +666,7 @@ public partial class HangarWindow : HudWindow
         right.AddChild(_inventoryScroll);
 
         var detail = UiKit.Column(4);
-        _itemName = UiKit.Label("", 15, UiStyle.Amber);
+        _itemName = UiKit.Label("", 15, UiStyle.Heading);
         _itemInfo = UiKit.Label("", 13, UiStyle.Text, wrap: true);
         var buttons = UiKit.Row(6);
         _fitButton = UiKit.Button("Tak", OnFitPressed);

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Client.Combat;
+using SpaceMMO.Client.UI;
 
 namespace SpaceMMO.Client.Space;
 
@@ -69,7 +70,7 @@ public partial class SpaceOverlay : Node2D
 
     public override void _Ready()
     {
-        _font = ThemeDB.FallbackFont;
+        _font = UiStyle.Font;
     }
 
     public override void _Process(double delta) => QueueRedraw();

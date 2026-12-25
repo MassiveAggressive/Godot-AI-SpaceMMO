@@ -56,7 +56,7 @@ public static class UiKit
         MouseFilter = Control.MouseFilterEnum.Ignore,
     };
 
-    public static Button Button(string text, Action? pressed = null, float minHeight = 34)
+    public static Button Button(string text, Action? pressed = null, float minHeight = 26)
     {
         var button = new Button
         {
@@ -118,8 +118,8 @@ public static class UiKit
     /// <summary>A name and its value as a row of a <see cref="StatGrid"/>; returns the value label.</summary>
     public static Label AddStat(GridContainer grid, string name, string value = "")
     {
-        grid.AddChild(Label(name, 14, UiStyle.TextDim));
-        var label = Label(value, 14, UiStyle.Text);
+        grid.AddChild(Label(name, 13, UiStyle.TextDim));
+        var label = Label(value, 13, UiStyle.Text);
         label.HorizontalAlignment = HorizontalAlignment.Right;
         label.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         grid.AddChild(label);
@@ -146,7 +146,7 @@ public static class UiKit
             Texture = UiStyle.Icon(icon),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            CustomMinimumSize = new Vector2(16, 16),
+            CustomMinimumSize = new Vector2(14, 14),
             SizeFlagsVertical = Control.SizeFlags.ShrinkCenter,
             Modulate = tint,
             TooltipText = tooltip,
@@ -161,23 +161,28 @@ public static class UiKit
         return label;
     }
 
-    /// <summary>A thin bar with its value written on it (hull, shield, experience).</summary>
+    /// <summary>A value with a thin line under it that fills up (hull, shield, experience).</summary>
     public static (ProgressBar Bar, Label Text) TextBar(Color fill, float height = 16, int fontSize = 12)
     {
         var bar = Bar(fill, height);
         var text = Label("", fontSize);
         text.HorizontalAlignment = HorizontalAlignment.Center;
-        text.AddThemeColorOverride("font_outline_color", Colors.Black);
-        text.AddThemeConstantOverride("outline_size", 4);
         text.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        text.OffsetBottom = -BarLine;
+        text.GrowVertical = Control.GrowDirection.Both; // a low bar: the text stays centred over the line
         bar.AddChild(text);
         return (bar, text);
     }
 
+    /// <summary>How thick (px) a bar's line is.</summary>
+    private const int BarLine = 2;
+
+    /// <summary>A bar: a thin line along the bottom of its <paramref name="height"/>.</summary>
     public static ProgressBar Bar(Color fill, float height = 18)
     {
         var bar = new ProgressBar { ShowPercentage = false, CustomMinimumSize = new Vector2(0, height), MaxValue = 1 };
-        bar.AddThemeStyleboxOverride("fill", UiStyle.Box(fill, radius: 2));
+        bar.AddThemeStyleboxOverride("fill", UiStyle.BottomLine(fill, height, BarLine));
+        bar.AddThemeStyleboxOverride("background", UiStyle.BottomLine(UiStyle.Lift with { A = 0.14f }, height, BarLine));
         return bar;
     }
 

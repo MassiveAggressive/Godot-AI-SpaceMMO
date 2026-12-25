@@ -169,7 +169,7 @@ public partial class ShopWindow : HudWindow
 
     private Control MenuBar()
     {
-        var bar = UiKit.Row(6);
+        var bar = UiKit.Row(0);
         for (var i = 0; i < Menus.Length; i++)
         {
             var index = i;
@@ -179,7 +179,7 @@ public partial class ShopWindow : HudWindow
             button.ExpandIcon = false;
             button.AddThemeConstantOverride("icon_max_width", 18);
             button.ToggleMode = true;
-            button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            button.ThemeTypeVariation = UiStyle.TabButton;
             _menuButtons.Add(button);
             bar.AddChild(button);
         }
@@ -242,12 +242,12 @@ public partial class ShopWindow : HudWindow
         _total = UiKit.Label("", 14, UiStyle.Amber);
         _total.HorizontalAlignment = HorizontalAlignment.Right;
         buy.AddChild(_total);
-        _buyButton = UiKit.Button("Satın Al", OnBuyPressed, 40);
+        _buyButton = UiKit.Button("Satın Al", OnBuyPressed, 26);
         buy.AddChild(_buyButton);
-        _quickBuyButton = UiKit.Button("Hızlı erişime ekle", OnQuickBuyPressed, 30);
+        _quickBuyButton = UiKit.Button("Hızlı erişime ekle", OnQuickBuyPressed, 26);
         _quickBuyButton.TooltipText = "Bu miktarda satın almayı hızlı erişim çubuğuna ekler";
         buy.AddChild(_quickBuyButton);
-        _quickRemoveButton = UiKit.Button("Hızlı erişimden çıkar", OnQuickRemovePressed, 30);
+        _quickRemoveButton = UiKit.Button("Hızlı erişimden çıkar", OnQuickRemovePressed, 26);
         _quickRemoveButton.TooltipText = "Bu miktarda satın almayı hızlı erişim çubuğundan ve paletinden kaldırır";
         buy.AddChild(_quickRemoveButton);
         _buyColumn = buy;
@@ -401,6 +401,7 @@ public partial class ShopWindow : HudWindow
         var button = new Button
         {
             ToggleMode = true,
+            ThemeTypeVariation = UiStyle.RowButton,
             ButtonPressed = entry == _selected,
             FocusMode = FocusModeEnum.None,
             CustomMinimumSize = new Vector2(CardWidth, CardHeight),
