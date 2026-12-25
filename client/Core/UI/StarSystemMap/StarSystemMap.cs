@@ -13,8 +13,8 @@ namespace SpaceMMO.Client.UI;
 /// <para>From afar only the stars show, as dots of a fixed size with their names, joined by the links between systems;
 /// the current system's star is ringed in green.</para>
 /// <para>Up close only one system shows (<see cref="_focus"/>), nothing of the others nor of the way to them. It is seen
-/// from above at a slant (<see cref="Project"/>) and in proportion: each orbit is about twice as wide as the one inside it and the
-/// planets are tiny next to them. So from the whole system a planet is a glowing point, bright as a big star, and its
+/// from above at a slant (<see cref="Project"/>) and to scale: the orbits have real sizes in AU (<see cref="Layout"/>, a
+/// bar in the corner gives the measure) and the planets are tiny next to them. So from the whole system a planet is a glowing point, bright as a big star, and its
 /// moons cannot be told from it; zooming in on it, it grows into a lit globe and the moons come out around it. Faint
 /// lines join linked planets, brighter for the one under the pointer; the pirates' one-way links are arrows. Bases carry
 /// the hangar mark, the current map is ringed in green and hovering a map tells what it is.</para>
@@ -26,9 +26,13 @@ namespace SpaceMMO.Client.UI;
 [GlobalClass]
 public partial class StarSystemMap : Control
 {
-    /// <summary>Where a system's star is in the galaxy and, from the innermost planet outward, each orbit's radius as a
-    /// share of the outermost one's and the planet's angle on it (degrees, clockwise from the right).</summary>
-    private sealed record Chart(Vector2 Star, Color Light, (float Orbit, float Angle)[] Planets);
+    /// <summary>Where a system's star is in the galaxy and, from the innermost planet outward, each orbit's radius
+    /// in AU (the Earth's is 1) and the planet's angle on it (degrees, clockwise from the right).</summary>
+    private sealed record Chart(Vector2 Star, Color Light, (float Au, float Angle)[] Planets)
+    {
+        /// <summary>Layout units to an AU: every system is drawn as wide as the others, whatever its size.</summary>
+        public float UnitsPerAu => SystemRadius / Planets[^1].Au;
+    }
 
     /// <summary>The outermost orbit of every system, in layout units; the planets and moons are in proportion to it.</summary>
     private const float SystemRadius = 290f;
@@ -37,7 +41,7 @@ public partial class StarSystemMap : Control
     /// <summary>Room for a whole system with its names.</summary>
     private static readonly Vector2 SystemFrame = new(SystemRadius * 2f + 90f, SystemRadius * 2f * Slant + 110f);
     /// <summary>A star's true radius, and the least it is drawn with in its system, in pixels.</summary>
-    private const float StarRadius = 5f, StarPixels = 13f;
+    private const float StarRadius = 2.2f, StarPixels = 9.5f;
     /// <summary>A star's radius on the chart of stars, in pixels at any zoom.</summary>
     private const float StarDot = 5f;
     /// <summary>The core of the point a planet or a moon is from afar, in pixels.</summary>
@@ -50,10 +54,11 @@ public partial class StarSystemMap : Control
     /// <summary>The distance in pixels between a planet and its first moon at which the moons begin to show, and at which
     /// they are in full view.</summary>
     private const float MoonsFrom = 16f, MoonsWhole = 34f;
-    private const float MaxScale = 42f;
+    private const float MaxScale = 84f;
     private const float ZoomStep = 1.25f;
     /// <summary>How long the view takes to a new zoom and to another place.</summary>
     private const float ZoomSeconds = 0.22f, FlySeconds = 0.7f;
+    private static readonly System.Globalization.CultureInfo Turkish = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
     private static readonly Color PirateColor = new(0.94f, 0.34f, 0.29f);
     private static readonly Color SharedColor = new(0.72f, 0.74f, 0.8f);
     private static readonly Color HereColor = new(0.4f, 1f, 0.55f);
@@ -194,7 +199,7 @@ public partial class StarSystemMap : Control
     private void FlyTo(int mapId)
     {
         var planet = PlanetOf(mapId);
-        var reach = MoonsOf(planet) is var moons and > 0 ? MoonOrbit(planet, moons) + 2.5f : RadiusOf(MapCatalog.Get(planet)) * 4f;
+        var reach = MoonsOf(planet) is var moons and > 0 ? MoonOrbit(planet, moons) + 1.25f : RadiusOf(MapCatalog.Get(planet)) * 4f;
         Fit(new Rect2(Places[planet], Vector2.Zero).Grow(reach));
     }
 
@@ -425,7 +430,7 @@ public partial class StarSystemMap : Control
                 StarGlobe.Surface(map.Id, LookOf(map).Kind, LookOf(map).Color);
         }
         for (var i = 0; i < _focus.Planets.Count; i++)
-            DrawOrbit(chart.Star, chart.Planets[i].Orbit * SystemRadius, chart.Planets[i].Angle, OrbitColor, _detail);
+            DrawOrbit(chart.Star, chart.Planets[i].Au * chart.UnitsPerAu, chart.Planets[i].Angle, OrbitColor, _detail);
         DrawLinks();
         DrawStar(star, StarSize, chart.Light, Mathf.Lerp(1f, 1.7f, _detail));
         foreach (var id in _focus.Planets)
@@ -446,7 +451,26 @@ public partial class StarSystemMap : Control
         var ruler = _focus.Owner is { } owner ? Factions.Name(owner) : _focus == StarSystemCatalog.Pirates ? "Korsan bölgesi" : "Ortak bölge";
         DrawString(font, new Vector2(12f, 28f), title, HorizontalAlignment.Left, -1, 20, ColorOf(_focus) with { A = named });
         DrawString(font, new Vector2(12f, 46f), ruler, HorizontalAlignment.Left, -1, 12, UiStyle.TextDim with { A = named });
+        // Not near a planet: the bodies and the moons' orbits are drawn larger than they are, and it would measure them.
+        DrawMeasure(font, chart.UnitsPerAu * _scale, named * Mathf.Clamp(2f - _scale / (WholeSystemScale * 8f), 0f, 1f));
     }
+
+    /// <summary>A bar in the bottom left corner as long as the round number of AU written on it.</summary>
+    private void DrawMeasure(Font font, float pixelsPerAu, float shown)
+    {
+        if (shown <= 0f) return;
+        // The largest of 1, 2, 5, 10, 20... (or 0.5, 0.2, 0.1...) that fits.
+        var most = 130f / pixelsPerAu;
+        var power = Mathf.Pow(10f, Mathf.Floor(Mathf.Log(most) / Mathf.Log(10f)));
+        var au = (most / power) switch { >= 5f => 5f, >= 2f => 2f, _ => 1f } * power;
+        var (from, to) = (new Vector2(12f, Size.Y - 14f), new Vector2(12f + au * pixelsPerAu, Size.Y - 14f));
+        var color = OrbitColor with { A = 0.7f * shown };
+        DrawLine(from, to, color, 1f);
+        foreach (var end in new[] { from, to }) DrawLine(end - new Vector2(0f, 4f), end + new Vector2(0f, 4f), color, 1f);
+        DrawString(font, from - new Vector2(0f, 8f), AuText(au), HorizontalAlignment.Left, -1, 12, color);
+    }
+
+    private static string AuText(float au) => au.ToString("0.###", Turkish) + " AU";
 
     /// <summary>The star in focus in pixels: a dot from afar, never small in its system, its true size from near.</summary>
     private float StarSize => Mathf.Lerp(StarDot, Mathf.Max(StarPixels, StarRadius * _scale), _detail);
@@ -504,7 +528,7 @@ public partial class StarSystemMap : Control
             // A link that would run into the star bends around it.
             var near = Geometry2D.GetClosestPointToSegment(star, a, b) - star;
             var bend = (a + b) / 2f;
-            if (near.Length() is > 0.01f and < 16f) bend += near.Normalized() * (16f - near.Length()) * 2.5f;
+            if (near.Length() is > 0.01f and < 9f) bend += near.Normalized() * (9f - near.Length()) * 2.5f;
             var (from, middle, to) = (ToScreen(a), ToScreen(bend), ToScreen(b));
             var (gapA, gapB) = (BodySize(map) + 7f, BodySize(target) + 7f);
             if (from.DistanceTo(to) < gapA + gapB + 4f) continue;
@@ -611,11 +635,11 @@ public partial class StarSystemMap : Control
     }
 
     /// <summary>A body's true radius: small next to its orbit, the gas giants larger.</summary>
-    private static float RadiusOf(MapDefinition map) => map.IsMoon ? 0.28f + 0.07f * (map.Id % 3) : LookOf(map).Kind switch
+    private static float RadiusOf(MapDefinition map) => map.IsMoon ? 0.14f + 0.035f * (map.Id % 3) : LookOf(map).Kind switch
     {
-        StarSurface.Gas => map.Owner is not null && MapCatalog.NumberOf(map.Id) is 5 or 7 ? 1.35f : 1.75f,
-        StarSurface.Earth or StarSurface.City => 0.95f,
-        _ => map.Owner is null && !map.Pirate ? 1f : 0.8f,
+        StarSurface.Gas => map.Owner is not null && MapCatalog.NumberOf(map.Id) is 5 or 7 ? 0.68f : 0.88f,
+        StarSurface.Earth or StarSurface.City => 0.48f,
+        _ => map.Owner is null && !map.Pirate ? 0.5f : 0.4f,
     };
 
     /// <summary>The planet a map is or circles.</summary>
@@ -624,7 +648,7 @@ public partial class StarSystemMap : Control
     private static int MoonsOf(int planetId) => MapCatalog.All.Count(map => map.Planet == planetId);
 
     /// <summary>How far a planet's <paramref name="number"/>th moon circles from it.</summary>
-    private static float MoonOrbit(int planetId, int number) => RadiusOf(MapCatalog.Get(planetId)) + 0.9f + 1.7f * number;
+    private static float MoonOrbit(int planetId, int number) => RadiusOf(MapCatalog.Get(planetId)) + 0.45f + 0.85f * number;
 
     /// <summary>Where a moon is on its orbit, in degrees: a planet's moons lie well apart.</summary>
     private static float MoonAngle(int moonId) => moonId / 10 * 67f + moonId % 10 * 137.5f;
@@ -730,6 +754,7 @@ public partial class StarSystemMap : Control
         var lines = new List<string> { $"{map.Name} · {system.Name}" };
         if (map.Owner is { } owner) lines.Add(Factions.Name(owner));
         else lines.Add(map.Pirate ? "Korsan bölgesi: içerideki kapılar tek yönlü" : "Ortak bölge");
+        if (!map.IsMoon) lines.Add($"Yıldızına uzaklığı {AuText(Charts[system].Planets[system.OrbitOf(map.Id) - 1].Au)}");
         if (map.IsMoon)
             lines.Add($"{MapCatalog.MoonTitle(map)}: " + (map.MoonJob == MoonJob.Hunting ? "kalabalık sürüler, maden yok"
                 : map.Pirate ? "küçük kristal alanları, az korsan" : "bol maden, az yaratık"));
@@ -761,7 +786,7 @@ public partial class StarSystemMap : Control
         var places = new Dictionary<int, Vector2>();
         foreach (var (system, chart) in Charts)
             for (var i = 0; i < system.Planets.Count; i++)
-                places[system.Planets[i]] = chart.Star + Project(chart.Planets[i].Orbit * SystemRadius, chart.Planets[i].Angle);
+                places[system.Planets[i]] = chart.Star + Project(chart.Planets[i].Au * chart.UnitsPerAu, chart.Planets[i].Angle);
         foreach (var moon in MapCatalog.All.Where(map => map.IsMoon))
             places[moon.Id] = places[moon.Planet!.Value] + Project(MoonOrbit(moon.Planet.Value, moon.Id % 10), MoonAngle(moon.Id));
         return places;
@@ -769,23 +794,25 @@ public partial class StarSystemMap : Control
 
     /// <summary>
     /// Helion's systems lie at the top left, the shared one on the left with the pirates below it, Vanta's at the top
-    /// right and Kestrel's below them. Every orbit is some 1.6 to 2 times as wide as the one inside it, as in real systems.
+    /// right and Kestrel's below them. The orbits are as wide as real ones. Aurelia has those of the
+    /// Earth, Mars, Jupiter, Saturn and Uranus; the others are like it, a little wider or narrower. The two innermost planets
+    /// lie on opposite sides of the star, so that they and their names keep clear of each other.
     /// </summary>
     private static Dictionary<StarSystemDefinition, Chart> Layout()
     {
         var systems = StarSystemCatalog.All;
         return new Dictionary<StarSystemDefinition, Chart>
         {
-            [systems[0]] = new(new Vector2(-660f, -640f), new Color("ffd98a"), [(0.10f, 190f), (0.19f, 345f), (0.35f, 118f), (0.61f, 232f), (1f, 38f)]),
-            [systems[1]] = new(new Vector2(100f, -640f), new Color("ff9d5c"), [(0.11f, 10f), (0.20f, 170f), (0.33f, 295f), (0.58f, 62f), (1f, 205f)]),
-            [systems[2]] = new(new Vector2(1510f, -400f), new Color("d9c2ff"), [(0.09f, 175f), (0.18f, 20f), (0.34f, 240f), (0.63f, 100f), (1f, 318f)]),
-            [systems[3]] = new(new Vector2(760f, -400f), new Color("b58cff"), [(0.10f, 350f), (0.18f, 195f), (0.36f, 48f), (0.62f, 285f), (1f, 135f)]),
-            [systems[4]] = new(new Vector2(1510f, 400f), new Color("e8fff4"), [(0.10f, 5f), (0.20f, 188f), (0.36f, 75f), (0.60f, 325f), (1f, 215f)]),
-            [systems[5]] = new(new Vector2(760f, 400f), new Color("8fd4ff"), [(0.09f, 185f), (0.17f, 350f), (0.34f, 130f), (0.60f, 28f), (1f, 250f)]),
+            [systems[0]] = new(new Vector2(-660f, -640f), new Color("ffd98a"), [(1f, 190f), (1.52f, 345f), (5.2f, 118f), (9.58f, 232f), (19.2f, 38f)]),
+            [systems[1]] = new(new Vector2(100f, -640f), new Color("ff9d5c"), [(0.8f, 10f), (1.3f, 170f), (4.6f, 295f), (8.4f, 62f), (15f, 205f)]),
+            [systems[2]] = new(new Vector2(1510f, -400f), new Color("d9c2ff"), [(0.95f, 175f), (1.6f, 20f), (5.4f, 240f), (10.5f, 100f), (18.5f, 318f)]),
+            [systems[3]] = new(new Vector2(760f, -400f), new Color("b58cff"), [(0.9f, 350f), (1.4f, 195f), (4.9f, 48f), (9.2f, 285f), (17f, 135f)]),
+            [systems[4]] = new(new Vector2(1510f, 400f), new Color("e8fff4"), [(1.1f, 5f), (1.7f, 188f), (5.8f, 75f), (10.2f, 325f), (20f, 215f)]),
+            [systems[5]] = new(new Vector2(760f, 400f), new Color("8fd4ff"), [(0.9f, 185f), (1.45f, 350f), (4.4f, 130f), (8.2f, 28f), (16f, 250f)]),
             [StarSystemCatalog.Crossing] = new(new Vector2(-330f, 0f), new Color("fff3d6"),
-                [(0.08f, 180f), (0.145f, 5f), (0.25f, 215f), (0.41f, 70f), (0.65f, 160f), (1f, 330f)]),
+                [(0.9f, 180f), (1.5f, 5f), (2.8f, 255f), (5.2f, 70f), (9.4f, 160f), (17f, 330f)]),
             [StarSystemCatalog.Pirates] = new(new Vector2(-260f, 690f), new Color("ff5a45"),
-                [(0.08f, 355f), (0.15f, 185f), (0.26f, 40f), (0.43f, 140f), (0.67f, 255f), (1f, 25f)]),
+                [(0.75f, 355f), (1.25f, 185f), (2.6f, 78f), (4.9f, 140f), (8.6f, 255f), (14f, 25f)]),
         };
     }
 }

@@ -598,5 +598,5 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 ### Yıldız haritası EVE gibi yakınlaşıyor (2026-12-25, dal `claude/project-thread-rkuslu`)
 - Yıldız Sistemi penceresinde (Y) uzaklaştıkça gezegenler, uydular, yörüngeler ve sistem içi bağlantılar yavaşça kaybolur; yalnızca yıldız noktaları, adları ve aralarındaki bağlantılar kalır. Yaklaşınca geri gelirler.
 - Yakınlaşma yumuşadı (tekerlek ve düğmeler). Uzaktan yıldızın üstüne gelince sistemin bilgisi yazar, basınca o sisteme uçulur.
-- Sistem görünümü EVE'ninki gibi yeniden çizildi: yalnızca odaktaki sistem, eğik açıyla, orantılı yörüngelerle. Gezegenler uzaktan parlak nokta, yaklaşınca aydınlanan küre; uydular gezegene yaklaşınca belirir. Gezegene basınca yaklaşır, "Sistem" düğmesi bütün sisteme döner.
+- Sistem görünümü EVE'ninki gibi yeniden çizildi: yalnızca odaktaki sistem, eğik açıyla, gerçekçi AU uzaklıklarındaki yörüngelerle (Aurelia: 1, 1,52, 5,2, 9,58, 19,2 AU; sol altta ölçek). Gezegenler uzaktan parlak nokta, yaklaşınca aydınlanan küre; uydular gezegene yaklaşınca belirir. Gezegene basınca yaklaşır, "Sistem" düğmesi bütün sisteme döner.
 - Yalnızca istemci değişti. Testler: 437. Pencere tek başına, sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
