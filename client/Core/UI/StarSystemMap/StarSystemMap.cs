@@ -45,7 +45,7 @@ public partial class StarSystemMap : Control
     /// <summary>A star's radius on the chart of stars, in pixels at any zoom.</summary>
     private const float StarDot = 5f;
     /// <summary>The core of the point a planet or a moon is from afar, in pixels.</summary>
-    private const float PlanetPoint = 4.8f, MoonPoint = 2.6f;
+    private const float PlanetPoint = 2.9f, MoonPoint = 1.9f;
     /// <summary>The system is gone when the view is this many times closer than the whole galaxy, and whole when it is
     /// at this share of the view that shows all of it.</summary>
     private const float StarsOnlyZoom = 1.15f, WholeSystemZoom = 0.88f;
@@ -580,8 +580,8 @@ public partial class StarSystemMap : Control
             DrawGlow(at, new Vector2(reach, reach), light with { A = 0.75f * left });
             if (!map.IsMoon)
             {
-                DrawGlow(at, new Vector2(reach * 1.35f, 1.6f), light with { A = 0.7f * left });
-                DrawGlow(at, new Vector2(1.6f, reach * 1.35f), light with { A = 0.7f * left });
+                DrawGlow(at, new Vector2(reach * 1.35f, 1.2f), light with { A = 0.7f * left });
+                DrawGlow(at, new Vector2(1.2f, reach * 1.35f), light with { A = 0.7f * left });
             }
             DrawCircle(at, point, light.Lightened(0.55f) with { A = left }, antialiased: true);
         }
