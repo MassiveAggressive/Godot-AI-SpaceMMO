@@ -114,14 +114,14 @@ Bugün iki kat maden alanı çıkmaz olduğu için x-4'tedir (`MapContents.Quiet
 - **Protokol:** kapı kimlikleri ve arkadaş listesindeki harita alanı değişir, `NetConfig.ProtocolVersion` artar. Kayıt sürümü değişmez, kayıtlı konumlar geçerli kalır.
 - **Testler (`MapCatalogTests`):** bağlantı listesi ve üsler arası atlayış sayısı (6 → 5) güncellenir. Yeni testler: her sistemde dışarı kapısı olan tek gezegen var ve o en dış yörüngede; aynı yörüngede iki gezegen yok; üs ve karakol en iç yörüngede; her harita tam bir sistemde; uydunun tek kapısı var ve gezegenine gider.
 - **Sunucular:** paneldeki paylaşım aynı kalır (B süreci Kestrel). 3-5 ↔ 3-6 süreç içindedir; süreçler arası tek bağlantı 4-1 ↔ 3-6 kalır (bugün 4-1 ↔ 3-5, 4-1 ↔ 3-6 ve 4-4 ↔ 3-9). Harita sayısı ikiye katlandığı için boş haritanın maliyeti ölçülür; gerekirse içinde oyuncu olmayan harita seyrek işlenir.
-- **Yıldız Sistemi penceresi (`StarSystemMap`):** iki görünüm: galaksi (sekiz sistem) ve sistem (yıldız, yörüngeler, haritalar). Bulunulan sistemle açılır. Test ışınlanması sistem görünümünde çalışır.
+- **Yıldız Sistemi penceresi (`StarSystemMap`):** iki görünüm: galaksi (yalnızca yıldızlar ve aralarındaki bağlantılar) ve sistem (yıldız, yörüngeler, haritalar); uzaklaştıkça gezegenler ve uydular solup biri öbürüne dönüşür. Bulunulan sistemle açılır. Test ışınlanması sistem görünümünde çalışır.
 - **Uzay (`MapView`):** gök cismi gemilerin düzleminin çok altında durur; kamera ufkun altına baktığı için gökyüzü zaten görünmez, yıldız yalnızca ışığın rengiyle belli olur. Gök cisimleri gölgelendiriciyle koddan çizilir. Sistemler arası kapı (`JumpGate`) daha büyük ve başka renktedir, üstünde sistemin adı da yazar ("1-6 · Halkyon").
 
 ## 5. Yapım sırası
 
 1. ✅ **Gezegenler:** sistemler, yörüngeler, yeni bağlantılar, testler, protokol (arkadaş listesi düzeltmesiyle).
 2. ✅ **Uydular:** 42 yeni harita, içerikleri, gezegenlerindeki kapılar; sunucu yükü ve gelir (`SpaceMMO.EconomySim`) yeniden ölçülür.
-3. **Pencere ve adlar:** galaksi ve sistem görünümü ✅ (tek yakınlaşan çizim), kapılarda sistem adları ✅ ve uydular ✅.
+3. **Pencere ve adlar:** galaksi ve sistem görünümü ✅ (yakınlaştıkça birbirine dönüşür), kapılarda sistem adları ✅ ve uydular ✅.
 4. **Görünüm:** gezegenler, uydular, sisteme göre ışık.
 
 Her adım tek başına oynanabilir durumda biter.

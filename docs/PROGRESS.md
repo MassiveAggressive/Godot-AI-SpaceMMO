@@ -594,3 +594,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 
 ### Küçük dönüşlerde gemi yatmıyor (2026-12-24)
 - Yatma artık dönülen açıya da bağlı: yaklaşık 30 dereceye kadar düz, 90 derecede eskisi gibi (`ShipView.LevelTurn`, `FullBankTurn`). Açı açı hesaplandı, oyunda gözle denenmedi.
+
+### Yıldız haritası EVE gibi yakınlaşıyor (2026-12-25, dal `claude/project-thread-rkuslu`)
+- Yıldız Sistemi penceresinde (Y) uzaklaştıkça gezegenler, uydular, yörüngeler ve sistem içi bağlantılar yavaşça kaybolur; yalnızca yıldız noktaları, adları ve aralarındaki bağlantılar kalır. Yaklaşınca geri gelirler.
+- Yakınlaşma yumuşadı (tekerlek ve düğmeler). Uzaktan yıldızın üstüne gelince sistemin bilgisi yazar, basınca o sisteme uçulur.
+- Yalnızca istemci değişti. Testler: 437. Pencere tek başına, sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
