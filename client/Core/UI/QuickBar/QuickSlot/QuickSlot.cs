@@ -18,7 +18,7 @@ public partial class QuickSlot : Control
     /// <summary>The slot's place on the bar, or -1 in the palette.</summary>
     public int Index { get; private set; } = -1;
     public QuickAction? Action { get; private set; }
-    /// <summary>Whether the action may be dragged out (bar slots only while the palette is open; weapons always, to group them).</summary>
+    /// <summary>Whether the action may be dragged out (bar slots, weapons too, only while the palette is open).</summary>
     public bool DragEnabled { get; set; }
 
     public event Action<QuickSlot>? Used;
@@ -184,7 +184,7 @@ public partial class QuickSlot : Control
 
     public override Variant _GetDragData(Vector2 atPosition)
     {
-        if (Action is null || !(DragEnabled || IsWeapons)) return default;
+        if (Action is null || !DragEnabled) return default;
         var preview = new TextureRect
         {
             Texture = Action.Icon,

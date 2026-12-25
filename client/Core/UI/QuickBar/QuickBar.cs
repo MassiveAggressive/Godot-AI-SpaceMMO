@@ -23,7 +23,7 @@ namespace SpaceMMO.Client.UI;
 /// them, the lasers firing or not; pressing it again stops them. The chosen one shows the launchers' boxes in the middle, one each, full once they are loaded and empty after firing.</item>
 /// <item>Every weapon fitted to the ship has a slot of its own, found for it by itself (<see cref="WeaponLayout"/>): it turns
 /// just that weapon on and off, at the locked target or on the locked ore, whatever the others do. A weapon dragged onto
-/// another one's slot joins it: that slot fires them all from then on, as a group. A right press on a group breaks it up
+/// another one's slot joins it: that slot fires them all from then on, as a group (while the palette is open, like every drag). A right press on a group breaks it up
 /// (<see cref="OpenWeaponMenu"/>). The palette's weapons tab has them too, for those taken off the bars.</item>
 /// <item>The mining slot turns the ship's mining tools on the locked ore, and off again; it shows how many there are.</item>
 /// <item>The automation slot turns the launchers joining in a laser attack on or off (lit while on).</item>
@@ -32,8 +32,8 @@ namespace SpaceMMO.Client.UI;
 /// <item>The arrow at the end opens the palette above the bars: a row of category buttons right above them and the
 /// chosen category's actions above that. Each row shows <see cref="SlotCount"/> at a time; the arrows at its ends
 /// scroll it when there are more. Actions are dragged from there into any slot of either bar; while it is open, slots
-/// are dragged onto each other (swapped, from one bar to the other too) or off the bars (emptied); weapon slots can be
-/// dragged onto each other while it is closed too. A right press empties a slot (a weapon's slot through its menu).</item>
+/// are dragged onto each other (swapped, from one bar to the other too; weapons are grouped) or off the bars (emptied).
+/// While it is closed nothing is dragged, so a slip in a fight changes nothing. A right press empties a slot (a weapon's slot through its menu).</item>
 /// </list>
 /// Each pilot's bars are kept on this computer (one list, the first bar's slots first) (<see cref="ClientSettings.QuickBar"/>); a new pilot starts with the
 /// ammunition types in the first slots.
@@ -644,18 +644,14 @@ public partial class QuickBar : VBoxContainer
     /// <summary>
     /// Something was let go on a slot. A weapon (or a group) onto another one joins it; any other pair changes places, and
     /// something from the palette takes the slot (weapons that were there move to another). Let go on the slot it came
-    /// from it was only a press.
+    /// from, nothing changes.
     /// </summary>
     private void OnDropped(QuickSlot target, string id, int from)
     {
         if (QuickAction.Find(id) is not { } action) return;
         UpdateWeapons();
         var at = target.Index;
-        if (from == at)
-        {
-            if (action.Weapons.Count > 0) Use(action);
-            return;
-        }
+        if (from == at) return;
         if (action.Weapons.Count > 0)
         {
             if (_layout is null) return;
@@ -682,7 +678,7 @@ public partial class QuickBar : VBoxContainer
         SlotsChanged();
     }
 
-    /// <summary>Dragged off the bars: only while they are being edited, so a slip in a fight does not lose a slot.</summary>
+    /// <summary>Dragged off the bars (only while they are being edited): the slot is emptied.</summary>
     private void OnDraggedOff(QuickSlot slot)
     {
         if (PaletteOpen) Empty(slot);

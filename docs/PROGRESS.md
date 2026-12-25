@@ -1,7 +1,7 @@
 # İlerleme
 
 ## Faz 0: Kurulum ✅ (2026-12-12)
-- Git deposu, `SpaceMMO.sln`, klasör yapısı (`client`, `shared`, `server`, `docs`).
+- Git deposu, `SpaceMMO.slnx`, klasör yapısı (`client`, `shared`, `server`, `docs`).
 - `SpaceMMO.Shared`: LiteNetLib 2.1.5; `NetConfig` (port 7777, protokol v1, 20 Hz); `Hello`/`Welcome`/`Error` paketleri; isim doğrulama.
 - `SpaceMMO.ZoneServer`: 20 Hz tick döngüsü; bağlantı anahtarı ve oyuncu sınırı kontrolü; Hello doğrulama (protokol sürümü, isim); hatalı veya beklenmeyen pakette nedeniyle birlikte bağlantı kesme.
 - `client`: Godot 4.7.2 .NET, Mobile renderer; `NetworkClient` autoload'u; bağlantı durumunu gösteren geçici ekran.
@@ -615,3 +615,5 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 ### Üç hangar penceresi EVE görünüşüyle (2026-12-26, `main`'de birleştirildi)
 - `hangar-pencereleri` `main`'e birleştirildi: işleyiş ondan (üç pencere, istenen sayıda dron ve pet, sürükleyerek gruplama), görünüş EVE tarzından (turkuaz vurgu, yazı tipi, ikonlar, kesik köşeli düğmeler). Gri görünüş ve hangarın dron ve pet sekmeleri kalktı.
 - Protokol 56, kayıt sürümü 16. Testler: 445. Ayrı veritabanıyla gerçek istemcide Hangar, Ekipman, Envanter, Mağaza, Pet, Hammaddeler, Üretim, Yetenekler ve hızlı erişim çubuğu görüntülendi; sürükleme birleştirmeden sonra elle denenmedi.
+- Silahlar hızlı erişim çubuğunda yalnızca çubuk genişletilmişken (palet açıkken) sürüklenip gruplanır, öbür slotlar gibi.
+- Çözüm dosyası `SpaceMMO.slnx` oldu (`SpaceMMO.sln` kalktı); sunucular ve `SpaceMMO.Servers.slnf` onu kullanır.
