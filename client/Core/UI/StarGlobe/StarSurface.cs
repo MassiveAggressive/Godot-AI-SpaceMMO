@@ -9,4 +9,6 @@ public enum StarSurface
     Lava,
     Ice,
     City,
+    /// <summary>Burning; it needs no light.</summary>
+    Star,
 }

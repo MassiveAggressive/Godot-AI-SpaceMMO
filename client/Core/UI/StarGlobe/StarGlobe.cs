@@ -12,7 +12,7 @@ namespace SpaceMMO.Client.UI;
 /// </summary>
 public static class StarGlobe
 {
-    private const int GlobeSize = 128;
+    private const int GlobeSize = 256;
     private const int GlowSize = 128;
 
     private static readonly Dictionary<int, Texture2D> Globes = [];
@@ -40,7 +40,7 @@ public static class StarGlobe
 
     /// <summary>The surface of a body, fully lit; null while it is still being painted, which begins the first time it
     /// is asked for and does not hold the game up.</summary>
-    /// <param name="id">The map's id; also what makes its pattern its own.</param>
+    /// <param name="id">The map's id, for a star a negative number; also what makes its pattern its own.</param>
     public static Texture2D? Surface(int id, StarSurface kind, Color color)
     {
         if (Globes.TryGetValue(id, out var made)) return made;
@@ -94,6 +94,13 @@ public static class StarGlobe
             {
                 var crack = 1f - Smooth(0f, 0.03f, Mathf.Abs(Rough(3f) - 0.5f));
                 return color.Darkened(0.2f).Lerp(color.Lightened(0.5f), Rough(2.5f)).Lerp(color.Darkened(0.5f), crack * 0.6f);
+            }
+            case StarSurface.Star:
+            {
+                // Grains of light, a few dark spots, and dimmer towards the edge.
+                var grains = color.Darkened(0.28f).Lerp(color.Lightened(0.55f), Smooth(0.3f, 0.7f, Rough(9f) * 0.6f + Rough(3f) * 0.4f));
+                var spots = Smooth(0.68f, 0.76f, Rough(4.5f));
+                return grains.Darkened(spots * 0.55f).Lerp(color.Darkened(0.35f), Mathf.Pow(1f - at.Z, 2.2f));
             }
             case StarSurface.City:
             {

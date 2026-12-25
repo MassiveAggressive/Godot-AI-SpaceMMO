@@ -599,6 +599,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yıldız Sistemi penceresinde (Y) uzaklaştıkça gezegenler, uydular, yörüngeler ve sistem içi bağlantılar yavaşça kaybolur; yalnızca yıldız noktaları, adları ve aralarındaki bağlantılar kalır. Yaklaşınca geri gelirler.
 - Yakınlaşma yumuşadı (tekerlek ve düğmeler). Uzaktan yıldızın üstüne gelince sistemin bilgisi yazar, basınca o sisteme uçulur.
 - Sistem görünümü EVE'ninki gibi yeniden çizildi: yalnızca odaktaki sistem, eğik açıyla, gerçekçi AU uzaklıklarındaki yörüngelerle (Aurelia: 1, 1,52, 5,2, 9,58, 19,2 AU; sol altta ölçek). Gezegenler uzaktan parlak nokta, yaklaşınca aydınlanan küre; uydular gezegene yaklaşınca belirir. Gezegene basınca yaklaşır, "Sistem" düğmesi bütün sisteme döner.
+- Bütün sistemler gerçek ölçekte (2026-12-25): 8 yıldızın, 42 gezegenin ve 42 uydunun çapları ile uyduların uzaklıkları gerçekçi değerler aldı (`StarSystemBodies`; 1-1 Dünya, 1-1-1 Ay kadar) ve hepsi tek ölçekte çiziliyor. Yakınlaştırma sınırı küreye kadar uzadı ve gök cisimlerine yöneliyor; uydulara ve yıldıza da uçuluyor. 4-3 (çöl) ve 4-4 (gaz devi) uzaydaki görünüş planıyla aynı türe alındı.
 - Yalnızca istemci değişti. Testler: 437. Pencere tek başına, sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
 
 ### Arayüz EVE tarzında (2026-12-25, `main`'e birleştirildi)
