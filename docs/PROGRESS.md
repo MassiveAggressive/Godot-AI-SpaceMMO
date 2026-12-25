@@ -599,3 +599,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Bütün pencereler, giriş ekranı, menüler, onay kutuları, pencere çubuğu ve hızlı erişim çubuğu EVE Online'daki gibi sade ve ince: siyaha yakın köşeli pencereler, çerçeve yerine hafif dolgular, altı çizili sekmeler, ince kaydırma ve ilerleme çubukları, tek vurgu rengi (turkuaz), dar ve teknik bir yazı tipi (Saira Semi Condensed).
 - Son kullanılan pencerenin üst kenarı turkuaz çizgili. İşlevler, kısayollar ve pencerelerin yeri aynı. Yıldız Sistemi penceresinin yalnızca çerçevesi değişti, haritası değil.
 - Protokol ve kayıt sürümü aynı. Testler: 437. Gerçek istemcide pencereler tek tek görüntülendi; Seyir Defteri, davet kutusu ve formasyon editörüne ayrıca bakılmadı.
+
+### Hangarda dron ve pet sekmeleri (2026-12-25, dal `claude/project-thread-0xa2u1`)
+- Donanım sayfasında Dronlar sekmesi yalnızca gemiye ekli dron, Pet sekmesi yalnızca gemiye ekli pet varken görünür; dronlar ve pet orada düzenlenir.
+- Gemide dron ya da pet yoksa eldekiler Gemi sekmesinde, silahların altından eklenir; ilki eklenince kendi sekmesi açılır, sonuncusu kaldırılınca Gemi sekmesine dönülür.
+- Protokol ve kayıt sürümü aynı. Testler: 437. Ekleme ve kaldırma gerçek istemcide denendi.

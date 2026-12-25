@@ -609,7 +609,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Slot", $"{drone.Slots} (lazer)");
                 Stat("Dronların", $"{state.Drones.Count} / {HangarRules.MaxDrones}");
                 Stat("Birlikte uçan", $"en fazla {Requirements.DroneLimit(state.Skills)}");
-                Stat("Kullanım", "Hangara gelir; gemiye hangarın Dronlar sekmesinden eklenir");
+                Stat("Kullanım", "Hangara gelir; gemiye hangarın Donanım sayfasından eklenir");
                 return ("Dron", HangarRules.MaxDrones - state.Drones.Count, 1);
             }
             case ShopSection.Pet:
@@ -619,7 +619,7 @@ public partial class ShopWindow : HudWindow
                 Stat("Slotlar", $"{PetCatalog.LaserSlots(state.PetLevel)} lazer, {PetCatalog.ModuleSlots(state.PetLevel)} modül");
                 Stat("Seviyesi", $"Pet Kontrolü yeteneğinin {PetCatalog.LevelsPerSkill} katı (en fazla {PetCatalog.MaxLevel}); slot açar, gövdeyi ve kalkanı artırır");
                 Stat("Yakıt", "Gerekmez");
-                Stat("Kullanım", "Hangarın Pet sekmesinden gemiye eklenir; sonra Pet penceresi (L) ve hızlı erişim çubuğu");
+                Stat("Kullanım", "Hangarın Donanım sayfasından gemiye eklenir; sonra Pet penceresi (L) ve hızlı erişim çubuğu");
                 return ("Seninle uçan yardımcı gemi", state.Pet is null ? 1 : 0, 1);
             }
             case ShopSection.PetModules:

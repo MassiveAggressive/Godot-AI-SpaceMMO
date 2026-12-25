@@ -869,7 +869,7 @@ public static class HangarRules
         HangarError.TooManyShips => $"En fazla {MaxShips} gemin olabilir.",
         HangarError.TooManyOnShip => $"Bir gemiye en fazla {MaxDronesPerShip} dron eklenir.",
         HangarError.DroneNotOnShip => "Bu dron o gemiye ekli değil.",
-        HangarError.PetNotOnShip => "Pet bu gemiye ekli değil; hangarda geminin Pet sekmesinden ekleyebilirsin.",
+        HangarError.PetNotOnShip => "Pet bu gemiye ekli değil; hangarda geminin Donanım sayfasından ekleyebilirsin.",
         HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",
         HangarError.NotEnoughEter => "Eterin yetmiyor.",
         HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
