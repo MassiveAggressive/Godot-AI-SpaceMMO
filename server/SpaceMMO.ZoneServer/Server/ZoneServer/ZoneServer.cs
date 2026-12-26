@@ -34,8 +34,8 @@ namespace SpaceMMO.ZoneServer;
 /// online this server is the only one writing its progress.
 /// </para>
 /// <para>
-/// Jump gates take a player to another map. One of this server's maps: the ship moves over and the client gets a
-/// new Welcome. A map of another server (found in the <see cref="MapDirectory"/>): the pilot is saved with its new
+/// Within a star system pilots warp to a tower, portals take them to another system: the map makes the ship ready, then
+/// it is there at once. To one of this server's maps the ship moves over and the client gets a new Welcome. A map of another server (found in the <see cref="MapDirectory"/>): the pilot is saved with its new
 /// map first, then the client gets a <see cref="TransferPacket"/> with a ticket for that server.
 /// </para>
 /// <para>
@@ -194,7 +194,7 @@ public sealed class ZoneServer
         // Leave the directory first, so no new player is sent here; then save everyone: the database is the only
         // thing that outlives this process.
         _directory.Release();
-        foreach (var session in _sessionsByShip.Values) Save(session, NowMs, release: true);
+        foreach (var session in Players.ToList()) Save(session, NowMs, release: true);
         Log.Info($"Saving {_store.Pending} pilot(s)...");
         if (!_store.Drain(TimeSpan.FromSeconds(15))) Log.Error("Saving did not finish in time; recent progress may be lost.");
         _socialStore.Drain(TimeSpan.FromSeconds(5));
@@ -338,6 +338,12 @@ public sealed class ZoneServer
                     break;
                 case PacketType.Jump:
                     HandleJump(session, JumpPacket.Read(reader));
+                    break;
+                case PacketType.Warp:
+                    HandleWarp(session, WarpPacket.Read(reader));
+                    break;
+                case PacketType.WarpCancel:
+                    session.Host!.Map.CancelWarp(session.Ship!);
                     break;
                 case PacketType.ChatSend:
                     _social.HandleChat(session, ChatSendPacket.Read(reader));
@@ -496,6 +502,8 @@ public sealed class ZoneServer
         carry?.ApplyTo(session, ship, host.Map, now, UtcNowMs);
         session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;
+        // Those around saw it appear above, before it had its carry; whoever sees it from now on learns of it then (MapHost).
+        if (carry is { Warped: true }) SendToObservers(ship, new WarpSignPacket(ship.Id, WarpSign.Arriving));
 
         Send(session, new WelcomePacket(ship.Id, host.Definition.Id, NetConfig.TickRate, now, session.PlayerName!,
             session.Faction, session.Xp, session.Credits));
@@ -513,10 +521,10 @@ public sealed class ZoneServer
     /// takes along goes into <see cref="Session.Carry"/>; without <paramref name="keepHealth"/> (a respawn) the next
     /// ship comes repaired.
     /// </summary>
-    private void LeaveMap(Session session, bool keepHealth = true)
+    private void LeaveMap(Session session, bool keepHealth = true, bool warped = false)
     {
         if (session.Ship is not { } ship || session.Host is not { } host) return;
-        session.Carry = ShipCarry.Take(session, ship, host.Map, NowMs, keepHealth, UtcNowMs);
+        session.Carry = ShipCarry.Take(session, ship, host.Map, NowMs, keepHealth, UtcNowMs) with { Warped = warped };
         _sessionsByShip.Remove(ship.Id);
         host.Interest.RemoveObserver(session);
         host.Map.RemovePlayerShip(ship);
@@ -572,33 +580,63 @@ public sealed class ZoneServer
         var ship = session.Ship!;
         var map = session.Host!.Definition;
         if (ship.IsDead) return;
-        if (map.FindGate(jump.GateId) is not { } gate)
+        if (map.Portal is not { } portal || !map.IsAtPortal(ship.PositionAt(now)))
         {
-            // Not kicked: a jump sent just before an earlier one moved the ship names a gate of the old map.
-            Send(session, new NoticePacket("Bu haritada böyle bir kapı yok."));
+            Send(session, new NoticePacket("Başka sisteme geçmek için portala yaklaş."));
             return;
         }
-        if (gate.ExitOnly)
+        if (!portal.Exits.Contains(jump.MapId))
         {
-            Send(session, new NoticePacket("Bu kapı yalnızca çıkış: buradan geri dönülmez."));
+            // Not kicked: a command sent just before an earlier one moved the ship may name a neighbour of the old system.
+            Send(session, new NoticePacket("Bu portal oraya açılmıyor."));
             return;
         }
-        if (!map.IsInGateRange(gate, ship.PositionAt(now)))
+        if (!IsOpen(jump.MapId))
         {
-            Send(session, new NoticePacket("Atlamak için kapıya biraz daha yaklaş."));
+            SayClosed(session, jump.MapId);
             return;
         }
-        if (Map.GateReadyInMs(ship, now) is > 0 and var wait)
-        {
-            Send(session, new NoticePacket($"Kapı {(wait + 999) / 1000} sn sonra kullanılabilir."));
-            return;
-        }
+        session.Host.Map.BeginWarp(ship, new WarpTarget(jump.MapId, null), now);
+    }
 
-        var (targetMap, position) = MapCatalog.Arrival(gate);
+    /// <summary>Whether some running server hosts the map.</summary>
+    private bool IsOpen(int mapId) => _maps.ContainsKey(mapId) || _directory.Find(mapId) is not null;
+
+    private void SayClosed(Session session, int mapId) =>
+        Send(session, new NoticePacket($"{MapCatalog.Get(mapId).Name} şu an kapalı. Biraz sonra yeniden dene."));
+
+    // ---- Warp (within a star system) ----
+
+    private void HandleWarp(Session session, WarpPacket warp)
+    {
+        var now = NowMs;
+        var ship = session.Ship!;
+        var map = session.Host!.Map;
+        if (ship.IsDead) return;
+        if (!Enum.IsDefined(warp.Tower) || !WarpRules.CanReach(map.Definition.Id, warp.MapId))
+        {
+            // Not kicked: it may have been sent just before a portal took the ship to another system.
+            Send(session, new NoticePacket("Oraya warp yapılamaz."));
+            return;
+        }
+        if (!IsOpen(warp.MapId))
+        {
+            SayClosed(session, warp.MapId);
+            return;
+        }
+        map.BeginWarp(ship, new WarpTarget(warp.MapId, warp.Tower), now);
+    }
+
+    /// <summary>
+    /// The ship is ready and goes to its tower or to the other system's portal at once, wherever that map runs. It stays
+    /// if that map has closed meanwhile.
+    /// </summary>
+    internal void OnWarpReady(ShipEntity ship, WarpTarget target)
+    {
+        if (SessionOf(ship) is not { Host: { } host } session) return;
         // Before the move: another server gets the pilot as saved here.
-        if (_maps.ContainsKey(targetMap) || _directory.Find(targetMap) is not null) session.Host.Map.Jumped(ship, now);
-        if (!MoveToMap(session, targetMap, position, keepHealth: true))
-            Send(session, new NoticePacket($"{MapCatalog.Get(targetMap).Name} şu an kapalı. Biraz sonra yeniden dene."));
+        if (IsOpen(target.MapId)) host.Map.Leaving(ship, NowMs);
+        if (!MoveToMap(session, target.MapId, target.Position, keepHealth: true, warped: true)) SayClosed(session, target.MapId);
     }
 
     /// <summary>
@@ -624,14 +662,15 @@ public sealed class ZoneServer
     /// moves over at once (and the change is saved); on another one the pilot is saved there and the client is
     /// told to follow. Returns false, changing nothing, if no running server hosts the map.
     /// </summary>
-    /// <param name="keepHealth">The ship keeps its damage (a jump); false: it comes repaired (a respawn).</param>
-    private bool MoveToMap(Session session, int mapId, Vector2 position, bool keepHealth)
+    /// <param name="keepHealth">The ship keeps its damage (a warp, a portal); false: it comes repaired (a respawn).</param>
+    /// <param name="warped">It comes by a warp or a portal, which everyone near its arrival sees.</param>
+    private bool MoveToMap(Session session, int mapId, Vector2 position, bool keepHealth, bool warped = false)
     {
         var now = NowMs;
         var from = session.Host!.Definition.Name;
         if (_maps.TryGetValue(mapId, out var target))
         {
-            LeaveMap(session, keepHealth);
+            LeaveMap(session, keepHealth, warped);
             Enter(session, target, position, now);
             // A map change is kept at once; then friends and group see the new map.
             Save(session, now, done: _ => _social.OnEntered(session, freshLogin: false));
@@ -645,7 +684,7 @@ public sealed class ZoneServer
         // Single writer: the other server loads the pilot only after this save is in the database, which is why
         // the client hears about the transfer only once it is done.
         var snapshot = TakeSnapshot(session, mapId, position, release: true);
-        LeaveMap(session, keepHealth);
+        LeaveMap(session, keepHealth, warped);
         session.IsTransferring = true;
         _store.Save(snapshot, ok => OnHandoverSaved(session, ok, mapId, host, port));
         Log.Info($"'{session.PlayerName}' is leaving {from} for {MapCatalog.Get(mapId).Name} on {host}:{port}.");
@@ -677,7 +716,7 @@ public sealed class ZoneServer
     /// <summary>Queues a save for players whose turn has come (each every <see cref="SaveIntervalMs"/>).</summary>
     private void SaveDue(long now)
     {
-        foreach (var session in _sessionsByShip.Values)
+        foreach (var session in Players)
         {
             if (now < session.NextSaveMs) continue;
             session.NextSaveMs = now + SaveIntervalMs;
@@ -690,14 +729,17 @@ public sealed class ZoneServer
     private void Save(Session session, long now, bool onlyIfChanged = false, bool release = false,
         Action<bool>? done = null)
     {
-        if (session.Ship is not { } ship || session.Host is not { } host || session.PilotId == 0) return;
-        var position = ship.PositionAt(now);
+        if (session.PilotId == 0) return;
+        int mapId;
+        Vector2 position;
+        if (session is { Ship: { } ship, Host: { } host }) (mapId, position) = (host.Definition.Id, ship.PositionAt(now));
+        else return;
         if (onlyIfChanged && session.Xp == session.SavedXp && session.Credits == session.SavedCredits
             && !session.HangarDirty && session.UnsavedLedger.Count == 0
             && Vector2.Distance(position, session.SavedPosition) < 1f)
             return;
 
-        _store.Save(TakeSnapshot(session, host.Definition.Id, position, release), done);
+        _store.Save(TakeSnapshot(session, mapId, position, release), done);
     }
 
     /// <summary>The pilot's progress to save, at <paramref name="mapId"/>/<paramref name="position"/>; marks it saved.</summary>
@@ -1302,7 +1344,7 @@ public sealed class ZoneServer
 
     private void FlushAll()
     {
-        foreach (var session in _sessionsByShip.Values) Flush(session);
+        foreach (var session in Players) Flush(session);
     }
 
     private void ReportStats(long nowMs)

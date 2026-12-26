@@ -25,7 +25,7 @@ public class MapEconomyTests
     private (Map map, ShipEntity npc) MapWithNpc(ShipType type, Vector2 at, bool safeZone = false)
     {
         var spawner = new SpawnerConfig(type, at, Radius: 1, Count: 1, RespawnDelayMs: 60_000);
-        var map = new Map(_events, new Random(5), [spawner]) { StationSafeZone = safeZone };
+        var map = new Map(_events, new Random(5), [spawner]) { SafeZones = safeZone };
         map.Update(0);
         return (map, map.AliveShips.Single());
     }

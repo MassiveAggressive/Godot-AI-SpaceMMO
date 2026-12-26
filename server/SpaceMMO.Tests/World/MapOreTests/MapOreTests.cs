@@ -90,7 +90,7 @@ public class MapOreTests
         Assert.Equal(4, map.Ores.Count);
         var center = Assert.Single(_events.RichFields);
         Assert.True(definition.Contains(center));
-        Assert.All(definition.Gates, gate => Assert.True(Vector2.Distance(gate.Position, center) > NpcBrain.GateKeepOut));
+        Assert.All(definition.Shelters, shelter => Assert.True(Vector2.Distance(shelter, center) > NpcBrain.ShelterKeepOut));
         Assert.All(map.Ores, ore => Assert.Equal(MaterialType.Rhodium, ore.Type));
 
         Run(map, 1050, 1050 + lifetime); // time is over: the rest goes, another comes later

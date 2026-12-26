@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://bkmyr4bqkpqk4" path="res://Core/Space/WarpTower/WarpTower.cs" id="1_tower"]
+
+[sub_resource type="StandardMaterial3D" id="Material_metal"]
+albedo_color = Color(0.36, 0.42, 0.48, 1)
+metallic = 0.75
+roughness = 0.4
+
+[sub_resource type="StandardMaterial3D" id="Material_light"]
+albedo_color = Color(0.45, 0.85, 1, 1)
+emission_enabled = true
+emission = Color(0.4, 0.85, 1, 1)
+emission_energy_multiplier = 1.4
+
+[sub_resource type="StandardMaterial3D" id="Material_range"]
+transparency = 1
+shading_mode = 0
+albedo_color = Color(0.45, 0.85, 1, 0.25)
+
+[sub_resource type="CylinderMesh" id="Mesh_base"]
+material = SubResource("Material_metal")
+top_radius = 4.2
+bottom_radius = 5.2
+height = 1.0
+radial_segments = 6
+rings = 1
+
+[sub_resource type="CylinderMesh" id="Mesh_mast"]
+material = SubResource("Material_metal")
+top_radius = 0.7
+bottom_radius = 1.8
+height = 5.5
+radial_segments = 6
+rings = 1
+
+[sub_resource type="SphereMesh" id="Mesh_head"]
+material = SubResource("Material_light")
+radius = 1.1
+height = 2.2
+radial_segments = 24
+rings = 12
+
+[sub_resource type="TorusMesh" id="Mesh_ring"]
+material = SubResource("Material_light")
+inner_radius = 3.1
+outer_radius = 3.45
+rings = 48
+ring_segments = 8
+
+[sub_resource type="BoxMesh" id="Mesh_arm"]
+material = SubResource("Material_metal")
+size = Vector3(6.4, 0.3, 0.5)
+
+[sub_resource type="TorusMesh" id="Mesh_range"]
+material = SubResource("Material_range")
+inner_radius = 59.5
+outer_radius = 60.5
+rings = 128
+ring_segments = 4
+
+[node name="WarpTower" type="Node3D" node_paths=PackedStringArray("Spinner", "RangeRing", "Label")]
+script = ExtResource("1_tower")
+Spinner = NodePath("Spinner")
+RangeRing = NodePath("RangeRing")
+Label = NodePath("Label")
+metadata/_custom_type_script = "uid://bkmyr4bqkpqk4"
+
+[node name="Base" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+mesh = SubResource("Mesh_base")
+
+[node name="Mast" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3.5, 0)
+mesh = SubResource("Mesh_mast")
+
+[node name="Head" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.9, 0)
+mesh = SubResource("Mesh_head")
+
+[node name="Spinner" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 0)
+
+[node name="Ring" type="MeshInstance3D" parent="Spinner"]
+mesh = SubResource("Mesh_ring")
+
+[node name="ArmAcross" type="MeshInstance3D" parent="Spinner"]
+mesh = SubResource("Mesh_arm")
+
+[node name="ArmAlong" type="MeshInstance3D" parent="Spinner"]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 0, 0, 0)
+mesh = SubResource("Mesh_arm")
+
+[node name="RangeRing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+cast_shadow = 0
+mesh = SubResource("Mesh_range")
+
+[node name="Label" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 9)
+pixel_size = 0.05
+billboard = 1
+no_depth_test = true
+modulate = Color(0.75, 0.93, 1, 1)
+outline_modulate = Color(0, 0, 0, 0.8)
+text = "Kule"
+font_size = 44
+outline_size = 12

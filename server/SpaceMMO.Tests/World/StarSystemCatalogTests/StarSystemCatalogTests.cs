@@ -22,9 +22,7 @@ public class StarSystemCatalogTests
     {
         foreach (var system in StarSystemCatalog.All)
         {
-            var exits = system.Planets
-                .Where(id => MapCatalog.Get(id).Gates.Any(gate => StarSystemCatalog.LeavesSystem(id, gate)));
-            Assert.Equal([system.ExitPlanet], exits);
+            Assert.Equal([system.ExitPlanet], system.Planets.Where(id => MapCatalog.Get(id).Portal is not null));
         }
     }
 
@@ -42,8 +40,8 @@ public class StarSystemCatalogTests
         static string[] Neighbours(string name)
         {
             var system = StarSystemCatalog.All.Single(s => s.Name == name);
-            return MapCatalog.Get(system.ExitPlanet).Gates.Select(g => StarSystemCatalog.Of(g.TargetMapId))
-                .Where(s => s != system).Select(s => s.Name).Order(StringComparer.Ordinal).ToArray();
+            return MapCatalog.Get(system.ExitPlanet).Portal!.Exits.Select(StarSystemCatalog.Of)
+                .Select(s => s.Name).Order(StringComparer.Ordinal).ToArray();
         }
 
         Assert.Equal(["Halkyon"], Neighbours("Aurelia"));

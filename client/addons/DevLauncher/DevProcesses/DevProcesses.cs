@@ -366,7 +366,7 @@ public sealed class DevProcesses
 
     /// <summary>
     /// Starts another game client. Headless clients have no window and just add a ship to the map. With
-    /// <paramref name="travel"/> the autopilot flies from gate to gate instead of hunting.
+    /// <paramref name="travel"/> the autopilot warps from planet to planet and through the portals instead of hunting.
     /// </summary>
     public string StartClient(string playerName, bool headless, bool autopilot, bool travel = false)
     {
@@ -382,7 +382,7 @@ public sealed class DevProcesses
         using var process = Process.Start(start);
         if (process is null) return "İstemci başlatılamadı.";
         Save(Load().Append(new Entry(ClientKind, process.Id)));
-        return $"'{playerName}' başlatıldı ({(headless ? "penceresiz" : "pencereli")}{(travel ? ", kapıları geziyor" : autopilot ? ", otomatik pilot" : "")}).";
+        return $"'{playerName}' başlatıldı ({(headless ? "penceresiz" : "pencereli")}{(travel ? ", sistemleri geziyor" : autopilot ? ", otomatik pilot" : "")}).";
     }
 
     /// <summary>

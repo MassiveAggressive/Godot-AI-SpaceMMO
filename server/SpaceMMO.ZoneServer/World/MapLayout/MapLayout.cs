@@ -7,7 +7,7 @@ namespace SpaceMMO.ZoneServer;
 /// <summary>
 /// NPC areas of each map (<see cref="MapCatalog"/>; what lives where is <see cref="MapContents"/>): packs are spread over
 /// areas around the middle of the map (<see cref="Areas"/>, more of them on the wide shared maps), clear of the station and of
-/// the gates on the edges. f-1 keeps passive Ikarus close to the station for new players. Also where ore grows
+/// the towers. f-1 keeps passive Ikarus close to the station for new players. Also where ore grows
 /// (<see cref="OreFieldsFor"/>), with NPCs around it.
 /// </summary>
 public static class MapLayout
@@ -15,7 +15,7 @@ public static class MapLayout
     private const float PackRadius = 170f;
     private const int PackSize = 6;
 
-    /// <summary>Areas for packs (shares of the map's size), clear of the station's safe zone and of the gates.</summary>
+    /// <summary>Areas for packs (shares of the map's size), clear of the station's safe zone and of the towers.</summary>
     private static readonly Vector2[] Areas =
     [
         new(0.275f, 0.275f), new(0.725f, 0.725f), new(0.725f, 0.275f), new(0.275f, 0.725f), new(0.5f, 0.235f), new(0.5f, 0.765f),

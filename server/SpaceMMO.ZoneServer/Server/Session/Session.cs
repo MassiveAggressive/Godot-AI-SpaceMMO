@@ -11,7 +11,7 @@ namespace SpaceMMO.ZoneServer;
 /// One connected client. A valid Hello (a game ticket) starts loading its pilot from the database
 /// (<see cref="IsLoading"/>); once loaded the session is accepted and gets an <see cref="Observer.Ship"/> on one of
 /// the server's maps (<see cref="Host"/>). As an <see cref="Observer"/> it sees the ships around that ship.
-/// A jump to a map of another server ends with <see cref="IsTransferring"/>: no ship, waiting for the client to go.
+/// A move to a map of another server ends with <see cref="IsTransferring"/>: no ship, waiting for the client to go.
 /// </summary>
 public sealed class Session : Observer, ICarrySession
 {

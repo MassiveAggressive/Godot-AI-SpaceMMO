@@ -1,4 +1,5 @@
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -85,6 +86,18 @@ public interface IMapEvents
     /// update until one of the two happens.
     /// </summary>
     void RespawnDue(ShipEntity ship);
+
+    /// <summary>A player's ship began to get ready for a warp or a portal, has longer or less to wait now, or called it off (<see cref="ShipEntity.Warp"/>).</summary>
+    void WarpChanged(ShipEntity ship);
+
+    /// <summary>Damage called a player's warp off (after <see cref="WarpChanged"/>).</summary>
+    void WarpBroken(ShipEntity ship);
+
+    /// <summary>
+    /// A ship is ready to go to <paramref name="target"/>. The map does not send it off: the listener takes it
+    /// off the map, or leaves it there if the way is closed.
+    /// </summary>
+    void WarpReady(ShipEntity ship, WarpTarget target);
 
     /// <summary>A player's rocket launchers changed (fired, loading, others fitted): <see cref="ShipEntity.LauncherState"/>.</summary>
     void LaunchersChanged(ShipEntity ship);

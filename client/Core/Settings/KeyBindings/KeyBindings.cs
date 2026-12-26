@@ -65,7 +65,7 @@ public static class KeyBindings
     [
         ("Ctrl", "Lazer ateşini aç / kes (tek başına basılıp bırakılınca)"),
         ("Enter", "Sohbet"),
-        ("Esc", "Hedefi bırak"),
+        ("Esc", "Warp hazırlığından vazgeç, yoksa hedefi bırak"),
     ];
 
     /// <summary>The key the player gave the action, else its default, unless another action was given that one.</summary>
@@ -139,7 +139,7 @@ public static class KeyBindings
         KeyAction.Industry => "Üretim",
         KeyAction.PetWindow => "Pet penceresi",
         KeyAction.PetLaunch => "Peti çıkar / geri çağır",
-        KeyAction.Jump => "Kapıdan atla",
+        KeyAction.Jump => "Warp / portal",
         KeyAction.Settings => "Ayarlar",
         KeyAction.Fullscreen => "Tam ekran",
         _ when SlotOf(action) >= 10 => $"Hızlı erişim 2 · {SlotOf(action) - 9}",

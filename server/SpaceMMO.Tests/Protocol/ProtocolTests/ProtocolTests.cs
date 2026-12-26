@@ -7,6 +7,7 @@ using SpaceMMO.Shared.Net;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
 using SpaceMMO.Shared.Social;
+using SpaceMMO.Shared.World;
 
 using SpaceMMO.ZoneServer;
 
@@ -40,7 +41,7 @@ public class ProtocolTests
     [Fact]
     public void Jump_transfer_and_notice_round_trip()
     {
-        var jump = new JumpPacket(43);
+        var jump = new JumpPacket(401);
         Assert.Equal(jump, JumpPacket.Read(RoundTrip(jump, PacketType.Jump)));
 
         var transfer = new TransferPacket("10.0.0.7", 7778, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2ln");
@@ -48,6 +49,24 @@ public class ProtocolTests
 
         var notice = new NoticePacket("Ferrum şu an kapalı.");
         Assert.Equal(notice, NoticePacket.Read(RoundTrip(notice, PacketType.Notice)));
+    }
+
+    [Fact]
+    public void Warp_packets_round_trip()
+    {
+        var warp = new WarpPacket(2103, TowerSide.Right);
+        Assert.Equal(warp, WarpPacket.Read(RoundTrip(warp, PacketType.Warp)));
+
+        RoundTrip(new WarpCancelPacket(), PacketType.WarpCancel);
+
+        foreach (var tower in new TowerSide?[] { TowerSide.Left, TowerSide.Right, null })
+        {
+            var state = new WarpStatePacket(WarpPhase.Preparing, new WarpTarget(105, tower), 123_456_789_012L, 123_456_796_012L);
+            Assert.Equal(state, WarpStatePacket.Read(RoundTrip(state, PacketType.WarpState)));
+        }
+
+        var sign = new WarpSignPacket(77, WarpSign.Arriving);
+        Assert.Equal(sign, WarpSignPacket.Read(RoundTrip(sign, PacketType.WarpSign)));
     }
 
     [Fact]

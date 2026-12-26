@@ -80,6 +80,8 @@ public partial class NetworkClient : Node
     public event Action<OreGonePacket>? OreGone;
     /// <summary>A ship starts a mining cycle on an asteroid, or stopped.</summary>
     public event Action<MiningPacket>? Mining;
+    /// <summary>A ship in view gets ready to warp, or no longer does.</summary>
+    public event Action<WarpSignPacket>? WarpSigned;
     /// <summary>A short message from the server to show the player.</summary>
     public event Action<string>? Noticed;
     /// <summary>The game view must be cleared: the connection dropped (it may come back) or the game ended.</summary>
@@ -99,6 +101,8 @@ public partial class NetworkClient : Node
     public WelcomePacket? Welcome { get; private set; }
     /// <summary>The map the player is on; null outside the game.</summary>
     public MapDefinition? CurrentMap { get; private set; }
+    /// <summary>The warp or portal the player's ship gets ready for; it ends with the Welcome on the other map.</summary>
+    public WarpStatePacket Warp { get; private set; }
     public bool Verbose { get; } = CommandLine.Has("verbose-net");
 
     /// <summary>Estimated current server time in milliseconds (the clock all <c>MoveState</c>s use).</summary>
@@ -309,6 +313,7 @@ public partial class NetworkClient : Node
         PlayerEntityId = -1;
         Welcome = null;
         CurrentMap = null;
+        Warp = default;
     }
 
     private void OnReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -434,6 +439,12 @@ public partial class NetworkClient : Node
             case PacketType.Mining:
                 Mining?.Invoke(MiningPacket.Read(reader));
                 break;
+            case PacketType.WarpState:
+                Warp = WarpStatePacket.Read(reader);
+                break;
+            case PacketType.WarpSign:
+                WarpSigned?.Invoke(WarpSignPacket.Read(reader));
+                break;
             case PacketType.Transfer:
                 HandleTransfer(TransferPacket.Read(reader));
                 return true; // this connection is gone; nothing after it matters
@@ -451,6 +462,7 @@ public partial class NetworkClient : Node
         IsTransferring = false;
         PlayerEntityId = welcome.PlayerEntityId;
         Welcome = welcome;
+        Warp = default;
         CurrentMap = MapCatalog.Find(welcome.MapId) ?? MapCatalog.Default;
         if (!sameServer)
         {

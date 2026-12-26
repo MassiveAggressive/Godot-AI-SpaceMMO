@@ -7,19 +7,20 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
-/// The fixed parts of the current map: its jump gates and, if it has one, the base station. Rebuilt whenever the
+/// The fixed parts of the current map: its warp towers and, if it has them, the portal and the base station. Rebuilt whenever the
 /// server puts the player on a map (<see cref="NetworkClient.Joined"/>). Before joining it shows the default map.
 /// </summary>
 [GlobalClass]
 public partial class MapView : Node3D
 {
-    [Export] public PackedScene GateScene { get; set; } = null!;
+    [Export] public PackedScene TowerScene { get; set; } = null!;
+    [Export] public PackedScene PortalScene { get; set; } = null!;
     [Export] public Station Station { get; set; } = null!;
 
-    private readonly List<JumpGate> _gates = new();
+    /// <summary>The towers and the portal.</summary>
+    private readonly List<Node3D> _places = new();
 
     public MapDefinition Map { get; private set; } = MapCatalog.Default;
-    public IReadOnlyList<JumpGate> Gates => _gates;
 
     public override void _Ready()
     {
@@ -34,14 +35,21 @@ public partial class MapView : Node3D
     private void Build(MapDefinition map)
     {
         Map = map;
-        foreach (var gate in _gates) gate.QueueFree();
-        _gates.Clear();
-        foreach (var definition in map.Gates)
+        foreach (var place in _places) place.QueueFree();
+        _places.Clear();
+        foreach (var definition in map.Towers)
         {
-            var gate = GateScene.Instantiate<JumpGate>();
-            AddChild(gate);
-            gate.Setup(map.Id, definition);
-            _gates.Add(gate);
+            var tower = TowerScene.Instantiate<WarpTower>();
+            AddChild(tower);
+            tower.Setup(definition);
+            _places.Add(tower);
+        }
+        if (map.Portal is { } way)
+        {
+            var portal = PortalScene.Instantiate<SystemPortal>();
+            AddChild(portal);
+            portal.Setup(way);
+            _places.Add(portal);
         }
         Station.Place(map);
     }

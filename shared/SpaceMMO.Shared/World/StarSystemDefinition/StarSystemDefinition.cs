@@ -8,7 +8,7 @@ namespace SpaceMMO.Shared.World;
 /// <param name="Name">Shown to players.</param>
 /// <param name="Owner">The faction that rules it (null for the shared system and the pirates').</param>
 /// <param name="Planets">The ids of its maps from the innermost orbit to the outermost, one planet to an orbit. Only
-/// the outermost one has gates to other systems.</param>
+/// the outermost one has a portal to other systems.</param>
 public sealed record StarSystemDefinition(string Name, Faction? Owner, IReadOnlyList<int> Planets)
 {
     /// <summary>The planet on the outermost orbit, the only way in and out.</summary>

@@ -226,7 +226,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
   - Her ana haritanın doğu kenarında Kesişim'e giden bir kapı var. Kesişim'de her ana haritaya giden üç kapı var.
   - Herkes her haritaya girebilir. Ana haritalar savaşa kapalı olduğu için başka fraksiyonun ana haritası tehlikeli değildir, istasyonu da herkese hizmet verir.
   - NPC'ler: Ana haritalar bugünkü düzeni kullanır. Kesişim'de (4-1) Spartakus, Atalanta ve Attila var.
-- **Kapılar:**
+- **Kapılar** (2026-12-26'dan beri yerlerinde warp kuleleri ve sistem portalları var, `WARP-SISTEMI.md`):
   - Kapının 60 m yakınındaki oyuncu "Atla" düğmesine (J) basar ve `Jump(kapıNo)` gönderir.
   - Sunucu mesafeyi ve geminin sağlam olduğunu kontrol eder.
   - Oyuncu hedef haritada, karşı kapının 80 m kadar içeride doğar ki hemen geri dönmesin.
