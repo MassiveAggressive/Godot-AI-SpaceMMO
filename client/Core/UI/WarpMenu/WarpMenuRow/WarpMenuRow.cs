@@ -4,14 +4,17 @@ using Godot;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// One line of the <see cref="WarpMenu"/>: a key hint (null: no room for one either), the text, a fainter note after it and, when a side panel opens from
+/// One line of the <see cref="WarpMenu"/>: a key hint (null: no room for one either), the text, an icon
+/// and a fainter note after it and, when a side panel opens from
 /// it, an arrow at the right end. On touch screens the arrow opens that panel; elsewhere hovering the row does.
 /// </summary>
 public partial class WarpMenuRow : Button
 {
     public const float Height = 26f;
+    /// <summary>The same for every row, so the panels do not change size with what is written in them; the longest fits.</summary>
+    public const float Width = 176f;
     private const int Separation = 6;
-    private const float HintWidth = 14f, ArrowWidth = 22f, Margin = 8f;
+    private const float HintWidth = 14f, IconSize = 14f, ArrowWidth = 22f, Margin = 8f;
 
     /// <summary>The planet or moon whose side panel opens from this row (0: none).</summary>
     public int MapId { get; init; }
@@ -19,7 +22,7 @@ public partial class WarpMenuRow : Button
     private float _pressedAt;
 
     public static WarpMenuRow Create(string text, string note, Action chosen, string? hint = null, int mapId = 0,
-        bool here = false, Action? opened = null)
+        bool here = false, Action? opened = null, string icon = "")
     {
         var row = new WarpMenuRow
         {
@@ -27,6 +30,7 @@ public partial class WarpMenuRow : Button
             ThemeTypeVariation = UiStyle.MenuRow,
             FocusMode = FocusModeEnum.None,
             MouseDefaultCursorShape = CursorShape.PointingHand,
+            CustomMinimumSize = new Vector2(Width, Height),
         };
         var line = UiKit.Row(Separation);
         line.MouseFilter = MouseFilterEnum.Ignore;
@@ -36,6 +40,17 @@ public partial class WarpMenuRow : Button
 
         if (hint is not null) Part(line, hint, UiStyle.TextDim with { A = 0.75f }, 11).CustomMinimumSize = new Vector2(HintWidth, 0);
         Part(line, text, here ? UiStyle.Accent : UiStyle.Text);
+        if (icon.Length > 0)
+            line.AddChild(new TextureRect
+            {
+                Texture = UiStyle.Icon(icon),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                CustomMinimumSize = new Vector2(IconSize, IconSize),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter,
+                Modulate = UiStyle.TextDim,
+                MouseFilter = MouseFilterEnum.Ignore,
+            });
         if (note.Length > 0) Part(line, note, UiStyle.TextDim, 12);
         line.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
         if (mapId != 0) Part(line, "▸", UiStyle.TextDim, 12);
@@ -47,10 +62,6 @@ public partial class WarpMenuRow : Button
         };
         return row;
     }
-
-    /// <summary>Makes it as wide as its texts need; once it is in the tree (the font is the theme's).</summary>
-    public override void _Ready() =>
-        CustomMinimumSize = new Vector2(GetChild<Control>(0).GetCombinedMinimumSize().X + 2 * Margin, Height);
 
     public override void _GuiInput(InputEvent @event)
     {

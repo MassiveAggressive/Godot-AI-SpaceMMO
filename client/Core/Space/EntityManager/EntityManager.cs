@@ -241,7 +241,7 @@ public partial class EntityManager : Node3D
             GD.Print($"[Entities] Move {move.EntityId} -> ({move.Move.To.X:F0}, {move.Move.To.Y:F0})");
     }
 
-    private void OnWarpSigned(WarpSignPacket sign) => Find(sign.EntityId)?.SetWarping(sign.Preparing);
+    private void OnWarpSigned(WarpSignPacket sign) => Find(sign.EntityId)?.SetWarpSign(sign.Sign);
 
     private void OnEntityDespawned(int entityId)
     {

@@ -13,6 +13,9 @@ public static class WarpRules
     /// <summary>Getting ready to pass through a portal; a ship that leaves the portal meanwhile stays.</summary>
     public const int PortalPrepareMs = 3000;
 
+    /// <summary>How long the glow of a ship that has come out goes on.</summary>
+    public const int ArrivalMs = 1800;
+
     /// <summary>
     /// Whether a ship on <paramref name="from"/> may warp to <paramref name="to"/>: anywhere else in the same star
     /// system, but not to the other tower of the map it is on. Limits on who may go where belong here.

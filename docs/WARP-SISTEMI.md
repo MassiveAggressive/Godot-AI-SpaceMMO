@@ -25,6 +25,12 @@ Kullanıcı ilk hâlini deneyince (2026-12-26) şunlara karar verdi:
 - J'ye iki kez basınca hızlı warp ve "Geri dön" satırı yok.
 - Portalda gidilen gezegenler menünün en üstünde, "Başka sisteme" başlığı olmadan durur (1-6'da: 1-5 Aurelia, 4-1 Kesişim, çizgi, sistemin gezegenleri).
 
+İkinci denemeden sonra (2026-12-26):
+
+- Küçük haritada kulelerin ve portalın altında yazı yok.
+- J panelleri hep aynı genişlikte; üs ve portal yazıyla değil, harita kodunun yanında küçük ikonla gösterilir.
+- Geminin çevresindeki dalgalar çıkılan yerde 1,8 sn tersine oynar, bunu çevredekiler de görür.
+
 Aşağıda "öneri" yazan her şey Claude'un seçimidir ve değişebilir.
 
 ## 2. Kulelerin ve portalların yeri

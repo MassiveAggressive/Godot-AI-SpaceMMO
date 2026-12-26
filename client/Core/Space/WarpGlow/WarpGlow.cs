@@ -1,10 +1,11 @@
 using Godot;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// What everyone sees of a ship getting ready to warp: rings of light that keep closing in on it, one after another.
-/// It goes with its ship. When the ship sets off (<see cref="Burst"/>) one ring flies apart where it was and fades.
+/// It goes with its ship. Where the ship comes out the same runs backwards for a while: rings leave the ship and fade. When the ship sets off (<see cref="Burst"/>) one ring flies apart where it was and fades.
 /// </summary>
 public partial class WarpGlow : Node3D
 {
@@ -12,6 +13,9 @@ public partial class WarpGlow : Node3D
     /// <summary>How long a ring takes from the outside to the ship.</summary>
     private const float CloseInSeconds = 1.1f;
     private const float BurstSeconds = 0.45f;
+    private const float ArrivalSeconds = WarpRules.ArrivalMs / 1000f;
+    /// <summary>The new map is built in the frame the ship arrives; that long frame must not swallow the rings.</summary>
+    private const float LongestStep = 0.05f;
     /// <summary>Where a ring starts and ends, relative to the ship's radius.</summary>
     private const float Outside = 2.6f, Inside = 0.7f, BurstOutside = 4.5f;
 
@@ -23,11 +27,12 @@ public partial class WarpGlow : Node3D
     private float _radius = 5f;
     private float _time;
     private bool _bursting;
+    private bool _arriving;
 
     /// <summary>Rings around <paramref name="ship"/>, as its child.</summary>
-    public static WarpGlow Around(ShipView ship)
+    public static WarpGlow Around(ShipView ship, bool arriving = false)
     {
-        var glow = new WarpGlow { _radius = ship.Radius, Name = "WarpGlow" };
+        var glow = new WarpGlow { _radius = ship.Radius, _arriving = arriving, Name = "WarpGlow" };
         ship.AddChild(glow);
         return glow;
     }
@@ -62,8 +67,8 @@ public partial class WarpGlow : Node3D
 
     public override void _Process(double delta)
     {
-        _time += (float)delta;
-        if (_bursting && _time >= BurstSeconds)
+        _time += _arriving ? Mathf.Min((float)delta, LongestStep) : (float)delta;
+        if (_bursting && _time >= BurstSeconds || _arriving && _time >= ArrivalSeconds)
         {
             QueueFree();
             return;
@@ -84,9 +89,11 @@ public partial class WarpGlow : Node3D
             }
             else
             {
-                var way = Mathf.PosMod(time / CloseInSeconds + i / (float)Rings, 1f);
+                // An arrival is getting ready played backwards, down to its beginning.
+                var played = _arriving ? Mathf.Max(0f, ArrivalSeconds - time) : time;
+                var way = Mathf.PosMod(played / CloseInSeconds + i / (float)Rings, 1f);
                 size = Mathf.Lerp(Outside, Inside, way);
-                strength = Mathf.Sin(way * Mathf.Pi) * 0.8f * Mathf.Min(1f, time * 3f);
+                strength = Mathf.Sin(way * Mathf.Pi) * 0.8f * Mathf.Min(1f, _arriving ? played / ArrivalSeconds * 1.5f : played * 3f);
             }
             _rings[i].Scale = Vector3.One * (size * _radius);
             _materials[i].AlbedoColor = Light with { A = strength };

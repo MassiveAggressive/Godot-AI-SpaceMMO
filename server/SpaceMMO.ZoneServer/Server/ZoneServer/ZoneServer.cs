@@ -502,6 +502,8 @@ public sealed class ZoneServer
         carry?.ApplyTo(session, ship, host.Map, now, UtcNowMs);
         session.SavedPosition = ship.PositionAt(now);
         _sessionsByShip[ship.Id] = session;
+        // Those around saw it appear above, before it had its carry; whoever sees it from now on learns of it then (MapHost).
+        if (carry is { Warped: true }) SendToObservers(ship, new WarpSignPacket(ship.Id, WarpSign.Arriving));
 
         Send(session, new WelcomePacket(ship.Id, host.Definition.Id, NetConfig.TickRate, now, session.PlayerName!,
             session.Faction, session.Xp, session.Credits));
@@ -519,10 +521,10 @@ public sealed class ZoneServer
     /// takes along goes into <see cref="Session.Carry"/>; without <paramref name="keepHealth"/> (a respawn) the next
     /// ship comes repaired.
     /// </summary>
-    private void LeaveMap(Session session, bool keepHealth = true)
+    private void LeaveMap(Session session, bool keepHealth = true, bool warped = false)
     {
         if (session.Ship is not { } ship || session.Host is not { } host) return;
-        session.Carry = ShipCarry.Take(session, ship, host.Map, NowMs, keepHealth, UtcNowMs);
+        session.Carry = ShipCarry.Take(session, ship, host.Map, NowMs, keepHealth, UtcNowMs) with { Warped = warped };
         _sessionsByShip.Remove(ship.Id);
         host.Interest.RemoveObserver(session);
         host.Map.RemovePlayerShip(ship);
@@ -634,7 +636,7 @@ public sealed class ZoneServer
         if (SessionOf(ship) is not { Host: { } host } session) return;
         // Before the move: another server gets the pilot as saved here.
         if (IsOpen(target.MapId)) host.Map.Leaving(ship, NowMs);
-        if (!MoveToMap(session, target.MapId, target.Position, keepHealth: true)) SayClosed(session, target.MapId);
+        if (!MoveToMap(session, target.MapId, target.Position, keepHealth: true, warped: true)) SayClosed(session, target.MapId);
     }
 
     /// <summary>
@@ -661,13 +663,14 @@ public sealed class ZoneServer
     /// told to follow. Returns false, changing nothing, if no running server hosts the map.
     /// </summary>
     /// <param name="keepHealth">The ship keeps its damage (a warp, a portal); false: it comes repaired (a respawn).</param>
-    private bool MoveToMap(Session session, int mapId, Vector2 position, bool keepHealth)
+    /// <param name="warped">It comes by a warp or a portal, which everyone near its arrival sees.</param>
+    private bool MoveToMap(Session session, int mapId, Vector2 position, bool keepHealth, bool warped = false)
     {
         var now = NowMs;
         var from = session.Host!.Definition.Name;
         if (_maps.TryGetValue(mapId, out var target))
         {
-            LeaveMap(session, keepHealth);
+            LeaveMap(session, keepHealth, warped);
             Enter(session, target, position, now);
             // A map change is kept at once; then friends and group see the new map.
             Save(session, now, done: _ => _social.OnEntered(session, freshLogin: false));
@@ -681,7 +684,7 @@ public sealed class ZoneServer
         // Single writer: the other server loads the pilot only after this save is in the database, which is why
         // the client hears about the transfer only once it is done.
         var snapshot = TakeSnapshot(session, mapId, position, release: true);
-        LeaveMap(session, keepHealth);
+        LeaveMap(session, keepHealth, warped);
         session.IsTransferring = true;
         _store.Save(snapshot, ok => OnHandoverSaved(session, ok, mapId, host, port));
         Log.Info($"'{session.PlayerName}' is leaving {from} for {MapCatalog.Get(mapId).Name} on {host}:{port}.");

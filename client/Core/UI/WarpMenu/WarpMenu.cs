@@ -15,7 +15,7 @@ namespace SpaceMMO.Client.UI;
 /// <para>At a portal the planets it leads to, in the neighbouring systems, are listed above the others, over a line. A digit
 /// warps to that planet of the system (<see cref="ChoosePlanet"/>). While the ship gets ready the menu opens as ever, and
 /// another choice changes where it goes. A second press of J closes it.</para>
-/// <para>A side panel's first row is level with the row it opened from, so the pointer goes straight across. If a panel would
+/// <para>Every panel is <see cref="WarpMenuRow.Width"/> wide, whatever is written in it. A side panel's first row is level with the row it opened from, so the pointer goes straight across. If a panel would
 /// not fit below, the whole menu opens higher; if not on the right, side panels open on the left. A side panel stays while
 /// the pointer heads for it across other rows (<see cref="HeadsFor"/>).</para>
 /// While open it covers the screen, so a press never steers the ship; one outside the panels (or Esc) closes it.
@@ -119,20 +119,16 @@ public partial class WarpMenu : Control
             {
                 if (reachable) Choose(() => _warp.To(map.Id));
                 else Open();
-            }, hint, opens ? map.Id : 0, here: map.Id == here.Id || map.Id == here.Planet, opened: Open);
+            }, hint, opens ? map.Id : 0, here: map.Id == here.Id || map.Id == here.Planet, opened: Open, icon: IconOf(map));
         return opens ? row : row.Dimmed();
 
         void Open() => OpenSide(_panels.FindIndex(panel => row.GetParent() == panel.Rows), row);
     }
 
-    private static string NoteOf(MapDefinition map)
-    {
-        if (map.IsMoon) return $"· {MapCatalog.MoonTitle(map)}";
-        if (map.Outpost) return "· Karakol";
-        if (map.HasStation) return "· Üs";
-        if (map.Portal is not { } portal) return "";
-        return portal.Exits.Count > 2 ? "· Portal" : $"· {string.Join(", ", portal.Exits.Select(exit => StarSystemCatalog.Of(exit).Name))} portalı";
-    }
+    private static string NoteOf(MapDefinition map) => map.IsMoon ? $"· {MapCatalog.MoonTitle(map)}" : "";
+
+    /// <summary>What a map has besides its towers: a station (a base, the outpost) or the portal.</summary>
+    private static string IconOf(MapDefinition map) => map.HasStation ? "Hangar" : map.Portal is not null ? "Portal" : "";
 
     // ---- Side panels ----
 

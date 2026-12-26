@@ -641,4 +641,5 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Dış gezegenlerin ortasında tek, korumalı portal var; gidilen gezegenler J menüsünün en üstünde durur, 3 sn hazırlıkla geçilir. Korsanların tek yönlü yolu kalktı.
 - Kullanıcı ilk hâlini deneyince değişenler: yolculuk görüntüsü ve J J kısayolu kalktı, bulunulan haritaya warp yok, açıkta alınan her hasar warp'ı bozar, hazırlıkta hedef değişince süre baştan başlar, portalda da hazırlık var (5 sn'lik portal bekleme süresinin yerine).
 - J ve rakam o sıradaki gezegene götürür. Yıldız Sistemi penceresinden de warp yapılır.
-- Protokol 59, kayıt sürümü aynı (16). Testler: 458. Ayrı veritabanı ve iki sunucuyla gerçek istemcide menüler, hedef değiştirme, hasarla bozulma (radyasyonla), portal hazırlığı ve sunucu değiştirerek geçiş denendi. Gelir yeniden ölçüldü.
+- İkinci denemeden sonra: küçük haritada kule ve portal yazıları kalktı, J panelleri sabit genişlikte, üs ve portal ikonla gösteriliyor, dalgalar varışta tersine oynuyor.
+- Protokol 60, kayıt sürümü aynı (16). Testler: 460. Ayrı veritabanı ve iki sunucuyla gerçek istemcide menüler, hedef değiştirme, hasarla bozulma (radyasyonla), portal hazırlığı ve sunucu değiştirerek geçiş denendi. Gelir yeniden ölçüldü.

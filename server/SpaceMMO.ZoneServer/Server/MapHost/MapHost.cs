@@ -137,7 +137,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
         _server.Send(owner, ship.Warp is { } warp
             ? new WarpStatePacket(WarpPhase.Preparing, warp.Target, warp.StartMs, warp.EndsMs)
             : default);
-        _server.SendToObservers(ship, new WarpSignPacket(ship.Id, ship.Warp is not null));
+        _server.SendToObservers(ship, new WarpSignPacket(ship.Id, ship.Warp is not null ? WarpSign.Preparing : WarpSign.None));
     }
 
     void IMapEvents.WarpBroken(ShipEntity ship)
@@ -190,7 +190,9 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     void IInterestEvents.Entered(Observer observer, ShipEntity ship)
     {
         _server.Enqueue((Session)observer, ship.ToSpawnPacket());
-        if (ship.Warp is not null) _server.Enqueue((Session)observer, new WarpSignPacket(ship.Id, true));
+        var sign = ship.Warp is not null ? WarpSign.Preparing
+            : _server.NowMs - ship.ArrivedMs < WarpRules.ArrivalMs ? WarpSign.Arriving : WarpSign.None;
+        if (sign != WarpSign.None) _server.Enqueue((Session)observer, new WarpSignPacket(ship.Id, sign));
     }
 
     void IInterestEvents.Left(Observer observer, ShipEntity ship) =>

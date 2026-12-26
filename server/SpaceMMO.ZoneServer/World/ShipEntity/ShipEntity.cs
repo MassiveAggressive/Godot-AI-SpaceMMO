@@ -58,6 +58,8 @@ public sealed class ShipEntity
     internal long LastRocketMs { get; set; } = long.MinValue / 2;
     /// <summary>The warp a player's ship gets ready for; null when it does not.</summary>
     internal WarpPlan? Warp { get; set; }
+    /// <summary>When the ship came out of a warp or a portal on this map (long ago: it did not).</summary>
+    internal long ArrivedMs { get; set; } = long.MinValue / 2;
     /// <summary>AI of a pet; null otherwise.</summary>
     internal PetBrain? PetBrain { get; init; }
 

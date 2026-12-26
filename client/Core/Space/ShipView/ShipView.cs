@@ -231,17 +231,16 @@ public partial class ShipView : Node3D
     }
 
     /// <summary>The ship gets ready to warp, as everyone sees by its glow.</summary>
-    public bool IsWarping => _warpGlow is not null;
+    public bool IsWarping { get; private set; }
 
-    public void SetWarping(bool warping)
+    /// <summary>Its glow: closing in while it gets ready, flying off for a while once it has come out.</summary>
+    public void SetWarpSign(WarpSign sign)
     {
-        if (warping == IsWarping) return;
-        if (warping) _warpGlow = WarpGlow.Around(this);
-        else
-        {
-            _warpGlow!.QueueFree();
-            _warpGlow = null;
-        }
+        if (sign == WarpSign.Preparing && IsWarping) return;
+        IsWarping = sign == WarpSign.Preparing;
+        // The glow of an arrival goes by itself.
+        if (IsInstanceValid(_warpGlow)) _warpGlow!.QueueFree();
+        _warpGlow = sign == WarpSign.None ? null : WarpGlow.Around(this, arriving: sign == WarpSign.Arriving);
     }
 
     /// <summary>The player's own ship: all its values, worked out from its hangar.</summary>

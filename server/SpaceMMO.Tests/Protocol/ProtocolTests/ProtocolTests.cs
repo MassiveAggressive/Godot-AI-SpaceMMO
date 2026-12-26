@@ -65,7 +65,7 @@ public class ProtocolTests
             Assert.Equal(state, WarpStatePacket.Read(RoundTrip(state, PacketType.WarpState)));
         }
 
-        var sign = new WarpSignPacket(77, true);
+        var sign = new WarpSignPacket(77, WarpSign.Arriving);
         Assert.Equal(sign, WarpSignPacket.Read(RoundTrip(sign, PacketType.WarpSign)));
     }
 

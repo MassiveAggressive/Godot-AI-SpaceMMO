@@ -165,8 +165,8 @@ public partial class Minimap : Control
             DrawRect(new Rect2(station - new Vector2(3, 3), new Vector2(6, 6)), StationColor);
         }
 
-        foreach (var tower in map.Towers) DrawShelter(tower.Position, tower.Side == TowerSide.Left ? "Sol" : "Sağ", TowerColor);
-        if (map.Portal is { } portal) DrawShelter(portal.Position, "Portal", PortalColor);
+        foreach (var tower in map.Towers) DrawShelter(tower.Position, TowerColor);
+        if (map.Portal is { } portal) DrawShelter(portal.Position, PortalColor);
 
         if (_entities is null) return;
 
@@ -217,19 +217,13 @@ public partial class Minimap : Control
         }
     }
 
-    /// <summary>A tower or the portal: its safe zone, a dot and its name.</summary>
-    private void DrawShelter(GameVector position, string name, Color color)
+    /// <summary>A tower or the portal: its safe zone and a dot.</summary>
+    private void DrawShelter(GameVector position, Color color)
     {
-        var font = GetThemeDefaultFont();
-        var rect = MapRect;
         var at = ToMinimap(position);
         var radius = Mathf.Max(4f, WorldConfig.ShelterRadius * MapScale);
         DrawArc(at, radius, 0, Mathf.Tau, 24, color, 1.5f);
         DrawCircle(at, 2.5f, color);
-        var width = font.GetStringSize(name, HorizontalAlignment.Left, -1, 10).X;
-        var labelX = Mathf.Clamp(at.X - width / 2f, rect.Position.X, rect.End.X - width);
-        var labelY = at.Y + radius + 11 > rect.End.Y ? at.Y - radius - 3 : at.Y + radius + 11;
-        DrawString(font, new Vector2(labelX, labelY), name, HorizontalAlignment.Left, -1, 10, color);
     }
 
     public override void _GuiInput(InputEvent @event)
