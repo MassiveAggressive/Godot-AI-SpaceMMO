@@ -1,6 +1,6 @@
 # Warp Sistemi
 
-Durum: kullanıcının isteğiyle kodlandı (2026-12-26, dal `claude/project-thread-nevar0`); `main`'e birleşmesi onay bekliyor. Öneri olarak yazılan seçimler (süreler, kule yerleri, J J, rakamlar) denenerek değişebilir. Kulelerin ve portalın görünüşü basit şekillerden yapıldı, sonra kendi modelleri gelebilir.
+Durum: kullanıcının isteğiyle kodlandı (2026-12-26, dal `claude/project-thread-nevar0`); `main`'e birleşmesi onay bekliyor. Öneri olarak yazılan seçimler (süreler, kule yerleri, rakamlar) denenerek değişebilir. Kulelerin ve portalın görünüşü basit şekillerden yapıldı, sonra kendi modelleri gelebilir.
 
 Bir yıldız sisteminin içinde her gezegene ve uyduya J menüsünden warp yapılır. Başka sisteme yalnızca dış gezegenin ortasındaki portaldan geçilir. Sistem içindeki bütün eski kapılar kalkar, yerlerine her haritada iki kule gelir.
 
@@ -14,6 +14,16 @@ Bir yıldız sisteminin içinde her gezegene ve uyduya J menüsünden warp yapı
 - Portalın çevresi de kuleler gibi saldırıya korumalıdır.
 - Şimdilik her yere herkes warp yapabilir, düşman üsleri de dahil. Sınır konup konmayacağı sonra belirlenir (`FIKIRLER.md`, karar bekleyenler).
 - Korsan sistemi (Kızıl Pus) öbür sistemler gibidir: tek yönlü yol kalkar, 5-1..5-6 arasında ve uydularında serbest warp yapılır. Karakola (5-4) doğrudan gidilir.
+
+Kullanıcı ilk hâlini deneyince (2026-12-26) şunlara karar verdi:
+
+- Yolculuk görüntüsü yok: hazırlık bitince gemi hemen hedeftedir. Geminin çevresindeki dalgalar kalır.
+- Portaldan geçiş de warp gibi hazırlık ve aynı efektle olur, warp'tan biraz uzun sürer.
+- Bulunulan haritanın öbür kulesine warp yok.
+- Kule bölgesinin dışında hasar almak warp'ı bozar (uzaylı, oyuncu ya da radyasyon).
+- Hazırlık sürerken J'den başka hedef seçilebilir, süre baştan başlar.
+- J'ye iki kez basınca hızlı warp ve "Geri dön" satırı yok.
+- Portalda gidilen gezegenler menünün en üstünde, "Başka sisteme" başlığı olmadan durur (1-6'da: 1-5 Aurelia, 4-1 Kesişim, çizgi, sistemin gezegenleri).
 
 Aşağıda "öneri" yazan her şey Claude'un seçimidir ve değişebilir.
 
@@ -49,25 +59,21 @@ J'ye basınca panel imlecin yanında açılır. Bulunulan sistemin gezegenleri n
 Ayrıntılar (öneri):
 
 - Satırda gezegenin adı ve özelliği yazar: "1-1 · Üs", "1-5 · Halkyon portalı". Bulunulan harita işaretlidir.
-- Bulunulan gezegenin öbür kulesine de warp yapılabilir. İçinde durulan kule soluktur; o gezegene tıklamak öbür kuleye götürür.
+- Bulunulan haritaya warp yapılamaz: gezegenin yan panelinde yalnızca uyduları çıkar, uydusu yoksa satır soluktur.
+- Hazırlık sürerken menü yine açılır; başka bir hedef seçilince hazırlık yeni hedefe baştan başlar, aynı hedef süreyi değiştirmez.
 - Sunucusu kapalı yer seçilince warp başlamaz, nedeni ekranda yazar (menüde soluk göstermek henüz yok).
-- Menü açıkken gemi uçmayı sürdürür, menüye tıklamak gemiyi yönlendirmez. Esc, dışarı tıklamak ya da uzaya basmak menüyü kapatır.
+- Menü açıkken gemi uçmayı sürdürür, menüye tıklamak gemiyi yönlendirmez. Esc, yeniden J ya da uzaya basmak menüyü kapatır.
 - Alt paneller sağa sığmazsa sola açılır. Aşağı sığmayacaksa bütün menü baştan biraz yukarıda açılır, hiza bozulmaz. İmleç yan panele çapraz giderken panel kapanmaz.
 - Portalın 60 m çevresinde panelin en üstüne komşu sistemler eklenir (aşağıda).
 
-### Kaçarken hızlı seçim (öneri)
+**J, sonra bir rakam** (öneri) o sıradaki gezegenin sol kulesine götürür. Menü açıkken rakamlar hızlı erişim çubuğunu kullanmaz.
 
-Savaşta menüde gezinmek zor olduğu için iki kısayol var:
+### Portalda sistem seçimi
 
-- **J'ye iki kez basmak** en üstteki "Geri dön" satırını seçer: son kalkılan kule. Sisteme yeni gelindiyse bulunulan gezegenin uzaktaki kulesi. Satırda hedefin adı hep yazar.
-- **J, sonra bir rakam** o sıradaki gezegenin sol kulesine götürür. Menü açıkken rakamlar hızlı erişim çubuğunu kullanmaz.
+Portalın 60 m çevresinde aynı J panelinin en üstünde portalın götürdüğü gezegenler durur ("1-5 · Aurelia"), bir çizginin altında sistemin gezegenleri.
 
-### Portalda sistem seçimi (öneri)
-
-Ayrı bir pencere yok, aynı J paneli kullanılır. Portalın 60 m çevresinde en üstte "Başka sisteme" bölümü çıkar (1-6'da: "Aurelia · 1-5", "Kesişim · 4-1"), bir çizginin altında olağan gezegen listesi durur.
-
-- Sisteme tıklamak bugünkü kapılar gibi hemen geçirir, hazırlık yoktur. Karşı sistemin portalında çıkılır; portal varıştan 5 sn sonra yeniden kullanılabilir (bugünkü kural).
-- J'ye iki kez basmak portalda son gelinen sisteme geri götürür, yoksa listedeki ilk sisteme. "Geri dön" satırının yerine bu satırda "J J" yazar. Rakamlar portalda da gezegenleri seçer.
+- Seçince gemi 3 sn hazırlanır, sonra karşı sistemin portalında çıkar. Bu sırada portalın çevresinden ayrılan gemi geçemez.
+- Varıştan sonraki 5 sn'lik portal bekleme süresi kalktı, yerini hazırlık aldı.
 - Portal kule gibi korumalı olduğu için gelen gemi korumalı çıkar; ayrıca varış koruması yoktur.
 
 **Hangi sistemlere gidilir:** Yıldız Sistemi penceresinde aralarında çizgi olan komşulara, bugünkü yedi bağlantı aynen kalır.
@@ -87,11 +93,10 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 |---|---|---|
 | Hazırlık, kulede, portalda ya da istasyonda | 2 sn | Gemi korumalıdır. |
 | Hazırlık, açıkta | 6 sn | Gemi uçabilir ve vurulabilir, ekranda çubuk dolar. |
-| Yolculuk | 3 sn + yörünge farkı başına 1 sn | Gemi iki haritada da yoktur, vurulamaz. Aurelia'da 1-1'den 1-5'e 7 sn; aynı gezegen ve uyduları arasında 3 sn. |
-| Varış | hemen | Gemi seçilen kulenin ortasında, korumalı belirir. |
+| Hazırlık, portaldan geçiş | 3 sn | Gemi korumalıdır, portalın çevresinde kalmalıdır. |
+| Varış | hemen | Gemi seçilen kulenin (ya da karşı portalın) ortasında, korumalı belirir. |
 
-- **Uzaylılar** warp'ı bozamaz ve uzatamaz, yalnızca hasar verir.
-- **Düşman oyuncunun her isabeti** açıktaki hazırlığı 1 sn uzatır, toplam en çok 12 sn olur.
+- **Hasar almak** korumalı bölgenin dışında warp'ı bozar: uzaylı, düşman oyuncu ya da radyasyon fark etmez. Ekranda "Hasar aldın, warp bozuldu." yazar.
 - **Ateş etmek ya da maden kazmak** hazırlığı iptal eder. Esc de iptal eder. Ölünce warp biter.
 - Korumalı bölgeden çıkılırsa hazırlık açıktaki süreye döner; girilirse kalan süre en çok 2 sn olur.
 - Hazırlanan geminin çevresindeki efekti herkes görür, nereye gideceğini kimse görmez.
@@ -105,13 +110,13 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 ## 5. Örnekler
 
-- **1-1'den 1-3'e:** J, 1-3'e tıkla. Kuledeysen 2 sn hazırlık ve 5 sn yolculukla 1-3'ün sol kulesindesin.
-- **1-1-1'de maden kazarken saldırı:** J'ye iki kez bas. Açıkta 6 ile 12 sn dayanırsan geldiğin kuleye dönersin. Kule yakınsa oraya uçarsın, 2 sn yeter.
-- **1-1'den 1-6'ya:** 1-5'e warp yap, kuleden ortadaki portala uç, J'ye bas, Halkyon'a tıkla. 1-6'nın ortasındaki portalda çıkarsın.
+- **1-1'den 1-3'e:** J, 1-3'e tıkla. Kuledeysen 2 sn sonra 1-3'ün sol kulesindesin.
+- **1-1-1'de maden kazarken saldırı:** hasar aldıkça açıkta warp bozulur. En yakın kuleye uç, orada 2 sn yeter.
+- **1-1'den 1-6'ya:** 1-5'e warp yap, kuleden ortadaki portala uç, J'ye bas, en üstteki 1-6'ya tıkla. 3 sn sonra 1-6'nın ortasındaki portaldasın.
 
 ## 6. Oyuna etkisi
 
-- **Yollar kısalır.** Çaylak'la 1-1'in istasyonundan 1-5'teki portala bugün yaklaşık 113 sn uçulur, warp ile 57 sn olur. 1-1'in istasyonundan 1-10'unkine 228 sn yerine 114 sn.
+- **Yollar kısalır.** Çaylak'la 1-1'in istasyonundan 1-5'teki portala bugün yaklaşık 113 sn uçulur, warp ile yaklaşık 50 sn olur. 1-1'in istasyonundan 1-10'unkine 228 sn yerine yaklaşık 105 sn.
 - **Bağlantılar sadeleşir.** 99 bağlantıdan yalnızca sistemler arası 7'si kalır; 84 haritaya 168 kule gelir.
 - **Ara gezegenlerden geçilmez.** Oyuncu karşılaşmaları portallarda ve değerli maden ile yaratıkların olduğu haritalarda toplanır.
 - **Pusu portalın dışında kurulur.** Gelen gemi korumalı bölgeden çıkınca saldırıya açıktır, en yakın kule 909 m, geniş 4-1'de 1818 m uzaktadır. İstemezse portaldan geri döner ya da içeriden 2 sn hazırlıkla warp yapar.
@@ -122,20 +127,20 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 ## 7. Teknik tasarım
 
-- **Ortak kod (`Shared/World`):** `TowerDefinition` (harita, sol ya da sağ, yer) ve `MapDefinition.Towers`. `MapCatalog`'da sistem içi kapılar ve `OneWayLinks` kalkar, sistemler arası kapıların yerini `PortalDefinition` (yer, gidilen sistemler) alır. `GateDefinition.ExitOnly` da kalkar. `WarpRules`: bir haritadan gidilebilen yerler (şimdilik sistemdeki her yer; sonradan sınır konursa buraya yazılır), hazırlık ve yolculuk süreleri. Menü de sunucu da aynı kuralı okur.
-- **Protokol:** `WarpPacket` (harita, kule), `WarpCancelPacket`, `WarpStatePacket` (hazırlığın biteceği an, yolculuğun biteceği an, iptal) ve çevredekilerin gördüğü hazırlık efekti. `JumpPacket` portal için kalır ama kapı kimliği yerine hedef sistemi taşır. `NetConfig.ProtocolVersion` artar, gidiş-dönüş testleri eklenir.
+- **Ortak kod (`Shared/World`):** `TowerDefinition` (harita, sol ya da sağ, yer) ve `MapDefinition.Towers`. `MapCatalog`'da sistem içi kapılar ve `OneWayLinks` kalkar, sistemler arası kapıların yerini `PortalDefinition` (yer, gidilen sistemler) alır. `GateDefinition.ExitOnly` da kalkar. `WarpRules`: bir haritadan gidilebilen yerler (şimdilik sistemdeki her yer; sonradan sınır konursa buraya yazılır), hazırlık süreleri. `WarpTarget`: varılacak kule ya da portal. Menü de sunucu da aynı kuralı okur.
+- **Protokol:** `WarpPacket` (harita, kule), `WarpCancelPacket`, `WarpStatePacket` (hedef, hazırlığın başı ve sonu, iptal) ve çevredekilerin gördüğü hazırlık efekti. `JumpPacket` portal için kalır ama kapı kimliği yerine hedef sistemi taşır. `NetConfig.ProtocolVersion` artar, gidiş-dönüş testleri eklenir.
 - **Sunucu:** hazırlık `Map`'te işler. `Map.IsInSafeZone` kuleleri ve portalı da sayar; `NpcSpawner` ve `NpcBrain` kulelerden bugün kapılardan durdukları kadar uzak durur.
-- **Yolculuk:** gemi kalkışta haritadan çıkar ve pilot hedef kulede kaydedilir; bağlantı koparsa orada açılır. Gemi yolculuk bitince hedef haritaya girer. Yolculuk boyunca pilot kalktığı sunucuda bekler (`Session.Travel`); hedef harita başka süreçteyse oraya yolculuğun sonunda geçer. Hedef yolda kapanırsa kalktığı haritanın sol kulesine döner. Hedefin açık olduğuna hazırlığın başında ve kalkışta bakılır.
-- **İstemci:** `Core/UI/WarpMenu` (fare ve dokunma; dokunmatikte satırın sağındaki ok yan paneli açar), `Core/Space/WarpTower`, hazırlık çubuğu, yolculuk görüntüsü. `Minimap` kuleleri gösterir. `StarSystemMap` sistem içi bağlantı çizgilerini çizmez. J'nin yazısı "Warp / portal" olur. Mobil için ekranda bir warp düğmesi de olur.
+- **Geçiş:** hazırlık bitince gemi hedef haritaya hemen girer (`ZoneServer.OnWarpReady`); hedef başka süreçteyse eski sistemlerde olduğu gibi biletle aktarılır. Hedefin açık olduğuna hazırlığın başında ve kalkışta bakılır.
+- **İstemci:** `Core/UI/WarpMenu` (fare ve dokunma; dokunmatikte satırın sağındaki ok yan paneli açar), `Core/Space/WarpTower`, hazırlık çubuğu. `Minimap` kuleleri gösterir. `StarSystemMap` sistem içi bağlantı çizgilerini çizmez. J'nin yazısı "Warp / portal" olur. Mobil için ekranda bir warp düğmesi de olur.
 - **Araçlar:** `Autopilot` ve `EconomySim`'in `Travel`'ı kapı yerine warp kullanır.
 - **Kayıtlar:** pilot kayıtları değişmez, kayıtlı konumlar geçerli kalır.
-- **Testler:** her haritada iki kule var ve istasyondan, portallardan, maden alanlarından uzakta; sistemdeki her harita listede; her sistemde tek portal var ve dış gezegende, komşuluk iki yönlü; hazırlık süreleri, uzatma ve iptal; kulede ve portalda ateş edilemez; yolculukta kopan pilot hedefte açılır.
+- **Testler:** her haritada iki kule var ve istasyondan, portallardan, maden alanlarından uzakta; sistemdeki her harita listede; her sistemde tek portal var ve dış gezegende, komşuluk iki yönlü; hazırlık süreleri, hasarla bozulma, hedef değişince baştan başlama ve iptal; kulede ve portalda ateş edilemez.
 
 ## 8. Yapım sırası
 
 1. ✅ **Kuleler, portallar ve J menüsü:** eski kapılar kalktı.
-2. ✅ **Açıkta warp ve kaçış:** 6 ile 12 sn hazırlık, J'ye iki kez basma ve rakamlar.
-3. ✅ **Görünüm:** kule (basit şekillerden), hazırlık ve yolculuk efektleri, Yıldız Sistemi penceresinden (Y) warp.
+2. ✅ **Açıkta warp ve kaçış:** 6 sn hazırlık, hasarla bozulma ve rakamlar.
+3. ✅ **Görünüm:** kule (basit şekillerden), hazırlık efektleri, Yıldız Sistemi penceresinden (Y) warp.
 4. **Denge:** gelir simülasyonu çalıştırıldı (`GELIR-RAPORU.md`); süreler oynanarak ayarlanacak.
 
 Her adım tek başına oynanabilir durumda biter.

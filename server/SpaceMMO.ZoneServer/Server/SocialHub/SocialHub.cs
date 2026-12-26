@@ -98,11 +98,6 @@ internal sealed class SocialHub
                 _bus.Publish(message);
                 break;
             case ChatChannel.Map:
-                if (session.Host is null)
-                {
-                    Notice(session, "Warp sırasında harita kanalına yazılamaz.");
-                    return;
-                }
                 // Every map lives on exactly one server: this one.
                 var packet = new ChatMessagePacket(ChatChannel.Map, session.PlayerName!, session.Faction, "", text);
                 foreach (var player in _server.Players)

@@ -59,8 +59,11 @@ public class ProtocolTests
 
         RoundTrip(new WarpCancelPacket(), PacketType.WarpCancel);
 
-        var state = new WarpStatePacket(WarpPhase.Travelling, 105, TowerSide.Left, 123_456_789_012L, 123_456_796_012L);
-        Assert.Equal(state, WarpStatePacket.Read(RoundTrip(state, PacketType.WarpState)));
+        foreach (var tower in new TowerSide?[] { TowerSide.Left, TowerSide.Right, null })
+        {
+            var state = new WarpStatePacket(WarpPhase.Preparing, new WarpTarget(105, tower), 123_456_789_012L, 123_456_796_012L);
+            Assert.Equal(state, WarpStatePacket.Read(RoundTrip(state, PacketType.WarpState)));
+        }
 
         var sign = new WarpSignPacket(77, true);
         Assert.Equal(sign, WarpSignPacket.Read(RoundTrip(sign, PacketType.WarpSign)));

@@ -11,7 +11,7 @@ public class MapWarpTests
 {
     private const int TickMs = 50;
     private static readonly Vector2 Open = new(500, 700);
-    private static readonly TowerDefinition Target = MapCatalog.Get(103).Tower(TowerSide.Left);
+    private static readonly WarpTarget Target = new(103, TowerSide.Left);
 
     private readonly RecordingMapEvents _events = new();
     private readonly Map _map;
@@ -80,27 +80,60 @@ public class MapWarpTests
     }
 
     [Fact]
-    public void Every_hit_by_an_enemy_player_adds_a_second_up_to_twelve_in_all()
+    public void Damage_in_the_open_breaks_a_warp_whoever_does_it()
     {
-        var enemy = Spawn("Bravo", Open + new Vector2(20, 0), Faction.Vanta);
-        _map.BeginWarp(_pilot, Target, 0);
-        _map.Damage(_pilot, 1, enemy, 100);
-        Assert.Equal(WarpRules.OpenPrepareMs + WarpRules.HitDelayMs, _pilot.Warp!.EndsMs);
-        for (var i = 0; i < 20; i++) _map.Damage(_pilot, 1, enemy, 200);
-        Assert.Equal(WarpRules.MaxOpenPrepareMs, SetsOffAt(200));
+        var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 600_000);
+        var map = new Map(_events, new Random(3), [spawner]) { SafeZones = true };
+        map.Update(0);
+        var npc = map.AliveShips.Single();
+        var pilot = map.SpawnPlayerShip("Alpha", 0, Open, Hangars.Veteran());
+        var enemy = map.SpawnPlayerShip("Bravo", 0, Open + new Vector2(20, 0), Hangars.Veteran(), Faction.Vanta);
+        foreach (var attacker in new[] { npc, enemy })
+        {
+            _events.Log.Clear();
+            map.BeginWarp(pilot, Target, 0);
+            map.Damage(pilot, 5, attacker, 0);
+            Assert.Null(pilot.Warp);
+            Assert.Contains($"warp {pilot.Id} broken", _events.Log);
+        }
+
+        // Within a tower's ring nothing breaks it.
+        pilot.Move = MoveState.Stationary(MapCatalog.Default.Tower(TowerSide.Left).Position, 0);
+        map.BeginWarp(pilot, Target, 0);
+        map.Damage(pilot, 5, npc, 0);
+        Assert.NotNull(pilot.Warp);
     }
 
     [Fact]
-    public void Npcs_neither_stop_nor_delay_a_warp()
+    public void Radiation_breaks_a_warp()
     {
-        var spawner = new SpawnerConfig(ShipType.Spartakus, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 600_000);
-        var map = new Map(_events, new Random(3), [spawner]);
-        map.Update(0);
-        var npc = map.AliveShips.Single();
-        var pilot = map.SpawnPlayerShip("Alpha", 0, npc.PositionAt(0) + new Vector2(20, 0), Hangars.Veteran());
-        map.BeginWarp(pilot, Target, 0);
-        map.Damage(pilot, 5, npc, 0);
-        Assert.Equal(WarpRules.OpenPrepareMs, pilot.Warp!.EndsMs);
+        _pilot.Move = MoveState.Stationary(new Vector2(-100, 700), 0);
+        _map.BeginWarp(_pilot, Target, 0);
+        Run(0, WorldConfig.RadiationGraceMs + 100);
+        Assert.Null(_pilot.Warp);
+        Run(WorldConfig.RadiationGraceMs + 150, 10_000);
+        Assert.Empty(_events.Warps);
+    }
+
+    [Fact]
+    public void A_portal_takes_a_little_longer_and_only_a_ship_that_stays_at_it()
+    {
+        var definition = MapCatalog.Get(105);
+        var exit = new WarpTarget(definition.Portal!.Exits[0], null);
+        var map = new Map(_events, new Random(1), definition: definition) { SafeZones = true };
+        _events.SetOff = map.RemovePlayerShip;
+        var pilot = map.SpawnPlayerShip("Alpha", 0, definition.Portal.Position, Hangars.Veteran());
+        map.BeginWarp(pilot, exit, 0);
+        pilot.Move = MoveState.Stationary(definition.Portal.Position + new Vector2(WorldConfig.ShelterRadius + 5, 0), 0);
+        map.Update(TickMs);
+        Assert.Null(pilot.Warp);
+
+        pilot.Move = MoveState.Stationary(definition.Portal.Position, 100);
+        map.BeginWarp(pilot, exit, 100);
+        for (var t = 150L; t < 100 + WarpRules.PortalPrepareMs; t += TickMs) map.Update(t);
+        Assert.Empty(_events.Warps);
+        map.Update(100 + WarpRules.PortalPrepareMs);
+        Assert.Equal((pilot.Id, exit), _events.Warps.Single());
     }
 
     [Fact]
@@ -140,13 +173,15 @@ public class MapWarpTests
     }
 
     [Fact]
-    public void Another_target_on_the_way_does_not_start_the_wait_again()
+    public void Another_target_starts_the_wait_anew_and_the_same_one_does_not()
     {
         _map.BeginWarp(_pilot, Target, 0);
         Run(0, 3000);
-        var other = MapCatalog.Get(102).Tower(TowerSide.Right);
+        var other = new WarpTarget(102, TowerSide.Right);
         _map.BeginWarp(_pilot, other, 3000);
-        Assert.Equal(WarpRules.OpenPrepareMs, SetsOffAt(3050));
+        Run(3050, 5000);
+        _map.BeginWarp(_pilot, other, 5000);
+        Assert.Equal(3000 + WarpRules.OpenPrepareMs, SetsOffAt(5050));
         Assert.Equal(other, _events.Warps.Single().Target);
     }
 

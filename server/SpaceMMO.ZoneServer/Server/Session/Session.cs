@@ -11,7 +11,6 @@ namespace SpaceMMO.ZoneServer;
 /// One connected client. A valid Hello (a game ticket) starts loading its pilot from the database
 /// (<see cref="IsLoading"/>); once loaded the session is accepted and gets an <see cref="Observer.Ship"/> on one of
 /// the server's maps (<see cref="Host"/>). As an <see cref="Observer"/> it sees the ships around that ship.
-/// While warping it has no ship for a few seconds (<see cref="Travel"/>).
 /// A move to a map of another server ends with <see cref="IsTransferring"/>: no ship, waiting for the client to go.
 /// </summary>
 public sealed class Session : Observer, ICarrySession
@@ -82,13 +81,7 @@ public sealed class Session : Observer, ICarrySession
     /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
     internal long LastJumpMs { get; set; } = long.MinValue / 2;
 
-    /// <summary>
-    /// The warp under way, null otherwise: the pilot has no ship on any map (<see cref="Carry"/> keeps what it takes
-    /// along) and is saved at the tower it goes to.
-    /// </summary>
-    internal WarpTravel? Travel { get; set; }
-
-    /// <summary>The map the ship is on; null while loading, warping or transferring.</summary>
+    /// <summary>The map the ship is on; null while loading or transferring.</summary>
     internal MapHost? Host { get; set; }
 
     /// <summary>

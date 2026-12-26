@@ -80,8 +80,6 @@ public partial class NetworkClient : Node
     public event Action<OreGonePacket>? OreGone;
     /// <summary>A ship starts a mining cycle on an asteroid, or stopped.</summary>
     public event Action<MiningPacket>? Mining;
-    /// <summary>The player's own warp began, changed, set off or was called off (<see cref="Warp"/>).</summary>
-    public event Action<WarpStatePacket>? WarpChanged;
     /// <summary>A ship in view gets ready to warp, or no longer does.</summary>
     public event Action<WarpSignPacket>? WarpSigned;
     /// <summary>A short message from the server to show the player.</summary>
@@ -103,10 +101,7 @@ public partial class NetworkClient : Node
     public WelcomePacket? Welcome { get; private set; }
     /// <summary>The map the player is on; null outside the game.</summary>
     public MapDefinition? CurrentMap { get; private set; }
-    /// <summary>
-    /// The player's warp. While it is travelling the ship is on no map (the server takes only chat and time syncs)
-    /// until the Welcome on the map it goes to, on this server or another.
-    /// </summary>
+    /// <summary>The warp or portal the player's ship gets ready for; it ends with the Welcome on the other map.</summary>
     public WarpStatePacket Warp { get; private set; }
     public bool Verbose { get; } = CommandLine.Has("verbose-net");
 
@@ -446,7 +441,6 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.WarpState:
                 Warp = WarpStatePacket.Read(reader);
-                WarpChanged?.Invoke(Warp);
                 break;
             case PacketType.WarpSign:
                 WarpSigned?.Invoke(WarpSignPacket.Read(reader));

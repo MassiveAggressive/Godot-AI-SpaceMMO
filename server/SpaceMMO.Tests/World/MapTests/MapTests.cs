@@ -14,17 +14,6 @@ public class MapTests
     private Map NewMap() => new(_events, new Random(1));
 
     [Fact]
-    public void A_ship_that_just_came_onto_a_map_waits_before_using_a_gate()
-    {
-        var map = NewMap();
-        var ship = map.SpawnPlayerShip("Alpha", 10_000);
-        Assert.Equal(WorldConfig.PortalCooldownMs, Map.PortalReadyInMs(ship, 10_000));
-        Assert.Equal(1000, Map.PortalReadyInMs(ship, 10_000 + WorldConfig.PortalCooldownMs - 1000));
-        Assert.Equal(0, Map.PortalReadyInMs(ship, 10_000 + WorldConfig.PortalCooldownMs));
-        Assert.Equal(0, Map.PortalReadyInMs(ship, 60_000));
-    }
-
-    [Fact]
     public void Spawned_ships_get_unique_ids_near_the_spawn_center()
     {
         var map = NewMap();

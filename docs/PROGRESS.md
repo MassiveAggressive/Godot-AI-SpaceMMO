@@ -637,7 +637,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Protokol 57, kayıt sürümü aynı (16). Testler: 446. Ayrı veritabanıyla gerçek istemcide sekmeler ve katlama denendi.
 
 ### Sistem içi warp ve portallar (2026-12-26, dal `claude/project-thread-nevar0`)
-- Sistem içindeki bütün kapılar kalktı. Her gezegende ve uyduda iki korumalı warp kulesi var; J menüsünden sistemdeki her yere warp yapılır. Hazırlık güvenli bölgede 2 sn, açıkta 6–12 sn; yolculuk 3 sn + yörünge farkı başına 1 sn.
-- Dış gezegenlerin ortasında tek, korumalı portal var; komşu sistem J menüsünden seçilir. Korsanların tek yönlü yolu kalktı.
-- J'ye iki kez basmak son kalkılan kuleye (portalda son gelinen sisteme) götürür, J ve rakam o sıradaki gezegene. Yıldız Sistemi penceresinden de warp yapılır.
-- Protokol 58, kayıt sürümü aynı (16). Testler: 464. Ayrı veritabanı ve iki sunucuyla gerçek istemcide menü, iptal, açıkta hazırlık, yolculuk, sunucu değiştirerek warp, portaldan geçiş ve bekleme süresi denendi. Başka oyuncunun isabetinin hazırlığı uzatması yalnızca testlerle denendi. Gelir yeniden ölçüldü.
+- Sistem içindeki bütün kapılar kalktı. Her gezegende ve uyduda iki korumalı warp kulesi var; J menüsünden sistemdeki başka her yere warp yapılır. Hazırlık güvenli bölgede 2 sn, açıkta 6 sn; bitince gemi hemen hedeftedir.
+- Dış gezegenlerin ortasında tek, korumalı portal var; gidilen gezegenler J menüsünün en üstünde durur, 3 sn hazırlıkla geçilir. Korsanların tek yönlü yolu kalktı.
+- Kullanıcı ilk hâlini deneyince değişenler: yolculuk görüntüsü ve J J kısayolu kalktı, bulunulan haritaya warp yok, açıkta alınan her hasar warp'ı bozar, hazırlıkta hedef değişince süre baştan başlar, portalda da hazırlık var (5 sn'lik portal bekleme süresinin yerine).
+- J ve rakam o sıradaki gezegene götürür. Yıldız Sistemi penceresinden de warp yapılır.
+- Protokol 59, kayıt sürümü aynı (16). Testler: 458. Ayrı veritabanı ve iki sunucuyla gerçek istemcide menüler, hedef değiştirme, hasarla bozulma (radyasyonla), portal hazırlığı ve sunucu değiştirerek geçiş denendi. Gelir yeniden ölçüldü.

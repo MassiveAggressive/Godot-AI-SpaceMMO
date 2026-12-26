@@ -19,8 +19,7 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// In-game HUD: the <see cref="QuickBar"/> at the bottom (keys 1-9, 0 and, on the second bar, F1-F10); invitations; the death notice, reward
 /// pop-ups and short notices (the server's too). J opens the <see cref="WarpMenu"/>
-/// (J again takes its first row, a digit a planet, Esc closes it or calls off a warp being made ready: <see cref="WarpBar"/>); on the way
-/// the <see cref="WarpView"/> covers space. There is no target panel (the locked target shows only in space, with its ring and bars).
+/// (a digit takes a planet, J again or Esc closes it; Esc also calls off a warp being made ready: <see cref="WarpBar"/>). There is no target panel (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
 /// with its key: hangar (H), equipment (E), inventory (R), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
@@ -185,9 +184,6 @@ public partial class Hud : Control
         Bar.Setup(HangarWindow, EquipmentWindow, InventoryWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             LogBookWindow, QuestWindow, SkillWindow, IndustryWindow, SettingsWindow);
         _warp = new PlayerWarp(Entities, Combat);
-        var warpView = new WarpView { Name = "WarpView" };
-        AddChild(warpView);
-        MoveChild(warpView, 0); // behind everything
         var warpBar = new WarpBar
         {
             Name = "WarpBar", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1f, AnchorBottom = 1f, OffsetBottom = -150f, OffsetTop = -150f,
@@ -258,7 +254,6 @@ public partial class Hud : Control
         Hangar.MaterialsGained -= OnMaterialsGained;
         Hangar.EnergyGained -= OnEnergyGained;
         NetworkClient.Instance.Noticed -= ShowNotice;
-        _warp.Detach();
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
@@ -294,7 +289,7 @@ public partial class Hud : Control
                 ShopWindow.Toggle();
                 break;
             case KeyAction.Jump:
-                if (_warpMenu.IsOpen) _warpMenu.ChooseQuick();
+                if (_warpMenu.IsOpen) _warpMenu.Close();
                 else _warpMenu.OpenAt(GetLocalMousePosition());
                 break;
             case KeyAction.Social:

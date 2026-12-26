@@ -30,7 +30,7 @@ internal static class Travel
             foreach (var tower in map.Towers) queue.Enqueue((map.Id, tower.Position), seconds + Fly(here.At, tower.Position));
             if (map.Portal is { } portal)
             {
-                var atPortal = seconds + Math.Max(Fly(here.At, portal.Position), WorldConfig.PortalCooldownMs / 1000.0);
+                var atPortal = seconds + Fly(here.At, portal.Position) + WarpRules.PortalPrepareMs / 1000.0;
                 foreach (var exit in portal.Exits)
                     queue.Enqueue((exit, MapCatalog.Get(exit).Portal!.Position), atPortal + CommandSeconds);
             }
@@ -38,7 +38,7 @@ internal static class Travel
             foreach (var target in MapCatalog.All.Where(other => WarpRules.CanReach(map.Id, other.Id)))
             foreach (var tower in target.Towers)
                 queue.Enqueue((target.Id, tower.Position),
-                    seconds + CommandSeconds + (prepare + WarpRules.TravelTimeMs(map.Id, target.Id)) / 1000.0);
+                    seconds + CommandSeconds + prepare / 1000.0);
         }
         throw new InvalidOperationException($"No way from {from}");
 

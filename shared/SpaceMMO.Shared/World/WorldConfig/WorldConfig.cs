@@ -28,8 +28,6 @@ public static class WorldConfig
     /// like the station's; the portal works this close.
     /// </summary>
     public const float ShelterRadius = 60f;
-    /// <summary>A ship that has just come onto a map (through a portal, or any other way) may use a portal only this long (ms) later.</summary>
-    public const int PortalCooldownMs = 5000;
 
     /// <summary>
     /// Ships may fly past the map's edges as far as they like, into the radiation zone: a player or a pet there takes <see cref="RadiationDamageShare"/>

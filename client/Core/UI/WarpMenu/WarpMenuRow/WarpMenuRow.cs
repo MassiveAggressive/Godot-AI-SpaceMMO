@@ -10,8 +10,6 @@ namespace SpaceMMO.Client.UI;
 public partial class WarpMenuRow : Button
 {
     public const float Height = 26f;
-    /// <summary>Where a row's text starts in the first panel, whose rows have room for a hint.</summary>
-    public const float Indent = Margin + HintWidth + Separation;
     private const int Separation = 6;
     private const float HintWidth = 14f, ArrowWidth = 22f, Margin = 8f;
 
@@ -59,7 +57,7 @@ public partial class WarpMenuRow : Button
         if (@event is InputEventMouseButton { Pressed: true } button) _pressedAt = button.Position.X;
     }
 
-    /// <summary>A row that cannot be chosen (the tower the ship is at).</summary>
+    /// <summary>A row that cannot be chosen (the planet or moon the ship is on).</summary>
     public WarpMenuRow Dimmed()
     {
         Disabled = true;

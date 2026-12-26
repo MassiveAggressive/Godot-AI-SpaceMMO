@@ -130,7 +130,6 @@ public sealed class Map
             ShipId = hangar.ActiveShip,
             Faction = faction,
             ClanTag = clanTag,
-            ArrivedMs = nowMs,
         };
         if (health is var (hull, shield))
         {
@@ -143,13 +142,6 @@ public sealed class Map
         return ship;
     }
 
-    /// <summary>
-    /// How long (ms) until <paramref name="ship"/> may use a portal: <see cref="WorldConfig.PortalCooldownMs"/> after it
-    /// came onto this map, so that passing through is not followed at once by going back (0: now).
-    /// </summary>
-    public static long PortalReadyInMs(ShipEntity ship, long nowMs) =>
-        Math.Max(0, ship.ArrivedMs + WorldConfig.PortalCooldownMs - nowMs);
-
     /// <summary>The bonus of the skills of the ship's pilot (0 for NPCs and pets).</summary>
     private static float BonusOf(ShipEntity ship, BonusKind kind) =>
         ship.Hangar is { } hangar ? SkillBonuses.Total(hangar.Skills, kind, hangar.ActiveType) : 0f;
@@ -157,21 +149,29 @@ public sealed class Map
     // ---- Warp ----
 
     /// <summary>
-    /// A player's ship gets ready to warp to <paramref name="target"/> (the caller checked that it may go there): it stops
-    /// firing and mining, and sets off when the time is up (<see cref="IMapEvents.WarpReady"/>). Another target while it is
-    /// getting ready changes only where it goes to, not how long it takes.
+    /// A player's ship gets ready to go to <paramref name="target"/> (the caller checked that it may): it stops firing and
+    /// mining, and goes when the time is up (<see cref="IMapEvents.WarpReady"/>). Another target while it is getting ready
+    /// starts the wait anew; the same one changes nothing.
     /// </summary>
-    public void BeginWarp(ShipEntity ship, TowerDefinition target, long nowMs)
+    public void BeginWarp(ShipEntity ship, WarpTarget target, long nowMs)
     {
-        if (ship.IsDead || !ship.IsPlayer) return;
+        if (ship.IsDead || !ship.IsPlayer || ship.Warp?.Target == target) return;
         if (ship.Fighting || ship.MineOreId != 0)
         {
             StopMining(ship);
             ship.CeaseFire();
             _events.CombatStateChanged(ship);
         }
-        ship.Warp = ship.Warp is { } plan ? plan.To(target) : new WarpPlan(target, IsInSafeZone(ship, nowMs), nowMs);
+        ship.Warp = new WarpPlan(target, IsInSafeZone(ship, nowMs), nowMs);
         _events.WarpChanged(ship);
+    }
+
+    /// <summary>Damage outside the safe zones, whoever or whatever did it, calls the warp off.</summary>
+    private void BreakWarp(ShipEntity ship, long nowMs)
+    {
+        if (ship.Warp is null || IsInSafeZone(ship, nowMs)) return;
+        CancelWarp(ship);
+        _events.WarpBroken(ship);
     }
 
     /// <summary>Calls off the warp the ship gets ready for, if any.</summary>
@@ -183,12 +183,13 @@ public sealed class Map
     }
 
     /// <summary>
-    /// Firing or mining calls the warp off; in a safe zone the rest of the wait is short. Ready, the ship leaves the map.
+    /// Firing, mining or leaving the portal it was to pass calls the warp off; in a safe zone the rest of the wait is short.
+    /// Ready, the ship leaves the map.
     /// </summary>
     private void UpdateWarp(ShipEntity ship, long nowMs)
     {
         if (ship.Warp is not { } plan) return;
-        if (ship.Fighting || ship.MineOreId != 0)
+        if (ship.Fighting || ship.MineOreId != 0 || (plan.Target.ThroughPortal && !Definition.IsAtPortal(ship.PositionAt(nowMs))))
         {
             CancelWarp(ship);
             return;
@@ -1142,7 +1143,7 @@ public sealed class Map
         target.Shield = result.Shield;
         target.LastDamagedMs = nowMs;
         target.HealthDirty = true;
-        if (attacker is { IsPlayerSide: true } && attacker.OwnerId != target.Id && target.Warp?.Hit() == true) _events.WarpChanged(target);
+        if (damage > 0) BreakWarp(target, nowMs);
         if (attacker is not null)
         {
             target.LastAttackerId = attacker.Id;
@@ -1266,6 +1267,7 @@ public sealed class Map
         ship.Hull -= damage;
         ship.LastDamagedMs = nowMs;
         ship.HealthDirty = true;
+        BreakWarp(ship, nowMs);
         if (ship.Hull <= 0)
         {
             ship.Hull = 0;

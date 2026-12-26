@@ -135,12 +135,17 @@ public sealed class MapHost : IMapEvents, IInterestEvents
     {
         if (_server.SessionOf(ship) is not { } owner) return;
         _server.Send(owner, ship.Warp is { } warp
-            ? new WarpStatePacket(WarpPhase.Preparing, warp.Target.MapId, warp.Target.Side, warp.StartMs, warp.EndsMs)
+            ? new WarpStatePacket(WarpPhase.Preparing, warp.Target, warp.StartMs, warp.EndsMs)
             : default);
         _server.SendToObservers(ship, new WarpSignPacket(ship.Id, ship.Warp is not null));
     }
 
-    void IMapEvents.WarpReady(ShipEntity ship, TowerDefinition target) => _server.OnWarpReady(ship, target);
+    void IMapEvents.WarpBroken(ShipEntity ship)
+    {
+        if (_server.SessionOf(ship) is { } owner) _server.Send(owner, new NoticePacket("Hasar aldın, warp bozuldu."));
+    }
+
+    void IMapEvents.WarpReady(ShipEntity ship, WarpTarget target) => _server.OnWarpReady(ship, target);
 
     void IMapEvents.PetLost(ShipEntity owner) => _server.OnPetLost(owner);
 

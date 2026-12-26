@@ -10,10 +10,11 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The warp menu (J), nested like a right-click menu: the planets of the star system one under another; hovering one opens
 /// a panel beside it with its two towers and, under a line, its moons; hovering a moon opens one more with that moon's
-/// towers. A tower warps there; a planet or moon itself means its left tower (<see cref="WarpRules.DefaultTower"/>).
-/// <para>On top is where a second press of J leads (<see cref="ChooseQuick"/>): back to the tower last set off from, or, at a
-/// portal, to the system last come from; there the neighbouring systems are listed instead, and choosing one passes at
-/// once. A digit warps to that planet of the list (<see cref="ChoosePlanet"/>).</para>
+/// towers. A tower warps there; a planet or moon itself means its left tower. The map the
+/// ship is on cannot be chosen: no towers are listed for it, only its moons.
+/// <para>At a portal the planets it leads to, in the neighbouring systems, are listed above the others, over a line. A digit
+/// warps to that planet of the system (<see cref="ChoosePlanet"/>). While the ship gets ready the menu opens as ever, and
+/// another choice changes where it goes. A second press of J closes it.</para>
 /// <para>A side panel's first row is level with the row it opened from, so the pointer goes straight across. If a panel would
 /// not fit below, the whole menu opens higher; if not on the right, side panels open on the left. A side panel stays while
 /// the pointer heads for it across other rows (<see cref="HeadsFor"/>).</para>
@@ -70,22 +71,8 @@ public partial class WarpMenu : Control
         var panel = AddPanel();
         if (_warp.Portal is { } portal)
         {
-            var title = UiKit.Label("Başka sisteme", 12, UiStyle.TextDim);
-            title.CustomMinimumSize = new Vector2(0, WarpMenuRow.Height);
-            title.VerticalAlignment = VerticalAlignment.Center;
-            var indented = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-            indented.AddThemeConstantOverride("margin_left", (int)WarpMenuRow.Indent);
-            indented.AddChild(title);
-            panel.Rows.AddChild(indented);
-            var back = _warp.PortalBack(portal);
             foreach (var exit in portal.Exits)
-                Add(panel, WarpMenuRow.Create(StarSystemCatalog.Of(exit).Name,
-                    $"· {MapCatalog.Get(exit).Name}" + (exit == back ? $"   {QuickKeys}" : ""), () => Choose(() => _warp.Pass(exit)), hint: ""));
-            AddSeparator(panel);
-        }
-        else if (_warp.Back is { } tower)
-        {
-            Add(panel, WarpMenuRow.Create("Geri dön", $"{MapCatalog.Get(tower.MapId).Name} · {tower.Name}   {QuickKeys}", () => Choose(() => _warp.To(tower)), hint: ""));
+                Add(panel, WarpMenuRow.Create(MapCatalog.Get(exit).Name, $"· {StarSystemCatalog.Of(exit).Name}", () => Choose(() => _warp.Pass(exit)), hint: ""));
             AddSeparator(panel);
         }
         var number = 0;
@@ -95,36 +82,18 @@ public partial class WarpMenu : Control
         Place(panel, at);
     }
 
-    /// <summary>What the player presses for the quick choice, as shown ("J J").</summary>
-    private static string QuickKeys
-    {
-        get
-        {
-            var key = Settings.KeyBindings.Label(Settings.KeyAction.Jump);
-            return $"{key} {key}";
-        }
-    }
-
     public void Close()
     {
         CloseFrom(0);
         Visible = false;
     }
 
-    /// <summary>The second press of J: the way back, or through the portal.</summary>
-    public void ChooseQuick()
+    /// <summary>The planet with this number in the list (from 1), unless there is none or the ship is there.</summary>
+    public void ChoosePlanet(int number)
     {
-        if (_warp.Portal is { } portal) Choose(() => _warp.Pass(_warp.PortalBack(portal)));
-        else if (_warp.Back is { } tower) Choose(() => _warp.To(tower));
-        else Close();
-    }
-
-    /// <summary>The planet with this number in the list (from 1); false if there is none.</summary>
-    public bool ChoosePlanet(int number)
-    {
-        if (Net.NetworkClient.Instance.CurrentMap is not { } here || WarpRules.Planets(here.Id) is var planets && number > planets.Count) return false;
-        Choose(() => _warp.To(planets[number - 1].Id));
-        return true;
+        if (Net.NetworkClient.Instance.CurrentMap is not { } here || WarpRules.Planets(here.Id) is var planets && number > planets.Count) return;
+        var planet = planets[number - 1].Id;
+        if (_warp.CanReach(planet)) Choose(() => _warp.To(planet));
     }
 
     /// <summary>Opens the side panels of a planet and, if given, of one of its moons (screenshot tests).</summary>
@@ -143,10 +112,17 @@ public partial class WarpMenu : Control
     private WarpMenuRow MapRow(MapDefinition map, MapDefinition here, string? hint)
     {
         WarpMenuRow row = null!;
-        row = WarpMenuRow.Create(map.Name, NoteOf(map), () => Choose(() => _warp.To(map.Id)), hint, map.Id,
-            here: map.Id == here.Id || map.Id == here.Planet,
-            opened: () => OpenSide(_panels.FindIndex(panel => row.GetParent() == panel.Rows), row));
-        return row;
+        var reachable = _warp.CanReach(map.Id);
+        // The planet the ship is on still opens its moons; without any there is nothing to choose.
+        var opens = reachable || WarpRules.Moons(map.Id).Count > 0;
+        row = WarpMenuRow.Create(map.Name, NoteOf(map), () =>
+            {
+                if (reachable) Choose(() => _warp.To(map.Id));
+                else Open();
+            }, hint, opens ? map.Id : 0, here: map.Id == here.Id || map.Id == here.Planet, opened: Open);
+        return opens ? row : row.Dimmed();
+
+        void Open() => OpenSide(_panels.FindIndex(panel => row.GetParent() == panel.Rows), row);
     }
 
     private static string NoteOf(MapDefinition map)
@@ -168,14 +144,12 @@ public partial class WarpMenu : Control
         from.Opened = row;
         var map = MapCatalog.Get(row.MapId);
         var panel = AddPanel();
-        foreach (var tower in map.Towers)
-        {
-            var towerRow = WarpMenuRow.Create(tower.Name, "", () => Choose(() => _warp.To(tower)));
-            Add(panel, tower == _warp.Here ? towerRow.Dimmed() : towerRow);
-        }
+        var towers = _warp.CanReach(map.Id);
+        if (towers)
+            foreach (var tower in map.Towers) Add(panel, WarpMenuRow.Create(tower.Name, "", () => Choose(() => _warp.To(tower))));
         if (WarpRules.Moons(map.Id) is { Count: > 0 } moons)
         {
-            AddSeparator(panel);
+            if (towers) AddSeparator(panel);
             foreach (var moon in moons) Add(panel, MapRow(moon, Net.NetworkClient.Instance.CurrentMap!, null));
         }
 
@@ -248,7 +222,7 @@ public partial class WarpMenu : Control
         if (!Visible) return;
         if (!_warp.CanAct)
         {
-            Close(); // destroyed, or on the way
+            Close(); // destroyed, or changing maps
             return;
         }
         for (var level = _panels.Count - 1; level >= 0; level--)

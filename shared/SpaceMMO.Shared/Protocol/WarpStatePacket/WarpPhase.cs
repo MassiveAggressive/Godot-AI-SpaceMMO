@@ -7,6 +7,5 @@ public enum WarpPhase : byte
     None = 0,
     /// <summary>The ship gets ready; it still flies on its map.</summary>
     Preparing = 1,
-    /// <summary>On the way: the ship is on neither map. A Welcome on the new map follows.</summary>
-    Travelling = 2,
+    // 2 was the way between the maps (gone: a ship that is ready is there at once).
 }

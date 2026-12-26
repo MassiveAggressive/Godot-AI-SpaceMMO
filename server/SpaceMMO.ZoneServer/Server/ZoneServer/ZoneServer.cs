@@ -34,9 +34,8 @@ namespace SpaceMMO.ZoneServer;
 /// online this server is the only one writing its progress.
 /// </para>
 /// <para>
-/// Within a star system pilots warp: the map makes the ship ready, then it is on no map for a few seconds
-/// (<see cref="Session.Travel"/>, here, on the server it left) and comes out at a tower. Portals take it to another system
-/// at once. To one of this server's maps the ship moves over and the client gets a new Welcome. A map of another server (found in the <see cref="MapDirectory"/>): the pilot is saved with its new
+/// Within a star system pilots warp to a tower, portals take them to another system: the map makes the ship ready, then
+/// it is there at once. To one of this server's maps the ship moves over and the client gets a new Welcome. A map of another server (found in the <see cref="MapDirectory"/>): the pilot is saved with its new
 /// map first, then the client gets a <see cref="TransferPacket"/> with a ticket for that server.
 /// </para>
 /// <para>
@@ -77,7 +76,6 @@ public sealed class ZoneServer
     private readonly NetDataWriter _otherWriter = new();
     private readonly Dictionary<int, Session> _sessions = new();          // by peer id
     private readonly Dictionary<int, Session> _sessionsByShip = new();    // by entity id of the player's ship
-    private readonly List<Session> _travelling = new();                  // warping: no ship on any map
     private readonly Dictionary<long, Session> _sessionsByPilot = new();  // loading or playing, by pilot id
     private readonly Dictionary<string, long> _usedTickets = new();       // ticket id -> server time it expires
     private readonly Dictionary<int, MapHost> _maps = new();              // by map id
@@ -164,7 +162,6 @@ public sealed class ZoneServer
                 var now = NowMs;
                 ApplyDeferredMoves(now);
                 foreach (var host in _maps.Values) host.Map.Update(now);
-                ArriveDue(now);
                 var t1 = _clock.Elapsed;
                 foreach (var host in _maps.Values) host.Interest.Update(host.Map.Ships, now);
                 var t2 = _clock.Elapsed;
@@ -272,12 +269,11 @@ public sealed class ZoneServer
             _sessionsByPilot.Remove(session.PilotId);
         session.IsLoading = false;
 
-        if (session.Ship is null && session.Travel is null) return; // never joined, or already handed over (and saved) to another server
+        if (session.Ship is null) return; // never joined, or already handed over (and saved) to another server
         LogSkillXp(session);
         var pilotId = session.PilotId;
         Save(session, NowMs, release: true, done: _ => _social.OnLoggedOut(pilotId));
         LeaveMap(session);
-        EndTravel(session);
     }
 
     private void OnNetworkReceive(NetPeer peer, NetPacketReader reader, byte channel, DeliveryMethod method)
@@ -293,12 +289,8 @@ public sealed class ZoneServer
                 return;
             }
 
-            // On its way through a warp the pilot has no ship: it can only talk.
-            if (session.Travel is not null && type is not (PacketType.TimeSyncRequest or PacketType.ChatSend or PacketType.SocialAction))
-                return;
-
             // Until its pilot is on the map, Hello is the only packet a client may send.
-            if (!session.IsAccepted && session.Travel is null && type != PacketType.Hello)
+            if (!session.IsAccepted && type != PacketType.Hello)
             {
                 if (!session.IsLoading && !session.IsTransferring)
                     Kick(session, ErrorCode.BadPacket, "Önce giriş paketi bekleniyordu.");
@@ -597,16 +589,12 @@ public sealed class ZoneServer
             Send(session, new NoticePacket("Bu portal oraya açılmıyor."));
             return;
         }
-        if (Map.PortalReadyInMs(ship, now) is > 0 and var wait)
+        if (!IsOpen(jump.MapId))
         {
-            Send(session, new NoticePacket($"Portal {(wait + 999) / 1000} sn sonra kullanılabilir."));
+            SayClosed(session, jump.MapId);
             return;
         }
-
-        var target = MapCatalog.Get(jump.MapId);
-        // Before the move: another server gets the pilot as saved here.
-        if (IsOpen(target.Id)) session.Host.Map.Leaving(ship, now);
-        if (!MoveToMap(session, target.Id, target.Portal!.Position, keepHealth: true)) SayClosed(session, target.Id);
+        session.Host.Map.BeginWarp(ship, new WarpTarget(jump.MapId, null), now);
     }
 
     /// <summary>Whether some running server hosts the map.</summary>
@@ -629,56 +617,24 @@ public sealed class ZoneServer
             Send(session, new NoticePacket("Oraya warp yapılamaz."));
             return;
         }
-        var target = MapCatalog.Get(warp.MapId).Tower(warp.Tower);
-        if (map.Definition.TowerAt(ship.PositionAt(now)) == target)
+        if (!IsOpen(warp.MapId))
         {
-            Send(session, new NoticePacket("Zaten bu kuledesin."));
+            SayClosed(session, warp.MapId);
             return;
         }
-        if (!IsOpen(target.MapId))
-        {
-            SayClosed(session, target.MapId);
-            return;
-        }
-        map.BeginWarp(ship, target, now);
+        map.BeginWarp(ship, new WarpTarget(warp.MapId, warp.Tower), now);
     }
 
     /// <summary>
-    /// The ship sets off: it leaves its map, and the pilot is saved at the tower it goes to, so one who drops out on the
-    /// way comes back there. The ship stays if that map has closed meanwhile.
+    /// The ship is ready and goes to its tower or to the other system's portal at once, wherever that map runs. It stays
+    /// if that map has closed meanwhile.
     /// </summary>
-    internal void OnWarpReady(ShipEntity ship, TowerDefinition target)
+    internal void OnWarpReady(ShipEntity ship, WarpTarget target)
     {
-        if (SessionOf(ship) is not { } session || session.Host is not { } host) return;
-        var now = NowMs;
-        if (!IsOpen(target.MapId))
-        {
-            SayClosed(session, target.MapId);
-            return;
-        }
-        var from = host.Definition;
-        var ends = now + WarpRules.TravelTimeMs(from.Id, target.MapId);
-        host.Map.Leaving(ship, now);
-        LeaveMap(session);
-        session.Travel = new WarpTravel(target, ends, from.Tower(TowerSide.Left));
-        _travelling.Add(session);
-        Save(session, now);
-        Send(session, new WarpStatePacket(WarpPhase.Travelling, target.MapId, target.Side, now, ends));
-        Log.Info($"'{session.PlayerName}' warps from {from.Name} to {MapCatalog.Get(target.MapId).Name} ({target.Side}).");
-    }
-
-    /// <summary>Puts the pilots whose way is over at their towers.</summary>
-    private void ArriveDue(long now)
-    {
-        for (var i = _travelling.Count - 1; i >= 0; i--)
-        {
-            var session = _travelling[i];
-            if (session.Travel is not { } travel || now < travel.EndsMs) continue;
-            if (MoveToMap(session, travel.Target.MapId, travel.Target.Position, keepHealth: true)) continue;
-            // Its map's server went down on the way: back to where it came from, which is here.
-            MoveToMap(session, travel.Back.MapId, travel.Back.Position, keepHealth: true);
-            SayClosed(session, travel.Target.MapId);
-        }
+        if (SessionOf(ship) is not { Host: { } host } session) return;
+        // Before the move: another server gets the pilot as saved here.
+        if (IsOpen(target.MapId)) host.Map.Leaving(ship, NowMs);
+        if (!MoveToMap(session, target.MapId, target.Position, keepHealth: true)) SayClosed(session, target.MapId);
     }
 
     /// <summary>
@@ -700,7 +656,7 @@ public sealed class ZoneServer
     }
 
     /// <summary>
-    /// Sends the session's pilot (on a map, or warping) to <paramref name="mapId"/> at <paramref name="position"/>. On this server the ship
+    /// Sends the session's pilot to <paramref name="mapId"/> at <paramref name="position"/>. On this server the ship
     /// moves over at once (and the change is saved); on another one the pilot is saved there and the client is
     /// told to follow. Returns false, changing nothing, if no running server hosts the map.
     /// </summary>
@@ -708,11 +664,10 @@ public sealed class ZoneServer
     private bool MoveToMap(Session session, int mapId, Vector2 position, bool keepHealth)
     {
         var now = NowMs;
-        var from = session.Host?.Definition.Name ?? "a warp";
+        var from = session.Host!.Definition.Name;
         if (_maps.TryGetValue(mapId, out var target))
         {
             LeaveMap(session, keepHealth);
-            EndTravel(session);
             Enter(session, target, position, now);
             // A map change is kept at once; then friends and group see the new map.
             Save(session, now, done: _ => _social.OnEntered(session, freshLogin: false));
@@ -727,19 +682,10 @@ public sealed class ZoneServer
         // the client hears about the transfer only once it is done.
         var snapshot = TakeSnapshot(session, mapId, position, release: true);
         LeaveMap(session, keepHealth);
-        EndTravel(session);
         session.IsTransferring = true;
         _store.Save(snapshot, ok => OnHandoverSaved(session, ok, mapId, host, port));
         Log.Info($"'{session.PlayerName}' is leaving {from} for {MapCatalog.Get(mapId).Name} on {host}:{port}.");
         return true;
-    }
-
-    /// <summary>The way is over (what the pilot carries stays in <see cref="Session.Carry"/>).</summary>
-    private void EndTravel(Session session)
-    {
-        if (session.Travel is null) return;
-        session.Travel = null;
-        _travelling.Remove(session);
     }
 
     /// <summary>
@@ -783,8 +729,7 @@ public sealed class ZoneServer
         if (session.PilotId == 0) return;
         int mapId;
         Vector2 position;
-        if (session.Travel is { Target: var target }) (mapId, position) = (target.MapId, target.Position);
-        else if (session is { Ship: { } ship, Host: { } host }) (mapId, position) = (host.Definition.Id, ship.PositionAt(now));
+        if (session is { Ship: { } ship, Host: { } host }) (mapId, position) = (host.Definition.Id, ship.PositionAt(now));
         else return;
         if (onlyIfChanged && session.Xp == session.SavedXp && session.Credits == session.SavedCredits
             && !session.HangarDirty && session.UnsavedLedger.Count == 0
@@ -1184,12 +1129,12 @@ public sealed class ZoneServer
     /// <summary>Skill XP is multiplied by this (test servers).</summary>
     internal double XpFactor => _options.XpFactor;
 
-    /// <summary>Every player on this server's maps, or warping from one of them.</summary>
-    internal IEnumerable<Session> Players => _sessionsByShip.Values.Concat(_travelling);
+    /// <summary>Every player on this server's maps.</summary>
+    internal IEnumerable<Session> Players => _sessionsByShip.Values;
 
-    /// <summary>The session playing <paramref name="pilotId"/> on one of this server's maps (or warping from one), if any.</summary>
+    /// <summary>The session playing <paramref name="pilotId"/> on one of this server's maps, if any.</summary>
     internal Session? Player(long pilotId) =>
-        _sessionsByPilot.TryGetValue(pilotId, out var session) && (session.Ship is not null || session.Travel is not null) ? session : null;
+        _sessionsByPilot.TryGetValue(pilotId, out var session) && session.Ship is not null ? session : null;
 
     internal void OnRewarded(ShipEntity player, int xp, int credits, int eter)
     {
@@ -1402,7 +1347,7 @@ public sealed class ZoneServer
     private void ReportStats(long nowMs)
     {
         if (!_stats.IsDue(nowMs)) return;
-        var online = _sessionsByShip.Count + _travelling.Count;
+        var online = _sessionsByShip.Count;
         var visible = 0L;
         foreach (var session in _sessionsByShip.Values) visible += session.Visible.Count;
         var ships = 0;

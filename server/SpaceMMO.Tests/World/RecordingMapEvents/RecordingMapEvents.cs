@@ -85,11 +85,13 @@ public sealed class RecordingMapEvents : IMapEvents
 
     public void WarpChanged(ShipEntity ship) => Log.Add($"warp {ship.Id} {(ship.Warp is { } warp ? warp.EndsMs : "off")}");
 
+    public void WarpBroken(ShipEntity ship) => Log.Add($"warp {ship.Id} broken");
+
     /// <summary>What the map is told when a ship is ready to warp (the server takes it off the map).</summary>
     public Action<ShipEntity>? SetOff { get; set; }
-    public List<(int Ship, SpaceMMO.Shared.World.TowerDefinition Target)> Warps { get; } = [];
+    public List<(int Ship, SpaceMMO.Shared.World.WarpTarget Target)> Warps { get; } = [];
 
-    public void WarpReady(ShipEntity ship, SpaceMMO.Shared.World.TowerDefinition target)
+    public void WarpReady(ShipEntity ship, SpaceMMO.Shared.World.WarpTarget target)
     {
         Warps.Add((ship.Id, target));
         SetOff?.Invoke(ship);

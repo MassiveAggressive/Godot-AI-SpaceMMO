@@ -55,8 +55,6 @@ public sealed class ShipEntity
     /// Only means something on this map (a ship arriving elsewhere has fired at nothing there).
     /// </summary>
     internal int LastRocketTargetId { get; set; }
-    /// <summary>When a player's ship came onto this map (a portal takes it only <see cref="SpaceMMO.Shared.World.WorldConfig.PortalCooldownMs"/> later).</summary>
-    internal long ArrivedMs { get; init; }
     internal long LastRocketMs { get; set; } = long.MinValue / 2;
     /// <summary>The warp a player's ship gets ready for; null when it does not.</summary>
     internal WarpPlan? Warp { get; set; }

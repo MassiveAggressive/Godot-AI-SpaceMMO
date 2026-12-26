@@ -8,8 +8,8 @@ using SpaceMMO.Shared.World;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Shown while the ship gets ready to warp, above the quick bar: where to, a filling line, the seconds left and a button
-/// that calls it off (as Esc does). Hits by enemy players make it longer, and the line falls back then.
+/// Shown while the ship gets ready to warp or to pass a portal, above the quick bar: where to, a filling line, the seconds left and a button
+/// that calls it off (as Esc does).
 /// </summary>
 [GlobalClass]
 public partial class WarpBar : PanelContainer
@@ -51,7 +51,9 @@ public partial class WarpBar : PanelContainer
         Visible = warp.Phase == WarpPhase.Preparing && net.CurrentState == NetworkClient.State.InGame;
         if (!Visible) return;
         var left = Mathf.Max(0.0, warp.EndMs - net.ServerNowMs);
-        _text.Text = $"Warp hazırlanıyor: {MapCatalog.Get(warp.MapId).Name} · {TowerDefinition.NameOf(warp.Tower)}";
+        _text.Text = warp.Target.Tower is { } side
+            ? $"Warp hazırlanıyor: {MapCatalog.Get(warp.Target.MapId).Name} · {TowerDefinition.NameOf(side)}"
+            : $"Portal hazırlanıyor: {MapCatalog.Get(warp.Target.MapId).Name} · {StarSystemCatalog.Of(warp.Target.MapId).Name}";
         _left.Text = $"{left / 1000.0:0.0} sn";
         UiKit.SetBar(_bar, warp.EndMs - warp.StartMs - left, warp.EndMs - warp.StartMs);
     }
