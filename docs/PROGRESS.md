@@ -644,7 +644,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - İkinci denemeden sonra: küçük haritada kule ve portal yazıları kalktı, J panelleri sabit genişlikte, üs ve portal ikonla gösteriliyor, dalgalar varışta tersine oynuyor.
 - Protokol 60, kayıt sürümü aynı (16). Testler: 460. Ayrı veritabanı ve iki sunucuyla gerçek istemcide menüler, hedef değiştirme, hasarla bozulma (radyasyonla), portal hazırlığı ve sunucu değiştirerek geçiş denendi. Gelir yeniden ölçüldü.
 
-### Yıldızlardan sisteme geçiş (2026-12-26)
+### Yıldızlardan sisteme geçiş (2026-12-26, `main`'e birleştirildi)
 - Yıldız haritasında yıldızların arası sistemlerin boyuna göre 20 kat açıldı; sistemlerin boyu ve uzaktan bakınca haritanın görünüşü aynı. Sistem artık yaklaşana kadar parlak bir nokta, sonra küçükten başlayarak belirir: önce dıştaki gezegenler, sonra içtekiler, en son adları.
 - Yıldız haritasındaki yıldız noktaları yarı boya indi (`StarDot`); sistemin içindeki yıldızın boyu aynı.
 - Tekerlek yıldızlar arasında imlece en yakın yıldıza gider; uzaklaşınca sistem yıldız haritasındaki yerine döner. Yıldıza basınca olan uçuş yavaş başlar.
