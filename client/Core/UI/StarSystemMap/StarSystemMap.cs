@@ -12,7 +12,8 @@ namespace SpaceMMO.Client.UI;
 /// The star chart (in the <see cref="StarSystemWindow"/>), drawn after EVE Online's: two pictures of the systems of
 /// <see cref="StarSystemCatalog"/> that melt into each other as it zooms (<see cref="_detail"/>).
 /// <para>From afar only the stars show, as dots of a fixed size with their names, joined by the links between systems;
-/// the current system's star is ringed in green.</para>
+/// the current system's star is ringed in green. The stars lie many systems apart (<see cref="Spread"/>), so a star stays a
+/// dot until the view is near; then its planets come out of it, the outer ones first, as moons do from a planet.</para>
 /// <para>Up close only one system shows (<see cref="_focus"/>), nothing of the others nor of the way to them. It is seen
 /// from above at a slant (<see cref="Project"/>) and all to one scale, as real systems are (<see cref="Layout"/>, <see cref="StarSystemBodies"/>;
 /// a bar in the corner gives the measure): a planet is tens of thousands of times smaller than its orbit. So from the whole
@@ -42,6 +43,9 @@ public partial class StarSystemMap : Control
 
     /// <summary>The outermost orbit of every system, in layout units; everything in it is to the same scale.</summary>
     private const float SystemRadius = 290f;
+    /// <summary>How many times farther apart the stars are than the places in <see cref="Layout"/>, which are on the scale of
+    /// a chart where a system would nearly touch the next one.</summary>
+    private const float Spread = 20f;
     /// <summary>The slant the systems are seen at: the height of a circle to its width, and how far its long side is turned.</summary>
     private const float Slant = 0.46f, Roll = -0.13f;
     /// <summary>Room for a whole system with its names.</summary>
@@ -52,9 +56,14 @@ public partial class StarSystemMap : Control
     private const float StarDot = 5f;
     /// <summary>The core of the point a planet or a moon is from afar, in pixels.</summary>
     private const float PlanetPoint = 2.9f, MoonPoint = 1.9f;
-    /// <summary>The system is gone when the view is this many times closer than the whole galaxy, and whole when it is
-    /// at this share of the view that shows all of it.</summary>
-    private const float StarsOnlyZoom = 1.15f, WholeSystemZoom = 0.88f;
+    /// <summary>The outermost orbit's radius in pixels at which a system begins to come out of its star.</summary>
+    private const float SystemFrom = 22f;
+    /// <summary>Shares of the view that shows all of a system: from the first on the stars around are gone, from the second
+    /// on the view is within the system.</summary>
+    private const float StarsGoneZoom = 0.3f, WholeSystemZoom = 0.88f;
+    /// <summary>An orbit's radius in pixels at which it begins to show and is in full view, in a window that shows a whole
+    /// system at one pixel to a layout unit.</summary>
+    private const float OrbitFrom = 7f, OrbitWhole = 14f;
     /// <summary>From this detail on the pointer finds maps, below it systems.</summary>
     private const float MapDetail = 0.5f;
     /// <summary>The distance in pixels between a planet and a moon at which the moon begins to show, and at which it is in
@@ -62,8 +71,9 @@ public partial class StarSystemMap : Control
     private const float MoonsFrom = 16f, MoonsWhole = 34f;
     /// <summary>A body's radius as a share of the window's lesser side after flying to it, and the most it can be zoomed to.</summary>
     private const float CloseUp = 0.24f, Closest = 0.42f;
-    /// <summary>One turn of the wheel: around the whole system, and in the wide emptiness closer in.</summary>
-    private const double ZoomStep = 1.25, DeepZoomStep = 2;
+    /// <summary>One turn of the wheel: between the stars and a system, around the whole system, and in the wide emptiness
+    /// closer in.</summary>
+    private const double StarZoomStep = 1.5, ZoomStep = 1.25, DeepZoomStep = 2;
     /// <summary>From this many times closer than the whole system on, zooming in always goes to a body.</summary>
     private const double DeepZoom = 5;
     /// <summary>How long the view takes to a new zoom, and to another place at least and at most.</summary>
@@ -84,7 +94,7 @@ public partial class StarSystemMap : Control
     private static readonly Dictionary<int, ChartPoint> Places = Place();
 
     private static readonly Rect2 Galaxy = Charts.Values.Select(chart => new Rect2(chart.Star, Vector2.Zero))
-        .Aggregate((a, b) => a.Merge(b)).Grow(230f);
+        .Aggregate((a, b) => a.Merge(b)).Grow(230f * Spread);
 
     /// <summary>The links between systems, once a pair.</summary>
     private static readonly List<(StarSystemDefinition From, StarSystemDefinition To)> SystemLinks = MapCatalog.All
@@ -122,6 +132,8 @@ public partial class StarSystemMap : Control
     /// <summary>The body the wheel is zooming in on (a map's id or <see cref="TheStar"/>, 0 none), and where the pointer
     /// was when it was chosen: it stays the same one until the pointer moves.</summary>
     private int _aim;
+    /// <summary>The same among the stars: the system the wheel is zooming in on.</summary>
+    private StarSystemDefinition? _aimedStar;
     private Vector2 _aimedFrom;
     private bool _dragging;
     private float _dragged;
@@ -208,7 +220,7 @@ public partial class StarSystemMap : Control
     private void FlyTo(StarSystemDefinition system, float seconds = FlySeconds)
     {
         if (system != _focus && _detail > 0f && seconds > 0f)
-            SetView(Charts[system].Star, Math.Min(_scale, GalaxyScale * StarsOnlyZoom));
+            SetView(Charts[system].Star, Math.Min(_scale, StarsOnlyScale));
         _focus = system;
         Fit(Charts[system].Star, SystemFrame.X, SystemFrame.Y, seconds);
     }
@@ -240,7 +252,7 @@ public partial class StarSystemMap : Control
     private void Fit(ChartPoint center, double width, double height, float seconds = FlySeconds)
     {
         _fitted = (center, width, height);
-        _aim = 0;
+        ForgetAim();
         MoveTo(center, FitScale(width, height), seconds, true);
     }
 
@@ -253,9 +265,10 @@ public partial class StarSystemMap : Control
         if (far && seconds > 0f)
         {
             var flight = new ChartFlight(_center, Size.X / _scale, center, Size.X / scale);
-            seconds = Mathf.Clamp((float)flight.Length / 6f, seconds, LongestFlySeconds);
-            // To and from the galaxy it goes straight: out of a system and into it.
-            if (Math.Min(_scale, scale) > WholeSystemScale) _flight = flight;
+            // To and from the galaxy it goes straight, out of a system and into it, and slower: the picture changes.
+            var within = Math.Min(_scale, scale) > WholeSystemScale;
+            seconds = Mathf.Clamp((float)flight.Length / (within ? 6f : 3f), seconds, LongestFlySeconds);
+            if (within) _flight = flight;
         }
         _moveSeconds = seconds;
         _moved = seconds > 0f ? 0f : 1f;
@@ -282,8 +295,18 @@ public partial class StarSystemMap : Control
         }
         else
         {
-            var way = 1.0 - Math.Pow(1.0 - _moved, 3);
+            // A long way into or out of a system starts slowly too, so that the planets can be seen coming out.
+            var way = _moveSeconds > FlySeconds ? Mathf.SmoothStep(0.0, 1.0, _moved) : 1.0 - Math.Pow(1.0 - _moved, 3);
             var scale = _moved >= 1f ? _to.Scale : _from.Scale * Math.Pow(_to.Scale / _from.Scale, way);
+            var star = (ChartPoint)Charts[_focus].Star;
+            var (before, after) = ((star - _from.Center) * _from.Scale, (star - _to.Center) * _to.Scale);
+            if (Math.Min(_from.Scale, _to.Scale) < WholeSystemScale && Math.Max(before.Length, after.Length) < Size.Length())
+            {
+                // Between the stars and a system the star itself glides over the screen.
+                SetView(star - before.Lerp(after, way) / scale, scale);
+                if (_pointer is { } over) HoverAt(over);
+                return;
+            }
             // Moving the middle in step with 1 / scale keeps one point of the screen still: the one under the pointer.
             var (start, end) = (1 / _from.Scale, 1 / _to.Scale);
             if (Math.Abs(end - start) > start * 0.01) way = (1 / scale - start) / (end - start);
@@ -295,16 +318,19 @@ public partial class StarSystemMap : Control
     /// <summary>How much of the systems shows at a zoom, for the window's size.</summary>
     private float DetailAt(double scale)
     {
-        var none = GalaxyScale * StarsOnlyZoom;
-        var whole = Math.Max(none * 1.05, WholeSystemScale);
+        var none = StarsOnlyScale;
+        var whole = Math.Max(none * 2, FitScale(SystemFrame.X, SystemFrame.Y) * StarsGoneZoom);
         return Mathf.SmoothStep(0f, 1f, (float)Math.Clamp(Math.Log(scale / none) / Math.Log(whole / none), 0, 1));
     }
 
-    private double FitScale(double width, double height) => Math.Max(Math.Min(Size.X / width, Size.Y / height), 0.01);
+    private double FitScale(double width, double height) => Math.Max(Math.Min(Size.X / width, Size.Y / height), 0.0001);
+
+    /// <summary>The zoom up to which a system is no more than its star.</summary>
+    private static double StarsOnlyScale => SystemFrom / SystemRadius;
 
     private double GalaxyScale => FitScale(Galaxy.Size.X, Galaxy.Size.Y);
 
-    /// <summary>The zoom from which nothing but the system in focus shows.</summary>
+    /// <summary>The zoom from which the view is within the system in focus.</summary>
     private double WholeSystemScale => FitScale(SystemFrame.X, SystemFrame.Y) * WholeSystemZoom;
 
     public override void _Process(double delta)
@@ -382,7 +408,7 @@ public partial class StarSystemMap : Control
     private void MoveBy(Vector2 pixels)
     {
         _fitted = null;
-        _aim = 0;
+        ForgetAim();
         MoveTo(ClampCenter(_center - (ChartPoint)pixels / _scale, _detail), _scale, 0f);
     }
 
@@ -407,16 +433,22 @@ public partial class StarSystemMap : Control
 
     /// <summary>Zooms a step in (<paramref name="closer"/>) or out, keeping the layout point under <paramref name="at"/> in
     /// place, or drawing the body aimed at to the middle (<see cref="AimAt"/>). Turning the wheel on while the view still
-    /// moves adds up. Between the two pictures the view is drawn to the middle of the one it goes to: from the stars into the
-    /// system nearest the pointer, from a planet to the middle of its system, from there, once it is faint, out to the galaxy.</summary>
+    /// moves adds up. Between the two pictures the star is drawn along the screen: zooming in, the one nearest the pointer to
+    /// the middle; zooming out, the system's own to its place among the others.</summary>
     private void ZoomAt(Vector2 at, bool closer)
     {
         _fitted = null;
-        if (closer && _detail < 0.15f) _focus = NearestSystem(ToLayout(at));
         var (center, scale) = _moved < 1f ? _to : (_center, _scale);
         var whole = WholeSystemScale;
+        if (!closer) ForgetAim();
+        if (closer ? scale < whole * 0.99 : scale <= whole)
+        {
+            if (closer) AimAtStar(at);
+            ZoomByStar(center, scale, closer);
+            return;
+        }
         var step = scale > whole * (closer ? 2 : 2.5) ? DeepZoomStep : ZoomStep;
-        if (closer && scale >= whole * 0.99 && AimAt(at, scale) is var (place, radius))
+        if (closer && AimAt(at, scale) is var (place, radius))
         {
             var next = Math.Max(scale, Math.Min(scale * step, Math.Min(Size.X, Size.Y) * Closest / radius));
             // As much nearer to the middle as the view is closer.
@@ -424,17 +456,48 @@ public partial class StarSystemMap : Control
             MoveTo(place - offset / next, next, ZoomSeconds);
             return;
         }
-        if (!closer) _aim = 0;
-        scale = Math.Max(closer ? scale * step : scale / step, GalaxyScale * 0.8);
+        scale = closer ? scale * step : scale / step;
         center = ToLayout(at) - (ChartPoint)(at - Size / 2f) / scale;
-        var detail = DetailAt(scale);
-        var star = (ChartPoint)Charts[_focus].Star;
-        if (scale <= whole * ZoomStep && (closer || detail > 0f || _detail > 0f))
-            center = closer ? center.Lerp(star, detail) : ((ChartPoint)Galaxy.GetCenter()).Lerp(star, Math.Min(1.0, detail * 1.8));
-        else if (!closer && scale > whole)
-            center = center.Lerp(star, Math.Pow(Math.Clamp(1 - Math.Log(scale / whole) / Math.Log(10), 0, 1), 2));
-        MoveTo(ClampCenter(center, detail), scale, ZoomSeconds);
+        if (!closer)
+            center = center.Lerp(Charts[_focus].Star, Math.Pow(Math.Clamp(1 - Math.Log(scale / whole) / Math.Log(10), 0, 1), 2));
+        MoveTo(ClampCenter(center, DetailAt(scale)), scale, ZoomSeconds);
     }
+
+    /// <summary>A step between the whole galaxy and a whole system, reckoned by where the star in focus is on the screen.</summary>
+    private void ZoomByStar(ChartPoint center, double scale, bool closer)
+    {
+        var star = (ChartPoint)Charts[_focus].Star;
+        var offset = (star - center) * scale;
+        if (closer)
+        {
+            var whole = FitScale(SystemFrame.X, SystemFrame.Y);
+            var next = Math.Min(scale * StarZoomStep, whole);
+            offset = next < whole ? offset * (scale / next) : default;
+            MoveTo(star - offset / next, next, ZoomSeconds);
+            return;
+        }
+        var galaxy = GalaxyScale;
+        var wider = Math.Max(scale / StarZoomStep, galaxy * 0.8);
+        // Once only stars show, it goes evenly to where it is in the picture of the whole galaxy.
+        var from = Math.Min(scale, StarsOnlyScale);
+        if (wider >= from) offset *= 0.6;
+        else
+        {
+            var way = from <= galaxy ? 1 : Math.Clamp(Math.Log(from / wider) / Math.Log(from / galaxy), 0, 1);
+            offset = offset.Lerp((star - Galaxy.GetCenter()) * Math.Min(wider, galaxy), way);
+        }
+        MoveTo(star - offset / wider, wider, ZoomSeconds);
+    }
+
+    /// <summary>While only stars show, puts the one nearest the pointer in focus; it stays the same until the pointer moves.</summary>
+    private void AimAtStar(Vector2 at)
+    {
+        if (_detail > 0f || _aimedStar is not null && at.DistanceTo(_aimedFrom) <= 12f) return;
+        _aimedFrom = at;
+        _focus = _aimedStar = NearestSystem(ToLayout(at));
+    }
+
+    private void ForgetAim() => (_aim, _aimedStar) = (0, null);
 
     /// <summary>What zooming in at <paramref name="at"/> goes to: a body near the pointer or, deep in the emptiness of a
     /// system, the nearest one however far; null for no more than the place itself.</summary>
@@ -525,16 +588,19 @@ public partial class StarSystemMap : Control
                 StarGlobe.Surface(map.Id, LookOf(map).Kind, LookOf(map).Color);
         }
         foreach (var (au, angle) in chart.Planets)
-            DrawOrbit(chart.Star, au * chart.UnitsPerAu, angle, OrbitColor, _detail);
+            DrawOrbit(chart.Star, au * chart.UnitsPerAu, angle, OrbitColor, OrbitShown(au * chart.UnitsPerAu));
         DrawStar(star, StarSize, chart.Light, Mathf.Lerp(1f, 1.7f, _detail));
+        // The names wait until there is room for them.
+        var names = Mathf.Clamp((float)(_scale / WholeSystemScale - 0.45) / 0.35f, 0f, 1f);
         foreach (var id in _focus.Planets)
         {
             var planet = MapCatalog.Get(id);
             var moons = MapCatalog.All.Where(map => map.Planet == id && MoonShown(map) > 0f).ToList();
             foreach (var moon in moons) DrawOrbit(Places[id], MoonOrbit(moon), MoonAngle(moon.Id), OrbitColor, MoonShown(moon) * 0.8f);
-            DrawBody(planet, _detail);
+            var shown = PlanetShown(planet);
+            DrawBody(planet, shown);
             foreach (var moon in moons) DrawBody(moon, MoonShown(moon));
-            DrawName(font, planet, _detail);
+            DrawName(font, planet, shown * names);
             foreach (var moon in moons) DrawName(font, moon, MoonShown(moon) * Mathf.Clamp((float)(MoonOrbit(moon) * _scale - 30) / 14f, 0f, 1f));
         }
         // The system's name, always in the corner.
@@ -728,8 +794,19 @@ public partial class StarSystemMap : Control
     /// <summary>Where a moon is on its orbit, in degrees: a planet's moons lie well apart.</summary>
     private static float MoonAngle(int moonId) => moonId / 10 * 67f + moonId % 10 * 137.5f;
 
-    /// <summary>How much of a moon shows: nothing while it cannot be told from its planet, 1 for a planet.</summary>
-    private float MoonShown(MapDefinition map) => !map.IsMoon ? 1f
+    /// <summary>How much shows of an orbit around the star in focus: nothing while it cannot be told from the star.</summary>
+    private float OrbitShown(double radius) =>
+        Mathf.Clamp(((float)(radius * _scale / FitScale(SystemFrame.X, SystemFrame.Y)) - OrbitFrom) / (OrbitWhole - OrbitFrom), 0f, 1f) * _detail;
+
+    /// <summary>How much of a planet of the system in focus shows.</summary>
+    private float PlanetShown(MapDefinition planet)
+    {
+        var chart = Charts[_focus];
+        return OrbitShown(chart.Planets[_focus.OrbitOf(planet.Id) - 1].Au * chart.UnitsPerAu);
+    }
+
+    /// <summary>How much of a map shows: nothing of a moon while it cannot be told from its planet.</summary>
+    private float MoonShown(MapDefinition map) => !map.IsMoon ? PlanetShown(map)
         : Mathf.Clamp(((float)(MoonOrbit(map) * _scale) - MoonsFrom) / (MoonsWhole - MoonsFrom), 0f, 1f) * _detail;
 
     /// <summary>The maps of the system in focus that can be told apart at this zoom.</summary>
@@ -742,9 +819,8 @@ public partial class StarSystemMap : Control
     {
         if (_detail >= MapDetail)
             return ToScreen(Charts[_focus].Star).DistanceTo(point) <= StarSize + 2f && MapAt(point) == 0 ? _focus : null;
-        var place = ToLayout(point);
-        var nearest = NearestSystem(place);
-        return Charts[nearest].Star.DistanceTo(place.ToVector()) <= 210f ? nearest : null;
+        var nearest = NearestSystem(ToLayout(point));
+        return ToScreen(Charts[nearest].Star).DistanceTo(point) <= 60f ? nearest : null;
     }
 
     private static StarSystemDefinition NearestSystem(ChartPoint place) => Charts.MinBy(pair => pair.Value.Star.DistanceTo(place.ToVector())).Key;
@@ -885,15 +961,15 @@ public partial class StarSystemMap : Control
         var systems = StarSystemCatalog.All;
         return new Dictionary<StarSystemDefinition, Chart>
         {
-            [systems[0]] = new(new Vector2(-660f, -640f), new Color("ffd98a"), [(1f, 190f), (1.52f, 345f), (5.2f, 118f), (9.58f, 232f), (19.2f, 38f)]),
-            [systems[1]] = new(new Vector2(100f, -640f), new Color("ff9d5c"), [(0.8f, 10f), (1.3f, 170f), (4.6f, 295f), (8.4f, 62f), (15f, 205f)]),
-            [systems[2]] = new(new Vector2(1510f, -400f), new Color("d9c2ff"), [(0.95f, 175f), (1.6f, 20f), (5.4f, 240f), (10.5f, 100f), (18.5f, 318f)]),
-            [systems[3]] = new(new Vector2(760f, -400f), new Color("b58cff"), [(0.9f, 350f), (1.4f, 195f), (4.9f, 48f), (9.2f, 285f), (17f, 135f)]),
-            [systems[4]] = new(new Vector2(1510f, 400f), new Color("e8fff4"), [(1.1f, 5f), (1.7f, 188f), (5.8f, 75f), (10.2f, 325f), (20f, 215f)]),
-            [systems[5]] = new(new Vector2(760f, 400f), new Color("8fd4ff"), [(0.9f, 185f), (1.45f, 350f), (4.4f, 130f), (8.2f, 28f), (16f, 250f)]),
-            [StarSystemCatalog.Crossing] = new(new Vector2(-330f, 0f), new Color("fff3d6"),
+            [systems[0]] = new(Spread * new Vector2(-660f, -640f), new Color("ffd98a"), [(1f, 190f), (1.52f, 345f), (5.2f, 118f), (9.58f, 232f), (19.2f, 38f)]),
+            [systems[1]] = new(Spread * new Vector2(100f, -640f), new Color("ff9d5c"), [(0.8f, 10f), (1.3f, 170f), (4.6f, 295f), (8.4f, 62f), (15f, 205f)]),
+            [systems[2]] = new(Spread * new Vector2(1510f, -400f), new Color("d9c2ff"), [(0.95f, 175f), (1.6f, 20f), (5.4f, 240f), (10.5f, 100f), (18.5f, 318f)]),
+            [systems[3]] = new(Spread * new Vector2(760f, -400f), new Color("b58cff"), [(0.9f, 350f), (1.4f, 195f), (4.9f, 48f), (9.2f, 285f), (17f, 135f)]),
+            [systems[4]] = new(Spread * new Vector2(1510f, 400f), new Color("e8fff4"), [(1.1f, 5f), (1.7f, 188f), (5.8f, 75f), (10.2f, 325f), (20f, 215f)]),
+            [systems[5]] = new(Spread * new Vector2(760f, 400f), new Color("8fd4ff"), [(0.9f, 185f), (1.45f, 350f), (4.4f, 130f), (8.2f, 28f), (16f, 250f)]),
+            [StarSystemCatalog.Crossing] = new(Spread * new Vector2(-330f, 0f), new Color("fff3d6"),
                 [(0.9f, 180f), (1.5f, 5f), (2.8f, 255f), (5.2f, 70f), (9.4f, 160f), (17f, 330f)]),
-            [StarSystemCatalog.Pirates] = new(new Vector2(-260f, 690f), new Color("ff5a45"),
+            [StarSystemCatalog.Pirates] = new(Spread * new Vector2(-260f, 690f), new Color("ff5a45"),
                 [(0.75f, 355f), (1.25f, 185f), (2.6f, 78f), (4.9f, 140f), (8.6f, 255f), (14f, 25f)]),
         };
     }
