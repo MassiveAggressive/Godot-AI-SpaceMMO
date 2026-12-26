@@ -64,7 +64,7 @@ J'ye basınca panel imlecin yanında açılır. Bulunulan sistemin gezegenleri n
 
 Ayrıntılar (öneri):
 
-- Satırda gezegenin adı ve özelliği yazar: "1-1 · Üs", "1-5 · Halkyon portalı". Bulunulan harita işaretlidir.
+- Satırda gezegenin kodu yazar; üs ve portal bulunan haritaların yanında küçük ikonları durur. Bulunulan harita işaretlidir.
 - Bulunulan haritaya warp yapılamaz: gezegenin yan panelinde yalnızca uyduları çıkar, uydusu yoksa satır soluktur.
 - Hazırlık sürerken menü yine açılır; başka bir hedef seçilince hazırlık yeni hedefe baştan başlar, aynı hedef süreyi değiştirmez.
 - Sunucusu kapalı yer seçilince warp başlamaz, nedeni ekranda yazar (menüde soluk göstermek henüz yok).
