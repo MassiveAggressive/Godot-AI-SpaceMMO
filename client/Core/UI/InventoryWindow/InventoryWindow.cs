@@ -21,7 +21,6 @@ public partial class InventoryWindow : CellWindow
 
     private Label _count = null!;
     private Label _for = null!;
-    private readonly HashSet<string> _folded = new();
 
     protected override string MoveText => "Tak";
     protected override string Hint => "Ekipman penceresine sürükle ya da çift bas.";
@@ -76,17 +75,9 @@ public partial class InventoryWindow : CellWindow
     private void AddSection(string title, List<ItemCell> cells)
     {
         if (cells.Count == 0) return;
-        var section = new FoldableContainer { Title = $"{title}  ({cells.Sum(cell => cell.Count)})", Folded = _folded.Contains(title) };
-        section.AddThemeFontSizeOverride("font_size", 13);
-        section.FoldingChanged += folded =>
-        {
-            if (folded) _folded.Add(title);
-            else _folded.Remove(title);
-        };
         var grid = Flow();
         foreach (var cell in cells) Add(grid, cell);
-        section.AddChild(grid);
-        Sections.AddChild(section);
+        AddSection(title, $"{cells.Sum(cell => cell.Count)}", grid);
     }
 
     /// <summary>The squares grow a little so that a full row reaches the right edge, however wide the window is.</summary>

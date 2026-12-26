@@ -96,8 +96,6 @@ public sealed class HangarState
     public const int MaxLosses = 3;
     /// <summary>How the drones fly around the ship.</summary>
     public FormationType ActiveFormation { get; set; } = FormationType.Default;
-    /// <summary>Whether the rocket launchers join in when the lasers attack, or fire only when the pilot attacks with rockets.</summary>
-    public bool AutoRockets { get; set; } = true;
     /// <summary>The XP of each skill, free XP and the lines opened (<see cref="SkillRules"/>).</summary>
     public SkillState Skills { get; set; } = new();
     /// <summary>Quests taken and finished (<see cref="QuestRules"/>).</summary>
@@ -531,7 +529,6 @@ public sealed class HangarState
         writer.Put((byte)Formations.Count);
         foreach (var formation in Formations) writer.Put((byte)formation);
         writer.Put((byte)ActiveFormation);
-        writer.Put(AutoRockets);
         writer.Put((ushort)Pets.Count);
         foreach (var pet in Pets) PutPet(writer, pet);
         writer.Put((byte)PetModules.Count);
@@ -658,7 +655,6 @@ public sealed class HangarState
         int formations = reader.GetByte();
         for (var i = 0; i < formations; i++) state.Formations.Add((FormationType)reader.GetByte());
         state.ActiveFormation = (FormationType)reader.GetByte();
-        state.AutoRockets = reader.GetBool();
         int pets = reader.GetUShort();
         for (var i = 0; i < pets; i++) state.Pets.Add(GetPet(reader));
         int modules = reader.GetByte();

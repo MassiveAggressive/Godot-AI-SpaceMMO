@@ -224,7 +224,7 @@ Ertelenen (oyunda var, şimdilik açılmaz): Roketatar · Dronlar (formasyonlar 
   - Dolum süresi takılı roketatarların en yavaşınınki (taslak). Farklı modeller karışıksa hepsi onu bekler.
   - Hepsi seçili roket türünü kullanır; seçili roket bitince elde olan en zayıf rokete geçilir (bugünkü gibi). Her roketin isabeti ayrı hesaplanır.
   - **Roket kendi başına bir silahtır** (2026-12-22 kararı): hızlı erişim çubuğundaki roket slotu lazer slotu gibi roketi seçer ve hedefe onunla saldırır, lazer gerekmez; yeniden basınca durur. **Space boşa çıkar** (Kısayollar'da atanmamış görünür, istenirse başka bir işe verilir). Slotun kutuları takılı roketatar sayısı kadardır, dolunca dolu görünür.
-  - Otomasyon anahtarı roketlerin lazer saldırısına kendiliğinden katılmasını açıp kapatır; kapalıyken yalnızca roket slotuyla atılırlar.
+  - Roketler lazer saldırısına kendiliğinden katılmaz; yalnızca roket ya da silah slotuyla atılırlar (otomasyon anahtarı 2026-12-26'da kaldırıldı).
 - **Kaldırılanlar:** çoklu roketatar ve onun Ç-1..Ç-3 roketleri; mayın bırakıcılar, mayınlar ve onlarla ilgili her şey (yavaşlatma, mayın görünüşü, hızlı erişim kategorileri, otomasyondaki salvo anahtarı); Space ile roket atma (`LaunchRocketsPacket`).
 - Jeneratör ve ekstra yuvaları da kalkar (bölüm 22): gemide yalnızca silah yuvaları kalır.
 

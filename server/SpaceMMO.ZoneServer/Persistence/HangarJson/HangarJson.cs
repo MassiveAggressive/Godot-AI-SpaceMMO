@@ -22,6 +22,9 @@ public static class HangarJson
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
     };
 
+    /// <summary>Settings older saves have that no longer exist: dropped without counting as a loss.</summary>
+    private static readonly string[] Retired = ["AutoRockets"];
+
     /// <summary>
     /// Parts of a hangar that change all the time in play (ammunition, materials, currencies earned by kills,
     /// selections, progress counters): a save that changes only these takes no history copy (<see cref="SameOwnership"/>).
@@ -35,7 +38,8 @@ public static class HangarJson
         nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs),
         nameof(HangarState.Depot), nameof(HangarState.Parts),
         nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
-        nameof(HangarState.ActiveFormation), nameof(HangarState.AutoRockets),
+        nameof(HangarState.ActiveFormation),
+        .. Retired,
         // Worked out from the rest, but written too.
         nameof(HangarState.PetCargoCapacity), nameof(HangarState.PetMaterialsHeld), nameof(HangarState.PetCargoRoom),
     ];
@@ -86,7 +90,10 @@ public static class HangarJson
         var losses = new List<string>();
         try
         {
-            JsonSerializer.Deserialize<HangarState>(json, Strict);
+            var known = JsonNode.Parse(json);
+            if (known is JsonObject saved)
+                foreach (var name in Retired) saved.Remove(name);
+            known.Deserialize<HangarState>(Strict);
         }
         catch (JsonException e)
         {

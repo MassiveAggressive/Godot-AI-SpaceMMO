@@ -126,10 +126,11 @@ public class MapWeaponsTests
     [Fact]
     public void Turning_one_off_in_a_full_attack_leaves_the_rest_on()
     {
-        var (map, player, _, hangar, ids) = Setup(ItemType.Laser1, ItemType.Laser1, ItemType.RocketLauncher1);
-        Assert.True(hangar.AutoRockets);
+        var (map, player, _, _, ids) = Setup(ItemType.Laser1, ItemType.Laser1, ItemType.RocketLauncher1);
         map.SetAttacking(player, true, 0);
-        Assert.Equal(ids.Order(), Map.WeaponsOn(player).Order()); // the launcher joined in
+        Assert.Equal(ids[..2], Map.WeaponsOn(player).Order()); // the launcher does not join in
+        map.SetRocketAttack(player, true, 0);
+        Assert.Equal(ids.Order(), Map.WeaponsOn(player).Order());
 
         map.SetWeapons(player, [ids[0]], false, 0, 0);
         Assert.Equal(new[] { ids[1], ids[2] }.Order(), Map.WeaponsOn(player).Order());

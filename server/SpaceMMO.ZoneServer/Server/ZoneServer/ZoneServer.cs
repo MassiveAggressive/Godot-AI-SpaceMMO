@@ -774,11 +774,6 @@ public sealed class ZoneServer
             result = HangarRules.BuyFormation(hangar, (FormationType)action.Arg);
         else if (action.Action == HangarActionType.SelectFormation)
             result = HangarRules.SelectFormation(hangar, (FormationType)action.Arg);
-        else if (action.Action == HangarActionType.SetAutomation)
-        {
-            result = HangarRules.SetAutomation(hangar, action.Arg, action.Count != 0);
-            map.RefreshWeapons(ship);
-        }
         else if (action.Action == HangarActionType.BuyPet)
             result = HangarRules.BuyPet(hangar, action.Count);
         else if (action.Action == HangarActionType.BuyPetModule)
@@ -878,7 +873,7 @@ public sealed class ZoneServer
             if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
             else map.RefreshPet(ship);
             if (action.Action is not (HangarActionType.SelectAmmo
-                or HangarActionType.SelectFormation or HangarActionType.SetAutomation or HangarActionType.SetPetModule
+                or HangarActionType.SelectFormation or HangarActionType.SetPetModule
                 or HangarActionType.SetPetCollect or HangarActionType.LaunchPet))
                 Save(session, now); // purchases and used materials are kept at once
         }

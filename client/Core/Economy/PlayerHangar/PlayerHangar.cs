@@ -180,15 +180,6 @@ public partial class PlayerHangar : Node
         Changed?.Invoke();
     }
 
-    /// <summary>Turns the launchers joining in a laser attack on or off.</summary>
-    public void SetAutoRockets(bool on)
-    {
-        if (State is null) return;
-        State.AutoRockets = on;
-        Send(HangarActionType.SetAutomation, 1, on ? 1 : 0);
-        Changed?.Invoke();
-    }
-
     /// <summary>Tells the windows the hangar changed (after a change shown before the server answers).</summary>
     public void NotifyChanged() => Changed?.Invoke();
 

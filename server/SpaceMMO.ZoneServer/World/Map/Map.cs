@@ -402,7 +402,7 @@ public sealed class Map
     }
 
     /// <summary>Tells the pilot again which weapons are on, after something else than a command may have changed them.</summary>
-    public void RefreshWeapons(ShipEntity ship)
+    private void RefreshWeapons(ShipEntity ship)
     {
         if (ship.LaserSet is not null && LaserFire(ship).Lasers == 0) // all of those turned on were taken off
         {
@@ -570,7 +570,7 @@ public sealed class Map
     }
 
     /// <summary>
-    /// Starts the lasers at the locked target (rockets join in, <see cref="HangarState.AutoRockets"/>), or stops the whole
+    /// Starts all the lasers at the locked target (the rockets go on as they were, <see cref="SetRocketAttack"/>), or stops the whole
     /// attack. Starting without a valid target, or at a player this ship may not fight here (<see cref="MayAttack"/>), is
     /// refused.
     /// </summary>
@@ -582,10 +582,8 @@ public sealed class Map
         else
         {
             ship.Attacking = target is { IsDead: false } && MayAttack(ship, target);
-            ship.Selective = false; // every laser, and the launchers join in
-            ship.LaserSet = null;
+            ship.LaserSet = null; // every laser
             ship.Volley = null;
-            if (ship.Hangar?.AutoRockets == true) ship.LauncherSet = null;
         }
         _events.CombatStateChanged(ship);
     }
@@ -616,12 +614,6 @@ public sealed class Map
         if (oreId != 0) SetTools(ship, hangar, weapons, on, oreId, nowMs);
         else if (!on || Find(ship.TargetId) is { IsDead: false } target && MayAttack(ship, target))
         {
-            if (!ship.Selective)
-            {
-                // From here on weapon by weapon: launchers that joined in are on as if turned on themselves.
-                if (RocketsJoinIn(ship, hangar) && HasRockets(ship)) ship.RocketAttack = true;
-                ship.Selective = true;
-            }
             var allLasers = LoadoutMath.ShipLasers(hangar).Select(item => item.Id).ToHashSet();
             if (LoadoutMath.DroneLasers(hangar).Any()) allLasers.Add(WeaponsPacket.Drones);
             var allLaunchers = LoadoutMath.Launchers(hangar).Select(item => item.Id).ToHashSet();
@@ -668,9 +660,6 @@ public sealed class Map
         else StopMining(ship);
     }
 
-    /// <summary>The launchers join the lasers' attack by themselves.</summary>
-    private static bool RocketsJoinIn(ShipEntity ship, HangarState hangar) => ship.Attacking && !ship.Selective && hangar.AutoRockets;
-
     /// <summary>The weapons that are on, for the pilot (<see cref="CombatStatePacket.Weapons"/>).</summary>
     internal static List<int> WeaponsOn(ShipEntity ship)
     {
@@ -683,7 +672,7 @@ public sealed class Map
             Add(LoadoutMath.ShipLasers(hangar).Select(item => item.Id), ship.LaserSet);
             if (LoadoutMath.DroneLasers(hangar).Any()) Add([WeaponsPacket.Drones], ship.LaserSet);
         }
-        if (ship.RocketAttack || RocketsJoinIn(ship, hangar)) Add(LoadoutMath.Launchers(hangar).Select(item => item.Id), ship.LauncherSet);
+        if (ship.RocketAttack) Add(LoadoutMath.Launchers(hangar).Select(item => item.Id), ship.LauncherSet);
         return on;
     }
 
@@ -785,8 +774,7 @@ public sealed class Map
                 _events.AmmoChanged(ship, hangar.SelectedAmmo); // switched to another in stock: its rounds too
             if (multiplier <= 0f)
             {
-                // Out of laser ammunition: stops attacking (the target stays locked), unless rockets go on.
-                if ((RocketsJoinIn(ship, hangar) || ship.RocketAttack) && HasRockets(ship)) return;
+                // Out of laser ammunition: the lasers stop (the target stays locked); rockets go on.
                 ship.Attacking = false;
                 _events.CombatStateChanged(ship);
                 return;
@@ -949,7 +937,7 @@ public sealed class Map
     /// A player's rocket launchers (<see cref="LoadoutMath.Launchers"/>) load together, fighting or not, and stay loaded.
     /// Loaded, they all fire at once, one of the selected rockets each (<see cref="HangarState.SelectedRocket"/>), at the
     /// target in <see cref="CombatMath.RocketRange"/> while the pilot attacks it with rockets
-    /// (<see cref="SetRocketAttack"/>; only some of them with <see cref="SetWeapons"/>: then each fires whenever it is loaded itself) or, unless turned off (<see cref="HangarState.AutoRockets"/>), with lasers. Without rockets they wait. Their state goes to the pilot when it changes
+    /// (<see cref="SetRocketAttack"/>; only some of them with <see cref="SetWeapons"/>: then each fires whenever it is loaded itself). Without rockets they wait. Their state goes to the pilot when it changes
     /// (<see cref="IMapEvents.LaunchersChanged"/>).
     /// </summary>
     private void FireRockets(ShipEntity ship, long nowMs)
@@ -967,7 +955,7 @@ public sealed class Map
             // Other rockets chosen (or picked when the old ones ran out): the launchers load again from the start.
             if (ship.LoadedRocket is { } was && was != hangar.SelectedRocket) ship.NextRocketMs = nowMs + reloadMs;
             ship.LoadedRocket = hangar.SelectedRocket;
-            if ((ship.RocketAttack || RocketsJoinIn(ship, hangar))
+            if (ship.RocketAttack
                 && hangar.AmmoCount(hangar.SelectedRocket) > 0
                 && LoadedLaunchers(ship, launchers, nowMs) is { Count: > 0 } loaded
                 && Find(ship.TargetId) is { IsDead: false } target && MayAttack(ship, target)
