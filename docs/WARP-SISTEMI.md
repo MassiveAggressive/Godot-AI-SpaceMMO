@@ -52,13 +52,15 @@ J'ye basınca panel imlecin yanında açılır. Bulunulan sistemin gezegenleri n
 2. **Uydunun üstüne gelince** üçüncü panel açılır: Sol kule, Sağ kule.
 3. **Kuleye tıklamak** oraya warp başlatır. **Gezegene ya da uyduya tıklamak** onun sol kulesine götürür.
 
+**Hiza (kullanıcının kararı, 2026-12-26):** yan panelin ilk satırı (Sol kule), açıldığı gezegen ya da uydu satırıyla yan yana, aynı hizada durur; imleç düz sağa kayınca Sol kule'nin üstüne gelir.
+
 Ayrıntılar (öneri):
 
 - Satırda gezegenin adı ve özelliği yazar: "1-1 · Üs", "1-5 · Halkyon portalı". Bulunulan harita işaretlidir.
 - Bulunulan gezegenin öbür kulesine de warp yapılabilir. İçinde durulan kule soluktur; o gezegene tıklamak öbür kuleye götürür.
 - Sunucusu kapalı yer soluktur, nedeni yazar.
 - Menü açıkken gemi uçmayı sürdürür, menüye tıklamak gemiyi yönlendirmez. Esc, dışarı tıklamak ya da uzaya basmak menüyü kapatır.
-- Alt paneller kenara sığmazsa sola açılır. İmleç yan panele çapraz giderken panel kapanmaz.
+- Alt paneller sağa sığmazsa sola açılır. Aşağı sığmayacaksa bütün menü baştan biraz yukarıda açılır, hiza bozulmaz. İmleç yan panele çapraz giderken panel kapanmaz.
 - Portalın 60 m çevresinde J, menü açmadan bugünkü gibi portaldan geçirir.
 
 ### Kaçarken hızlı seçim (öneri)
