@@ -11,6 +11,7 @@ Bir yıldız sisteminin içinde her gezegene ve uyduya J menüsünden warp yapı
 - J, sağ tık menüsü gibi iç içe açılan bir panel açar: gezegenler, yanında kuleleri ve altta uyduları, uydunun yanında onun kuleleri.
 - Doğrudan gezegene tıklamak sol kuleye götürür.
 - Sistemler arası portal dış gezegenin ortasındadır, ona warp yapılamaz. Her dış gezegende tek portal vardır; bütün komşu sistemlere oradan, seçerek gidilir.
+- Portalın çevresi de kuleler gibi saldırıya korumalıdır.
 - Şimdilik her yere herkes warp yapabilir, düşman üsleri de dahil. Sınır konup konmayacağı sonra belirlenir (`FIKIRLER.md`, karar bekleyenler).
 - Korsan sistemi (Kızıl Pus) öbür sistemler gibidir: tek yönlü yol kalkar, 5-1..5-6 arasında ve uydularında serbest warp yapılır. Karakola (5-4) doğrudan gidilir.
 
@@ -31,7 +32,7 @@ Aşağıda "öneri" yazan her şey Claude'un seçimidir ve değişebilir.
 
 Süreler Çaylak'ın hızıyla (38 m/sn) hesaplandı. Geniş haritalarda kule çok uzakta kalabilir; orada kaçışın asıl yolu açıkta warp'tır (4. bölüm). Yetmezse 4-x'e üçüncü kule eklenir.
 
-Portal x-5, x-6, 4-1 ve 5-1'in tam ortasındadır, her birinde bir tane. Bu gezegenlerin hiçbirinde istasyon yok, orta boş. Portalın çevresi bugünkü kapılar gibidir: uzaylılar uzak durur, ama düşman oyunculardan korumaz.
+Portal x-5, x-6, 4-1 ve 5-1'in tam ortasındadır, her birinde bir tane. Bu gezegenlerin hiçbirinde istasyon yok, orta boş. Portalın korumalı bölgesi kulelerinki kadardır: 60 m.
 
 Bir düzeltme gerekiyor: maden uydularının sağ alttaki maden alanı sağ kuleye çok yakın, korumalı bölgeden maden kazılabilir. Alan biraz içeri alınır (genişliğin %72'si, yüksekliğin %70'i).
 
@@ -67,7 +68,7 @@ Ayrı bir pencere yok, aynı J paneli kullanılır. Portalın 60 m çevresinde e
 
 - Sisteme tıklamak bugünkü kapılar gibi hemen geçirir, hazırlık yoktur. Karşı sistemin portalında çıkılır; portal varıştan 5 sn sonra yeniden kullanılabilir (bugünkü kural).
 - J'ye iki kez basmak portalda son gelinen sisteme geri götürür, yoksa listedeki ilk sisteme. "Geri dön" satırının yerine bu satırda "J J" yazar. Rakamlar portalda da gezegenleri seçer.
-- Varışta 3 sn koruma vardır, ateş edince biter: bir sisteme gelen herkes aynı noktada çıktığı için pusu kolaylaşır.
+- Portal kule gibi korumalı olduğu için gelen gemi korumalı çıkar; ayrıca varış koruması yoktur.
 
 **Hangi sistemlere gidilir:** Yıldız Sistemi penceresinde aralarında çizgi olan komşulara, bugünkü yedi bağlantı aynen kalır.
 
@@ -84,7 +85,7 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 | Aşama | Süre | Ne olur |
 |---|---|---|
-| Hazırlık, kulede | 2 sn | Gemi korumalıdır. |
+| Hazırlık, kulede ya da portalda | 2 sn | Gemi korumalıdır. |
 | Hazırlık, açıkta | 6 sn | Gemi uçabilir ve vurulabilir, ekranda çubuk dolar. |
 | Yolculuk | 3 sn + yörünge farkı başına 1 sn | Gemi iki haritada da yoktur, vurulamaz. Aurelia'da 1-1'den 1-5'e 7 sn; aynı gezegen ve uyduları arasında 3 sn. |
 | Varış | hemen | Gemi seçilen kulenin ortasında, korumalı belirir. |
@@ -92,15 +93,15 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 - **Uzaylılar** warp'ı bozamaz ve uzatamaz, yalnızca hasar verir.
 - **Düşman oyuncunun her isabeti** açıktaki hazırlığı 1 sn uzatır, toplam en çok 12 sn olur.
 - **Ateş etmek ya da maden kazmak** hazırlığı iptal eder. Esc de iptal eder. Ölünce warp biter.
-- Kuleden çıkılırsa hazırlık açıktaki süreye döner; kuleye girilirse kalan süre en çok 2 sn olur.
+- Korumalı bölgeden çıkılırsa hazırlık açıktaki süreye döner; girilirse kalan süre en çok 2 sn olur.
 - Hazırlanan geminin çevresindeki efekti herkes görür, nereye gideceğini kimse görmez.
 - Pet, dronlar, hasar ve süren güçlendirmeler gemiyle gelir.
 
-### Korumalı bölge
+### Korumalı bölge (kuleler ve portallar)
 
 - İçerideki oyuncuya kimse ateş edemez, içeriden de ateş edilemez. İstasyonların bugünkü kuralıyla aynıdır.
-- Kuleye giren oyuncuyu uzaylılar bırakır, kendisi onlara ateş etmiş olsa bile.
-- **Son 5 saniyede bir oyuncuya ateş eden korunmaz:** o süre boyunca kule onu açıktaymış gibi sayar. Yoksa kenarda durup ateş eden, bir adımda korumaya kaçardı.
+- Kuleye ya da portala giren oyuncuyu uzaylılar bırakır, kendisi onlara ateş etmiş olsa bile.
+- **Son 5 saniyede bir oyuncuya ateş eden korunmaz:** o süre boyunca kule ve portal onu açıktaymış gibi sayar, portaldan da geçemez (öneri). Yoksa kenarda durup ateş eden, bir adımda korumaya kaçardı.
 
 ## 5. Örnekler
 
@@ -113,7 +114,7 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 - **Yollar kısalır.** Çaylak'la 1-1'in istasyonundan 1-5'teki portala bugün yaklaşık 113 sn uçulur, warp ile 57 sn olur. 1-1'in istasyonundan 1-10'unkine 228 sn yerine 114 sn.
 - **Bağlantılar sadeleşir.** 99 bağlantıdan yalnızca sistemler arası 7'si kalır; 84 haritaya 168 kule gelir.
 - **Ara gezegenlerden geçilmez.** Oyuncu karşılaşmaları portallarda ve değerli maden ile yaratıkların olduğu haritalarda toplanır.
-- **Portalda pusu kurulabilir.** Bir sisteme gelen herkes aynı noktada çıkar, en yakın kule 909 m, geniş 4-1'de 1818 m uzaktadır. Varıştaki 3 sn koruma bunu hafifletir; yetip yetmediğine oynayarak bakılır.
+- **Pusu portalın dışında kurulur.** Gelen gemi korumalı bölgeden çıkınca saldırıya açıktır, en yakın kule 909 m, geniş 4-1'de 1818 m uzaktadır. İstemezse portaldan geri döner ya da içeriden 2 sn hazırlıkla warp yapar.
 - **4-5 ve 4-6 yakınlaşır.** Uberler ve en güçlü bosslar bugün 4-1'den üç ve dört atlayış ötede, warp ile tek adım olur.
 - **Korsanlara yol kısalır.** Karakol (5-4), kristal alanları (5-5) ve en güçlü korsanlar (5-6) 5-1'den tek warp ötededir. Önlerindeki tehlikeli yol kalktığı için kristal geliri ayrıca ölçülür.
 - **Düşman üslere tek adımda gelir.** x-5'ten x-1'e doğrudan warp yapılır; yeni oyuncuları orada yalnızca istasyon ve kuleler korur.
@@ -123,12 +124,12 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 - **Ortak kod (`Shared/World`):** `TowerDefinition` (harita, sol ya da sağ, yer) ve `MapDefinition.Towers`. `MapCatalog`'da sistem içi kapılar ve `OneWayLinks` kalkar, sistemler arası kapıların yerini `PortalDefinition` (yer, gidilen sistemler) alır. `GateDefinition.ExitOnly` da kalkar. `WarpRules`: bir haritadan gidilebilen yerler (şimdilik sistemdeki her yer; sonradan sınır konursa buraya yazılır), hazırlık ve yolculuk süreleri. Menü de sunucu da aynı kuralı okur.
 - **Protokol:** `WarpPacket` (harita, kule), `WarpCancelPacket`, `WarpStatePacket` (hazırlığın biteceği an, yolculuğun biteceği an, iptal) ve çevredekilerin gördüğü hazırlık efekti. `JumpPacket` portal için kalır ama kapı kimliği yerine hedef sistemi taşır. `NetConfig.ProtocolVersion` artar, gidiş-dönüş testleri eklenir.
-- **Sunucu:** hazırlık `Map`'te işler. `Map.IsInSafeZone` kuleleri de sayar; `NpcSpawner` ve `NpcBrain` kulelerden bugün kapılardan durdukları kadar uzak durur.
+- **Sunucu:** hazırlık `Map`'te işler. `Map.IsInSafeZone` kuleleri ve portalı da sayar; `NpcSpawner` ve `NpcBrain` kulelerden bugün kapılardan durdukları kadar uzak durur.
 - **Yolculuk:** gemi kalkışta haritadan çıkar ve pilot hedef kulede kaydedilir; bağlantı koparsa orada açılır. Gemi yolculuk bitince hedef haritaya girer. Hedef harita başka süreçteyse kalan süre biletin içinde (`ShipCarry`) gider. Hedefin açık olduğuna hazırlığın başında ve kalkışta bakılır.
 - **İstemci:** `Core/UI/WarpMenu` (fare ve dokunma; dokunmatikte satırın sağındaki ok yan paneli açar), `Core/Space/WarpTower`, hazırlık çubuğu, yolculuk görüntüsü. `Minimap` kuleleri gösterir. `StarSystemMap` sistem içi bağlantı çizgilerini çizmez. J'nin yazısı "Warp / portal" olur. Mobil için ekranda bir warp düğmesi de olur.
 - **Araçlar:** `Autopilot` ve `EconomySim`'in `Travel`'ı kapı yerine warp kullanır.
 - **Kayıtlar:** pilot kayıtları değişmez, kayıtlı konumlar geçerli kalır.
-- **Testler:** her haritada iki kule var ve istasyondan, portallardan, maden alanlarından uzakta; sistemdeki her harita listede; her sistemde tek portal var ve dış gezegende, komşuluk iki yönlü; hazırlık süreleri, uzatma ve iptal; kulede ateş edilemez; 5 saniye kuralı; yolculukta kopan pilot hedefte açılır.
+- **Testler:** her haritada iki kule var ve istasyondan, portallardan, maden alanlarından uzakta; sistemdeki her harita listede; her sistemde tek portal var ve dış gezegende, komşuluk iki yönlü; hazırlık süreleri, uzatma ve iptal; kulede ve portalda ateş edilemez; 5 saniye kuralı; yolculukta kopan pilot hedefte açılır.
 
 ## 8. Yapım sırası
 
