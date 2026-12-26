@@ -4,6 +4,7 @@ Oyunun son hâlinden önce kaldırılacak ya da geri alınacak şeyler. Yeni bir
 
 ## Oyunu değiştirenler (son hâlde mutlaka geri alınacak)
 
+- **100 test yıldız sistemi.** Yıldız Sistemi penceresini (Y) kalabalık görmek için: her biri tek gezegenli, uydusuz, yalnızca haritada (sunucuda yok, seçilemez, gidilemez). `Core/Dev/TestStarSystems` ve `StarSystemMap`'teki `Tests`; ayrı bir commit'tir, `main`'e alınmaz.
 - **Pet modeli olarak piranha.** Petin kendi modeli yok. Yalnızca editörden çalışırken showroom'daki `piranha.glb` kullanılıyor (`ShipView.DevPetModel`). Pete model yapılınca bu kısım ve `DevPetModelScale` silinir.
 
 ## Yalnızca geliştirmede çalışanlar (çıktıda kapalı, istenirse tamamen silinir)

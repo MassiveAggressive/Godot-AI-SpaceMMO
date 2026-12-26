@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using SpaceMMO.Client.Dev;
 using SpaceMMO.Client.Net;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.World;
@@ -88,7 +89,22 @@ public partial class StarSystemMap : Control
     private static readonly Color OrbitColor = new(0.72f, 0.78f, 0.88f);
     private static readonly Color Background = new(0.008f, 0.012f, 0.024f, 0.96f);
 
-    private static readonly Dictionary<StarSystemDefinition, Chart> Charts = Layout();
+    /// <summary>The links between the real systems, once a pair.</summary>
+    private static readonly List<(StarSystemDefinition From, StarSystemDefinition To)> RealLinks = MapCatalog.All
+        .SelectMany(map => (map.Portal?.Exits ?? []).Where(exit => map.Id < exit)
+            .Select(exit => (StarSystemCatalog.Of(map.Id), StarSystemCatalog.Of(exit)))).ToList();
+
+    /// <summary>Made-up systems to see the chart crowded, by their planet (docs/TEST-NOTLARI.md).</summary>
+    private static readonly Dictionary<int, TestStarSystem> Tests = MakeTests();
+
+    /// <summary>Every map on the chart.</summary>
+    private static readonly List<MapDefinition> Maps = [.. MapCatalog.All, .. Tests.Values.Select(test => test.Planet)];
+
+    private static readonly Dictionary<StarSystemDefinition, Chart> Charts = Tests.Values.Aggregate(Layout(), (charts, test) =>
+    {
+        charts[test.System] = new Chart(Spread * test.Place, test.Light, [(test.Au, test.Angle)]);
+        return charts;
+    });
 
     /// <summary>Where each map sits, in layout units (x right, y down).</summary>
     private static readonly Dictionary<int, ChartPoint> Places = Place();
@@ -97,9 +113,7 @@ public partial class StarSystemMap : Control
         .Aggregate((a, b) => a.Merge(b)).Grow(230f * Spread);
 
     /// <summary>The links between systems, once a pair.</summary>
-    private static readonly List<(StarSystemDefinition From, StarSystemDefinition To)> SystemLinks = MapCatalog.All
-        .SelectMany(map => (map.Portal?.Exits ?? []).Where(exit => map.Id < exit)
-            .Select(exit => (StarSystemCatalog.Of(map.Id), StarSystemCatalog.Of(exit)))).ToList();
+    private static readonly List<(StarSystemDefinition From, StarSystemDefinition To)> SystemLinks = [.. RealLinks, .. LinkTests()];
 
     /// <summary>The side of its star a system's name is on from afar: the first one no link leaves by.</summary>
     private static readonly Dictionary<StarSystemDefinition, Vector2> StarNameSides = Charts.Keys.ToDictionary(system => system, system =>
@@ -211,7 +225,7 @@ public partial class StarSystemMap : Control
     /// <summary>Shows the system the player is in (the whole galaxy before joining).</summary>
     private void ShowHere(float seconds = FlySeconds)
     {
-        if (NetworkClient.Instance.CurrentMap is { } map) FlyTo(StarSystemCatalog.Of(map.Id), seconds);
+        if (NetworkClient.Instance.CurrentMap is { } map) FlyTo(SystemOf(map.Id), seconds);
         else ShowGalaxy(seconds);
     }
 
@@ -231,8 +245,8 @@ public partial class StarSystemMap : Control
     /// without moons, to the body itself.</summary>
     private void FlyTo(int mapId)
     {
-        var map = MapCatalog.Get(mapId);
-        var moons = MapCatalog.All.Where(moon => moon.Planet == mapId).ToList();
+        var map = MapOf(mapId);
+        var moons = Maps.Where(moon => moon.Planet == mapId).ToList();
         if (moons.Count > 0)
         {
             var reach = moons.Max(MoonOrbit) * 2.3;
@@ -341,7 +355,7 @@ public partial class StarSystemMap : Control
         var here = NetworkClient.Instance.CurrentMap?.Id ?? 0;
         if (here == _shownMap) return;
         // Follow the player into another system, unless the chart was moved by hand.
-        var moved = here != 0 && (_shownMap == 0 || StarSystemCatalog.Of(here) != StarSystemCatalog.Of(_shownMap));
+        var moved = here != 0 && (_shownMap == 0 || SystemOf(here) != SystemOf(_shownMap));
         _shownMap = here;
         if (Selected == here) Select(0); // arrived there
         if (moved && _fitted is not null) ShowHere();
@@ -400,7 +414,7 @@ public partial class StarSystemMap : Control
         }
         else if (MapAt(at) is var map and not 0)
         {
-            if (_picking && map != _shownMap) Select(map);
+            if (_picking && map != _shownMap && !Tests.ContainsKey(map)) Select(map);
             FlyTo(map);
         }
     }
@@ -420,7 +434,7 @@ public partial class StarSystemMap : Control
         if (map == _hovered && system == _hoveredSystem) return;
         _hovered = map;
         _hoveredSystem = system;
-        TooltipText = map != 0 ? Describe(MapCatalog.Get(map)) : system is not null ? Describe(system) : "";
+        TooltipText = map != 0 ? Describe(MapOf(map)) : system is not null ? Describe(system) : "";
         UpdateCursor();
         QueueRedraw();
     }
@@ -519,7 +533,7 @@ public partial class StarSystemMap : Control
         {
             0 => null,
             TheStar => (Charts[_focus].Star, StarRadius),
-            _ => (Places[_aim], RadiusOf(MapCatalog.Get(_aim))),
+            _ => (Places[_aim], RadiusOf(MapOf(_aim))),
         };
     }
 
@@ -567,11 +581,23 @@ public partial class StarSystemMap : Control
             var star = ToScreen(chart.Star);
             if (system != _focus || _detail <= 0f) DrawStar(star, StarDot, chart.Light, shown);
             if (system == _hoveredSystem) DrawArc(star, StarDot + 9f, 0f, Mathf.Tau, 48, Colors.White with { A = shown }, 1.5f, true);
-            if (_shownMap != 0 && system == StarSystemCatalog.Of(_shownMap))
+            if (_shownMap != 0 && system == SystemOf(_shownMap))
                 DrawArc(star, StarDot + 5f, 0f, Mathf.Tau, 48, HereColor with { A = shown }, 2f, true);
-            var width = font.GetStringSize(system.Name, HorizontalAlignment.Left, -1, 15).X;
-            DrawText(font, system.Name, star + StarNameSides[system] * new Vector2(StarDot + 12f + width / 2f, StarDot + 18f),
-                15, ColorOf(system) with { A = shown });
+        }
+        // Names that would lie on another's wait until the stars are farther apart; the one under the pointer comes first.
+        var names = new List<Rect2>();
+        foreach (var system in Charts.Keys.OrderBy(system => system == _hoveredSystem ? 0 : 1))
+        {
+            var star = ToScreen(Charts[system].Star);
+            if (!new Rect2(Vector2.Zero, Size).Grow(100f).HasPoint(star)) continue;
+            var size = new Vector2(font.GetStringSize(system.Name, HorizontalAlignment.Left, -1, 15).X, 18f);
+            var at = star + StarNameSides[system] * new Vector2(StarDot + 12f + size.X / 2f, StarDot + 18f);
+            var area = new Rect2(at - size / 2f, size);
+            if (names.Any(other => other.Intersects(area.Grow(3f)))) continue;
+            if (Tests.ContainsKey(system.ExitPlanet) && system != _hoveredSystem
+                && Charts.Values.Any(other => area.Grow(StarDot).HasPoint(ToScreen(other.Star)))) continue;
+            names.Add(area);
+            DrawText(font, system.Name, at, 15, ColorOf(system) with { A = shown });
         }
     }
 
@@ -584,7 +610,7 @@ public partial class StarSystemMap : Control
         {
             // Ready before anyone comes near them.
             _painted = _focus;
-            foreach (var map in MapCatalog.All.Where(map => StarSystemCatalog.Of(map.Id) == _focus))
+            foreach (var map in Maps.Where(map => SystemOf(map.Id) == _focus))
                 StarGlobe.Surface(map.Id, LookOf(map).Kind, LookOf(map).Color);
         }
         foreach (var (au, angle) in chart.Planets)
@@ -594,8 +620,8 @@ public partial class StarSystemMap : Control
         var names = Mathf.Clamp((float)(_scale / WholeSystemScale - 0.45) / 0.35f, 0f, 1f);
         foreach (var id in _focus.Planets)
         {
-            var planet = MapCatalog.Get(id);
-            var moons = MapCatalog.All.Where(map => map.Planet == id && MoonShown(map) > 0f).ToList();
+            var planet = MapOf(id);
+            var moons = Maps.Where(map => map.Planet == id && MoonShown(map) > 0f).ToList();
             foreach (var moon in moons) DrawOrbit(Places[id], MoonOrbit(moon), MoonAngle(moon.Id), OrbitColor, MoonShown(moon) * 0.8f);
             var shown = PlanetShown(planet);
             DrawBody(planet, shown);
@@ -606,7 +632,7 @@ public partial class StarSystemMap : Control
         // The system's name, always in the corner.
         var named = Mathf.Clamp(_detail * 2f - 1f, 0f, 1f);
         var title = _focus.Name;
-        var ruler = _focus.Owner is { } owner ? Factions.Name(owner) : _focus == StarSystemCatalog.Pirates ? "Korsan bölgesi" : "Ortak bölge";
+        var ruler = RulerOf(_focus);
         DrawString(font, new Vector2(12f, 28f), title, HorizontalAlignment.Left, -1, 20, ColorOf(_focus) with { A = named });
         DrawString(font, new Vector2(12f, 46f), ruler, HorizontalAlignment.Left, -1, 12, UiStyle.TextDim with { A = named });
         DrawMeasure(font, chart.UnitsPerKm * _scale, named);
@@ -639,7 +665,7 @@ public partial class StarSystemMap : Control
     private float StarSize => Mathf.Lerp(StarDot, Mathf.Max(StarPixels, (float)(StarRadius * _scale)), _detail);
 
     /// <summary>The true radius of the star in focus.</summary>
-    private double StarRadius => StarSystemBodies.RadiusOf(_focus) * Charts[_focus].UnitsPerKm;
+    private double StarRadius => KmRadiusOf(_focus) * Charts[_focus].UnitsPerKm;
 
     /// <summary>A burning disc in its glow, close up with its surface; <paramref name="strength"/> above 1 spreads the glow.</summary>
     private void DrawStar(Vector2 at, float radius, Color light, float strength)
@@ -654,7 +680,7 @@ public partial class StarSystemMap : Control
         if (spread > 1f) DrawGlow(at, new Vector2(glow * 2.6f, 3f), light.Lightened(0.4f) with { A = 0.5f * (spread - 1f) });
         DrawCircle(at, radius, light.Lightened(0.35f) with { A = alpha }, antialiased: true);
         var near = Mathf.Clamp(radius / StarPixels - 1.2f, 0f, 1f);
-        var surface = near > 0f ? StarGlobe.Surface(TheStar - StarSystemCatalog.All.TakeWhile(system => system != _focus).Count(), StarSurface.Star, light) : null;
+        var surface = near > 0f ? StarGlobe.Surface(TheStar - Charts.Keys.TakeWhile(system => system != _focus).Count(), StarSurface.Star, light) : null;
         if (surface is null) near = 0f;
         else DrawTextureRect(surface, new Rect2(at - new Vector2(radius, radius), new Vector2(radius, radius) * 2f), false, Colors.White with { A = near * alpha });
         DrawGlow(at, new Vector2(radius, radius) * 1.25f, Colors.White with { A = alpha * (1f - 0.8f * near) });
@@ -742,7 +768,7 @@ public partial class StarSystemMap : Control
 
     /// <summary>Whether a mark for <paramref name="marked"/> goes on this map: on a moon's planet while the moon is hidden.</summary>
     private bool Marks(MapDefinition map, int marked) =>
-        marked != 0 && (map.Id == marked || !map.IsMoon && PlanetOf(marked) == map.Id && MoonShown(MapCatalog.Get(marked)) < 0.5f);
+        marked != 0 && (map.Id == marked || !map.IsMoon && PlanetOf(marked) == map.Id && MoonShown(MapOf(marked)) < 0.5f);
 
     /// <summary>Half of a planet's ring: the near one from 0, the far one from half a turn.</summary>
     private void DrawRing(Vector2 at, float radius, Color color, float from)
@@ -783,13 +809,13 @@ public partial class StarSystemMap : Control
     }
 
     /// <summary>A body's true radius.</summary>
-    private static double RadiusOf(MapDefinition map) => StarSystemBodies.RadiusOf(map) * Charts[StarSystemCatalog.Of(map.Id)].UnitsPerKm;
+    private static double RadiusOf(MapDefinition map) => KmRadiusOf(map) * Charts[SystemOf(map.Id)].UnitsPerKm;
 
     /// <summary>The planet a map is or circles.</summary>
-    private static int PlanetOf(int mapId) => MapCatalog.Get(mapId).Planet ?? mapId;
+    private static int PlanetOf(int mapId) => MapOf(mapId).Planet ?? mapId;
 
     /// <summary>How far a moon circles from its planet.</summary>
-    private static double MoonOrbit(MapDefinition moon) => StarSystemBodies.OrbitOf(moon) * Charts[StarSystemCatalog.Of(moon.Id)].UnitsPerKm;
+    private static double MoonOrbit(MapDefinition moon) => StarSystemBodies.OrbitOf(moon) * Charts[SystemOf(moon.Id)].UnitsPerKm;
 
     /// <summary>Where a moon is on its orbit, in degrees: a planet's moons lie well apart.</summary>
     private static float MoonAngle(int moonId) => moonId / 10 * 67f + moonId % 10 * 137.5f;
@@ -811,7 +837,7 @@ public partial class StarSystemMap : Control
 
     /// <summary>The maps of the system in focus that can be told apart at this zoom.</summary>
     private IEnumerable<MapDefinition> MapsInView() =>
-        MapCatalog.All.Where(map => StarSystemCatalog.Of(map.Id) == _focus && MoonShown(map) >= 0.5f);
+        Maps.Where(map => SystemOf(map.Id) == _focus && MoonShown(map) >= 0.5f);
 
     /// <summary>The system around <paramref name="point"/> while the chart shows stars; up close, the one in focus if the
     /// point is on its star.</summary>
@@ -869,6 +895,7 @@ public partial class StarSystemMap : Control
                 9 => (StarSurface.Lava, new Color("d1502a"), null), // lava
                 _ => (StarSurface.City, new Color("8a94a6"), null), // city lights, metal
             };
+        if (Tests.TryGetValue(map.Id, out var test)) return (test.Surface, test.Color, test.Ring);
         return map.Id switch
         {
             MapCatalog.Crossing => (StarSurface.Rock, new Color("a08c67"), null),
@@ -883,6 +910,36 @@ public partial class StarSystemMap : Control
         };
     }
 
+    private static string RulerOf(StarSystemDefinition system) =>
+        system.Owner is { } owner ? Factions.Name(owner)
+        : system == StarSystemCatalog.Pirates ? "Korsan bölgesi"
+        : Tests.ContainsKey(system.ExitPlanet) ? "Test sistemi" : "Ortak bölge";
+
+    private static MapDefinition MapOf(int mapId) => Tests.TryGetValue(mapId, out var test) ? test.Planet : MapCatalog.Get(mapId);
+
+    private static StarSystemDefinition SystemOf(int mapId) => Tests.TryGetValue(mapId, out var test) ? test.System : StarSystemCatalog.Of(mapId);
+
+    private static double KmRadiusOf(StarSystemDefinition system) =>
+        Tests.TryGetValue(system.ExitPlanet, out var test) ? test.StarRadius : StarSystemBodies.RadiusOf(system);
+
+    private static double KmRadiusOf(MapDefinition map) => Tests.TryGetValue(map.Id, out var test) ? test.PlanetRadius : StarSystemBodies.RadiusOf(map);
+
+    private static Dictionary<int, TestStarSystem> MakeTests()
+    {
+        var real = Layout();
+        var systems = real.Keys.ToList();
+        return TestStarSystems.Create(real.Values.Select(chart => chart.Star / Spread).ToList(),
+            RealLinks.Select(link => (systems.IndexOf(link.From), systems.IndexOf(link.To))).ToList()).ToDictionary(test => test.Planet.Id);
+    }
+
+    private static IEnumerable<(StarSystemDefinition From, StarSystemDefinition To)> LinkTests()
+    {
+        var systems = Charts.Keys.ToList();
+        return TestStarSystems.Link(Charts.Values.Select(chart => chart.Star / Spread).ToList(),
+            RealLinks.Select(link => (systems.IndexOf(link.From), systems.IndexOf(link.To))).ToList())
+            .Select(link => (systems[link.From], systems[link.To]));
+    }
+
     private static IEnumerable<StarSystemDefinition> NeighboursOf(StarSystemDefinition system) =>
         SystemLinks.Where(link => link.From == system).Select(link => link.To)
             .Concat(SystemLinks.Where(link => link.To == system).Select(link => link.From));
@@ -890,27 +947,26 @@ public partial class StarSystemMap : Control
     /// <summary>What the tooltip says about a system.</summary>
     private static string Describe(StarSystemDefinition system)
     {
-        var moons = MapCatalog.All.Count(map => map.IsMoon && StarSystemCatalog.Of(map.Id) == system);
+        var moons = Maps.Count(map => map.IsMoon && SystemOf(map.Id) == system);
         var lines = new List<string>
         {
             system.Name,
-            system.Owner is { } owner ? Factions.Name(owner) : system == StarSystemCatalog.Pirates ? "Korsan bölgesi" : "Ortak bölge",
+            RulerOf(system),
             $"{system.Planets.Count} gezegen, {moons} uydu",
-            $"Yıldızının çapı {KmText(StarSystemBodies.RadiusOf(system) * 2)}",
+            $"Yıldızının çapı {KmText(KmRadiusOf(system) * 2)}",
             "Komşuları: " + string.Join(", ", NeighboursOf(system).Select(other => other.Name)),
         };
-        if (NetworkClient.Instance.CurrentMap is { } here && StarSystemCatalog.Of(here.Id) == system) lines.Add("Buradasın");
+        if (NetworkClient.Instance.CurrentMap is { } here && SystemOf(here.Id) == system) lines.Add("Buradasın");
         return string.Join("\n", lines);
     }
 
     /// <summary>What the tooltip says about a map.</summary>
     private static string Describe(MapDefinition map)
     {
-        var system = StarSystemCatalog.Of(map.Id);
+        var system = SystemOf(map.Id);
         var lines = new List<string> { $"{map.Name} · {system.Name}" };
-        if (map.Owner is { } owner) lines.Add(Factions.Name(owner));
-        else lines.Add(map.Pirate ? "Korsan bölgesi" : "Ortak bölge");
-        lines.Add($"Çapı {KmText(StarSystemBodies.RadiusOf(map) * 2)}");
+        lines.Add(RulerOf(system));
+        lines.Add($"Çapı {KmText(KmRadiusOf(map) * 2)}");
         if (map.IsMoon) lines.Add($"Gezegenine uzaklığı {KmText(StarSystemBodies.OrbitOf(map))}");
         else lines.Add($"Yıldızına uzaklığı {AuText(Charts[system].Planets[system.OrbitOf(map.Id) - 1].Au)}");
         if (map.IsMoon)
@@ -926,8 +982,8 @@ public partial class StarSystemMap : Control
         else if (map.Id == MapCatalog.PirateLair) lines.Add("En güçlü korsanlar");
         if (map.Portal is { } portal)
             lines.Add("Sistemin dış portalı: " + string.Join(", ", portal.Exits
-                .Select(exit => $"{StarSystemCatalog.Of(exit).Name} ({MapCatalog.Get(exit).Name})")));
-        lines.Add($"Kademe {map.Tier}");
+                .Select(exit => $"{SystemOf(exit).Name} ({MapOf(exit).Name})")));
+        if (!Tests.ContainsKey(map.Id)) lines.Add($"Kademe {map.Tier}");
         if (map.Id == NetworkClient.Instance.CurrentMap?.Id) lines.Add("Buradasın");
         return string.Join("\n", lines);
     }
@@ -945,7 +1001,7 @@ public partial class StarSystemMap : Control
         foreach (var (system, chart) in Charts)
             for (var i = 0; i < system.Planets.Count; i++)
                 places[system.Planets[i]] = (ChartPoint)chart.Star + Project(chart.Planets[i].Au * chart.UnitsPerAu, chart.Planets[i].Angle);
-        foreach (var moon in MapCatalog.All.Where(map => map.IsMoon))
+        foreach (var moon in Maps.Where(map => map.IsMoon))
             places[moon.Id] = places[moon.Planet!.Value] + Project(MoonOrbit(moon), MoonAngle(moon.Id));
         return places;
     }
