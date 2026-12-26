@@ -269,17 +269,26 @@ public partial class EntityManager : Node3D
         var shielded = shot.Hit && IsMine(target) && target.ShieldPoints > 0;
         var from = attacker.GlobalPosition;
 
-        var bolt = LaserScene.Instantiate<LaserBolt>();
-        AddChild(bolt);
         // Shown even when the shot destroyed the target (its ship is gone by the time the bolt lands).
-        bolt.Launch(attacker.GlobalPosition, target, color, landed =>
+        Action<Vector3> land = landed =>
         {
             if (shielded && IsInstanceValid(target)) FlashShield(target, from);
             if (!mine) return;
             var number = DamageNumberScene.Instantiate<DamageNumber>();
             AddChild(number);
             number.Pop(landed with { Y = 0f }, text, textColor); // ships fly on the Y = 0 plane
-        });
+        };
+        if (attacker.MuzzleCount == 0) AddBolt().Launch(from, target, color, land);
+        // The shot is all the ship's lasers together: a bolt from each weapon its model shows, one number.
+        for (var i = 0; i < attacker.MuzzleCount; i++)
+            AddBolt().LaunchFromMuzzle(attacker, i, target, color, i == 0 ? land : null);
+    }
+
+    private LaserBolt AddBolt()
+    {
+        var bolt = LaserScene.Instantiate<LaserBolt>();
+        AddChild(bolt);
+        return bolt;
     }
 
     /// <summary>Guided rockets leave the attacker at their launch angles (from the packet's seed), one after another, each from where the ship is then.</summary>

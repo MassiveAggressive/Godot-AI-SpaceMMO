@@ -155,6 +155,8 @@ public partial class ShipView : Node3D
     private StandardMaterial3D? _ringMaterial;
     /// <summary>Batches the ship's model is drawn with, and where each part sits in the model.</summary>
     private (InstanceBatch Batch, Transform3D Local)[] _parts = [];
+    /// <summary>Where the weapons on the model fire from, relative to the model.</summary>
+    private Vector3[] _muzzles = [];
     private PackedScene? _modelOverride;
     private DroneFormation? _drones;
     private WarpGlow? _warpGlow;
@@ -262,6 +264,7 @@ public partial class ShipView : Node3D
     {
         var type = Type;
         Hull.Visible = false; // drawn in a batch below
+        _muzzles = [];
         if (SpaceRenderer.Current is not { } renderer)
         {
             _parts = [];
@@ -270,6 +273,7 @@ public partial class ShipView : Node3D
         if (ModelFor(type) is { } scene)
         {
             var parts = ModelParts.Of(scene);
+            _muzzles = ModelParts.MuzzlesOf(scene);
             _parts = new (InstanceBatch, Transform3D)[parts.Length];
             for (var i = 0; i < parts.Length; i++)
                 _parts[i] = (renderer.Batch(parts[i].Mesh, parts[i].Material), parts[i].Local);
@@ -421,6 +425,13 @@ public partial class ShipView : Node3D
         Model.Rotation = new Vector3(nod, _yaw, _bank + rock);
         _drones?.Place(_yaw, t, bob);
     }
+
+    /// <summary>How many weapons its model shows; without any, its shots leave from its middle.</summary>
+    public int MuzzleCount => _muzzles.Length;
+
+    /// <summary>Where the muzzle of that weapon is now, in world space (the ship's middle if its model has changed since).</summary>
+    public Vector3 MuzzlePosition(int weapon) =>
+        weapon < _muzzles.Length ? GlobalTransform * Model.Transform * _muzzles[weapon] : GlobalPosition;
 
     /// <summary>This ship fired on <paramref name="target"/>: it turns to face it for a while.</summary>
     public void FaceAfterShot(ShipView target)
