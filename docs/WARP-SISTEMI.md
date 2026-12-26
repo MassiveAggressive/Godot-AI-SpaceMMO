@@ -101,7 +101,8 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 - İçerideki oyuncuya kimse ateş edemez, içeriden de ateş edilemez. İstasyonların bugünkü kuralıyla aynıdır.
 - Kuleye ya da portala giren oyuncuyu uzaylılar bırakır, kendisi onlara ateş etmiş olsa bile.
-- **Son 5 saniyede bir oyuncuya ateş eden korunmaz:** o süre boyunca kule ve portal onu açıktaymış gibi sayar, portaldan da geçemez (öneri). Yoksa kenarda durup ateş eden, bir adımda korumaya kaçardı.
+- **Kulede (öneri):** son 5 saniyede bir oyuncuya ateş edeni kule korumaz, o süre boyunca açıktaymış gibi sayar. Yoksa kenarda durup ateş eden, bir adımda korumaya kaçardı.
+- **Portalda bu kural yoktur (kullanıcının kararı, 2026-12-26):** yakın zamanda ateş etmiş olmak portalın korumasını da geçişi de engellemez.
 
 ## 5. Örnekler
 
