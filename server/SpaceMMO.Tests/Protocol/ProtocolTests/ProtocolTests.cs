@@ -177,7 +177,6 @@ public class ProtocolTests
         state.SelectedAmmo = AmmoType.Dense;
         state.SelectedRocket = AmmoType.Rocket3;
         state.Ammo[AmmoType.Rocket3] = 55;
-        state.AutoRockets = false;
         HangarRules.BuyPet(state);
         HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         HangarRules.BuyPet(state); // a second one, waiting in the hangar with what it holds
@@ -200,7 +199,6 @@ public class ProtocolTests
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
         Assert.Equal(AmmoType.Rocket3, read.State.SelectedRocket);
         Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
-        Assert.False(read.State.AutoRockets);
         Assert.NotNull(read.State.ActivePet);
         Assert.Equal(10, read.State.PetLevel);
         Assert.Equal(2, read.State.PetModules[PetModule.Kamikaze]);
@@ -340,8 +338,6 @@ public class ProtocolTests
 
         var launchers = new LauncherPacket(3000, [new LauncherLoad(4, 123_456_789_012), new LauncherLoad(5, 0)]);
         Assert.Equal(launchers, LauncherPacket.Read(RoundTrip(launchers, PacketType.Launcher)));
-        var automation = new HangarActionPacket(HangarActionType.SetAutomation, 2, 0);
-        Assert.Equal(automation, HangarActionPacket.Read(RoundTrip(automation, PacketType.HangarAction)));
         var sellLock = new SellLockPacket(true);
         Assert.Equal(sellLock, SellLockPacket.Read(RoundTrip(sellLock, PacketType.SellLock)));
         var bulk = new HangarBulkPacket(HangarActionType.PutOn, LoadoutRules.ShipItself, [3, 4, -2], ShipType.Falcon);

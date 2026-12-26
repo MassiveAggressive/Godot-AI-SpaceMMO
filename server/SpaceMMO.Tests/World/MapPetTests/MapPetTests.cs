@@ -307,7 +307,7 @@ public class MapPetTests
         HangarRules.Equip(hangar, hangar.Items.Last().Id);
         HangarRules.BuyAmmo(hangar, AmmoType.Rocket1, 50);
         map.SelectTarget(player, npc.Id, 0);
-        map.SetAttacking(player, true, 0);
+        map.SetRocketAttack(player, true, 0);
     }
 
     [Fact]

@@ -22,6 +22,7 @@ namespace SpaceMMO.Client.UI;
 /// takes the next one. Those drone control does not let fly are faint.</item>
 /// <item>Pet: the pet's square with its laser slots and its module slots.</item>
 /// </list>
+/// The weapons, the drones and the pet are each a section that folds when its title is pressed.
 /// Weak ships carry neither drones nor a pet and say so in a line. Things come from the <see cref="InventoryWindow"/>:
 /// dragged here they go where the tab shown is about while it has room (<see cref="HangarDesk.Aim"/>), else wherever there
 /// is, or into the drone or pet they are let go on; dragged back they come off.
@@ -179,16 +180,17 @@ public partial class EquipmentWindow : CellWindow
         var weapons = Fitting.Fitted(state, ship);
         var fitting = Fitting.Of(state, ship);
         ShowFitting(fitting);
-        AddSection("Silahlar", $"{weapons.Count} / {stats.WeaponSlots}");
+        var content = UiKit.Column(6);
         var slots = Flow();
+        content.AddChild(slots);
         foreach (var item in weapons)
             Add(slots, ItemCell.Of(state, item.Id, true, LoadoutRules.ShipItself)).Offline = state.CanUse(item.Type) && !fitting.IsOnline(item);
         for (var i = weapons.Count; i < stats.WeaponSlots; i++)
             AddEmpty(slots, "Boş silah slotu (lazer, roketatar ya da maden aracı)", "Weapon", LoadoutRules.ShipItself);
-        Sections.AddChild(slots);
         if (fitting.AnyOffline)
-            Sections.AddChild(UiKit.Label("Kırmızı çerçeveli silahlar kapalı: geminin gücü ya da CPU'su onlara yetmiyor.", 12,
+            content.AddChild(UiKit.Label("Kırmızı çerçeveli silahlar kapalı: geminin gücü ya da CPU'su onlara yetmiyor.", 12,
                 UiStyle.TextDim, wrap: true));
+        AddSection("Silahlar", $"{weapons.Count} / {stats.WeaponSlots}", content);
 
         if (stats.DroneBays > 0 && !state.DronesOf(ship).Any()) FillDrones(state, ship, stats.DroneBays);
         if (stats.PetBay && state.PetOf(ship) is null) FillPet(state, ship);
@@ -220,7 +222,6 @@ public partial class EquipmentWindow : CellWindow
         if (drones.Count > 0)
             buttons.Add(ChangeButton("Hepsini Kaldır", "Bu geminin dronları envantere döner, üstlerindeki lazerler de.",
                 () => Desk.Send(HangarActionType.SetShipDrone)));
-        AddSection("Dronlar", $"{drones.Count} / {bays}{(flying.Count < drones.Count ? $" · {flying.Count} uçuyor" : "")}", buttons);
         var groups = Flow();
         foreach (var drone in drones)
         {
@@ -233,19 +234,19 @@ public partial class EquipmentWindow : CellWindow
                 AddEmpty(cells, "Dronun boş lazer slotu", "Laser", drone.Id);
         }
         if (drones.Count < bays) AddEmpty(AddGroup(groups), "Boş dron yeri: envanterden bir dron sürükle", "Drone", LoadoutRules.Anywhere);
-        Sections.AddChild(groups);
+        var section = AddSection("Dronlar", $"{drones.Count} / {bays}{(flying.Count < drones.Count ? $" · {flying.Count} uçuyor" : "")}", groups);
+        foreach (var button in buttons) section.AddTitleBarControl(button);
     }
 
     private void FillPet(HangarState state, ShipId ship)
     {
         var pet = state.PetOf(ship);
-        AddSection("Pet", pet is null ? "" : $"seviye {state.PetLevel}");
         var groups = Flow();
+        AddSection("Pet", pet is null ? "" : $"seviye {state.PetLevel}", groups);
         var cells = AddGroup(groups);
         if (pet is null)
         {
             AddEmpty(cells, "Boş pet yeri: envanterden bir pet sürükle", "Pet", LoadoutRules.Anywhere);
-            Sections.AddChild(groups);
             return;
         }
         Add(cells, ItemCell.Of(state, pet.Id, true, pet.Id));
@@ -255,20 +256,6 @@ public partial class EquipmentWindow : CellWindow
         var modules = AddGroup(groups);
         foreach (var module in pet.Fitted) Add(modules, ItemCell.Of(state, LoadoutRules.ModuleKey(module), true, pet.Id));
         for (var i = pet.Fitted.Count; i < PetCatalog.ModuleSlots(state.PetLevel); i++) AddEmpty(modules, "Boş pet modülü slotu", "Pet", pet.Id);
-        Sections.AddChild(groups);
-    }
-
-    /// <summary>A section's title, how much of it is used, and its buttons on the right.</summary>
-    private void AddSection(string title, string used, IEnumerable<Button>? buttons = null)
-    {
-        var row = UiKit.Row(8);
-        row.CustomMinimumSize = new Vector2(0, 24);
-        row.AddChild(UiKit.Label(title, 13, UiStyle.Text));
-        var count = UiKit.Label(used, 12, UiStyle.TextDim);
-        count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        row.AddChild(count);
-        foreach (var button in buttons ?? []) row.AddChild(button);
-        Sections.AddChild(row);
     }
 
     /// <summary>Squares that belong together, on a shade of their own.</summary>

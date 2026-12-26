@@ -26,11 +26,11 @@ namespace SpaceMMO.Client.UI;
 /// another one's slot joins it: that slot fires them all from then on, as a group (while the palette is open, like every drag). A right press on a group breaks it up
 /// (<see cref="OpenWeaponMenu"/>). The palette's weapons tab has them too, for those taken off the bars.</item>
 /// <item>The mining slot turns the ship's mining tools on the locked ore, and off again; it shows how many there are.</item>
-/// <item>The automation slot turns the launchers joining in a laser attack on or off (lit while on).</item>
 /// <item>A quick purchase (added from the shop, <see cref="AddPurchase"/>) buys its rounds at once; in the palette a
 /// right press removes it.</item>
 /// <item>The arrow at the end opens the palette above the bars: a row of category buttons right above them and the
-/// chosen category's actions above that. Each row shows <see cref="SlotCount"/> at a time; the arrows at its ends
+/// chosen category's actions above that. A category is there only while the ship or the pilot has what it is for
+/// (<see cref="Has"/>). Each row shows <see cref="SlotCount"/> at a time; the arrows at its ends
 /// scroll it when there are more. Actions are dragged from there into any slot of either bar; while it is open, slots
 /// are dragged onto each other (swapped, from one bar to the other too; weapons are grouped) or off the bars (emptied).
 /// While it is closed nothing is dragged, so a slip in a fight changes nothing. A right press empties a slot (a weapon's slot through its menu).</item>
@@ -193,7 +193,7 @@ public partial class QuickBar : VBoxContainer
         _combat = combat;
         _pet = pet;
         _notify = notify;
-        _hangar.Changed += OnHangarChanged;
+        _hangar.Changed += UpdateWeapons;
         KeyBindings.Changed += OnKeysChanged;
         foreach (var slot in _paletteSlots) slot.Cleared += OnPaletteCleared;
         NetworkClient.Instance.Joined += OnJoined;
@@ -224,7 +224,7 @@ public partial class QuickBar : VBoxContainer
     {
         if (_hangar is null) return;
         NetworkClient.Instance.Joined -= OnJoined;
-        _hangar.Changed -= OnHangarChanged;
+        _hangar.Changed -= UpdateWeapons;
         KeyBindings.Changed -= OnKeysChanged;
     }
 
@@ -269,6 +269,7 @@ public partial class QuickBar : VBoxContainer
         if (_layout?.Ship != state.ActiveShip) _layout = WeaponLayout.Load(_pilot, state.ActiveShip);
         if (Arrange()) _layout.Save();
         ShowSlots();
+        RefreshPalette();
     }
 
     private bool Arrange() => _layout?.Arrange(_weapons, slot => _placed[slot] is not null) == true;
@@ -333,11 +334,6 @@ public partial class QuickBar : VBoxContainer
             slot.SetState(MiningMath.Tools(miner).Count().ToString(), _combat.Mining, _combat.Mining);
             return;
         }
-        if (slot.Action is { RocketSwitch: true } && _hangar.State is { } pilot)
-        {
-            slot.SetState("", pilot.AutoRockets, false);
-            return;
-        }
         if (slot.Action is { BuyCount: not null, Ammo: { } bought } && _hangar.State is { } buyer)
         {
             slot.SetState(Short(buyer.AmmoCount(bought)), false, false);
@@ -380,14 +376,6 @@ public partial class QuickBar : VBoxContainer
         if (action.Mining && _hangar.State is { } miner)
         {
             UseMining(miner);
-            return;
-        }
-        if (action.RocketSwitch && _hangar.State is { } pilot)
-        {
-            var on = !pilot.AutoRockets;
-            _hangar.SetAutoRockets(on);
-            _notify(on ? "Roketler lazerle birlikte atılacak." : "Roketler yalnızca roket slotuyla atılacak.");
-            _untilRefresh = 0;
             return;
         }
         if (action is { BuyCount: { } count, Ammo: { } bought })
@@ -544,22 +532,36 @@ public partial class QuickBar : VBoxContainer
         _untilRefresh = 0;
     }
 
-    /// <summary>The hangar changed: a bought formation may open (or fill) the formations tab.</summary>
-    private void OnHangarChanged()
+    /// <summary>
+    /// The palette again after something it depends on changed (the ship, what is on it, what the pilot owns, the quick
+    /// purchases): categories come and go, the one shown gives way to the first when it goes, its actions are filled again
+    /// only if they differ (the row keeps its place).
+    /// </summary>
+    private void RefreshPalette()
     {
-        UpdateWeapons();
         var categories = Categories();
-        if (!categories.Contains(_category)) ShowCategory(categories[0]);
-        else if (_category is QuickCategory.Formations or QuickCategory.Weapons
-                 && !Actions(_category).Select(a => a.Id).SequenceEqual(_categoryActions.Select(a => a.Id)))
-            ShowCategory(_category);
+        if (categories.Count > 0 && !categories.Contains(_category)) ShowCategory(categories[0]);
+        else if (!ShownActions(categories).Select(a => a.Id).SequenceEqual(_categoryActions.Select(a => a.Id))) ShowCategory(_category);
         else ShowCategories();
     }
 
-    /// <summary>The palette's categories now: the formations only once the pilot has bought one.</summary>
-    private List<QuickCategory> Categories() =>
-        QuickAction.Categories.Where(c => (c != QuickCategory.Formations || _hangar?.State?.Formations.Count > 0)
-                                          && (c != QuickCategory.Pet || _hangar?.State?.Pets.Count > 0)).ToList();
+    /// <summary>The chosen category's actions, or none while it is not among those shown.</summary>
+    private List<QuickAction> ShownActions(List<QuickCategory> categories) => categories.Contains(_category) ? Actions(_category) : [];
+
+    private List<QuickCategory> Categories() => QuickAction.Categories.Where(Has).ToList();
+
+    /// <summary>Whether the ship flown (or the pilot) has what a category is for; one without it is not shown.</summary>
+    private bool Has(QuickCategory category) => _hangar?.State is { } state && category switch
+    {
+        QuickCategory.LaserAmmo => _weapons.All.Any(weapon => weapon.IsLaser),
+        QuickCategory.Rockets => _weapons.All.Any(weapon => weapon.IsLauncher),
+        QuickCategory.Weapons => _weapons.All.Count > 0,
+        QuickCategory.Mining => _weapons.All.Any(weapon => weapon.IsTool),
+        QuickCategory.QuickBuy => _pilot is not null && ClientSettings.QuickBuys(_pilot).Length > 0,
+        QuickCategory.Pet => state.ActivePet is not null,
+        QuickCategory.Formations => state.Formations.Count > 0 && state.DronesOf(state.ActiveShip).Any(),
+        _ => true,
+    };
 
     /// <summary>
     /// A category's actions in the palette: the ship's weapons one by one; of the formations, only the default and those
@@ -608,7 +610,7 @@ public partial class QuickBar : VBoxContainer
             changed = true;
         }
         if (changed) SlotsChanged();
-        if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
+        RefreshPalette();
         _untilRefresh = 0;
     }
 
@@ -625,7 +627,7 @@ public partial class QuickBar : VBoxContainer
         for (var i = 0; i < _placed.Length; i++)
             if (_placed[i]?.Id == action.Id) _placed[i] = null;
         SlotsChanged();
-        if (_category == QuickCategory.QuickBuy) ShowCategory(_category);
+        RefreshPalette();
         _notify($"{action.Name} hızlı erişimden çıkarıldı.");
         _untilRefresh = 0;
     }
@@ -707,7 +709,7 @@ public partial class QuickBar : VBoxContainer
     {
         if (_pilot is null || slot.Action is not { Category: QuickCategory.QuickBuy } action) return;
         ClientSettings.SetQuickBuys(_pilot, ClientSettings.QuickBuys(_pilot).Where(id => id != action.Id).ToArray());
-        ShowCategory(QuickCategory.QuickBuy);
+        RefreshPalette();
     }
 
     /// <summary>The right-press menu of a weapon slot: a group is broken up, a weapon grouped with all of its model, either taken off the bar.</summary>
@@ -760,7 +762,7 @@ public partial class QuickBar : VBoxContainer
     private void ShowCategory(QuickCategory category)
     {
         _category = category;
-        _categoryActions = Actions(category);
+        _categoryActions = ShownActions(Categories());
         _itemOffset = 0;
         ShowCategories();
         ShowItems();
@@ -815,7 +817,6 @@ public partial class QuickBar : VBoxContainer
         _pilot = welcome.PilotName;
         _layout = null;
         _weaponsVersion = -1;
-        if (_category is QuickCategory.QuickBuy or QuickCategory.Weapons) ShowCategory(_category);
         Load(ClientSettings.QuickBar(_pilot) ?? QuickAction.DefaultBar(SlotCount));
     }
 

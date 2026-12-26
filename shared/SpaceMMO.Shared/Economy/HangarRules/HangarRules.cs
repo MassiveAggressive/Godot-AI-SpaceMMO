@@ -738,17 +738,6 @@ public static class HangarRules
         return AmmoCatalog.Get(type).DamageMultiplier;
     }
 
-    /// <summary>
-    /// Turns firing rockets on or off (<paramref name="what"/> 1): on, the loaded launchers fire on their own while the
-    /// ship attacks; off, they keep their rockets.
-    /// </summary>
-    public static HangarResult SetAutomation(HangarState state, int what, bool on)
-    {
-        if (what != 1) return HangarError.UnknownItem;
-        state.AutoRockets = on;
-        return HangarError.None;
-    }
-
     // ---- Pet ----
 
     /// <summary>The refusal when no pet goes with a ship: there is none at all, or none is put with it.</summary>

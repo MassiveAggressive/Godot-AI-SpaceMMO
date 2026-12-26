@@ -36,6 +36,8 @@ public abstract partial class CellWindow : HudWindow
     private Control _content = null!;
     private ScrollContainer _scroll = null!;
     private int _shownVersion = -1;
+    /// <summary>The sections the player folded (by title): they stay so when the window is built again.</summary>
+    private readonly HashSet<string> _folded = new();
 
     private Label _name = null!;
     private Label _info = null!;
@@ -194,6 +196,23 @@ public abstract partial class CellWindow : HudWindow
         _info.MaxLinesVisible = 2;
         detail.AddChild(_info);
         return detail;
+    }
+
+    /// <summary>
+    /// Adds a section that folds when its title is pressed: <paramref name="title"/> with <paramref name="note"/> after it,
+    /// over <paramref name="content"/>.
+    /// </summary>
+    protected FoldableContainer AddSection(string title, string note, Control content)
+    {
+        var section = new FoldableContainer { Title = note.Length > 0 ? $"{title}  ({note})" : title, Folded = _folded.Contains(title) };
+        section.FoldingChanged += folded =>
+        {
+            if (folded) _folded.Add(title);
+            else _folded.Remove(title);
+        };
+        section.AddChild(content);
+        Sections.AddChild(section);
+        return section;
     }
 
     /// <summary>Squares side by side, as many to a row as fit.</summary>

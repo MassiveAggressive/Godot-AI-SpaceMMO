@@ -288,7 +288,7 @@ public class MapSkillXpTests
         var npc = map.AliveShips.Single();
         var player = Player(map, "Alpha", npc.PositionAt(0) + new Vector2(55, 0), hangar);
         map.SelectTarget(player, npc.Id, 0);
-        map.SetAttacking(player, true, 0);
+        map.SetRocketAttack(player, true, 0);
         map.Update(TickMs);
         var health = npc.Stats.MaxHull + npc.Stats.MaxShield;
         var damage = (int)MathF.Round(LoadoutMath.RocketDamage(hangar, AmmoType.Rocket1, ItemType.RocketLauncher1));

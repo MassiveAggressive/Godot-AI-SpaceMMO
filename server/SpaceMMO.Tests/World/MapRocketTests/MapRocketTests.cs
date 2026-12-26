@@ -21,7 +21,7 @@ public class MapRocketTests
         for (var t = fromMs; t <= toMs; t += TickMs) map.Update(t);
     }
 
-    /// <summary>A map with a Spartakus (lots of hull) and a player 50 m from it, in rocket range, firing at it.</summary>
+    /// <summary>A map with a Spartakus (lots of hull) and a player 50 m from it, in rocket range, firing at it with lasers and rockets.</summary>
     /// <param name="sure">The pilot's rockets never miss so hits can be counted.</param>
     private (Map map, ShipEntity player, ShipEntity npc) Setup(HangarState hangar, bool sure = true)
     {
@@ -33,6 +33,7 @@ public class MapRocketTests
         player.Move = MoveState.Stationary(npc.PositionAt(0) + new Vector2(50, 0), 0);
         map.SelectTarget(player, npc.Id, 0);
         map.SetAttacking(player, true, 0);
+        map.SetRocketAttack(player, true, 0);
         return (map, player, npc);
     }
 
@@ -151,16 +152,17 @@ public class MapRocketTests
     }
 
     [Fact]
-    public void Rockets_turned_off_stay_loaded_until_they_are_turned_on()
+    public void Rockets_do_not_join_the_lasers_by_themselves()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
-        HangarRules.SetAutomation(hangar, 1, false);
-        var (map, _, _) = Setup(hangar);
+        var (map, player, _) = Setup(hangar);
+        map.SetRocketAttack(player, false, 0);
+        Assert.True(player.Attacking);
         Run(map, 0, 7000);
         Assert.Empty(_events.Rockets);
         Assert.Equal(10, hangar.AmmoCount(AmmoType.Rocket1));
 
-        HangarRules.SetAutomation(hangar, 1, true);
+        map.SetRocketAttack(player, true, 7050); // loaded all along
         map.Update(7050);
         Assert.Single(_events.Rockets);
     }
@@ -173,7 +175,7 @@ public class MapRocketTests
         map.SetAttacking(player, false, 0);
         Run(map, 0, 5000);
         Assert.Empty(_events.Rockets);
-        map.SetAttacking(player, true, 5000);
+        map.SetRocketAttack(player, true, 5000);
         map.Update(5050); // loaded all along
         Assert.Single(_events.Rockets);
     }
@@ -183,7 +185,6 @@ public class MapRocketTests
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
         HangarRules.Equip(hangar, hangar.Items[0].Id); // a laser that keeps quiet
-        HangarRules.SetAutomation(hangar, 1, false); // the switch is only about joining the lasers
         var (map, player, npc) = Setup(hangar);
         npc.Hull = 100_000_000;
         map.SetAttacking(player, false, 0);
@@ -283,8 +284,8 @@ public class MapRocketTests
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
         HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 10);
-        HangarRules.SetAutomation(hangar, 1, false);
         var (map, player, _) = Setup(hangar);
+        map.SetRocketAttack(player, false, 0);
         Run(map, 0, 1600);
         Assert.Equal(0, player.NextRocketMs);
 

@@ -105,7 +105,6 @@ public sealed class ShipEntity
     {
         Attacking = false;
         RocketAttack = false;
-        Selective = false;
         LaserSet = null;
         LauncherSet = null;
         Volley = null;
@@ -114,11 +113,9 @@ public sealed class ShipEntity
     // ---- Weapons turned on one by one (Map.SetWeapons) ----
 
     /// <summary>
-    /// The pilot turned weapons on or off one by one: launchers then do not join the lasers by themselves. The sets hold
-    /// the ids of the items that are on (<see cref="WeaponsPacket.Drones"/> for the drones' lasers); null: all of them.
+    /// The lasers that fire while <see cref="Attacking"/>. Like the other sets it holds the ids of the items that are on
+    /// (<see cref="WeaponsPacket.Drones"/> for the drones' lasers); null: all of them.
     /// </summary>
-    internal bool Selective { get; set; }
-    /// <summary>The lasers that fire while <see cref="Attacking"/>.</summary>
     internal HashSet<int>? LaserSet { get; set; }
     /// <summary>The launchers that fire while <see cref="RocketAttack"/>.</summary>
     internal HashSet<int>? LauncherSet { get; set; }

@@ -150,7 +150,7 @@ public class OwnedShipTests
     public void A_hangar_saved_with_one_ship_of_a_model_keeps_its_drones_and_pet_on_every_ship_that_takes_them()
     {
         const string old = """
-            {"SchemaVersion":10,"ActiveShip":3,"Ships":[2,3],"NextItemId":9,
+            {"SchemaVersion":10,"ActiveShip":3,"Ships":[2,3],"NextItemId":9,"AutoRockets":false,
              "Items":[{"Id":5,"Type":1,"Fits":[{"Ship":2,"Drone":7},{"Ship":3,"Drone":7}]}],
              "Drones":[{"Id":7,"Type":1}],"Pet":{"Modules":[1],"Fitted":[1],"ActiveModule":1,"CollectGroups":1,"Out":false,"Materials":{}},
              "Losses":[{"Id":8,"Ship":3,"Items":[],"Drones":[{"Id":6,"Type":1}],"InsuredCredits":5,"InsuredEter":0}]}

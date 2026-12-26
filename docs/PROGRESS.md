@@ -629,3 +629,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Birleştirmede kalkan sekmeler geri geldi, bu kez Ekipman penceresinde; Hangar, Ekipman ve Envanter ayrı pencereler olarak kaldı. Dronlar ve Pet sekmesi yalnızca gemide dron ya da pet varken görünür.
 - Takılan eşya önce açık sekmenin gösterdiğine gider; sürüklerken bir sekmenin üstünde beklemek onu açar.
 - Protokol ve kayıt sürümü aynı. Testler: 446. Takma, sürükleme, ilk dronu ve peti ekleme ve kaldırma ayrı veritabanıyla gerçek istemcide denendi.
+
+### Otomatik roket kalktı, katlanır bölümler, boş sekmeler gizli (2026-12-26)
+- Roketler artık lazer saldırısına kendiliğinden katılmıyor; yalnızca roket ya da silah slotuyla atılır. Hızlı erişimdeki Otomasyon sekmesi ve ayarı kaldırıldı.
+- Ekipman penceresinde Silahlar, Dronlar ve Pet bölümleri başlığına basınca katlanır.
+- Hızlı erişim paletinde bir sekme yalnızca karşılığı varsa görünür (ör. maden aracı takılı değilse Maden sekmesi yok).
+- Protokol 57, kayıt sürümü aynı (16). Testler: 446. Ayrı veritabanıyla gerçek istemcide sekmeler ve katlama denendi.
