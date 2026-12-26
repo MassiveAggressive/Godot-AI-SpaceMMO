@@ -1,6 +1,7 @@
 using LiteNetLib.Utils;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.ZoneServer;
 using Xunit.Abstractions;
@@ -40,8 +41,6 @@ public class ShipLossTests(ITestOutputHelper output)
     {
         var state = Fleet();
         var credits = state.Credits;
-        Assert.Equal(new Payment(Credits: FleetValue), Insurance.ValueOf(HangarRules.PaidLossOf(state)));
-        var ammo = state.AmmoCount(AmmoType.Standard);
 
         var result = HangarRules.LoseShip(state);
 
@@ -53,9 +52,8 @@ public class ShipLossTests(ITestOutputHelper output)
         Assert.Empty(state.Pets);
         Assert.Equal(1, state.Here().PetModules[PetModule.Defense]);
         Assert.Empty(state.Materials);
-        Assert.Equal(ammo, state.AmmoCount(AmmoType.Standard));
 
-        var insured = 80_000 + (FleetValue - 100_000) / 2;
+        const long insured = 50_000 * 8 / 10; // the Bastion alone, not what was on it
         Assert.Equal(credits + insured, state.Credits);
         Assert.Equal(-insured, result.Spent.Credits);
         Assert.Equal(insured, Assert.Single(state.Losses).InsuredCredits);
@@ -111,12 +109,94 @@ public class ShipLossTests(ITestOutputHelper output)
     public void The_free_starter_kit_is_given_again_but_never_paid()
     {
         var state = HangarState.CreateStarter(credits: 100);
-        Assert.True(Insurance.ValueOf(HangarRules.PaidLossOf(state)).IsNone);
         for (var i = 0; i < 5; i++) Assert.True(HangarRules.LoseShip(state).Spent.IsNone);
         Assert.Equal(100, state.Credits);
         Assert.Empty(state.Losses);
         Assert.Equal([ShipType.Starter], state.Ships.Select(owned => owned.Type));
         Assert.Equal(HangarState.StarterLasers, state.ActiveItems.Count());
+        Assert.All(state.Items, item => Assert.True(item.Free));
+    }
+
+    [Fact]
+    public void What_is_given_for_free_is_never_sold_taken_apart_or_left_in_a_wreck()
+    {
+        var state = HangarState.CreateStarter(credits: 100);
+        HangarRules.UnequipAll(state);
+        Assert.Equal(HangarError.FreeItem, HangarRules.SellItem(state, state.Items[0].Id).Error);
+        Assert.Equal(HangarError.NotOwned, IndustryRules.Dismantle(state, ItemType.Laser1, 1).Error);
+        Assert.Equal(0, Worth.In(state, Hangars.Home).Credits);
+        state = HangarJson.Load(HangarJson.Write(state), 100).State!;
+        Assert.All(state.Items, item => Assert.True(item.Free));
+        state.Station = Hangars.Home.Id;
+        foreach (var item in state.Items.ToList()) HangarRules.Equip(state, item.Id);
+        state.Hold.Ammo.Clear();
+        for (var seed = 0; seed < 20; seed++) Assert.True(Wreckage.Of(state, new Random(seed)).IsEmpty);
+    }
+
+    [Fact]
+    public void A_starter_is_taken_for_free_where_there_is_none_and_the_ship_left_stays()
+    {
+        var state = Fleet();
+        state.Station = 0;
+        Assert.Equal(HangarError.NotDocked, HangarRules.TakeStarter(state).Error);
+        state.Station = 110;
+        var credits = state.Credits;
+        Assert.True(HangarRules.TakeStarter(state).Ok);
+        Assert.Equal(ShipType.Starter, state.ActiveType);
+        Assert.Equal(110, state.FindShip(ShipType.Bastion)!.Station);
+        Assert.Equal(HangarState.StarterLasers, state.ActiveItems.Count(item => item.Free));
+        Assert.Equal(HangarState.StarterAmmo, state.AmmoCount(AmmoType.Standard)); // what the Bastion had
+        Assert.Equal(credits, state.Credits);
+        Assert.Equal(2, state.CountShips(ShipType.Starter)); // the one at the other base is still there
+
+        // Back and forth between the two gives nothing more.
+        for (var i = 0; i < 3; i++)
+        {
+            HangarRules.ActivateShip(state, ShipType.Bastion);
+            Assert.True(HangarRules.TakeStarter(state).Ok);
+        }
+        Assert.Equal(2, state.CountShips(ShipType.Starter));
+        Assert.Equal(HangarState.StarterLasers, state.Items.Count(item => item.Free));
+        Assert.Equal(HangarState.StarterAmmo, state.AmmoCount(AmmoType.Standard));
+    }
+
+    [Fact]
+    public void Half_of_what_was_on_the_ship_is_left_on_average_and_the_taker_gets_it_as_far_as_it_fits()
+    {
+        var state = Fleet();
+        const int tries = 2000;
+        var (lasers, pets, iron) = (0, 0, 0);
+        for (var seed = 0; seed < tries; seed++)
+        {
+            var one = Wreckage.Of(state, new Random(seed));
+            lasers += one.Items.Count;
+            pets += one.Pets;
+            iron += one.Goods.Count(MaterialType.Aegit) >= 50 ? 1 : 0;
+            Assert.DoesNotContain(ItemType.Laser3, one.Items); // that one is at the station
+        }
+        Assert.InRange(lasers / (double)tries, 1.9, 2.1); // of 4
+        Assert.InRange(pets / (double)tries, 0.45, 0.55);
+        Assert.InRange(iron / (double)tries, 0.45, 0.55);
+
+        var left = new Wreckage { Items = [ItemType.Laser1, ItemType.Laser5], Drones = [DroneType.Guardian] };
+        left.Goods.Add(AmmoType.Plasma, 5_500);
+        left.Goods.Add(MaterialType.Iron, 5_000);
+        var taker = Hangars.Veteran();
+        taker.Hold.Ammo.Clear();
+        var before = taker.Items.Count;
+        var taken = left.TakeInto(taker);
+        Assert.Equal(0, taker.CargoRoom);
+        Assert.Equal(before + 2, taker.Items.Count);
+        Assert.All(taker.Items.Skip(before), item => Assert.True(item.At.IsIn(taker.ActiveShip) && !item.Free));
+        Assert.Single(taker.Drones);
+        Assert.Equal(5_500, taker.AmmoCount(AmmoType.Plasma));
+        Assert.Equal(5_000, left.Goods.Count(MaterialType.Iron) + taker.MaterialCount(MaterialType.Iron));
+        Assert.Contains("Laser5x1", taken);
+        Assert.False(left.IsEmpty);
+        Assert.Equal("", left.TakeInto(taker)); // full
+        taker.Materials.Clear();
+        left.TakeInto(taker);
+        Assert.Equal(taker.Items.Count, taker.Items.Select(item => item.Id).Distinct().Count());
     }
 
     [Fact]
@@ -168,8 +248,9 @@ public class ShipLossTests(ITestOutputHelper output)
     }
 
     /// <summary>
-    /// The balance: what the insurance leaves to be earned again takes minutes, not hours, hunting what such a ship hunts
-    /// (15 s between kills, plain ammunition's multiplier given, no skill bonuses).
+    /// The balance: what is to be earned again takes minutes, not hours, hunting what such a ship hunts (15 s between kills, plain
+    /// ammunition's multiplier given, no skill bonuses): at most a quarter of an hour for a pilot who gets back to the wreck (half of
+    /// what was on the ship), at most half an hour for one who does not.
     /// </summary>
     [Theory]
     [InlineData(ShipType.Lancer, ItemType.Laser2, 2, DroneType.Spark, 1, ShipType.Hermes)]
@@ -188,14 +269,17 @@ public class ShipLossTests(ITestOutputHelper output)
             Drones = Enumerable.Range(0, drones).Select(i => new OwnedDrone { Id = 100 + i, Type = drone, At = Hangars.Home }).ToList(),
             Pet = ship == ShipType.Lancer ? null : new OwnedPet { Fitted = [PetModule.Defense] },
         };
-        var value = Insurance.ValueOf(loss);
-        var paid = Insurance.For(value);
+        var hull = ShipCatalog.Get(ship).Price;
+        var all = HangarRules.RebuyPrice(loss);
+        var paid = Insurance.For(ship);
         var (item, npc) = (ItemCatalog.Get(laser), ShipCatalog.Get(prey));
         var damage = lasers * (item.DamageMin + item.DamageMax) / 2.0 * ammo * 0.85;
         var killMinutes = ((npc.MaxHull + npc.MaxShield) / damage + 15) / 60;
-        var minutes = killMinutes * Math.Max((value.Credits - paid.Credits) / (double)npc.CreditReward,
-            (value.Eter - paid.Eter) / (double)Math.Max(1, npc.EterReward));
-        output.WriteLine($"{ship}: worth {value.Credits:N0} + {value.Eter:N0} Eter, insured {paid.Credits:N0} + {paid.Eter:N0} Eter, {minutes:0.0} min");
-        Assert.InRange(minutes, 1, 15);
+        double Minutes(double lostShare) => killMinutes * Math.Max((hull - paid + (all.Credits - hull) * lostShare) / npc.CreditReward,
+            all.Eter * lostShare / Math.Max(1, npc.EterReward));
+        var (withWreck, without) = (Minutes(1 - Wreckage.KeptShare), Minutes(1));
+        output.WriteLine($"{ship}: worth {all.Credits:N0} + {all.Eter:N0} Eter, insured {paid:N0}, {withWreck:0.0} min with the wreck, {without:0.0} without");
+        Assert.InRange(withWreck, 1, 15);
+        Assert.InRange(without, 1, 30);
     }
 }

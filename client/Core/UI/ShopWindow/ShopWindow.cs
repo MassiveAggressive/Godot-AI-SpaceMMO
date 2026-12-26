@@ -366,10 +366,10 @@ public partial class ShopWindow : HudWindow
     private void ShowMoney(HangarState state) =>
         _credits.Text = $"{UiKit.Money(state.Credits, Currency.Credits)}   ·   {UiKit.Money(state.Eter, Currency.Eter)}";
 
-    /// <summary>How many rounds of an ammunition entry can still be bought at once (null: not ammunition).</summary>
+    /// <summary>How many rounds of an ammunition entry this station still takes at once (null: not ammunition).</summary>
     private static int? Room(HangarState state, ShopEntry entry) =>
         entry.Section is ShopSection.LaserAmmo or ShopSection.Rockets
-            ? (int)Math.Clamp(HangarRules.MaxAmmo - (long)state.AmmoCount((AmmoType)entry.Type), 0, HangarRules.MaxAmmoPerPurchase)
+            ? (int)Math.Clamp(HangarRules.MaxAmmo - (long)(state.StoreAt(Place.AtStation(state.Station))?.Count((AmmoType)entry.Type) ?? 0), 0, HangarRules.MaxAmmoPerPurchase)
             : null;
 
     /// <summary>How many of the selected entry could be bought when its panel was filled.</summary>
@@ -387,7 +387,7 @@ public partial class ShopWindow : HudWindow
             return;
         }
         ShowMoney(state);
-        _stationNote.Text = state.Station != 0 ? $"Aldıkların {MapCatalog.Get(state.Station).Name} istasyonunun envanterine konur." : "Uzayda yalnızca cephane ve formasyon alınır.";
+        _stationNote.Text = state.Station != 0 ? $"Aldıkların {MapCatalog.Get(state.Station).Name} istasyonunun envanterine konur." : "Uzayda yalnızca formasyon alınır.";
 
         var entries = Entries(_section).ToList();
         if (_selected is not { } selected || !entries.Contains(selected)) _selected = entries.FirstOrDefault();
@@ -652,6 +652,8 @@ public partial class ShopWindow : HudWindow
                     Stat("Menzil", $"{CombatMath.RocketRange:F0} m");
                 }
                 else Stat("Hasar", $"x{ammo.DamageMultiplier:0}");
+                Stat("Depoda", $"{ammo.PerUnit:N0} adet 1 birim");
+                Stat("Teslim", "Bu istasyonun envanterine konur, gemi eksiğini oradan kendiliğinden tamamlar");
                 return (ammo.IsRocket ? "Roket" : "Lazer cephanesi", Room(state, entry)!.Value, 100);
             }
             default:
@@ -719,10 +721,10 @@ public partial class ShopWindow : HudWindow
         _quickRemoveButton.Visible = listed;
     }
 
-    /// <summary>What is bought is put in the station's inventory (a ship in a base's hangar), so it takes being there; ammunition and formations do not.</summary>
+    /// <summary>What is bought is put in the station's inventory (a ship in a base's hangar), so it takes being there; formations do not.</summary>
     private static string? WhyNotHere(HangarState state, ShopEntry entry) => entry.Section switch
     {
-        ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.Formations => null,
+        ShopSection.Formations => null,
         ShopSection.Ships => state.AtBase ? null : "Gemi yalnızca üs istasyonunda alınır.",
         _ => state.Station != 0 ? null : "Aldığın istasyonun envanterine konur: önce bir istasyona git.",
     };
@@ -743,7 +745,7 @@ public partial class ShopWindow : HudWindow
             {
                 ShopSection.Ships => $"En fazla {HangarRules.MaxShips} gemi.",
                 ShopSection.Formations => "Bu formasyon zaten sende.",
-                ShopSection.LaserAmmo or ShopSection.Rockets => "Daha fazla taşıyamazsın.",
+                ShopSection.LaserAmmo or ShopSection.Rockets => $"Bir istasyonda bir cephaneden en fazla {HangarRules.MaxAmmo:N0} durur.",
                 _ => "Envanter dolu.",
             };
         else if (LockOf(state, entry) is { } locked) why = locked;

@@ -58,6 +58,17 @@ public interface IMapEvents
     /// </summary>
     void BlueprintFound(ShipEntity owner, string reference);
 
+    /// <summary>A player's ship was destroyed and left something for whoever takes it. Follows <see cref="ShipLost"/>.</summary>
+    void WreckLeft(Wreck wreck);
+
+    /// <summary>
+    /// <paramref name="taker"/> has things out of a wreck in its hold now; <paramref name="reference"/> lists them, for the transaction log.
+    /// </summary>
+    void WreckTaken(ShipEntity taker, Wreck wreck, string reference);
+
+    /// <summary>A wreck is gone: emptied (<paramref name="collected"/>), or it was there too long.</summary>
+    void WreckGone(Wreck wreck, bool collected);
+
     /// <summary>Shots used up a unit of a material (Lumen, Pyrox) that strengthened them.</summary>
     void MaterialsChanged(ShipEntity ship);
 

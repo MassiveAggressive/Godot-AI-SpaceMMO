@@ -258,6 +258,8 @@ public partial class AssetsWindow : HudWindow
         if (state.StoreAt(place) is not { } store) return nodes;
         nodes.AddRange(store.PetModules.OrderBy(held => held.Key)
             .Select(held => Line(PetCatalog.ModuleName(held.Key), "Pet", ItemCell.ModuleTint(held.Key), held.Value, Worth.Of(held.Key, held.Value))));
+        nodes.AddRange(AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets).Where(type => store.Count(type) > 0)
+            .Select(type => Line(AmmoCatalog.Get(type).Name, AmmoCatalog.IsRocket(type) ? "Rocket" : "Ammo", UiStyle.AmmoColor(type), store.Count(type), Worth.Of(type, store.Count(type)))));
         nodes.AddRange(Materials(store.Materials));
         return nodes;
     }
@@ -265,7 +267,7 @@ public partial class AssetsWindow : HudWindow
     private static List<Node> Items(IEnumerable<OwnedItem> items) => items.GroupBy(item => item.Type)
         .OrderBy(group => ItemCatalog.Get(group.Key).Category).ThenByDescending(group => ItemCatalog.Get(group.Key).Price)
         .Select(group => Line(ItemCatalog.Get(group.Key).Name, UiStyle.IconName(ItemCatalog.Get(group.Key).Category), UiStyle.TierColor(group.Key),
-            group.Count(), Worth.Sum(group.Select(item => Worth.Of(item.Type))))).ToList();
+            group.Count(), Worth.Sum(group.Select(Worth.Of)))).ToList();
 
     private static List<Node> Drones(IEnumerable<OwnedDrone> drones) => drones.GroupBy(drone => drone.Type).OrderByDescending(group => group.Key)
         .Select(group => Line(DroneCatalog.Get(group.Key).Name, "Drone", ItemCell.DroneTint(group.Key),

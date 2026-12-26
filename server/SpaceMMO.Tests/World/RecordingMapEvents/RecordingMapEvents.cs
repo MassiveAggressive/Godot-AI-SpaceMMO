@@ -64,6 +64,12 @@ public sealed class RecordingMapEvents : IMapEvents
     }
 
     public List<string> Blueprints { get; } = new();
+    public List<Wreck> WrecksGone { get; } = new();
+
+    public void WreckLeft(Wreck wreck) => Log.Add($"wreck {wreck.Id} {wreck.PilotName}");
+    public void WreckTaken(ShipEntity taker, Wreck wreck, string reference) => Log.Add($"wreck taken {taker.Id} {reference}");
+    public void WreckGone(Wreck wreck, bool collected) => WrecksGone.Add(wreck);
+
     public void BlueprintFound(ShipEntity owner, string reference) => Blueprints.Add(reference);
 
     public void MaterialsChanged(ShipEntity ship) => Log.Add($"materials {ship.Id}");

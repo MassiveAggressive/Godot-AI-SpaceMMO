@@ -78,6 +78,9 @@ public sealed class Session : Observer, ICarrySession
     /// <summary>Server time before which a full hold is not said again.</summary>
     internal long CargoFullNoticeMs { get; set; }
 
+    /// <summary>The station (its map) the ship was at last time it was looked at (0: none): arriving at one fills its ammunition up.</summary>
+    internal int StationBefore { get; set; }
+
     /// <summary>Server time of the last jump attempt, for rate limiting.</summary>
     internal long LastJumpMs { get; set; } = long.MinValue / 2;
 

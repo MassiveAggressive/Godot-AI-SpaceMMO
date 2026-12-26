@@ -150,6 +150,7 @@ public static class HangarJson
                 Count(ship[nameof(OwnedShip.Hold)]);
                 ship.Remove(nameof(OwnedShip.Hold));
                 ship.Remove(nameof(OwnedShip.Station));
+                ship.Remove(nameof(OwnedShip.Refill));
             }
         if (modules.Count > 0) hangar["SpareModules"] = JsonSerializer.SerializeToNode(new SortedDictionary<string, long>(modules));
         foreach (var kind in new[] { nameof(HangarState.Items), nameof(HangarState.Drones) })
@@ -211,6 +212,9 @@ public static class HangarJson
 
     private static IEnumerable<Store> Stores(HangarState state) => state.Stations.Values.Concat(state.Ships.Select(ship => ship.Hold));
 
+    private static int AmmoKinds(HangarState state) => Stores(state).SelectMany(store => store.Ammo).Concat(state.OldAmmo ?? [])
+        .Where(held => held.Value > 0).Select(held => held.Key).Distinct().Count();
+
     private static long Goods<T>(Dictionary<T, int>? goods) where T : notnull => goods?.Values.Where(count => count > 0).Sum(count => (long)count) ?? 0;
 
     /// <summary>How much of each kind of thing a hangar holds: what loading must not lose.</summary>
@@ -220,7 +224,7 @@ public static class HangarJson
         ["eşya"] = state.Items.Count,
         ["dron"] = state.Drones.Count,
         ["formasyon"] = state.Formations.Where(type => type != FormationType.Default).Distinct().Count(),
-        ["cephane türü"] = state.Ammo.Count(pair => pair.Value > 0),
+        ["cephane türü"] = AmmoKinds(state),
         ["hammadde"] = Goods(state.OldMaterials) + Goods(state.OldDepot) + Stores(state).Sum(store => Goods(store.Materials))
                        + AllPets(state).Sum(pet => Goods(pet.Materials)),
         ["parça türü"] = state.Parts.Count(pair => pair.Value > 0),

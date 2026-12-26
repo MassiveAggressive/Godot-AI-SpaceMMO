@@ -18,7 +18,12 @@ public class BlueprintCatalogTests
         {
             var share = CostOf(product) / BlueprintCatalog.ShopPrice(product);
             Assert.True(share < 1, $"{product} costs {share:P0} of the shop price");
-            var back = product.Kind == ProductKind.Ammo ? 0 : Insurance.BasicShare; // the best a sale or the insurance pays
+            var back = product.Kind switch // the best a sale, or for a ship the insurance, pays
+            {
+                ProductKind.Ammo => 0,
+                ProductKind.Ship => Insurance.BasicShare,
+                _ => HangarRules.DroneSellShare,
+            };
             Assert.True(share > back, $"{product} costs {share:P0}, pays back {back:P0}");
             Assert.True(back >= HangarRules.DroneSellShare || product.Kind == ProductKind.Ammo);
 

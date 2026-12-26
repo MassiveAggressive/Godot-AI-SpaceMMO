@@ -55,6 +55,29 @@ public class HangarPlacesTests
         Assert.Equal(saved, HangarJson.Write(again.State!));
     }
 
+    [Theory]
+    [InlineData(16)]
+    [InlineData(17)]
+    public void Ammunition_goes_into_the_ship_flown_and_the_rest_to_the_station(int version)
+    {
+        var old = """
+            {"SchemaVersion":VERSION,"ActiveShip":2,"NextItemId":9,"SelectedAmmo":3,"SelectedRocket":1,
+             "Ships":[{"Id":2,"Type":2,"Drones":[]}],"Items":[{"Id":5,"Type":1,"Fit":{"Ship":2,"Order":1}}],
+             "Ammo":{"Standard":400,"Plasma":25000,"Rocket1":70}}
+            """.Replace("VERSION", version.ToString()).Replace("\"SelectedAmmo\":3", $"\"SelectedAmmo\":{(int)AmmoType.Plasma}")
+            .Replace("\"SelectedRocket\":1", $"\"SelectedRocket\":{(int)AmmoType.Rocket1}");
+        var load = HangarJson.Load(old, 100, home: 210);
+        Assert.Empty(load.Losses);
+        var state = load.State!;
+        Assert.Equal(AmmoRules.DefaultRounds, state.AmmoCount(AmmoType.Plasma));
+        Assert.Equal(0, state.AmmoCount(AmmoType.Rocket1)); // no launcher
+        Assert.Equal(400, state.AmmoCount(AmmoType.Standard)); // what is selected needs a skill: something the pilot can fire too
+        Assert.Equal((0, 15_000, 70), (state.Stations[210].Count(AmmoType.Standard), state.Stations[210].Count(AmmoType.Plasma), state.Stations[210].Count(AmmoType.Rocket1)));
+        var saved = HangarJson.Write(state);
+        Assert.Equal(saved, HangarJson.Write(HangarJson.Load(saved, 100).State!));
+        Assert.Null(state.OldAmmo);
+    }
+
     [Fact]
     public void A_new_pilot_is_told_nothing()
     {

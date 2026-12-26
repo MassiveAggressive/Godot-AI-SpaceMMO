@@ -63,7 +63,7 @@ public static class IndustryRules
 
     /// <summary>The items of a model that can be taken apart: those within reach that are fitted to nothing.</summary>
     public static IEnumerable<OwnedItem> Spare(HangarState state, ItemType type) =>
-        state.Items.Where(item => item.Type == type && item.IsStored && state.IsHere(item));
+        state.Items.Where(item => item.Type == type && item.IsStored && !item.Free && state.IsHere(item));
 
     /// <summary>Takes <paramref name="count"/> unfitted items of a model apart: half of their parts go into the depot.</summary>
     public static HangarResult Dismantle(HangarState state, ItemType type, int count)
@@ -334,7 +334,7 @@ public static class IndustryRules
     private static HangarError NoRoomFor(HangarState state, Product product, int count) => product.Kind switch
     {
         ProductKind.Ship when state.Ships.Count + count > HangarRules.MaxShips => HangarError.TooManyShips,
-        ProductKind.Ammo when state.AmmoCount((AmmoType)product.Type) + count > HangarRules.MaxAmmo => HangarError.AmmoFull,
+        ProductKind.Ammo when state.StoreAt(state.Storage)!.Count((AmmoType)product.Type) + (long)count > HangarRules.MaxAmmo => HangarError.AmmoFull,
         _ => HangarError.None,
     };
 
@@ -352,7 +352,7 @@ public static class IndustryRules
                 for (var i = 0; i < count; i++) state.AddDrone((DroneType)product.Type);
                 break;
             case ProductKind.Ammo:
-                state.Ammo[(AmmoType)product.Type] = state.AmmoCount((AmmoType)product.Type) + count;
+                state.StoreAt(state.Storage)!.Add((AmmoType)product.Type, count);
                 break;
             case ProductKind.Pet:
                 for (var i = 0; i < count; i++) state.AddPet();

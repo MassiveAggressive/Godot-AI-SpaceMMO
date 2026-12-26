@@ -173,6 +173,15 @@ public partial class Minimap : Control
         foreach (var ore in _entities.Ores)
             DrawCircle(ToMinimap(ore.GamePosition), ore.Rock ? 2.2f : 1.4f, UiStyle.MaterialColor(ore.Ore) with { A = 0.7f });
 
+        // Wrecks: a cross, one's own bigger, to find the way back to it.
+        foreach (var wreck in LootBox.Wrecks)
+        {
+            var at = ToMinimap(wreck.GamePosition);
+            var arm = wreck.WreckOf == NetworkClient.Instance.Welcome?.PilotName ? 5f : 3f;
+            DrawLine(at - new Vector2(arm, arm), at + new Vector2(arm, arm), UiStyle.Amber, 1.5f);
+            DrawLine(at - new Vector2(arm, -arm), at + new Vector2(arm, -arm), UiStyle.Amber, 1.5f);
+        }
+
         if (me is not null)
         {
             if (OnScreen() is { } seen)

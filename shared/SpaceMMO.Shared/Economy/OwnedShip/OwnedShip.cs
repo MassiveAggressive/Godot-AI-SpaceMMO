@@ -19,6 +19,11 @@ public sealed class OwnedShip
     /// <summary>The goods in its hold; items, drones and pets there say so themselves (<see cref="Place.InShip"/>).</summary>
     public Store Hold { get; set; } = new();
     /// <summary>
+    /// The ammunition its hold is filled up to at a station out of what is kept there (<see cref="AmmoRules.Refill"/>): how much of each;
+    /// null: what the pilot has selected (<see cref="AmmoRules.TargetsOf"/>); empty: none.
+    /// </summary>
+    public Dictionary<AmmoType, int>? Refill { get; set; }
+    /// <summary>
     /// The drones put with it, by id. Null only just after loading a hangar saved when drones went with every ship
     /// (<see cref="HangarState.Normalize"/> then puts them all, and the pet, with it).
     /// </summary>
@@ -46,6 +51,8 @@ public sealed class OwnedShipConverter : JsonConverter<OwnedShip>
         public int Station { get; set; }
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public Store? Hold { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public Dictionary<AmmoType, int>? Refill { get; set; }
     }
 
     public override OwnedShip Read(ref Utf8JsonReader reader, Type type, JsonSerializerOptions options)
@@ -59,7 +66,7 @@ public sealed class OwnedShipConverter : JsonConverter<OwnedShip>
         return new OwnedShip
         {
             Id = body.Id, Type = body.Type, Drones = body.Drones ?? [], Pet = body.Pet ? OwnedShip.TheOnlyPet : body.PetId,
-            Station = body.Station, Hold = body.Hold ?? new Store(),
+            Station = body.Station, Hold = body.Hold ?? new Store(), Refill = body.Refill,
         };
     }
 
@@ -67,6 +74,6 @@ public sealed class OwnedShipConverter : JsonConverter<OwnedShip>
         JsonSerializer.Serialize(writer, new Body
         {
             Id = ship.Id, Type = ship.Type, Drones = ship.Drones, PetId = ship.Pet,
-            Station = ship.Station, Hold = ship.Hold.IsEmpty ? null : ship.Hold,
+            Station = ship.Station, Hold = ship.Hold.IsEmpty ? null : ship.Hold, Refill = ship.Refill,
         }, options);
 }

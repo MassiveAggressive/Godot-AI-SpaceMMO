@@ -106,7 +106,7 @@ Bir modeli üretmek için onun kademesinde Üretim yeteneği yeter. LZ-4 üreten
 
 **Yeniden Al.** Ölen pilotun gemisini tek düğmeyle geri alması mağaza fiyatına dayanıyor. Mağazada olmayan modeller için düğme önce hangardaki yedekleri takar, eksikleri tek basışla üretim listesine yazar.
 
-**Sigorta.** Sigorta bugün ilk 100.000 kredinin %80'ini ödüyor. Usta pilot %60 civarına ürettiği için ucuz gemisini bilerek patlatıp az da olsa kâr edebilir. Oranın %55'e inmesi bunu kapatır (3. adımda; 2. adımdan beri bu küçük açık var: her şeyi araştırmış usta pilotta kayıp başına en çok ~18.000 kredi, 10.000 kredilik Mızrak'ta ~1.800). Satışta açık yok: satış fiyatı %50, en ucuz üretim yaklaşık %58.
+**Sigorta.** Sigorta bugün yalnızca geminin fiyatını, ilk 100.000 kredisinin %80'ini ödüyor. Usta pilot %60 civarına ürettiği için ucuz gemisini bilerek patlatıp az da olsa kâr edebilir. Oranın %55'e inmesi bunu kapatır (3. adımda; 2. adımdan beri bu küçük açık var: her şeyi araştırmış usta pilotta kayıp başına en çok ~18.000 kredi, 10.000 kredilik Mızrak'ta ~1.800). Satışta açık yok: satış fiyatı %50, en ucuz üretim yaklaşık %58.
 
 **Gelir dengesi.** Tarifler mağaza fiyatına bağlı olduğu için, gelir raporundaki ödül ve cevher fiyatı önerileri uygulanırsa tarifler de yeniden hesaplanır. Bu yüzden gelir ayarı mağaza daralmadan önce yapılmalı.
 

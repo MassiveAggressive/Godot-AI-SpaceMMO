@@ -4,11 +4,16 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// What things are worth, for the inventory and assets windows: ships, items, drones, pets and modules at the shop's price,
-/// materials at what a station pays for them. An estimate only; nothing is bought or sold at it.
+/// ammunition too, materials at what a station pays for them. An estimate only; nothing is bought or sold at it.
 /// </summary>
 public static class Worth
 {
     public static Payment Of(ItemType type) => Payment.Of(ItemCatalog.Get(type).Currency, ItemCatalog.Get(type).Price);
+
+    /// <summary>An item: nothing if it was given for free (<see cref="OwnedItem.Free"/>).</summary>
+    public static Payment Of(OwnedItem item) => item.Free ? default : Of(item.Type);
+
+    public static Payment Of(AmmoType type, int count = 1) => new(Credits: AmmoCatalog.Get(type).PricePerRound * count);
 
     public static Payment Of(DroneType type) => new(Credits: DroneCatalog.Get(type).Price);
 
@@ -18,7 +23,7 @@ public static class Worth
         new(Credits: (long)MaterialCatalog.Get(type).SellPrice * count, Energy: (long)MaterialCatalog.Get(type).Energy * count);
 
     /// <summary>A pet with its modules and what is in its hold.</summary>
-    public static Payment Of(OwnedPet pet) => new Payment(Credits: Insurance.PetPrice(pet)) + Of(pet.Materials);
+    public static Payment Of(OwnedPet pet) => new Payment(Credits: PetCatalog.Price + pet.Fitted.Sum(PetCatalog.ModulePrice)) + Of(pet.Materials);
 
     private static Payment Of(IReadOnlyDictionary<MaterialType, int> materials) =>
         Sum(materials.Select(held => Of(held.Key, held.Value)));
@@ -30,7 +35,8 @@ public static class Worth
         if (place.Kind == PlaceKind.Pet) return worth;
         return worth
             + Sum(state.StoreAt(place)?.PetModules.Select(held => Of(held.Key, held.Value)) ?? [])
-            + Sum(state.Items.Where(item => item.IsStored && item.At == place).Select(item => Of(item.Type)))
+            + Sum(state.Items.Where(item => item.IsStored && item.At == place).Select(Of))
+            + Sum(state.StoreAt(place)?.Ammo.Select(held => Of(held.Key, held.Value)) ?? [])
             + Sum(state.Drones.Where(drone => state.ShipWith(drone) is null && drone.At == place).Select(drone => Of(drone.Type)))
             + Sum(state.Pets.Where(pet => state.ShipWith(pet) is null && pet.At == place).Select(Of));
     }
@@ -39,7 +45,7 @@ public static class Worth
     public static Payment Of(HangarState state, ShipId ship)
     {
         var on = HangarRules.LossOf(state, ship);
-        return Insurance.Sum(ShipCatalog.Get(on.Type).Price, on.Items, on.Drones, 0)
+        return new Payment(Credits: ShipCatalog.Get(on.Type).Price) + Sum(on.Items.Select(Of)) + Sum(on.Drones.Select(drone => Of(drone.Type)))
             + (state.PetOf(ship) is { } pet ? Of(pet) : default)
             + In(state, Place.InShip(ship));
     }

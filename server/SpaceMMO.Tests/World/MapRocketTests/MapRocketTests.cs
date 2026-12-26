@@ -77,8 +77,8 @@ public class MapRocketTests
     public void Launchers_fire_another_kind_of_rocket_when_the_selected_one_is_out()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 0);
-        HangarRules.BuyAmmo(hangar, AmmoType.Rocket3, 1);
-        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 1);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket3, 1, intoHold: true);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 1, intoHold: true);
         Assert.Equal(AmmoType.Rocket1, hangar.SelectedRocket);
         var (map, player, _) = Setup(hangar);
 
@@ -284,7 +284,7 @@ public class MapRocketTests
     public void Choosing_other_rockets_loads_the_launchers_again_from_the_start()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
-        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 10);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 10, intoHold: true);
         var (map, player, _) = Setup(hangar);
         map.SetRocketAttack(player, false, 0);
         Run(map, 0, 1600);

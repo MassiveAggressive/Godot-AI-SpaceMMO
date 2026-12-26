@@ -223,12 +223,20 @@ public class ProtocolTests
         HangarRules.SetShipDrone(state, 0, true);
         state.Items[1].FitTo(ShipType.Bastion, state.Drones[0].Id);
         HangarRules.SaveLayout(state);
+        state.Here().Ammo[AmmoType.Plasma] = 9;
+        state.FindShip(ShipType.Lancer)!.Refill = new() { [AmmoType.Plasma] = 2_500 };
+        state.Items[^1].Free = true;
         var sent = new HangarPacket(HangarError.NoFreeSlot, state);
         var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
         read.State.Station = state.Station; // each side knows where the ship is
         Assert.Equal(AmmoType.Rocket3, read.State.SelectedRocket);
         Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
+        Assert.Equal(777, read.State.FindShip(ShipType.Bastion)!.Hold.Count(AmmoType.Dense));
+        Assert.Equal(9, read.State.Here().Count(AmmoType.Plasma));
+        Assert.Null(read.State.FindShip(ShipType.Bastion)!.Refill);
+        Assert.Equal(2_500, read.State.FindShip(ShipType.Lancer)!.Refill![AmmoType.Plasma]);
+        Assert.Equal([state.Items[^1].Id], read.State.Items.Where(item => item.Free).Select(item => item.Id));
         Assert.NotNull(read.State.ActivePet);
         Assert.Equal(10, read.State.PetLevel);
         Assert.Equal(2, read.State.Here().PetModules[PetModule.Kamikaze]);
@@ -359,6 +367,8 @@ public class ProtocolTests
         Assert.Equal(loot, LootPacket.Read(RoundTrip(loot, PacketType.Loot)));
         var gone = new LootGonePacket(7, true);
         Assert.Equal(gone, LootGonePacket.Read(RoundTrip(gone, PacketType.LootGone)));
+        var wreck = new WreckPacket(8, "Ömer", ShipType.Titan, -12.5f, 3f);
+        Assert.Equal(wreck, WreckPacket.Read(RoundTrip(wreck, PacketType.Wreck)));
         var unlock = new UnlockSellingPacket("token");
         Assert.Equal(unlock, UnlockSellingPacket.Read(RoundTrip(unlock, PacketType.UnlockSelling)));
         var collect = new CollectLootPacket(12);

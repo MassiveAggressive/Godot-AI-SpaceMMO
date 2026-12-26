@@ -118,9 +118,10 @@ public sealed class HangarDesk
 
     private static List<int> Things(IEnumerable<int> keys) => keys.Where(key => key > 0).ToList();
 
-    /// <summary>The goods (modules, materials) among cells' keys; <paramref name="count"/> units of each (0: all).</summary>
+    /// <summary>The goods (modules, materials, ammunition) among cells' keys; <paramref name="count"/> units of each (0: all).</summary>
     private static List<Goods> GoodsOf(IEnumerable<int> keys, int count = 0) => keys.Where(key => key < 0)
-        .Select(key => ItemCell.MaterialOf(key) is { } material ? Goods.Of(material, count) : Goods.Of(LoadoutRules.ModuleOf(key), count)).ToList();
+        .Select(key => ItemCell.MaterialOf(key) is { } material ? Goods.Of(material, count)
+            : ItemCell.AmmoOf(key) is { } ammo ? Goods.Of(ammo, count) : Goods.Of(LoadoutRules.ModuleOf(key), count)).ToList();
 
     /// <summary>Which of these materials this station takes (none in space).</summary>
     public List<MaterialType> SellableMaterials(IEnumerable<int> keys) => State is not { Station: not 0 } ? []

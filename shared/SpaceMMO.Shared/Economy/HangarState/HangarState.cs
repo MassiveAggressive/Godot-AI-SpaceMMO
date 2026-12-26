@@ -24,10 +24,13 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 17;
+    public const int CurrentSchemaVersion = 18;
 
     /// <summary>The first save format in which everything has a place; older hangars are put at one station (<see cref="Normalize"/>).</summary>
     public const int PlacesVersion = 17;
+
+    /// <summary>The first save format in which ammunition is kept in holds and at stations; before, it was the pilot's.</summary>
+    public const int AmmoPlacesVersion = 18;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -60,8 +63,6 @@ public sealed class HangarState
     public const int FirstShipId = 1000;
     public List<OwnedItem> Items { get; set; } = [];
     public List<OwnedDrone> Drones { get; set; } = [];
-    /// <summary>Rounds of each ammunition type and rockets (none is unlimited).</summary>
-    public Dictionary<AmmoType, int> Ammo { get; set; } = new();
     public AmmoType SelectedAmmo { get; set; } = AmmoType.Standard;
     /// <summary>The rockets the launchers fire.</summary>
     public AmmoType SelectedRocket { get; set; } = AmmoType.Rocket1;
@@ -79,6 +80,9 @@ public sealed class HangarState
     public Dictionary<MaterialType, int>? OldMaterials { get; set; }
     [JsonPropertyName("Depot"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<MaterialType, int>? OldDepot { get; set; }
+    /// <summary>Only in hangars saved before <see cref="AmmoPlacesVersion"/>: all the pilot's ammunition.</summary>
+    [JsonPropertyName("Ammo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<AmmoType, int>? OldAmmo { get; set; }
     [JsonPropertyName("PetModules"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<PetModule, int>? OldPetModules { get; set; }
     /// <summary>Parts made by the refinery, at whichever base.</summary>
@@ -135,27 +139,33 @@ public sealed class HangarState
         var state = new HangarState
         {
             Credits = credits,
-            Ammo = { [AmmoType.Standard] = StarterAmmo },
             Station = DefaultHome,
         };
-        state.GiveStarterShip();
+        state.GiveStarterShip().Ship.Hold.Add(AmmoType.Standard, StarterAmmo);
         return state;
     }
 
     /// <summary>
     /// Makes sure the pilot can fly and fight where it is (<see cref="Station"/>): a starter ship if none is here, and when nothing is
     /// fitted to it, lasers kept here in its slots, as strong as leave power and CPU for the others
-    /// (<see cref="Fitting.PickFor"/>), or new LZ-1 up to <see cref="StarterLasers"/>. Returns the ship and how many LZ-1 were given.
+    /// (<see cref="Fitting.PickFor"/>), or free LZ-1 (<see cref="OwnedItem.Free"/>) up to <see cref="StarterLasers"/>. Returns the ship and
+    /// whether it is a new one.
     /// </summary>
-    internal (OwnedShip Ship, int Given) GiveStarterShip()
+    internal (OwnedShip Ship, bool New) GiveStarterShip()
     {
         var starters = Ships.Where(owned => owned.Type == ShipType.Starter && ShipHere(owned.Id)).ToList();
-        if (starters.Find(owned => ItemsOn(owned.Id).Any()) is { } armed) return (armed, 0);
-        var ship = starters.FirstOrDefault() ?? AddShip(ShipType.Starter);
+        if (starters.Find(owned => ItemsOn(owned.Id).Any()) is { } armed) return (armed, false);
+        var parked = starters.FirstOrDefault();
+        var ship = parked ?? AddShip(ShipType.Starter);
         var own = StarterPicks(Items.Where(item => item.IsStored && IsHere(item.At)));
         foreach (var item in own) Fit(item, ship.Id);
-        for (var i = own.Count; i < StarterLasers; i++) Fit(AddItem(ItemType.Laser1), ship.Id);
-        return (ship, StarterLasers - own.Count);
+        for (var i = own.Count; i < StarterLasers; i++)
+        {
+            var given = AddItem(ItemType.Laser1);
+            given.Free = true;
+            Fit(given, ship.Id);
+        }
+        return (ship, parked is null);
     }
 
     /// <summary>Which of <paramref name="items"/> would arm an empty starter ship.</summary>
@@ -269,6 +279,10 @@ public sealed class HangarState
     /// <summary>Raw materials in the hold of the ship flown.</summary>
     [JsonIgnore]
     public Dictionary<MaterialType, int> Materials => Hold.Materials;
+
+    /// <summary>Laser ammunition and rockets in the hold of the ship flown: what it fires.</summary>
+    [JsonIgnore]
+    public Dictionary<AmmoType, int> Ammo => Hold.Ammo;
 
     /// <summary>
     /// A new ship at this station, without drones or the pet. It gets its model's number if no ship has it (one to be bought again counts
@@ -426,7 +440,7 @@ public sealed class HangarState
     /// <summary>The amount of a currency the pilot has.</summary>
     public long Balance(Currency currency) => currency == Currency.Eter ? Eter : Credits;
 
-    /// <summary>Rounds left.</summary>
+    /// <summary>Rounds left in the hold of the ship flown.</summary>
     public int AmmoCount(AmmoType type) => Ammo.GetValueOrDefault(type);
 
     /// <summary>The station of a hangar whose pilot is not known: Helion's first base.</summary>
@@ -484,7 +498,7 @@ public sealed class HangarState
                 item.Fits = null;
             }
         }
-        Store.Clean(Ammo, AmmoCatalog.IsKnown);
+        NormalizeAmmo(home);
         PickRocketInStock();
         Quests ??= new QuestState();
         Quests.Normalize();
@@ -615,6 +629,26 @@ public sealed class HangarState
             Notice = new MoveNotice { Station = home, Ships = first.Where(ship => emptied.ContainsKey(ship.Id)).Select(ship => new EmptiedShip(ship.Id, emptied[ship.Id])).ToList() };
     }
 
+    /// <summary>
+    /// Ammunition of hangars saved when it was in no place: the ship flown takes what it would be filled up with at a station
+    /// (<see cref="AmmoRules.TargetsOf"/>, however full its hold is, so that nobody is left without in space), the rest goes to the station of
+    /// map <paramref name="home"/>.
+    /// </summary>
+    private void NormalizeAmmo(int home)
+    {
+        foreach (var ship in Ships)
+            foreach (var type in ship.Refill?.Keys.Where(type => !AmmoCatalog.IsKnown(type)).ToList() ?? []) ship.Refill!.Remove(type);
+        if (OldAmmo is not { } old) return;
+        OldAmmo = null;
+        Store.Clean(old, AmmoCatalog.IsKnown);
+        var flown = FindShip(ActiveShip)!;
+        foreach (var (type, rounds) in AmmoRules.TargetsOf(this, flown)) flown.Hold.Add(type, Store.Take(old, type, rounds));
+        if (!AmmoCatalog.Lasers.Any(type => flown.Hold.Count(type) > 0 && CanUse(type)))
+            foreach (var type in AmmoCatalog.Lasers.Where(type => old.ContainsKey(type) && CanUse(type)).Take(1).ToList())
+                flown.Hold.Add(type, Store.Take(old, type, AmmoRules.DefaultRounds));
+        foreach (var (type, rounds) in old) StoreAt(Place.AtStation(IsBase(home) ? home : DefaultHome))!.Add(type, rounds);
+    }
+
     /// <summary>Items on a drone or a pet that is not with that ship (any more) come off it.</summary>
     internal void TakeOffWhatIsGone()
     {
@@ -659,23 +693,23 @@ public sealed class HangarState
         return selected;
     }
 
-    internal OwnedItem AddItem(ItemType type)
+    internal OwnedItem AddItem(ItemType type, Place? at = null)
     {
-        var item = new OwnedItem { Id = NextItemId++, Type = type, At = Storage };
+        var item = new OwnedItem { Id = NextItemId++, Type = type, At = at ?? Storage };
         Items.Add(item);
         return item;
     }
 
-    internal OwnedDrone AddDrone(DroneType type)
+    internal OwnedDrone AddDrone(DroneType type, Place? at = null)
     {
-        var drone = new OwnedDrone { Id = NextItemId++, Type = type, At = Storage };
+        var drone = new OwnedDrone { Id = NextItemId++, Type = type, At = at ?? Storage };
         Drones.Add(drone);
         return drone;
     }
 
-    internal OwnedPet AddPet()
+    internal OwnedPet AddPet(Place? at = null)
     {
-        var pet = new OwnedPet { Id = NextItemId++, At = Storage };
+        var pet = new OwnedPet { Id = NextItemId++, At = at ?? Storage };
         Pets.Add(pet);
         return pet;
     }
@@ -700,16 +734,18 @@ public sealed class HangarState
             foreach (var drone in ship.Drones) writer.Put(drone);
             writer.Put(ship.Station);
             ship.Hold.Serialize(writer);
+            writer.Put(ship.Refill is not null);
+            if (ship.Refill is not { } refill) continue;
+            writer.Put((byte)refill.Count);
+            foreach (var (type, rounds) in refill)
+            {
+                writer.Put((byte)type);
+                writer.Put(rounds);
+            }
         }
         PutDrones(writer, Drones);
         writer.Put(Items.Count);
         foreach (var item in Items) PutItem(writer, item);
-        writer.Put((byte)Ammo.Count);
-        foreach (var (type, count) in Ammo)
-        {
-            writer.Put((byte)type);
-            writer.Put(count);
-        }
         writer.Put((byte)Formations.Count);
         foreach (var formation in Formations) writer.Put((byte)formation);
         writer.Put((byte)ActiveFormation);
@@ -821,6 +857,12 @@ public sealed class HangarState
             for (var n = 0; n < with; n++) ship.Drones.Add(reader.GetInt());
             ship.Station = reader.GetInt();
             ship.Hold = Store.Read(reader);
+            if (reader.GetBool())
+            {
+                ship.Refill = new();
+                int kinds = reader.GetByte();
+                for (var n = 0; n < kinds; n++) ship.Refill[(AmmoType)reader.GetByte()] = reader.GetInt();
+            }
             state.Ships.Add(ship);
         }
         state.Drones = GetDrones(reader);
@@ -832,8 +874,6 @@ public sealed class HangarState
             state.Items.Add(item);
             state.NextItemId = Math.Max(state.NextItemId, item.Id + 1);
         }
-        int ammo = reader.GetByte();
-        for (var i = 0; i < ammo; i++) state.Ammo[(AmmoType)reader.GetByte()] = reader.GetInt();
         int formations = reader.GetByte();
         for (var i = 0; i < formations; i++) state.Formations.Add((FormationType)reader.GetByte());
         state.ActiveFormation = (FormationType)reader.GetByte();
@@ -896,6 +936,7 @@ public sealed class HangarState
     {
         writer.Put(item.Id);
         writer.Put((byte)item.Type);
+        writer.Put(item.Free);
         writer.Put(item.Fit is not null);
         if (item.Fit is { } fit) PutFit(writer, fit);
         else item.At.Serialize(writer);
@@ -903,7 +944,7 @@ public sealed class HangarState
 
     internal static OwnedItem GetItem(NetDataReader reader)
     {
-        var item = new OwnedItem { Id = reader.GetInt(), Type = (ItemType)reader.GetByte() };
+        var item = new OwnedItem { Id = reader.GetInt(), Type = (ItemType)reader.GetByte(), Free = reader.GetBool() };
         if (reader.GetBool()) item.Fit = GetFit(reader);
         else item.At = Place.Read(reader);
         return item;

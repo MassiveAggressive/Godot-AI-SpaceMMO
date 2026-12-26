@@ -73,20 +73,49 @@ public static class HangarRules
         if (!state.ShipHere(ship)) return HangarError.NotHere;
         if (Locked(state, Requirements.For(state.TypeOf(ship))) is { } locked) return locked;
         Fly(state, state.FindShip(ship)!);
+        AmmoRules.Refill(state);
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
 
-    /// <summary>The pilot flies <paramref name="ship"/> from now on; the one flown until now (if there still is one) is parked here.</summary>
+    /// <summary>
+    /// Flies a starter ship parked at this base or, if there is none, a new one with its lasers and some ammunition, for free: so a pilot can
+    /// leave any ship here and still get to the ones elsewhere.
+    /// </summary>
+    public static HangarResult TakeStarter(HangarState state)
+    {
+        if (!state.AtBase) return state.Station == 0 ? HangarError.NotDocked : HangarError.NoHangar;
+        if (state.ActiveType == ShipType.Starter) return HangarError.None;
+        if (state.Ships.Count >= MaxShips && !state.Ships.Exists(ship => ship.Type == ShipType.Starter && state.ShipHere(ship.Id))) return HangarError.TooManyShips;
+        var (starter, isNew) = state.GiveStarterShip();
+        Fly(state, starter);
+        if (isNew) AmmoRules.LoadToFight(state);
+        else AmmoRules.Refill(state);
+        return new HangarResult(HangarError.None, LoadoutChanged: true);
+    }
+
+    /// <summary>
+    /// The pilot flies <paramref name="ship"/> from now on; the one flown until now (if there still is one) is parked here. Its ammunition is
+    /// unloaded for the next ship to take, unless it has a setting of its own (<see cref="OwnedShip.Refill"/>).
+    /// </summary>
     private static void Fly(HangarState state, OwnedShip ship)
     {
-        if (state.FindShip(state.ActiveShip) is { } old) old.Station = state.Station;
+        if (state.FindShip(state.ActiveShip) is { } old)
+        {
+            old.Station = state.Station;
+            if (old.Refill is null && old != ship && state.StoreAt(Place.AtStation(state.Station)) is { } here)
+            {
+                foreach (var (type, rounds) in old.Hold.Ammo) here.Add(type, rounds);
+                old.Hold.Ammo.Clear();
+            }
+        }
         ship.Station = 0;
         state.ActiveShip = ship.Id;
     }
 
     /// <summary>
     /// What would go with <paramref name="ship"/> (default: the active one) if it were destroyed now: the ship and
-    /// everything fitted to it, its drones and its pet with what they carry. Changes nothing.
+    /// everything fitted to it, its drones and its pet with what they carry, but for the lasers given for free
+    /// (<see cref="OwnedItem.Free"/>). Changes nothing.
     /// </summary>
     public static ShipLoss LossOf(HangarState state, ShipId? ship = null)
     {
@@ -97,7 +126,7 @@ public static class HangarRules
             Type = state.TypeOf(on),
             ShipDrones = state.DronesOf(on).Select(drone => drone.Id).ToList(),
             Drones = state.DronesOf(on).ToList(),
-            Items = state.Items.Where(item => item.IsTakenIn(on)).ToList(),
+            Items = state.Items.Where(item => item.IsTakenIn(on) && !item.Free).ToList(),
             Pet = state.PetOf(on) is { } pet
                 ? new OwnedPet { Id = pet.Id, Fitted = [.. pet.Fitted], ActiveModule = pet.ActiveModule, CollectGroups = pet.CollectGroups }
                 : null,
@@ -105,30 +134,11 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// <see cref="LossOf"/> without the lasers <see cref="HangarState.GiveStarterShip"/> would replace for free at the station of map
-    /// <paramref name="home"/>, where the pilot comes back: what the pilot would really be short of, and the insurance counts.
-    /// </summary>
-    public static ShipLoss PaidLossOf(HangarState state, ShipId? ship = null, int home = HangarState.DefaultHome)
-    {
-        var loss = LossOf(state, ship);
-        var parked = state.Ships.Where(owned => owned.Id != loss.Ship && owned.Station == home).ToList();
-        if (parked.Exists(owned => IsReady(state, owned))) return loss;
-        var kept = Place.AtStation(home);
-        RemoveReplaced(loss, HangarState.StarterLasers - state.StarterPicks(state.Items.Where(item => item.IsStored && item.At == kept)).Count);
-        return loss;
-    }
-
-    private static void RemoveReplaced(ShipLoss loss, int given)
-    {
-        for (; given > 0; given--)
-            if (loss.Items.Find(item => item.Type == ItemType.Laser1) is { } replaced) loss.Items.Remove(replaced);
-    }
-
-    /// <summary>
     /// The active ship was destroyed: it is lost with everything on it (<see cref="LossOf"/>) and in its and the pet's
-    /// holds. What is kept at stations and the other ships are safe. The insurance pays
-    /// (<see cref="Insurance"/>), the loss is kept to buy again, and the pilot goes on at the station of map <paramref name="home"/>, with the
-    /// strongest armed ship parked there, or a starter ship (<see cref="HangarState.GiveStarterShip"/>). The reference names what was lost.
+    /// holds (some of it is left in a wreck: <see cref="Wreckage.Of"/>, asked before). What is kept at stations and the other ships are safe. The
+    /// insurance pays the ship (<see cref="Insurance"/>), the loss is kept to buy again, and the pilot goes on at the station of map <paramref name="home"/>, with the
+    /// strongest armed ship parked there, or a starter ship (<see cref="HangarState.GiveStarterShip"/>), and with
+    /// ammunition (<see cref="AmmoRules.LoadToFight"/>). The reference names what was lost.
     /// </summary>
     public static HangarResult LoseShip(HangarState state, int home = HangarState.DefaultHome)
     {
@@ -142,28 +152,20 @@ public static class HangarRules
         state.Drones.RemoveAll(drone => loss.Drones.Contains(drone) || drone.At.IsIn(loss.Ship));
         state.Pets.RemoveAll(pet => pet.Id == loss.Pet?.Id || pet.At.IsIn(loss.Ship));
 
-        state.Station = home;
-        var next = state.Ships.Where(ship => state.ShipHere(ship.Id) && IsReady(state, ship)).MaxBy(ship => ShipCatalog.Get(ship.Type).Price);
-        if (next is null)
+        loss.Id = state.NextItemId++;
+        if (!RebuyPrice(loss).IsNone) // before a starter ship is given: that one gets another number than a lost one
         {
-            (next, var given) = state.GiveStarterShip();
-            // Lasers given for free replace as many lost ones: those are neither paid nor to be bought again.
-            RemoveReplaced(loss, given);
-        }
-        Fly(state, next);
-
-        var insured = Insurance.For(Insurance.ValueOf(loss));
-        if (!insured.IsNone)
-        {
-            state.Credits += insured.Credits;
-            state.Eter += insured.Eter;
-            loss.Id = state.NextItemId++;
-            loss.InsuredCredits = insured.Credits;
-            loss.InsuredEter = insured.Eter;
             state.Losses.Add(loss);
             if (state.Losses.Count > HangarState.MaxLosses) state.Losses.RemoveAt(0);
         }
-        return new HangarResult(HangarError.None, -insured, reference, LoadoutChanged: true);
+        state.Station = home;
+        var next = state.Ships.Where(ship => state.ShipHere(ship.Id) && IsReady(state, ship)).MaxBy(ship => ShipCatalog.Get(ship.Type).Price);
+        Fly(state, next ?? state.GiveStarterShip().Ship);
+        AmmoRules.LoadToFight(state);
+
+        loss.InsuredCredits = Insurance.For(loss.Type);
+        state.Credits += loss.InsuredCredits;
+        return new HangarResult(HangarError.None, new Payment(Credits: -loss.InsuredCredits), reference, LoadoutChanged: true);
     }
 
     /// <summary>Whether a ship can go on after a loss: the pilot may fly it and it has a weapon that works.</summary>
@@ -173,8 +175,8 @@ public static class HangarRules
 
     /// <summary>What buying a loss again costs, at shop prices: all of it (but for the starter ship, given anew).</summary>
     public static Payment RebuyPrice(ShipLoss loss) =>
-        Insurance.Sum(ShipCatalog.Get(loss.Type).Price, loss.Items, loss.Drones,
-            loss.Pet is { } pet ? Insurance.PetPrice(pet) : 0);
+        new Payment(Credits: ShipCatalog.Get(loss.Type).Price) + Worth.Sum(loss.Items.Select(Worth.Of))
+        + Worth.Sum(loss.Drones.Select(drone => Worth.Of(drone.Type))) + (loss.Pet is { } pet ? Worth.Of(pet) : default);
 
     /// <summary>
     /// Buys everything of a loss again and puts it back where it was: the ship, its items, drones and pet, all or nothing;
@@ -219,6 +221,7 @@ public static class HangarRules
                 : Equip(state, item.Id, ship.Id);
         }
         Fly(state, ship);
+        AmmoRules.Refill(state);
         return new HangarResult(HangarError.None, price, $"rebuy:{loss.Type}:{loss.Id}", LoadoutChanged: true);
     }
 
@@ -527,13 +530,14 @@ public static class HangarRules
     }
 
     /// <summary>What selling <paramref name="item"/> brings back, in its currency.</summary>
-    public static long SellPrice(OwnedItem item) => (long)(ItemCatalog.Get(item.Type).Price * DroneSellShare);
+    public static long SellPrice(OwnedItem item) => item.Free ? 0 : (long)(ItemCatalog.Get(item.Type).Price * DroneSellShare);
 
     /// <summary>Sells an item for <see cref="SellPrice(OwnedItem)"/>, taking it off what it is fitted to first.</summary>
     public static HangarResult SellItem(HangarState state, int itemId)
     {
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (!state.IsHere(item)) return HangarError.NotHere;
+        if (item.Free) return HangarError.FreeItem;
         var wasInUse = state.ActiveItems.Contains(item);
         state.Items.Remove(item);
         var price = SellPrice(item);
@@ -698,22 +702,35 @@ public static class HangarRules
         return ended;
     }
 
-    public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
+    /// <summary>
+    /// Buys ammunition at a station: into its inventory, or (<paramref name="intoHold"/>) into the hold of the ship flown as far as there is
+    /// room. The ship is filled up with what it wants of it (<see cref="AmmoRules.Refill"/>).
+    /// </summary>
+    public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count, bool intoHold = false)
     {
         if (!AmmoCatalog.IsKnown(type)) return HangarError.UnknownAmmo;
+        if (NoShopHere(state) is { } away) return away;
+        var here = state.StoreAt(Place.AtStation(state.Station))!;
         if (Locked(state, Requirements.For(type)) is { } locked) return locked;
-        if (count < 1 || count > MaxAmmoPerPurchase || state.AmmoCount(type) + (long)count > MaxAmmo)
+        if (count < 1 || count > MaxAmmoPerPurchase || here.Count(type) + (long)count > MaxAmmo)
             return HangarError.InvalidCount;
         var price = AmmoCatalog.Get(type).PricePerRound * count;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
-        state.Ammo[type] = state.AmmoCount(type) + count;
+        here.Add(type, count);
+        if (intoHold)
+        {
+            var room = state.RoomAt(Place.InShip(state.ActiveShip));
+            StorageRules.MoveAmmo(here, state.Hold, type, count, ref room, out _);
+        }
+        AmmoRules.Refill(state);
         return new HangarResult(HangarError.None, new Payment(Credits: price), $"ammo:{type}:{count}");
     }
 
     /// <summary>
     /// Chooses the laser ammunition for the next shots, or the rockets for the launchers. Allowed with none left:
-    /// lasers then take another ammunition in stock, launchers wait.
+    /// lasers then take another ammunition in stock, launchers wait. At a station the ship is filled up with it
+    /// (<see cref="AmmoRules.Refill"/>).
     /// </summary>
     public static HangarResult SelectAmmo(HangarState state, AmmoType type)
     {
@@ -729,6 +746,7 @@ public static class HangarRules
             default:
                 return HangarError.UnknownAmmo;
         }
+        AmmoRules.Refill(state);
         return HangarError.None;
     }
 
@@ -923,6 +941,7 @@ public static class HangarRules
         HangarError.OnOtherShip => "Bu başka bir gemide takılı; önce oradan çıkar.",
         HangarError.AlreadyThere => "Zaten orada.",
         HangarError.OnlyMaterials => "Petin deposu yalnızca hammadde taşır.",
+        HangarError.FreeItem => "Çaylak'la bedava gelen lazer satılmaz ve sökülmez.",
         HangarError.CannotDismantle => "Bu eşya sökülemez.",
         HangarError.AmmoFull => $"Bir cephaneden en fazla {MaxAmmo:N0} taşınır.",
         HangarError.QuestUnavailable => $"Bu görev alınamaz (en fazla {Progression.QuestCatalog.MaxActive} görev birden alınır, biten görev yeniden alınmaz).",

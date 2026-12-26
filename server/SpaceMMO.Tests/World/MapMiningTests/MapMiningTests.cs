@@ -111,7 +111,7 @@ public class MapMiningTests
         map.CollectOre(player, 0, 5000);
         Assert.Equal(0, player.MineOreId);
 
-        hangar.Materials[MaterialType.Lumen] = hangar.CargoCapacity - 2; // room for two
+        hangar.Materials[MaterialType.Lumen] = hangar.CargoRoom - 2; // room for two
         map.CollectOre(player, rock.Id, 5000);
         Run(map, 5000, 20_000);
         Assert.Equal(2, hangar.MaterialCount(MaterialType.Iron));

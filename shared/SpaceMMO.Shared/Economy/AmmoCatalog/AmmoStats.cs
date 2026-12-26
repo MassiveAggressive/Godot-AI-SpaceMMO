@@ -16,4 +16,7 @@ public sealed record AmmoStats(
     public bool IsLaser => Kind == AmmoKind.Laser;
 
     public bool IsRocket => Kind == AmmoKind.Rocket;
+
+    /// <summary>How many of them take one unit of a hold (a part of a unit counts as a whole one).</summary>
+    public int PerUnit => IsRocket ? 100 : 1_000;
 }

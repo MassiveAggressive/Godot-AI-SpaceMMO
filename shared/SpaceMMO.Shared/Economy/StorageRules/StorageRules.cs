@@ -90,6 +90,10 @@ public static class StorageRules
             case GoodsKind.PetModule when PetCatalog.IsKnown((PetModule)goods.Type):
                 return MoveGoods(state.StoreAt(from)?.PetModules, state.StoreAt(to)?.PetModules, (PetModule)goods.Type, goods.Count,
                     PetCatalog.ModuleVolume, ref room);
+            case GoodsKind.Ammo when AmmoCatalog.IsKnown((AmmoType)goods.Type):
+                return state.StoreAt(from) is not { } source ? HangarError.NotOwned
+                    : state.StoreAt(to) is not { } target ? HangarError.OnlyMaterials
+                    : MoveAmmo(source, target, (AmmoType)goods.Type, goods.Count, ref room, out _);
             default:
                 return HangarError.UnknownItem;
         }
@@ -106,6 +110,25 @@ public static class StorageRules
         Store.Take(from, type, (int)units);
         Store.Add(to, type, units);
         room -= units * volume;
+        return HangarError.None;
+    }
+
+    /// <summary>
+    /// Moves up to <paramref name="count"/> rounds (0: all) of an ammunition; many of them share one unit of <paramref name="room"/>, so
+    /// those that fill up a unit already taken there cost none.
+    /// </summary>
+    internal static HangarError MoveAmmo(Store from, Store to, AmmoType type, int count, ref long room, out int moved)
+    {
+        moved = 0;
+        var (held, there) = (from.Count(type), to.Count(type));
+        if (held <= 0) return HangarError.NotOwned;
+        var taken = Store.VolumeOf(type, there);
+        var most = room >= int.MaxValue ? int.MaxValue : (taken + Math.Max(0, room)) * AmmoCatalog.Get(type).PerUnit;
+        moved = (int)Math.Min(count == 0 ? held : Math.Min(count, held), Math.Max(0, Math.Min(most, int.MaxValue) - there));
+        if (moved <= 0) return HangarError.HoldFull;
+        Store.Take(from.Ammo, type, moved);
+        to.Add(type, moved);
+        room -= Store.VolumeOf(type, there + (long)moved) - taken;
         return HangarError.None;
     }
 

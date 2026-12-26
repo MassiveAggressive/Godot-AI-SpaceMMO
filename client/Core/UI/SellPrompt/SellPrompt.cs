@@ -11,7 +11,7 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// Selling items and drones for half their price (Eter items in Eter): the first time in a session it asks for the
 /// password (the account API checks it and the zone server unlocks selling until the player logs out), then always whether
-/// the player is sure. Pets and pet modules are not sold.
+/// the player is sure. Pets, pet modules and the free lasers of a starter ship are not sold.
 /// </summary>
 [GlobalClass]
 public partial class SellPrompt : Control
@@ -34,7 +34,7 @@ public partial class SellPrompt : Control
 
     /// <summary>Which of the things (<see cref="LoadoutRules"/> keys) can be sold.</summary>
     public static List<int> Sellable(HangarState state, IEnumerable<int> keys) =>
-        keys.Where(key => state.FindItem(key) is not null || state.FindDrone(key) is not null).ToList();
+        keys.Where(key => state.FindItem(key) is { Free: false } || state.FindDrone(key) is not null).ToList();
 
     /// <summary>Asks and sells.</summary>
     public void Ask(IEnumerable<int> keys)

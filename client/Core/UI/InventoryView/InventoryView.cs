@@ -14,7 +14,7 @@ namespace SpaceMMO.Client.UI;
 /// strongest first, with a search, a filter, how full it is and what it is worth. Things are dragged onto a ship
 /// (<see cref="EquipmentPane"/>), onto another place or into another inventory window; the button (or a double press on what
 /// cannot be fitted) carries them to the place across: from the station into the ship's hold and back, in space between the
-/// ship and its pet. For one stack picked an amount can be set. At a station materials are sold from here.
+/// ship and its pet. For one stack picked an amount can be set. At a station materials are sold from here. Ammunition in the hold is what the ship fires.
 /// <para><see cref="Compact"/> (inside the equipment window): the places are a list to open instead of a column.</para>
 /// </summary>
 [GlobalClass]
@@ -23,10 +23,11 @@ public partial class InventoryView : CellPane
     private const float PlacesWidth = 168f;
     private static readonly ItemCategory[] Categories =
         [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MiningLaser, ItemCategory.CrystalCutter];
-    private static readonly string[] Filters = ["Hepsi", "Silahlar", "Dronlar ve pet", "Hammaddeler"];
+    private static readonly string[] Filters = ["Hepsi", "Silahlar", "Dronlar ve pet", "Cephane", "Hammaddeler"];
     private const int Weapons = 1;
     private const int Helpers = 2;
-    private const int Materials = 3;
+    private const int Ammunition = 3;
+    private const int Materials = 4;
 
     /// <summary>A place on the list: its name, its icon and whether it belongs to the one above it.</summary>
     private readonly record struct Entry(Place Place, string Name, string Icon, bool Under);
@@ -109,7 +110,7 @@ public partial class InventoryView : CellPane
         _title.Visible = !Compact;
         top.AddChild(_title);
         _worth = UiKit.Label("", 12, UiStyle.Amber);
-        _worth.TooltipText = "Tahmini değeri: eşyalar mağaza fiyatından, hammaddeler istasyonların ödediğinden.";
+        _worth.TooltipText = "Tahmini değeri: eşya ve cephane mağaza fiyatından, hammaddeler istasyonların ödediğinden.";
         _worth.MouseFilter = MouseFilterEnum.Pass;
         top.AddChild(_worth);
         header.AddChild(top);
@@ -235,9 +236,26 @@ public partial class InventoryView : CellPane
 
     // ---- What is in it ----
 
-    protected override bool IsStale(HangarState state) => GoodsIn(state) != _shownGoods;
+    /// <summary>
+    /// Collected materials, or an ammunition used up or new here, build it again; rounds being fired only change their number, which
+    /// is written into the cell there is (building takes milliseconds, and a ship fires several times a second).
+    /// </summary>
+    protected override bool IsStale(HangarState state)
+    {
+        if (GoodsIn(state) != _shownGoods) return true;
+        if (state.StoreAt(_shown) is not { Ammo.Count: > 0 } store) return false;
+        foreach (var cell in CellsIn(Sections))
+            if (ItemCell.AmmoOf(cell.Key) is { } type && cell.Count != store.Count(type))
+            {
+                cell.Count = store.Count(type);
+                cell.QueueRedraw();
+            }
+        ShowRoom(state);
+        return false;
+    }
 
-    private string GoodsIn(HangarState state) => string.Join(",", state.MaterialsAt(_shown) ?? []);
+    private string GoodsIn(HangarState state) =>
+        $"{string.Join(",", state.MaterialsAt(_shown) ?? [])};{string.Join(",", state.StoreAt(_shown)?.Ammo.Keys.Order() ?? Enumerable.Empty<AmmoType>())}";
 
     protected override void Fill(HangarState state)
     {
@@ -254,6 +272,9 @@ public partial class InventoryView : CellPane
             .Select(pet => ItemCell.Of(state, pet.Id, false)));
         AddCells("Pet modülleri", Helpers, PetCatalog.Modules.Where(module => state.StoreAt(here)?.Count(module) > 0 && Named(PetCatalog.ModuleName(module)))
             .Select(module => Stack(state, LoadoutRules.ModuleKey(module), state.StoreAt(here)!.Count(module))));
+        AddCells("Cephane", Ammunition, AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets)
+            .Where(type => state.StoreAt(here)?.Count(type) > 0 && Named(AmmoCatalog.Get(type).Name))
+            .Select(type => Stack(state, ItemCell.AmmoKey(type), state.StoreAt(here)!.Count(type))));
         var materials = state.MaterialsAt(here) ?? [];
         AddCells("Hammaddeler", Materials, MaterialCatalog.All.Where(type => materials.GetValueOrDefault(type) > 0 && Named(MaterialCatalog.Get(type).Name))
             .Select(type => Stack(state, ItemCell.MaterialKey(type), materials[type])));
@@ -262,14 +283,20 @@ public partial class InventoryView : CellPane
             Sections.AddChild(UiKit.Label(_search.Text.Length > 0 || _filter.Selected > 0 ? "Aradığın burada yok."
                 : here.Kind == PlaceKind.Station ? "Bu istasyonda eşyan yok. Mağazadan aldıkların buraya gelir (B)." : "Boş.", 12, UiStyle.TextDim, wrap: true));
 
-        _worth.Text = UiKit.Money(Worth.In(state, here));
         _room.Visible = here.Kind != PlaceKind.Station;
-        var (used, room) = (state.UsedAt(here), state.CapacityOf(here));
-        UiKit.SetBar(_room, used, room);
-        _roomText.Text = RoomText(state, here);
-        _room.Modulate = used >= room ? UiStyle.Bad : Colors.White;
+        ShowRoom(state);
         FillSale(state, materials);
         FitCells();
+    }
+
+    /// <summary>What the place shown is worth and how full it is.</summary>
+    private void ShowRoom(HangarState state)
+    {
+        _worth.Text = UiKit.Money(Worth.In(state, _shown));
+        var (used, room) = (state.UsedAt(_shown), state.CapacityOf(_shown));
+        UiKit.SetBar(_room, used, room);
+        _roomText.Text = RoomText(state, _shown);
+        _room.Modulate = used >= room ? UiStyle.Bad : Colors.White;
     }
 
     private bool Named(string name) => name.Contains(_search.Text.Trim(), StringComparison.CurrentCultureIgnoreCase);
@@ -291,7 +318,7 @@ public partial class InventoryView : CellPane
             grid.Free();
             return;
         }
-        AddSection(title, filter == Materials ? "" : $"{CellsIn(grid).Sum(cell => cell.Count)}", grid);
+        AddSection(title, filter is Materials or Ammunition ? "" : $"{CellsIn(grid).Sum(cell => cell.Count)}", grid);
     }
 
     /// <summary>The squares grow a little so that a full row reaches the right edge, however wide the window is.</summary>
@@ -351,11 +378,13 @@ public partial class InventoryView : CellPane
         var stack = Picked.Count == 1 && Picked[0] < 0 ? Picked[0] : 0;
         var held = stack == 0 ? 0
             : ItemCell.MaterialOf(stack) is { } material ? state.MaterialsAt(_shown)?.GetValueOrDefault(material) ?? 0
+            : ItemCell.AmmoOf(stack) is { } ammo ? state.StoreAt(_shown)?.Count(ammo) ?? 0
             : state.StoreAt(_shown)?.Count(LoadoutRules.ModuleOf(stack)) ?? 0;
         _amount.Visible = held > 1;
         if (held > 1)
         {
             var all = stack != _amountFor || _amount.Value == _amount.Max; // follows what is held until the player picks less
+            _amount.Presets = ItemCell.AmmoOf(stack) is not null ? AmountPicker.AmmoAmounts : AmountPicker.SellAmounts;
             _amount.Max = held;
             if (all) _amount.Value = held;
         }
@@ -376,7 +405,7 @@ public partial class InventoryView : CellPane
         };
     }
 
-    protected override string Move(IReadOnlyCollection<int> keys) => Desk.PutOn(keys.Where(key => ItemCell.MaterialOf(key) is null).ToList());
+    protected override string Move(IReadOnlyCollection<int> keys) => Desk.PutOn(keys.Where(key => !ItemCell.IsSupply(key)).ToList());
 
     /// <summary>What can be fitted is; everything else goes across.</summary>
     protected override string DoublePress(IReadOnlyCollection<int> keys)
@@ -386,7 +415,7 @@ public partial class InventoryView : CellPane
     }
 
     protected override List<int> Movable(IReadOnlyList<int> keys) =>
-        ShownDocked ? Desk.Fits(keys.Where(key => ItemCell.MaterialOf(key) is null)) : [];
+        ShownDocked ? Desk.Fits(keys.Where(key => !ItemCell.IsSupply(key))) : [];
 
     protected override bool Takes(int place, CellDrag drag) => Desk.CanCarry(drag.Keys, drag.From, _shown);
 

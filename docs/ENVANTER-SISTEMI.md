@@ -2,7 +2,7 @@
 
 Her eşyanın oyunda bir yeri olur: ya bir istasyonda ya da bir gemide. İstasyondaki eşya yalnızca o istasyondayken kullanılır, başka yere ancak gemiyle taşınır.
 
-Durum (2026-12-26): **1. adım kodlandı** (dal `claude/project-thread-0c0z7v`, `main`'de değil; protokol 61, kayıt sürümü 17), 2. ve 3. adım duruyor. Sayıların hepsi ilk tahmindir, denenince ayarlanır. Okunması kolay hâli: [Claude Doc](https://claude.ai/artifact/UcRTVuEM9PHP2qnkdieK2i).
+Durum (2026-12-26): **1. ve 2. adım kodlandı** (dal `claude/project-thread-0c0z7v`, `main`'de değil; protokol 62, kayıt sürümü 18), 3. adım duruyor. Sayıların hepsi ilk tahmindir, denenince ayarlanır. Okunması kolay hâli: [Claude Doc](https://claude.ai/artifact/UcRTVuEM9PHP2qnkdieK2i).
 
 ## 1. Kararlar
 
@@ -84,16 +84,19 @@ Hammadde bugünkü gibi adet başına 1 birimdir; depo boyları değişmez.
 
 **Kendiliğinden doldurma.** Her gemi için "istasyona gelince cephaneyi şu kadara tamamla" ayarı olur (ör. 10.000 Plazma). İstasyondaki cephaneden alır, para harcamaz.
 
+- Ayar Ekipman'ın Gemi sekmesindeki "Cephane" bölümündedir. Başta otomatiktir: seçili lazer cephanesinden 10.000, roketatar takılıysa seçili roketten 1.000. Seçilinden hiç yoksa istasyondaki başka bir lazer cephanesi yüklenir.
+- Gemi değiştirilince otomatik ayardaki geminin cephanesi istasyona iner, yeni gemi oradan yüklenir. Elle ayarlanan geminin cephanesi içinde kalır.
+
 ## 5. Gemi kaybı
 
 - Gemi yok olur. Takılı silahların, dronların, petin, modüllerin ve **o geminin deposundaki** her şeyin her yığını ya da parçası %50 olasılıkla enkazda kalır, öbürleri yok olur.
-- **Enkaz** geminin yok olduğu yerde durur ve onu ilk alana aittir: yok eden, sahibi ya da yoldan geçen. Alan, deposunda yer olduğu kadarını alır. Süresi bugünkü kutulardan uzun olmalı ki sahibi dönebilsin; öneri 10 dakika.
+- **Enkaz** geminin yok olduğu yerde durur ve onu ilk alana aittir: yok eden, sahibi ya da yoldan geçen. Alan, deposunda yer olduğu kadarını alır. 10 dakika durur ki sahibi dönebilsin; haritadaki herkes görür, küçük haritada çarpıyla gösterilir.
 - Yaratık ya da radyasyon öldürse de enkaz kalır. Yaratık kutuları bugünkü gibi yalnızca öldürenindir.
 - **Sigorta yalnızca gemiyi öder**, silahları, dronları, peti ve yükü ödemez. Bugünkü sigorta takılı eşyaları da ödüyor; enkazla birlikte öyle kalsaydı eşyanın %80'i sigortadan, yarısı enkazdan geri gelir, gemi patlatmak para kazandırırdı. Oranlar bugünkü gibi kalır (ilk 100.000 kredinin %80'i, kalanın %50'si).
 - "Yeniden Al" kalır, ama mağaza fiyatına kaybedilenleri bulunulan üsse alır ve takar. EVE'deki "eksikleri al" düğmesinin karşılığıdır.
-- Bu, ölmeyi bugünkünden pahalı yapar: `ShipLossTests`'teki 1–15 dakikalık geri kazanma hedefi yeniden ölçülür.
+- Bu, ölmeyi bugünkünden pahalı yapar: `ShipLossTests` ölçtü (ideal avla, enkaz alınınca / alınmayınca): Mızrak 4 / 7, Kale 3 / 6, Şahin 5 / 11, Titan 8 / 16, Amiral 4 / 7 dakika.
 - Pilot bugünkü yerde doğar (x-1 ya da x-10), **yalnızca o istasyonda duran** en pahalı silahlı gemisiyle; yoksa Çaylak verilir.
-- **Cephanesiz kalma önlenir:** doğulan istasyonda cephanesi olmayan pilota 1.000 Standart verilir. Cephane istasyonda varsa gemiye ondan yüklenir.
+- **Cephanesiz kalma önlenir:** pilot en az 1.000 lazer mermisiyle çıkar. Cephane istasyonda varsa ondan yüklenir, eksiği Standart olarak verilir.
 
 ## 6. Üretim
 
@@ -202,12 +205,12 @@ Kimsenin eşyası silinmez; pilot ilk girişinde kendiliğinden taşınır. Önc
 - **Sayılan mallar.** `Materials`, `Ammo`, `Parts` ve `PetModules` için ortak bir `Store` sınıfı: her geminin deposu bir `Store` (`OwnedShip.Hold`), her istasyon bir `Store` (`HangarState.Stations`, harita kimliğiyle).
 - **Kurallar.** Bulunulan istasyon `HangarState.Station`'dadır (kaydedilmez; sunucu her komuttan önce geminin konumundan, istemci kendi konumundan yazar), `HangarRules`, `LoadoutRules` ve `IndustryRules` oradan okur. Yeni `StorageRules` taşımayı ve yer hesabını yapar; yerler `ItemStats.Volume`, `AmmoStats` ve `DroneStats`'ta durur.
 - **Sunucu.** Hangi istasyonda olunduğunu istemci söylemez; sunucu geminin konumundan bulur (`MapDefinition.IsAtStation`). Bugün istasyon işlemlerinin hepsi tek yerde (`ZoneServer`) denetlendiği için değişiklik orada toplanır.
-- **Enkaz.** Yeni `World/Wreck`: `Loot` gibi haritada durur, ama sahibi yoktur ve içinde eşya, dron, pet ve sayılan mallar bulunur. Eşya başka pilotun hangarına geçince o hangarda yeni kimlik alır. Enkaz yalnızca bellektedir; sunucu kapanırsa içindekiler kaybolur. Kim ne aldı, `pilot_transactions`'a yazılır.
+- **Enkaz.** Yeni `World/Wreck`: `Loot` gibi haritada durur, ama sahibi yoktur ve içinde eşya, dron, pet ve sayılan mallar bulunur. Eşya başka pilotun hangarına geçince o hangarda yeni kimlik alır. Kutularla aynı numaraları ve toplama paketini kullanır (`WreckPacket`, `CollectLootPacket`). Enkaz yalnızca bellektedir; sunucu kapanırsa içindekiler kaybolur. Kim ne aldı, `pilot_transactions`'a yazılır.
 - **İstemci.** Envanterin içi tek bir `InventoryView` bileşenidir; Envanter penceresi, ondan ayrılan pencereler ve Ekipman'ın sol sütunu aynısını kullanır. Varlıklar (`AssetsWindow`) sunucudan ek bir şey istemez, çünkü bütün hangar zaten istemcidedir.
 - **Dizilimler.** `HangarState.SavedLayout` yerine `Fittings` listesi (ad, gemi modeli, yerleriyle modeller). Deneme modu istemcide, `HangarState`'in bir kopyası ve aynı `LoadoutMath` ile çalışır; sunucuya gitmez.
 - **Savaş.** `Map` cephaneyi geminin deposundan harcar. Bitince ateş bugünkü gibi kesilir.
 - **Paketler.** `StoragePacket` (kimlikler, sayılan mallar, kaynak, hedef; hammadde satışı da) eklendi. `DepotStore`, `DepotTake` artık kullanılmaz, numaraları yeniden verilmez. Protokol sürümü artar.
-- **Kayıt.** Her şey `pilots.hangar` içinde kalır, yeni tablo gerekmez. `CurrentSchemaVersion` 17 olur. Yalnızca yer değiştirmek sahipliği değiştirmediği için `hangar_history`'ye kopya yazdırmaz (`HangarJson.SameOwnership`).
+- **Kayıt.** Her şey `pilots.hangar` içinde kalır, yeni tablo gerekmez. `CurrentSchemaVersion` 1. adımda 17, 2. adımda 18 oldu. Yalnızca yer değiştirmek sahipliği değiştirmediği için `hangar_history`'ye kopya yazdırmaz (`HangarJson.SameOwnership`).
 - **Sunucular arası geçiş.** Yerler veritabanında durduğundan `ShipCarry`'ye bir şey eklenmez.
 - **Araçlar.** Gelir simülasyonu ve yük botları cephaneyi depodan kullanacak şekilde uyarlanır, gelir yeniden ölçülür. `ShipLossTests` depodaki cephaneyi de sayar.
 
@@ -218,10 +221,10 @@ Kimsenin eşyası silinmez; pilot ilk girişinde kendiliğinden taşınır. Önc
 Büyük ve geri alınması zor bir değişiklik olduğu için ayrı dalda yapılır. Her adımın sonunda oyun panelden denenebilir, ama `main`'e üçü bitince birlikte girmesi önerilir; yoksa eski kayıtlar iki kez taşınır.
 
 1. **Yerler ve pencereler.** ✅ (dalda) Her şeyin tek yeri, istasyon envanterleri, her geminin kendi deposu, eşyanın taşınması, kayıtların taşınması; Envanter, Hangar, Varlıklar ve içinde envanter olan Ekipman penceresi.
-2. **Cephane ve gemi kaybı.** Cephane depoda, kendiliğinden doldurma, satın almanın istasyona bağlanması, bedava Çaylak, enkaz, sigorta ve Yeniden Al.
+2. **Cephane ve gemi kaybı.** ✅ (dalda) Cephane depoda, kendiliğinden doldurma, satın almanın istasyona bağlanması, bedava Çaylak, enkaz, sigorta ve Yeniden Al.
 3. **Dizilimler ve üretim.** Adlı dizilimler, eksikleri alma, deneme modu; parça, plan ve işlerin üslere bağlanması; gelir ölçümü.
 
-1. adımdan sonra henüz olmayanlar: cephane, parça, plan ve işler hâlâ pilotundur (depoda yer tutmaz, her üste kullanılır); ölümde her şey yok olur ve sigorta bugünkü gibi öder; "Yeniden Al" ve kayıtlı dizilim bugünkü hâliyle, bulunulan üste çalışır; Ekipman'ın Dizilimler sekmesi ve deneme modu yok; Varlıklar üretim işlerini istasyonlara dağıtmadan sayar.
+2. adımdan sonra henüz olmayanlar: parça, plan ve işler hâlâ pilotundur (depoda yer tutmaz, her üste kullanılır); kayıtlı dizilim bugünkü hâliyle, bulunulan üste çalışır; Ekipman'ın Dizilimler sekmesi ve deneme modu yok; Varlıklar üretim işlerini istasyonlara dağıtmadan sayar.
 
 Test kolaylığı olarak `--dev` sunucusunda Envanter'e "Test: her şeyi buraya getir" düğmesi konur (`TEST-NOTLARI.md`).
 

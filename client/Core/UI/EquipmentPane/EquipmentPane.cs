@@ -17,7 +17,7 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item>Gemi: bars of the power and CPU in use: the weapons come online in the order they were fitted while the ship
 /// feeds them, the rest are marked offline and do nothing (<see cref="Fitting"/>).</item>
-/// <item>Under them the ship's weapon slots.</item>
+/// <item>Under them the ship's weapon slots, and the ammunition it is filled up to at stations.</item>
 /// <item>Dronlar: each drone put with the ship is a square with its own laser slots right beside it, and an empty square
 /// takes the next one. Those drone control does not let fly are faint.</item>
 /// <item>Pet: the pet's square with its laser slots and its module slots.</item>
@@ -133,6 +133,9 @@ public partial class EquipmentPane : CellPane
     protected override bool IsStale(HangarState state)
     {
         ShowHold(state);
+        if (state.FindShip(Desk.Ship(state)) is { } ship)
+            foreach (var (type, label) in _refillHeld)
+                if (IsInstanceValid(label)) label.Text = $"{ship.Hold.Count(type):N0} /";
         return false;
     }
 
@@ -210,6 +213,7 @@ public partial class EquipmentPane : CellPane
         _flown.Text = ship == state.ActiveShip ? "uçtuğun gemi"
             : state.ShipHere(ship) ? "bu istasyonda bekliyor" : "başka bir istasyonda";
         FillButtons(state, ship, name);
+        _refillHeld.Clear();
         ShowHold(state);
         PlaceTabs(state, ship);
         _bars.Visible = _tabs.CurrentTab == ShipTab;
@@ -236,12 +240,66 @@ public partial class EquipmentPane : CellPane
             content.AddChild(UiKit.Label("Kırmızı çerçeveli silahlar kapalı: geminin gücü ya da CPU'su onlara yetmiyor.", 12,
                 UiStyle.TextDim, wrap: true));
         AddSection("Silahlar", $"{weapons.Count} / {stats.WeaponSlots}", content);
+        AddSection("Cephane", state.FindShip(ship)?.Refill is { } own ? own.Count == 0 ? "doldurma kapalı" : "elle ayarlı" : "kendiliğinden", BuildRefill(state, ship));
 
         if (stats.DroneBays > 0 && !state.DronesOf(ship).Any()) FillDrones(state, ship, stats.DroneBays);
         if (stats.PetBay && state.PetOf(ship) is null) FillPet(state, ship);
         if (!stats.CarriesHelpers)
             Sections.AddChild(UiKit.Label("Bu gemi dron ve pet taşımaz; daha güçlü bir gemi gerekir.", 12, UiStyle.TextDim, wrap: true));
     }
+
+    /// <summary>
+    /// The ammunition this ship is filled up to at stations, a line for each: how much is in its hold and the amount to fill up to
+    /// (0: none); "Kendiliğinden" goes back to what is selected (<see cref="AmmoRules.TargetsOf"/>). Works anywhere.
+    /// </summary>
+    private Control BuildRefill(HangarState state, ShipId ship)
+    {
+        var column = UiKit.Column(4);
+        var owned = state.FindShip(ship)!;
+        var targets = AmmoRules.TargetsOf(state, owned);
+        var kept = state.StoreAt(Place.AtStation(state.Station));
+        var types = AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets)
+            .Where(type => targets.ContainsKey(type) || owned.Hold.Count(type) > 0 || kept?.Count(type) > 0).ToList();
+        foreach (var type in types)
+        {
+            var row = UiKit.Row(8);
+            row.AddChild(new TextureRect
+            {
+                Texture = UiStyle.Icon(AmmoCatalog.IsRocket(type) ? "Rocket" : "Ammo"), Modulate = UiStyle.AmmoColor(type), CustomMinimumSize = new Vector2(16, 16),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            });
+            var name = UiKit.Label(AmmoCatalog.Get(type).Name, 13);
+            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(name);
+            var held = UiKit.Label($"{owned.Hold.Count(type):N0} /", 13, UiStyle.TextDim);
+            held.TooltipText = "Gemide / istasyonda tamamlanacak miktar";
+            held.MouseFilter = MouseFilterEnum.Pass;
+            row.AddChild(held);
+            _refillHeld[type] = held;
+            var amount = new AmountPicker { Presets = AmmoCatalog.IsRocket(type) ? RocketTargets : RoundTargets, Min = 0, Max = HangarRules.MaxAmmo };
+            amount.Value = targets.GetValueOrDefault(type);
+            amount.AmountChanged += count => Desk.Send(HangarActionType.SetRefill, (int)type, count);
+            row.AddChild(amount);
+            column.AddChild(row);
+        }
+        var bottom = UiKit.Row(8);
+        var hint = UiKit.Label("Gemi istasyona gelince oradaki cephanenden bu miktarlara tamamlanır.", 12, UiStyle.TextDim, wrap: true);
+        hint.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        bottom.AddChild(hint);
+        if (owned.Refill is not null)
+        {
+            var automatic = SmallButton("Kendiliğinden", () => Desk.Send(HangarActionType.SetRefill, 0, 1));
+            automatic.TooltipText = $"Seçili lazer cephanesinden {AmmoRules.DefaultRounds:N0}, roketatar varsa seçili roketten {AmmoRules.DefaultRockets:N0}.";
+            bottom.AddChild(automatic);
+        }
+        column.AddChild(bottom);
+        return column;
+    }
+
+    private static readonly int[] RoundTargets = [0, 1_000, 5_000, 10_000, 50_000];
+    private static readonly int[] RocketTargets = [0, 100, 500, 1_000, 5_000];
+    /// <summary>What is held of each ammunition, written again as it is fired.</summary>
+    private readonly Dictionary<AmmoType, Label> _refillHeld = new();
 
     private void FillButtons(HangarState state, ShipId ship, string name)
     {
@@ -337,9 +395,9 @@ public partial class EquipmentPane : CellPane
     // From the inventory anything (what does not go says why); from the window itself only to another drone, the pet or
     // the ship.
     protected override bool Takes(int place, CellDrag drag) => Desk.Docked
-        && (!drag.Fitted ? drag.Keys.Any(key => ItemCell.MaterialOf(key) is null)
+        && (!drag.Fitted ? drag.Keys.Any(key => !ItemCell.IsSupply(key))
             : place != LoadoutRules.Anywhere && Desk.Fits(drag.Keys, place).Count > 0);
 
     protected override string Drop(int place, CellDrag drag) =>
-        Desk.PutOn(drag.Keys.Where(key => ItemCell.MaterialOf(key) is null).ToList(), place);
+        Desk.PutOn(drag.Keys.Where(key => !ItemCell.IsSupply(key)).ToList(), place);
 }

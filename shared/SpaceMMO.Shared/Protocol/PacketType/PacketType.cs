@@ -63,4 +63,5 @@ public enum PacketType : byte
     Mining = 134,
     WarpState = 135,
     WarpSign = 136,
+    Wreck = 137,
 }

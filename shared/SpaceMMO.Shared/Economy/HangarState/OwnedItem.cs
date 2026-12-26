@@ -20,6 +20,13 @@ public sealed class OwnedItem
     public Place At { get; set; }
 
     /// <summary>
+    /// Given with a starter ship (<see cref="HangarState.GiveStarterShip"/>): it is not sold or taken apart, and is gone when its ship is
+    /// destroyed; otherwise giving it would make credits.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Free { get; set; }
+
+    /// <summary>
     /// Only in hangars saved when an item could be fitted to several ships at once: one place for each
     /// (<see cref="HangarState.Normalize"/> keeps one).
     /// </summary>

@@ -73,7 +73,7 @@ public class StorageRulesTests
         HangarRules.SetShipPet(state, state.Pets[0].Id, true);
         HangarRules.BuyItem(state, ItemType.Laser1, 2);
         var volume = ItemCatalog.Get(ItemType.Laser1).Volume;
-        state.Materials[MaterialType.Iron] = state.CargoCapacity - volume - 3;
+        state.Materials[MaterialType.Iron] = state.CargoRoom - volume - 3;
         state.Here().Materials[MaterialType.Copper] = 100;
         var lasers = state.Items.TakeLast(2).Select(item => item.Id).ToArray();
 
@@ -135,13 +135,17 @@ public class StorageRulesTests
             HangarRules.BuyPet(state, 2);
             HangarRules.BuyPetModule(state, PetModule.Collect, 3);
             state.Here().Materials[MaterialType.Iron] = 5000;
+            state.Here().Ammo[AmmoType.Plasma] = 123_456;
+            state.Here().Ammo[AmmoType.Rocket1] = 2_345;
             var expected = Owned(state);
             var ids = state.Items.Select(item => item.Id).Concat(state.Drones.Select(drone => drone.Id)).Concat(state.Pets.Select(pet => pet.Id)).ToArray();
             for (var step = 0; step < 400; step++)
             {
                 var id = ids[random.Next(ids.Length)];
                 var ship = state.Ships[random.Next(state.Ships.Count)].Id;
-                switch (random.Next(9))
+                var what = random.Next(11);
+                if (state.Station == 0 && what is >= 2 and <= 6) continue; // the server fits things only at a station
+                switch (what)
                 {
                     case 0: state.Station = new[] { 0, Hangars.Home.Id, OtherBase }[random.Next(3)]; break;
                     case 1: HangarRules.ActivateShip(state, ship); break;
@@ -150,9 +154,12 @@ public class StorageRulesTests
                     case 4: HangarRules.UnequipAll(state, ship); break;
                     case 5: HangarRules.SaveLayout(state); break;
                     case 6: HangarRules.RestoreLayout(state, ship); break;
+                    case 7: HangarRules.SelectAmmo(state, random.Next(2) == 0 ? AmmoType.Standard : AmmoType.Plasma); break;
+                    case 8: AmmoRules.SetRefill(state, random.Next(3) == 0 ? 0 : AmmoType.Rocket1, random.Next(3) * 700, ship); break;
                     default:
                         StorageRules.Move(state, [id], [new Goods(GoodsKind.Material, (int)MaterialType.Iron, random.Next(900)),
-                            new Goods(GoodsKind.PetModule, (int)PetModule.Collect, random.Next(3))], PlaceOf(), PlaceOf());
+                            new Goods(GoodsKind.PetModule, (int)PetModule.Collect, random.Next(3)),
+                            Goods.Of(AmmoType.Plasma, random.Next(50_000))], PlaceOf(), PlaceOf());
                         break;
                 }
                 Assert.Equal(expected, Owned(state));
@@ -180,11 +187,12 @@ public class StorageRulesTests
         }
     }
 
-    private static (int Items, int Drones, int Pets, int Iron, int Modules) Owned(HangarState state)
+    private static (int Items, int Drones, int Pets, int Iron, int Modules, long Plasma, long Rockets) Owned(HangarState state)
     {
         var stores = state.Stations.Values.Concat(state.Ships.Select(ship => ship.Hold)).ToList();
         return (state.Items.Select(item => item.Id).Distinct().Count(), state.Drones.Count, state.Pets.Count,
             stores.Sum(store => store.Materials.GetValueOrDefault(MaterialType.Iron)) + state.Pets.Sum(pet => pet.Materials.GetValueOrDefault(MaterialType.Iron)),
-            stores.Sum(store => store.PetModules.GetValueOrDefault(PetModule.Collect)) + state.Pets.Sum(pet => pet.Fitted.Count));
+            stores.Sum(store => store.PetModules.GetValueOrDefault(PetModule.Collect)) + state.Pets.Sum(pet => pet.Fitted.Count),
+            stores.Sum(store => (long)store.Count(AmmoType.Plasma)), stores.Sum(store => (long)store.Count(AmmoType.Rocket1)));
     }
 }

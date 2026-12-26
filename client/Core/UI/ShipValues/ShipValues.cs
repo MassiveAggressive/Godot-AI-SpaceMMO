@@ -33,8 +33,7 @@ public static class ShipValues
         Stat("Dronlar", model.DroneBays == 0 ? "taşımaz"
             : $"{state.DronesOf(ship).Count()} / {model.DroneBays}, {state.FlyingDronesOf(ship).Count()} uçuyor");
         Stat("Pet", !model.PetBay ? "taşımaz" : state.PetOf(ship) is not null ? "var" : "yok");
-        var value = Insurance.ValueOf(HangarRules.PaidLossOf(state, ship));
-        Stat("Kaybedilirse", UiKit.Money(value));
-        Stat("Sigorta öder", UiKit.Money(Insurance.For(value)));
+        Stat("Değeri", UiKit.Money(Worth.Of(state, ship)));
+        Stat("Sigorta öder", UiKit.Money(Insurance.For(state.TypeOf(ship)), Currency.Credits));
     }
 }

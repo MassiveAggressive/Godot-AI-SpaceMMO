@@ -45,7 +45,7 @@ public partial class IndustryDismantlePanel : VBoxContainer
 
     public void Refresh(HangarState state, bool atBase)
     {
-        var spare = state.Items.Where(item => item.IsStored && item.At == state.Storage).GroupBy(item => item.Type).ToDictionary(group => group.Key, group => group.Count());
+        var spare = state.Items.Where(item => item.IsStored && !item.Free && item.At == state.Storage).GroupBy(item => item.Type).ToDictionary(group => group.Key, group => group.Count());
         var shown = ItemCatalog.All.Where(type => spare.ContainsKey(type) && IndustryRules.PartsBack(type).Count > 0).ToList();
         if (!shown.SequenceEqual(_items.Keys)) BuildRows(shown);
         _rows.Visible = shown.Count > 0;

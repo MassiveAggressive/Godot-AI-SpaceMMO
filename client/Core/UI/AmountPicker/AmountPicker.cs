@@ -49,6 +49,9 @@ public partial class AmountPicker : LineEdit
         }
     }
 
+    /// <summary>The least that can be taken: 1, or 0 where none is an answer too.</summary>
+    public int Min { get; init; } = 1;
+
     /// <summary>Whether the max is offered as the list's last entry (what is held).</summary>
     public bool UpToMax { get; set; }
 
@@ -57,7 +60,7 @@ public partial class AmountPicker : LineEdit
         get => _value;
         set
         {
-            var clamped = Math.Clamp(value, Math.Min(1, _max), _max);
+            var clamped = Math.Clamp(value, Math.Min(Min, _max), _max);
             var changed = clamped != _value;
             _value = clamped;
             if (!Editable) ShowValue();
@@ -229,7 +232,7 @@ public partial class AmountPicker : LineEdit
     {
         if (!Editable) return _value;
         var digits = new string(Text.Where(char.IsDigit).ToArray());
-        return digits.Length > 0 && long.TryParse(digits, out var typed) ? (int)Math.Clamp(typed, Math.Min(1, _max), _max) : _value;
+        return digits.Length > 0 && long.TryParse(digits, out var typed) ? (int)Math.Clamp(typed, Math.Min(Min, _max), _max) : _value;
     }
 
     private void ShowValue() => Text = _value.ToString("N0");

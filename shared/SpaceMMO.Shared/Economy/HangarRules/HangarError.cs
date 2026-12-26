@@ -113,4 +113,6 @@ public enum HangarError : byte
     AlreadyThere = 67,
     /// <summary>A pet's hold takes only raw materials.</summary>
     OnlyMaterials = 68,
+    /// <summary>Given with the starter ship: it cannot be sold or taken apart (<see cref="OwnedItem.Free"/>).</summary>
+    FreeItem = 69,
 }

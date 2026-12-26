@@ -5,4 +5,5 @@ public enum GoodsKind : byte
 {
     Material = 1,
     PetModule = 2,
+    Ammo = 3,
 }

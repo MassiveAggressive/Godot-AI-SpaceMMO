@@ -366,6 +366,8 @@ public abstract partial class CellPane : VBoxContainer
         var ship = Desk.Ship(state);
         if (ItemCell.MaterialOf(key) is { } material)
             return (MaterialCatalog.Get(material).Name, $"{MaterialCell.Use(material)}\n{MaterialCell.PriceText(material)}");
+        if (ItemCell.AmmoOf(key) is { } ammo)
+            return (AmmoCatalog.Get(ammo).Name, WithLock(state, Requirements.For(ammo), ItemCell.AmmoText(ammo)));
         if (LoadoutRules.ModuleOf(key) is not PetModule.None and var module)
             return (PetCatalog.ModuleName(module), WithLock(state, Requirements.For(module), PetCatalog.ModuleText(module)));
         if (items.Count == 1)

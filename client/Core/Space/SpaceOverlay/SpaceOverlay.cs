@@ -119,6 +119,8 @@ public partial class SpaceOverlay : Node2D
             line.Text.Draw(canvas, TopLeft(line, s.Name), s.Ship.DisplayColor);
         }
 
+        DrawWreckNames(canvas, toClip, size, up);
+
         _numbers.Clear();
         foreach (var number in DamageNumber.Live)
         {
@@ -141,6 +143,19 @@ public partial class SpaceOverlay : Node2D
         }
     }
 
+
+    /// <summary>Under every wreck, whose ship it was.</summary>
+    private void DrawWreckNames(Rid canvas, Projection toClip, Vector2 size, Vector3 up)
+    {
+        foreach (var box in LootBox.Wrecks)
+        {
+            if (box.WreckOf is not { } pilot || !ToScreen(toClip, box.GlobalPosition - up * box.ClickRadius, size, out var at)) continue;
+            var line = Line($"Enkaz · {pilot}", NameFontSize);
+            var corner = TopLeft(line, at + new Vector2(0f, line.Size.Y / 2f));
+            line.Text.DrawOutline(canvas, corner, NameOutline, NameOutlineColor);
+            line.Text.Draw(canvas, corner, UiStyle.Amber);
+        }
+    }
 
     /// <summary>Screen point of a world point; false when it is behind the camera.</summary>
     private static bool ToScreen(in Projection toClip, Vector3 point, Vector2 size, out Vector2 screen)

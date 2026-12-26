@@ -89,7 +89,7 @@ public class IndustryJobTests
                 ProductKind.Item => state.Items.Count(item => item.Type == (ItemType)type),
                 ProductKind.Ship => state.CountShips((ShipType)type),
                 ProductKind.Drone => state.Drones.Count(drone => drone.Type == (DroneType)type),
-                ProductKind.Ammo => state.AmmoCount((AmmoType)type),
+                ProductKind.Ammo => state.Here().Count((AmmoType)type),
                 _ => state.Pets.Count,
             };
             var before = Owned();

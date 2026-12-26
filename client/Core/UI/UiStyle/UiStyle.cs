@@ -104,6 +104,17 @@ public static class UiStyle
         _ => new Color(0.55f, 1f, 0.45f),
     };
 
+    /// <summary>Tint of an ammunition's or a rocket's icon.</summary>
+    public static Color AmmoColor(AmmoType type) => type switch
+    {
+        AmmoType.Dense => new Color(0.45f, 0.9f, 0.5f),
+        AmmoType.Plasma => new Color(0.8f, 0.55f, 1f),
+        AmmoType.Rocket1 => new Color(0.75f, 0.85f, 1f),
+        AmmoType.Rocket2 => new Color(0.5f, 1f, 0.6f),
+        AmmoType.Rocket3 => new Color(1f, 0.78f, 0.35f),
+        _ => new Color(0.85f, 0.88f, 0.95f),
+    };
+
     /// <summary>Tint of an item by its tier (the digit in its name: gray-blue, green, blue, violet, red); amber for Eter.</summary>
     public static Color TierColor(ItemType type)
     {

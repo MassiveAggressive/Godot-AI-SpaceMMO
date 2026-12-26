@@ -14,7 +14,10 @@ public enum HangarActionType : byte
     /// <summary>Arg: item id; takes it off the ship or off one of its drones.</summary>
     Unequip = 5,
     // 6 was Upgrade (paid upgrades were removed); not to be used again.
-    /// <summary>Arg: ammo type (laser ammunition or rockets), Count: rounds.</summary>
+    /// <summary>
+    /// Arg: ammo type (laser ammunition or rockets), Count: rounds; at any station, into its inventory, or (Target 1) into the ship's hold
+    /// as far as there is room.
+    /// </summary>
     BuyAmmo = 7,
     /// <summary>Arg: ammo type: laser ammunition, or rockets for the launchers. Works anywhere, not only at the station.</summary>
     SelectAmmo = 8,
@@ -148,4 +151,11 @@ public enum HangarActionType : byte
     DismissMoveNotice = 63,
     /// <summary>Development servers only (testing): everything kept anywhere, and every ship, comes to this base station.</summary>
     DevBringAll = 64,
+    /// <summary>Flies a starter ship from here: one parked at this base, or a new one with its lasers, for free; only at a base station.</summary>
+    TakeStarter = 65,
+    /// <summary>
+    /// How much of ammunition Arg the ship's hold is filled up to at stations (Count, 0: none of it; <see cref="Economy.OwnedShip.Refill"/>).
+    /// Arg 0: what is selected again (Count 1) or nothing at all (Count 0). Anywhere.
+    /// </summary>
+    SetRefill = 66,
 }

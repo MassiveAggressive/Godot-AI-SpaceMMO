@@ -30,6 +30,7 @@ public partial class HangarWindow : HudWindow
 
     private HFlowContainer _cards = null!;
     private Button _elsewhere = null!;
+    private Button _starter = null!;
     private Control _lossPanel = null!;
     private VBoxContainer _lossRows = null!;
     private ShipId? _selectedShip;
@@ -62,6 +63,13 @@ public partial class HangarWindow : HudWindow
         _elsewhere = UiKit.Button("", () => AssetsRequested?.Invoke(), 26);
         _elsewhere.TooltipText = "Hangi istasyonda ne olduğunu gösterir.";
         left.AddChild(_elsewhere);
+        _starter = UiKit.Button("Çaylak Al", () =>
+        {
+            Speak();
+            _selectedShip = null;
+            _hangar.Send(HangarActionType.TakeStarter, 0);
+        }, 26);
+        left.AddChild(_starter);
         _lossRows = UiKit.Column(6);
         _lossPanel = _lossRows;
         left.AddChild(_lossPanel);
@@ -150,6 +158,10 @@ public partial class HangarWindow : HudWindow
         FillCards(state, selected);
         FillDetails(state, selected);
         FillLosses(state);
+        _starter.Visible = state.ActiveType != ShipType.Starter;
+        _starter.Disabled = !_shownDocked;
+        _starter.TooltipText = _shownDocked ? "Bedava bir Çaylak'a (burada duran varsa ona) biner, bu gemiyi burada bırakırsın. Başka istasyondaki gemilerine gitmek için."
+            : "Yalnızca üs istasyonunda.";
     }
 
     private void FillCards(HangarState state, ShipId selected)
@@ -227,7 +239,7 @@ public partial class HangarWindow : HudWindow
         _lossPanel.Visible = state.Losses.Count > 0;
         if (state.Losses.Count == 0) return;
         _lossRows.AddChild(new HSeparator());
-        _lossRows.AddChild(UiKit.Label("Kaybedilenler", 13, UiStyle.Text));
+        _lossRows.AddChild(LossTitle());
         foreach (var loss in Enumerable.Reverse(state.Losses))
         {
             var price = HangarRules.RebuyPrice(loss);
@@ -257,6 +269,15 @@ public partial class HangarWindow : HudWindow
             row.AddChild(buy);
             _lossRows.AddChild(row);
         }
+    }
+
+    private static Label LossTitle()
+    {
+        var title = UiKit.Label("Kaybedilenler", 13, UiStyle.Text);
+        title.TooltipText = "Sigorta yalnızca geminin kendisini öder. Üstündekilerin yarısı kadarı enkazda kalır, onu ilk alan alır; ötesi kaybolur.\n"
+            + "Yeniden Al her şeyi mağaza fiyatından alır.";
+        title.MouseFilter = MouseFilterEnum.Pass;
+        return title;
     }
 
     /// <summary>Everything that was on a lost ship, a line for each kind.</summary>

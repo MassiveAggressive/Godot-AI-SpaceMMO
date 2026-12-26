@@ -656,3 +656,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Eski kayıtlar ilk girişte kendiliğinden taşınır, eşya silinmez; ortak takılı eşyalar tek gemide kalır, bir pencere bunu anlatır.
 - Ölünce doğulan istasyonda duran en pahalı silahlı gemiyle çıkılır, orada yoksa Çaylak verilir.
 - Protokol 61, kayıt sürümü 17. Testler: 472. Ayrı veritabanıyla gerçek istemcide eski bir kaydın açılması, takma, çıkarma, taşıma, gemi değiştirme, öbür üsse geçince eşyaların geride kalması ve gemi kaybı denendi.
+
+### Cephane depoda, enkaz ve sigorta: envanterin 2. adımı (2026-12-26, `claude/project-thread-0c0z7v` dalında)
+- Gemi yalnızca kendi deposundaki cephaneyi atar (1.000 mermi ya da 100 roket 1 birim yer tutar). İstasyona gelince oradaki cephaneden kendiliğinden tamamlanır; miktar Ekipman'ın yeni "Cephane" bölümünden ayarlanır. Cephane yalnızca istasyonda alınır ve oranın envanterine gelir; hızlı satın alma geminin deposuna koyar.
+- Yok olan geminin üstündekilerin ve deposundakilerin her biri yarı olasılıkla enkazda kalır; enkaz 10 dakika durur, ilk alanındır. Sigorta yalnızca geminin kendisini öder, "Yeniden Al" mağaza fiyatıyla alır.
+- Hangar'da bedava "Çaylak Al". Bedava verilen LZ-1'ler satılmaz, sökülmez, enkaza düşmez.
+- Kaybı geri kazanma süresi (ideal avla, enkaz alınınca / alınmayınca): Mızrak 4 / 7, Kale 3 / 6, Şahin 5 / 11, Titan 8 / 16, Amiral 4 / 7 dakika. Gelir simülasyonu uyarlandı ama yeniden çalıştırılmadı (3. adımda).
+- Protokol 62, kayıt sürümü 18. Testler: 485. Ayrı veritabanıyla iki gerçek istemcide eski bir kaydın açılması, cephane taşıma, doldurma ayarı, istasyona dönünce doldurma, hızlı satın alma, gemi kaybı, enkazı başka pilotun alması, Yeniden Al ve Çaylak Al denendi.

@@ -387,7 +387,7 @@ public partial class Hud : Control
         _moveNotice = new AcceptDialog
         {
             Title = "Eşyaların artık bir yeri var", OkButtonText = "Anladım", DialogAutowrap = true, MinSize = new Vector2I(460, 0),
-            DialogText = $"Bir eşya, durduğu istasyonda ya da geminde kullanılır. Uçtuğun gemide olmayan her şeyin {MapCatalog.Get(notice.Station).Name} istasyonunda. "
+            DialogText = $"Bir eşya, durduğu istasyonda ya da geminde kullanılır; gemi yalnızca kendi deposundaki cephaneyi atar ve istasyona gelince oradakinden kendiliğinden tamamlanır. Uçtuğun gemide olmayan her şeyin {MapCatalog.Get(notice.Station).Name} istasyonunda. "
                 + $"Neyin nerede olduğunu Varlıklar penceresi ({KeyBindings.Label(KeyAction.Assets)}) gösterir."
                 + (emptied.Count == 0 ? "" : $"\n\nAynı eşya artık birden çok gemiye takılamıyor. Şu gemilerdeki ortak eşyalar başka bir gemide kaldı:{string.Concat(emptied)}"),
         };
@@ -456,12 +456,11 @@ public partial class Hud : Control
         }
     }
 
-    /// <summary>The ship is gone: the death note and the log book tell what the insurance paid.</summary>
+    /// <summary>The ship is gone: the death note and the log book tell what the insurance paid for it.</summary>
     private void OnShipLost(ShipLoss loss)
     {
-        var paid = $"{UiKit.Money(loss.InsuredCredits, Currency.Credits)}" +
-                   (loss.InsuredEter > 0 ? $" ve {UiKit.Money(loss.InsuredEter, Currency.Eter)}" : "");
-        _insured = $"\nSigorta ödedi: {paid}";
+        var paid = UiKit.Money(loss.InsuredCredits, Currency.Credits);
+        _insured = $"\nSigorta gemi için {paid} ödedi. Kalanların bir kısmı enkazda.";
         LogBookWindow.Add($"{ShipCatalog.Get(loss.Type).Name} kaybedildi, sigorta {paid} ödedi", UiStyle.Bad);
     }
 
