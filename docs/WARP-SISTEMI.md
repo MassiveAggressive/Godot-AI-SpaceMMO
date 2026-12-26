@@ -1,6 +1,6 @@
-# Warp Sistemi (plan)
+# Warp Sistemi
 
-Durum: plan yazıldı (2026-12-26), kodlanmadı. Kodlama, VS Code'daki iş `main`'e girip GitHub'a gönderildikten sonra güncel `main`'den açılan dalda başlar.
+Durum: kullanıcının isteğiyle kodlandı (2026-12-26, dal `claude/project-thread-nevar0`); `main`'e birleşmesi onay bekliyor. Öneri olarak yazılan seçimler (süreler, kule yerleri, J J, rakamlar) denenerek değişebilir. Kulelerin ve portalın görünüşü basit şekillerden yapıldı, sonra kendi modelleri gelebilir.
 
 Bir yıldız sisteminin içinde her gezegene ve uyduya J menüsünden warp yapılır. Başka sisteme yalnızca dış gezegenin ortasındaki portaldan geçilir. Sistem içindeki bütün eski kapılar kalkar, yerlerine her haritada iki kule gelir.
 
@@ -50,7 +50,7 @@ Ayrıntılar (öneri):
 
 - Satırda gezegenin adı ve özelliği yazar: "1-1 · Üs", "1-5 · Halkyon portalı". Bulunulan harita işaretlidir.
 - Bulunulan gezegenin öbür kulesine de warp yapılabilir. İçinde durulan kule soluktur; o gezegene tıklamak öbür kuleye götürür.
-- Sunucusu kapalı yer soluktur, nedeni yazar.
+- Sunucusu kapalı yer seçilince warp başlamaz, nedeni ekranda yazar (menüde soluk göstermek henüz yok).
 - Menü açıkken gemi uçmayı sürdürür, menüye tıklamak gemiyi yönlendirmez. Esc, dışarı tıklamak ya da uzaya basmak menüyü kapatır.
 - Alt paneller sağa sığmazsa sola açılır. Aşağı sığmayacaksa bütün menü baştan biraz yukarıda açılır, hiza bozulmaz. İmleç yan panele çapraz giderken panel kapanmaz.
 - Portalın 60 m çevresinde panelin en üstüne komşu sistemler eklenir (aşağıda).
@@ -85,7 +85,7 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 | Aşama | Süre | Ne olur |
 |---|---|---|
-| Hazırlık, kulede ya da portalda | 2 sn | Gemi korumalıdır. |
+| Hazırlık, kulede, portalda ya da istasyonda | 2 sn | Gemi korumalıdır. |
 | Hazırlık, açıkta | 6 sn | Gemi uçabilir ve vurulabilir, ekranda çubuk dolar. |
 | Yolculuk | 3 sn + yörünge farkı başına 1 sn | Gemi iki haritada da yoktur, vurulamaz. Aurelia'da 1-1'den 1-5'e 7 sn; aynı gezegen ve uyduları arasında 3 sn. |
 | Varış | hemen | Gemi seçilen kulenin ortasında, korumalı belirir. |
@@ -125,7 +125,7 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 - **Ortak kod (`Shared/World`):** `TowerDefinition` (harita, sol ya da sağ, yer) ve `MapDefinition.Towers`. `MapCatalog`'da sistem içi kapılar ve `OneWayLinks` kalkar, sistemler arası kapıların yerini `PortalDefinition` (yer, gidilen sistemler) alır. `GateDefinition.ExitOnly` da kalkar. `WarpRules`: bir haritadan gidilebilen yerler (şimdilik sistemdeki her yer; sonradan sınır konursa buraya yazılır), hazırlık ve yolculuk süreleri. Menü de sunucu da aynı kuralı okur.
 - **Protokol:** `WarpPacket` (harita, kule), `WarpCancelPacket`, `WarpStatePacket` (hazırlığın biteceği an, yolculuğun biteceği an, iptal) ve çevredekilerin gördüğü hazırlık efekti. `JumpPacket` portal için kalır ama kapı kimliği yerine hedef sistemi taşır. `NetConfig.ProtocolVersion` artar, gidiş-dönüş testleri eklenir.
 - **Sunucu:** hazırlık `Map`'te işler. `Map.IsInSafeZone` kuleleri ve portalı da sayar; `NpcSpawner` ve `NpcBrain` kulelerden bugün kapılardan durdukları kadar uzak durur.
-- **Yolculuk:** gemi kalkışta haritadan çıkar ve pilot hedef kulede kaydedilir; bağlantı koparsa orada açılır. Gemi yolculuk bitince hedef haritaya girer. Hedef harita başka süreçteyse kalan süre biletin içinde (`ShipCarry`) gider. Hedefin açık olduğuna hazırlığın başında ve kalkışta bakılır.
+- **Yolculuk:** gemi kalkışta haritadan çıkar ve pilot hedef kulede kaydedilir; bağlantı koparsa orada açılır. Gemi yolculuk bitince hedef haritaya girer. Yolculuk boyunca pilot kalktığı sunucuda bekler (`Session.Travel`); hedef harita başka süreçteyse oraya yolculuğun sonunda geçer. Hedef yolda kapanırsa kalktığı haritanın sol kulesine döner. Hedefin açık olduğuna hazırlığın başında ve kalkışta bakılır.
 - **İstemci:** `Core/UI/WarpMenu` (fare ve dokunma; dokunmatikte satırın sağındaki ok yan paneli açar), `Core/Space/WarpTower`, hazırlık çubuğu, yolculuk görüntüsü. `Minimap` kuleleri gösterir. `StarSystemMap` sistem içi bağlantı çizgilerini çizmez. J'nin yazısı "Warp / portal" olur. Mobil için ekranda bir warp düğmesi de olur.
 - **Araçlar:** `Autopilot` ve `EconomySim`'in `Travel`'ı kapı yerine warp kullanır.
 - **Kayıtlar:** pilot kayıtları değişmez, kayıtlı konumlar geçerli kalır.
@@ -133,9 +133,9 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 ## 8. Yapım sırası
 
-1. **Kuleler, portallar ve J menüsü:** eski kapılar kalkar, warp yalnızca kuleden yapılır.
-2. **Açıkta warp ve kaçış:** 6 ile 12 sn hazırlık, J'ye iki kez basma ve rakamlar.
-3. **Görünüm:** kule modeli, hazırlık ve yolculuk efektleri, Yıldız Sistemi penceresinden (Y) warp.
-4. **Denge:** gelir simülasyonu ve oynanarak süre ayarı.
+1. ✅ **Kuleler, portallar ve J menüsü:** eski kapılar kalktı.
+2. ✅ **Açıkta warp ve kaçış:** 6 ile 12 sn hazırlık, J'ye iki kez basma ve rakamlar.
+3. ✅ **Görünüm:** kule (basit şekillerden), hazırlık ve yolculuk efektleri, Yıldız Sistemi penceresinden (Y) warp.
+4. **Denge:** gelir simülasyonu çalıştırıldı (`GELIR-RAPORU.md`); süreler oynanarak ayarlanacak.
 
 Her adım tek başına oynanabilir durumda biter.

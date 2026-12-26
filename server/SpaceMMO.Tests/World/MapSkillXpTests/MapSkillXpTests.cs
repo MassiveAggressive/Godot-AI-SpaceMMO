@@ -16,7 +16,7 @@ public class MapSkillXpTests
 
     private Map NewMap(ShipType? npc = null, bool safeZone = false, double factor = 1) => new(_events, new Random(4),
         npc is { } type ? [new SpawnerConfig(type, new Vector2(1500, 300), Radius: 1, Count: 1, RespawnDelayMs: 600_000)] : [],
-        MapCatalog.Default) { StationSafeZone = safeZone, XpFactor = factor };
+        MapCatalog.Default) { SafeZones = safeZone, XpFactor = factor };
 
     private static HangarState Fresh(params SkillLine[] open)
     {
@@ -164,7 +164,7 @@ public class MapSkillXpTests
         QuestRules.Accept(player.Hangar!.Quests, 6);
         player.Hangar.Skills.Xp[SkillType.Laser] = SkillCatalog.XpFor(SkillType.Laser, 2) - 0.01;
         map.Damage(npc, 100, player, 0);
-        map.Jumped(player, 0); // no tick follows on this map
+        map.Leaving(player, 0); // no tick follows on this map
         Assert.Contains($"raised {player.Id} Laser", _events.Log);
         Assert.True(player.Hangar.Quests.IsComplete(6));
     }

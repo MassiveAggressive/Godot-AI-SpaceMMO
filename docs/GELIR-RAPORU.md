@@ -2,6 +2,23 @@
 
 Tarih: 2026-12-24. Araç: `tools/SpaceMMO.EconomySim`. Ödüllere ve fiyatlara dokunulmadı. Sayılar, güçsüz gemilerin (Çaylak, Mızrak, Köstebek) dron taşımadığı ve yaratıkların hedefini gördüğü sürece kovaladığı son hâlle yeniden ölçüldü.
 
+## Warp'tan sonra (2026-12-26)
+
+Sistem içi warp gelince aynı simülasyon yeniden çalıştırıldı. Aşağıdaki bölümler warp'tan önceki ölçümdür.
+
+| Seviye | Savaşçı | Harita | Önce → şimdi | Madenci | Harita | Önce → şimdi |
+|---|---|---|---|---|---|---|
+| 0 | Çaylak | 1-2 | 0,74 → 0,70 M | Çaylak | 1-1 | 0,10 → 0,10 M |
+| 1 | Mızrak | 1-3 | 2,1 → 2,1 M | Köstebek | 4-1 | 2,3 → 3,4 M |
+| 2 | Kale | 1-4 | 12,9 → 12,9 M | Katır | 4-2 | 5,3 → 6,3 M |
+| 3 | Şahin | 1-5 | 24,8 → 24,5 M | Katır | 4-3 (önce 4-2) | 7,4 → 8,5 M |
+| 4 | Titan | 4-2 | 73,8 → 73,5 M | Mamut | 4-3 | 19,2 → 24,0 M |
+| 5 | Amiral | 5-1 (önce 5-2-2) | 149,6 → 144,1 M | Mamut | 4-6-1 (önce 4-4) | 32,7 → 49,6 M |
+
+- **Savaşçının geliri değişmedi:** zaten yola az zaman harcıyordu.
+- **Madenci 1. seviyeden sonra %15–50 fazla kazanıyor:** satmaya gidip gelmek kısaldı. Savaşla arasındaki fark azaldığı için ödüllere dokunulmadı.
+- 5. seviyedeki artışın çoğu 4-6-1'in artık yakın olmasından; aynı gemi 4-4'te yine 33 M kazanıyor.
+
 ## Özet
 
 - **Savaş neredeyse her aşamada daha çok kazandırıyor:** en başta 7 kat, ortada 2,5–4 kat, en sonda 4,5 kat.

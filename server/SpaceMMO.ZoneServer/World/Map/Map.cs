@@ -15,8 +15,8 @@ namespace SpaceMMO.ZoneServer;
 /// <see cref="Update"/> calls, and it reports every change through <see cref="IMapEvents"/>. Times are server
 /// milliseconds.
 /// <para>
-/// With <see cref="StationSafeZone"/> the base station (if the map has one) is a safe zone: nobody fires from it or
-/// at a player in it, and aggressive NPCs ignore players there.
+/// With <see cref="SafeZones"/> the base station (if the map has one), the warp towers and the portal are safe zones:
+/// nobody fires from one or at a player in one, and NPCs leave players there alone.
 /// </para>
 /// <para>
 /// Players may fire at each other only where <see cref="MapDefinition.PvpAllowed"/>, and only at other factions.
@@ -81,18 +81,12 @@ public sealed class Map
     /// <summary>A pilot's rocket's chance to hit (tests make it sure).</summary>
     public float RocketHitChance { get; init; } = CombatMath.RocketHitChance;
 
-    /// <summary>Whether the station (<see cref="MapDefinition.StationPosition"/>) is a safe zone. Off in most tests.</summary>
-    public bool StationSafeZone { get; init; }
+    /// <summary>Whether the map's safe zones (<see cref="MapDefinition.IsSheltered"/>) are on. Off in most tests.</summary>
+    public bool SafeZones { get; init; }
 
-    /// <summary>True if <paramref name="ship"/> is protected by the safe zone right now.</summary>
+    /// <summary>True if <paramref name="ship"/> is protected by a safe zone right now.</summary>
     public bool IsInSafeZone(ShipEntity ship, long nowMs) =>
-        StationSafeZone && Definition.IsAtStation(ship.PositionAt(nowMs));
-
-    /// <summary>
-    /// True if <paramref name="ship"/> is at a jump gate: NPCs do not pick it there and leave it alone unless it
-    /// fired at them (<see cref="NpcBrain"/>).
-    /// </summary>
-    public bool IsAtGate(ShipEntity ship, long nowMs) => Definition.GateInRange(ship.PositionAt(nowMs)) is not null;
+        SafeZones && Definition.IsSheltered(ship.PositionAt(nowMs));
 
     /// <summary>
     /// Whether <paramref name="ship"/> may fire at <paramref name="target"/> at all on this map (safe zones aside):
@@ -119,7 +113,7 @@ public sealed class Map
     // ---- Spawning ----
 
     /// <summary>
-    /// Places a player ship at <paramref name="position"/> (where the pilot logged out, or a gate's exit) or, without
+    /// Places a player ship at <paramref name="position"/> (where the pilot logged out, a tower or a portal) or, without
     /// one, at a random point near the spawn center. The ship and its values come from <paramref name="hangar"/> (a
     /// new pilot's starter kit if null). It arrives fully repaired unless <paramref name="health"/> says otherwise
     /// (a jump keeps the damage).
@@ -150,16 +144,61 @@ public sealed class Map
     }
 
     /// <summary>
-    /// How long (ms) until <paramref name="ship"/> may use a gate: <see cref="WorldConfig.GateCooldownMs"/> after it
-    /// came onto this map (less with the pilot's navigation skill), so a jump is not followed at once by another one back
-    /// (0: now).
+    /// How long (ms) until <paramref name="ship"/> may use a portal: <see cref="WorldConfig.PortalCooldownMs"/> after it
+    /// came onto this map, so that passing through is not followed at once by going back (0: now).
     /// </summary>
-    public static long GateReadyInMs(ShipEntity ship, long nowMs) =>
-        Math.Max(0, ship.ArrivedMs + WorldConfig.GateCooldownMs - nowMs);
+    public static long PortalReadyInMs(ShipEntity ship, long nowMs) =>
+        Math.Max(0, ship.ArrivedMs + WorldConfig.PortalCooldownMs - nowMs);
 
     /// <summary>The bonus of the skills of the ship's pilot (0 for NPCs and pets).</summary>
     private static float BonusOf(ShipEntity ship, BonusKind kind) =>
         ship.Hangar is { } hangar ? SkillBonuses.Total(hangar.Skills, kind, hangar.ActiveType) : 0f;
+
+    // ---- Warp ----
+
+    /// <summary>
+    /// A player's ship gets ready to warp to <paramref name="target"/> (the caller checked that it may go there): it stops
+    /// firing and mining, and sets off when the time is up (<see cref="IMapEvents.WarpReady"/>). Another target while it is
+    /// getting ready changes only where it goes to, not how long it takes.
+    /// </summary>
+    public void BeginWarp(ShipEntity ship, TowerDefinition target, long nowMs)
+    {
+        if (ship.IsDead || !ship.IsPlayer) return;
+        if (ship.Fighting || ship.MineOreId != 0)
+        {
+            StopMining(ship);
+            ship.CeaseFire();
+            _events.CombatStateChanged(ship);
+        }
+        ship.Warp = ship.Warp is { } plan ? plan.To(target) : new WarpPlan(target, IsInSafeZone(ship, nowMs), nowMs);
+        _events.WarpChanged(ship);
+    }
+
+    /// <summary>Calls off the warp the ship gets ready for, if any.</summary>
+    public void CancelWarp(ShipEntity ship)
+    {
+        if (ship.Warp is null) return;
+        ship.Warp = null;
+        _events.WarpChanged(ship);
+    }
+
+    /// <summary>
+    /// Firing or mining calls the warp off; in a safe zone the rest of the wait is short. Ready, the ship leaves the map.
+    /// </summary>
+    private void UpdateWarp(ShipEntity ship, long nowMs)
+    {
+        if (ship.Warp is not { } plan) return;
+        if (ship.Fighting || ship.MineOreId != 0)
+        {
+            CancelWarp(ship);
+            return;
+        }
+        if (plan.SetSheltered(IsInSafeZone(ship, nowMs), nowMs)) _events.WarpChanged(ship);
+        if (nowMs < plan.EndsMs) return;
+        ship.Warp = null;
+        _events.WarpReady(ship, plan.Target);
+        if (_ships.ContainsKey(ship.Id)) _events.WarpChanged(ship); // it could not leave: called off
+    }
 
     // ---- Pet ----
 
@@ -318,8 +357,8 @@ public sealed class Map
         ship.NextProgressMs = 0;
     }
 
-    /// <summary>The player jumps through a gate: what it learnt is told now, as the ship has no next tick here.</summary>
-    public void Jumped(ShipEntity ship, long nowMs) => ReportProgress(ship, nowMs);
+    /// <summary>The player leaves for another map: what it learnt is told now, as the ship has no next tick here.</summary>
+    public void Leaving(ShipEntity ship, long nowMs) => ReportProgress(ship, nowMs);
 
     /// <summary>
     /// Tells a pilot that its skills or quests moved on, once a second at most, but at once when a skill rose or a quest
@@ -724,6 +763,7 @@ public sealed class Map
             FireRockets(ship, nowMs);
             Regenerate(ship, nowMs);
             HurtInRadiation(ship, nowMs);
+            if (!ship.IsDead) UpdateWarp(ship, nowMs); // last: the ship may leave the map
         }
         FlyRockets(nowMs);
         UpdateLoot(nowMs);
@@ -758,7 +798,7 @@ public sealed class Map
         if (Vector2.Distance(ship.PositionAt(nowMs), target.PositionAt(nowMs)) > stats.LaserRange)
             return; // keeps attacking; fires once back in range
         if (IsSheltered(ship, target, nowMs))
-            return; // the station's safe zone: keeps attacking, fires once both are out
+            return; // a safe zone: keeps attacking, fires once both are out
 
         ship.NextFireMs = nowMs + stats.FireIntervalMs;
         if (target.OwnerId != ship.Id) ship.LastAttackMs = nowMs; // firing at its own pet is no fight
@@ -903,14 +943,14 @@ public sealed class Map
         _events.RichOreAppeared(center);
     }
 
-    /// <summary>A random place for a rich field, inside the edges and clear of the gates (as far as a few tries find one).</summary>
+    /// <summary>A random place for a rich field, inside the edges and clear of the towers (as far as a few tries find one).</summary>
     private Vector2 RichOrePlace(float radius)
     {
         Vector2 place = default;
         for (var i = 0; i < 30; i++)
         {
             place = Definition.At(new Vector2(0.1f + 0.8f * Random.NextSingle(), 0.1f + 0.8f * Random.NextSingle()));
-            if (Definition.Gates.All(gate => Vector2.Distance(gate.Position, place) > NpcBrain.GateKeepOut + radius)) break;
+            if (Definition.Shelters.All(shelter => Vector2.Distance(shelter, place) > NpcBrain.ShelterKeepOut + radius)) break;
         }
         return place;
     }
@@ -1082,7 +1122,7 @@ public sealed class Map
                 continue;
             }
             _rockets.RemoveAt(i);
-            if (target.IsPlayerSide && IsInSafeZone(target, nowMs)) continue; // it reached the station: no harm
+            if (target.IsPlayerSide && IsInSafeZone(target, nowMs)) continue; // it reached a safe zone: no harm
             if (!CombatMath.RollHit(Random, rocket.HitChance))
             {
                 _events.RocketHit(rocket.AttackerId, target, 0); // a miss
@@ -1102,6 +1142,7 @@ public sealed class Map
         target.Shield = result.Shield;
         target.LastDamagedMs = nowMs;
         target.HealthDirty = true;
+        if (attacker is { IsPlayerSide: true } && attacker.OwnerId != target.Id && target.Warp?.Hit() == true) _events.WarpChanged(target);
         if (attacker is not null)
         {
             target.LastAttackerId = attacker.Id;
@@ -1124,6 +1165,7 @@ public sealed class Map
     private void Kill(ShipEntity ship, ShipEntity? killer, long nowMs)
     {
         ship.IsDead = true;
+        CancelWarp(ship);
         ship.CeaseFire();
         ship.TargetId = 0;
         ship.GatherSinceMs = 0;

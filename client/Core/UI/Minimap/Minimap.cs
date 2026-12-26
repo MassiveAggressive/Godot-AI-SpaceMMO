@@ -14,7 +14,7 @@ namespace SpaceMMO.Client.UI;
 /// <list type="bullet">
 /// <item>the player's ship, its course and a rectangle of the part of the map on screen (it grows and shrinks with
 /// the camera's zoom);</item>
-/// <item>the station and the jump gates (with the map they lead to);</item>
+/// <item>the station, the two warp towers and the portal to other systems;</item>
 /// <item>the ships in view: NPCs, pilots of other factions and of one's own;</item>
 /// <item>the locked target with a ring, wherever it is. The server keeps the locked target in view at any
 /// distance, so it is always among the known ships.</item>
@@ -34,7 +34,8 @@ public partial class Minimap : Control
     private static readonly Color GridColor = new(0.62f, 0.7f, 0.73f, 0.07f);
     private static readonly Color ViewColor = new(0.8f, 0.9f, 0.94f, 0.35f);
     private static readonly Color StationColor = new(0.4f, 0.85f, 1f, 0.9f);
-    private static readonly Color GateColor = new(0.75f, 0.55f, 1f);
+    private static readonly Color PortalColor = new(0.75f, 0.55f, 1f);
+    private static readonly Color TowerColor = new(0.42f, 0.85f, 0.95f);
     private static readonly Color PlayerColor = new(0.35f, 0.9f, 1f);
     private static readonly Color CourseColor = new(0.35f, 0.9f, 1f, 0.45f);
     private static readonly Color PassiveColor = new(0.95f, 0.8f, 0.3f);
@@ -145,7 +146,6 @@ public partial class Minimap : Control
 
     public override void _Draw()
     {
-        var font = GetThemeDefaultFont();
         var map = Shown;
         var rect = MapRect;
         var scale = MapScale;
@@ -165,18 +165,8 @@ public partial class Minimap : Control
             DrawRect(new Rect2(station - new Vector2(3, 3), new Vector2(6, 6)), StationColor);
         }
 
-        foreach (var gate in map.Gates)
-        {
-            var at = ToMinimap(gate.Position);
-            var color = gate.ExitOnly ? GateColor with { A = 0.45f } : GateColor; // an exit only: no way back
-            DrawArc(at, Mathf.Max(4f, WorldConfig.GateRange * scale), 0, Mathf.Tau, 24, color, 1.5f);
-            DrawCircle(at, 2.5f, color);
-            var name = gate.ExitOnly ? "Çıkış" : MapCatalog.Get(gate.TargetMapId).Name;
-            var width = font.GetStringSize(name, HorizontalAlignment.Left, -1, 10).X;
-            var labelX = Mathf.Clamp(at.X - width / 2f, rect.Position.X, rect.End.X - width);
-            var labelY = at.Y + 15 > rect.End.Y ? at.Y - 8 : at.Y + 15;
-            DrawString(font, new Vector2(labelX, labelY), name, HorizontalAlignment.Left, -1, 10, color);
-        }
+        foreach (var tower in map.Towers) DrawShelter(tower.Position, tower.Side == TowerSide.Left ? "Sol" : "Sağ", TowerColor);
+        if (map.Portal is { } portal) DrawShelter(portal.Position, "Portal", PortalColor);
 
         if (_entities is null) return;
 
@@ -225,6 +215,21 @@ public partial class Minimap : Control
             DrawCircle(at, 4f, Colors.White);
             DrawCircle(at, 3f, PlayerColor);
         }
+    }
+
+    /// <summary>A tower or the portal: its safe zone, a dot and its name.</summary>
+    private void DrawShelter(GameVector position, string name, Color color)
+    {
+        var font = GetThemeDefaultFont();
+        var rect = MapRect;
+        var at = ToMinimap(position);
+        var radius = Mathf.Max(4f, WorldConfig.ShelterRadius * MapScale);
+        DrawArc(at, radius, 0, Mathf.Tau, 24, color, 1.5f);
+        DrawCircle(at, 2.5f, color);
+        var width = font.GetStringSize(name, HorizontalAlignment.Left, -1, 10).X;
+        var labelX = Mathf.Clamp(at.X - width / 2f, rect.Position.X, rect.End.X - width);
+        var labelY = at.Y + radius + 11 > rect.End.Y ? at.Y - radius - 3 : at.Y + radius + 11;
+        DrawString(font, new Vector2(labelX, labelY), name, HorizontalAlignment.Left, -1, 10, color);
     }
 
     public override void _GuiInput(InputEvent @event)

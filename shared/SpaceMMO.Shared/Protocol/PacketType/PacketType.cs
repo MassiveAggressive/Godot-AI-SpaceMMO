@@ -22,6 +22,8 @@ public enum PacketType : byte
     // 13, 14 and 15 were LaunchRockets, LayMine and UseExtra: gone, never reused.
     CollectOre = 16,
     Weapons = 17,
+    Warp = 18,
+    WarpCancel = 19,
 
     // Server -> client: 100..199
     Welcome = 100,
@@ -58,4 +60,6 @@ public enum PacketType : byte
     OreGone = 132,
     Progress = 133,
     Mining = 134,
+    WarpState = 135,
+    WarpSign = 136,
 }

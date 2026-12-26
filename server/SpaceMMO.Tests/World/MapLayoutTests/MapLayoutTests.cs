@@ -44,8 +44,8 @@ public class MapLayoutTests
             }, fields.Count == 0);
             foreach (var field in fields)
             {
-                Assert.All(map.Gates, gate => Assert.True(
-                    System.Numerics.Vector2.Distance(field.Center, gate.Position) - field.Radius > NpcBrain.GateKeepOut, map.Name));
+                Assert.All(map.Shelters, shelter => Assert.True(
+                    System.Numerics.Vector2.Distance(field.Center, shelter) - field.Radius > NpcBrain.ShelterKeepOut, map.Name));
                 if (map.HasStation)
                     Assert.True(System.Numerics.Vector2.Distance(field.Center, map.StationPosition) - field.Radius > WorldConfig.StationRadius);
             }

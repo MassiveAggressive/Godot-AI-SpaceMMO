@@ -18,10 +18,10 @@ public class MapTests
     {
         var map = NewMap();
         var ship = map.SpawnPlayerShip("Alpha", 10_000);
-        Assert.Equal(WorldConfig.GateCooldownMs, Map.GateReadyInMs(ship, 10_000));
-        Assert.Equal(1000, Map.GateReadyInMs(ship, 10_000 + WorldConfig.GateCooldownMs - 1000));
-        Assert.Equal(0, Map.GateReadyInMs(ship, 10_000 + WorldConfig.GateCooldownMs));
-        Assert.Equal(0, Map.GateReadyInMs(ship, 60_000));
+        Assert.Equal(WorldConfig.PortalCooldownMs, Map.PortalReadyInMs(ship, 10_000));
+        Assert.Equal(1000, Map.PortalReadyInMs(ship, 10_000 + WorldConfig.PortalCooldownMs - 1000));
+        Assert.Equal(0, Map.PortalReadyInMs(ship, 10_000 + WorldConfig.PortalCooldownMs));
+        Assert.Equal(0, Map.PortalReadyInMs(ship, 60_000));
     }
 
     [Fact]

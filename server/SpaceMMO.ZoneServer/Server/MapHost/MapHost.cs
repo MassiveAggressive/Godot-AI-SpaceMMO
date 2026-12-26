@@ -20,7 +20,7 @@ public sealed class MapHost : IMapEvents, IInterestEvents
         Map = new Map(this, spawners: MapLayout.For(definition), definition: definition, ids: ids,
             oreFields: MapLayout.OreFieldsFor(definition), richOre: MapContents.RichOre(definition))
         {
-            StationSafeZone = true,
+            SafeZones = true,
             XpFactor = server.XpFactor,
         };
         Interest = new InterestManager(this, Map.Find, map: definition);
@@ -130,6 +130,17 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     void IMapEvents.RespawnDue(ShipEntity ship) => _server.OnRespawnDue(this, ship);
 
+    /// <summary>The pilot learns how long its warp takes; those who see the ship only that it gets ready.</summary>
+    void IMapEvents.WarpChanged(ShipEntity ship)
+    {
+        if (_server.SessionOf(ship) is not { } owner) return;
+        _server.Send(owner, ship.Warp is { } warp
+            ? new WarpStatePacket(WarpPhase.Preparing, warp.Target.MapId, warp.Target.Side, warp.StartMs, warp.EndsMs)
+            : default);
+        _server.SendToObservers(ship, new WarpSignPacket(ship.Id, ship.Warp is not null));
+    }
+
+    void IMapEvents.WarpReady(ShipEntity ship, TowerDefinition target) => _server.OnWarpReady(ship, target);
 
     void IMapEvents.PetLost(ShipEntity owner) => _server.OnPetLost(owner);
 
@@ -171,8 +182,11 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     // ---- Visibility -> packets ----
 
-    void IInterestEvents.Entered(Observer observer, ShipEntity ship) =>
+    void IInterestEvents.Entered(Observer observer, ShipEntity ship)
+    {
         _server.Enqueue((Session)observer, ship.ToSpawnPacket());
+        if (ship.Warp is not null) _server.Enqueue((Session)observer, new WarpSignPacket(ship.Id, true));
+    }
 
     void IInterestEvents.Left(Observer observer, ShipEntity ship) =>
         _server.Enqueue((Session)observer, new EntityDespawnPacket(ship.Id));

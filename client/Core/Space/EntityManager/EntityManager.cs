@@ -15,7 +15,7 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// Creates, updates and removes ship views as the server reports entities, and shows combat as it happens:
-/// laser bolts, damage numbers, explosions. Everything is dropped when the player is put on a map (a jump).
+/// laser bolts, damage numbers, explosions. Everything is dropped when the player is put on a map, and already when it sets off on a warp.
 /// </summary>
 [GlobalClass]
 public partial class EntityManager : Node3D
@@ -45,6 +45,8 @@ public partial class EntityManager : Node3D
     [Export] public PlayerSocial Social { get; set; } = null!;
 
     public ShipView? PlayerShip { get; private set; }
+    /// <summary>Where the player's ship was when the view was last cleared (it set off on a warp).</summary>
+    public GameVector LastPlayerPosition { get; private set; }
     public int Count => _ships.Count;
     public IEnumerable<ShipView> Ships => _ships.Values;
 
@@ -77,6 +79,8 @@ public partial class EntityManager : Node3D
         net.OreSpawned += OnOreSpawned;
         net.OreGone += OnOreGone;
         net.Mining += OnMining;
+        net.WarpSigned += OnWarpSigned;
+        net.WarpChanged += OnWarpChanged;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -101,6 +105,8 @@ public partial class EntityManager : Node3D
         net.OreSpawned -= OnOreSpawned;
         net.OreGone -= OnOreGone;
         net.Mining -= OnMining;
+        net.WarpSigned -= OnWarpSigned;
+        net.WarpChanged -= OnWarpChanged;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -239,8 +245,18 @@ public partial class EntityManager : Node3D
             GD.Print($"[Entities] Move {move.EntityId} -> ({move.Move.To.X:F0}, {move.Move.To.Y:F0})");
     }
 
+    private void OnWarpSigned(WarpSignPacket sign) => Find(sign.EntityId)?.SetWarping(sign.Preparing);
+
+    /// <summary>The player's ship set off: it is on no map now, and nothing of the one it left is in view.</summary>
+    private void OnWarpChanged(WarpStatePacket warp)
+    {
+        if (warp.Phase == WarpPhase.Travelling) Clear();
+    }
+
     private void OnEntityDespawned(int entityId)
     {
+        // It set off, or it went out of view on its way there.
+        if (Find(entityId) is { IsWarping: true } leaving) WarpGlow.Burst(this, leaving.GlobalPosition, leaving.Radius);
         if (Remove(entityId) && NetworkClient.Instance.Verbose)
             GD.Print($"[Entities] Despawn {entityId}. Visible: {_ships.Count}.");
     }
@@ -438,6 +454,7 @@ public partial class EntityManager : Node3D
 
     private void Clear()
     {
+        if (PlayerShip is not null) LastPlayerPosition = PlayerShip.GamePosition;
         foreach (var beam in _beams.Values)
             if (IsInstanceValid(beam)) beam.QueueFree();
         _beams.Clear();

@@ -17,8 +17,9 @@ namespace SpaceMMO.Client.Dev;
 /// around itself. Gives a
 /// second client something to watch and exercises combat end to end.
 /// <para>
-/// With <c>--autopilot=jump</c> it travels instead: flies to a gate of the current map and jumps, taking the
-/// frontier's gates in turn, so it visits every map (and changes server where a map lives on another one).
+/// With <c>--autopilot=jump</c> it travels instead: warps to every planet of the star system (the towers in turn), then from
+/// the outermost one through the portal to the next system, so it changes server where a map lives on another one. With
+/// <c>--autopilot=portal</c> it goes straight to the portal each time.
 /// </para>
 /// <para>
 /// With <c>--autopilot=rockets</c> it hunts with its rockets alone (the ship needs a launcher), its lasers quiet.
@@ -49,12 +50,16 @@ public partial class Autopilot : Node
     /// <summary>For trading ore at the outpost (<c>--autopilot=ore</c>).</summary>
     [Export] public SpaceMMO.Client.Economy.PlayerHangar Hangar { get; set; } = null!;
 
-    /// <summary>After arriving on a map the traveller waits this long before heading for the next gate.</summary>
+    /// <summary>After arriving on a map the traveller waits this long before setting off again.</summary>
     private const double ArrivalPauseMs = 2000;
 
     private double _nextThinkLocalMs;
     private double _nextRoamLocalMs;
     private bool _travel;
+    /// <summary>Travels from portal to portal, without a tour of each system.</summary>
+    private bool _portals;
+    /// <summary>The planets of the current system the traveller has been to.</summary>
+    private readonly System.Collections.Generic.HashSet<int> _visited = [];
     private bool _ore;
     private bool _mine;
     private bool _rockets;
@@ -74,7 +79,8 @@ public partial class Autopilot : Node
                 HoldSeconds = double.TryParse(CommandLine.Value("hold"), System.Globalization.CultureInfo.InvariantCulture, out var hold) ? hold : 0 });
         if (OS.IsDebugBuild() && double.TryParse(CommandLine.Value("frame-probe"), System.Globalization.CultureInfo.InvariantCulture, out var seconds))
             AddChild(new FrameProbe { Entities = Entities, Seconds = seconds });
-        _travel = CommandLine.Value("autopilot") == "jump";
+        _portals = CommandLine.Value("autopilot") == "portal";
+        _travel = _portals || CommandLine.Value("autopilot") == "jump";
         _ore = CommandLine.Value("autopilot") == "ore";
         _mine = CommandLine.Value("autopilot") == "mine";
         _rockets = CommandLine.Value("autopilot") == "rockets";
@@ -216,23 +222,35 @@ public partial class Autopilot : Node
         return best;
     }
 
-    /// <summary>Flies to the next gate of the current map and jumps once there.</summary>
+    /// <summary>Warps to the next planet it has not been to; once through with the system, flies to its portal and passes.</summary>
     private void Travel(ShipView me)
     {
-        if (NetworkClient.LocalNowMs < _travelFromLocalMs || NetworkClient.Instance.CurrentMap is not { } map)
-            return;
-        var gates = map.Gates.Where(g => !g.ExitOnly).ToList(); // exits of one-way links lead nowhere
-        if (gates.Count == 0) return;
-        var gate = gates[_jumps % gates.Count];
-        if (map.IsInGateRange(gate, me.GamePosition))
+        if (NetworkClient.LocalNowMs < _travelFromLocalMs || NetworkClient.Instance.CurrentMap is not { } map
+            || NetworkClient.Instance.Warp.Phase != WarpPhase.None) return;
+        var planets = WarpRules.Planets(map.Id);
+        if (!planets.Any(planet => _visited.Contains(planet.Id))) _visited.Clear(); // another system
+        _visited.Add(map.Id);
+        var next = _portals ? null : planets.FirstOrDefault(planet => !_visited.Contains(planet.Id));
+        if (next is null && map.Portal is null) next = planets.First(planet => planet.Portal is not null);
+        if (next is not null)
         {
-            _jumps++;
-            _travelFromLocalMs = NetworkClient.LocalNowMs + ArrivalPauseMs; // in case the jump is refused
-            GD.Print($"[Autopilot] Jumping through gate {gate.Id} to {MapCatalog.Get(gate.TargetMapId).Name}.");
-            NetworkClient.Instance.Send(new JumpPacket(gate.Id));
+            _travelFromLocalMs = NetworkClient.LocalNowMs + ArrivalPauseMs; // in case the warp is refused
+            var tower = next.Towers[_jumps++ % 2];
+            GD.Print($"[Autopilot] Warping to {next.Name}, {tower.Side}.");
+            NetworkClient.Instance.Send(new WarpPacket(next.Id, tower.Side));
             return;
         }
-        if (GameVector.Distance(me.Destination, gate.Position) > 1f) FlyTo(gate.Position);
+        var portal = map.Portal!;
+        if (!map.IsAtPortal(me.GamePosition))
+        {
+            if (GameVector.Distance(me.Destination, portal.Position) > 1f) FlyTo(portal.Position);
+            return;
+        }
+        var exit = portal.Exits[_jumps++ % portal.Exits.Count];
+        _travelFromLocalMs = NetworkClient.LocalNowMs + ArrivalPauseMs;
+        _visited.Clear();
+        GD.Print($"[Autopilot] Through the portal to {MapCatalog.Get(exit).Name}.");
+        NetworkClient.Instance.Send(new JumpPacket(exit));
     }
 
     private void Roam(ShipView me)

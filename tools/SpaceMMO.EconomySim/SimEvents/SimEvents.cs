@@ -33,6 +33,8 @@ internal sealed class SimEvents(SimResult result) : IMapEvents
     public void ShipChanged(ShipEntity ship) { }
     public void AmmoChanged(ShipEntity ship, AmmoType type) { }
     public void RespawnDue(ShipEntity ship) { }
+    public void WarpChanged(ShipEntity ship) { }
+    public void WarpReady(ShipEntity ship, SpaceMMO.Shared.World.TowerDefinition target) { }
     public void LaunchersChanged(ShipEntity ship) { }
     public void OreSpawned(Ore ore) { }
     public void OreCollected(ShipEntity collector, Ore ore) { }

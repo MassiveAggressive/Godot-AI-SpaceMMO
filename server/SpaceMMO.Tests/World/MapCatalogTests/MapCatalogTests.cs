@@ -7,39 +7,9 @@ namespace SpaceMMO.Tests;
 public class MapCatalogTests
 {
     [Fact]
-    public void Map_and_gate_ids_are_unique()
+    public void Map_ids_are_unique()
     {
         Assert.Equal(MapCatalog.All.Count, MapCatalog.All.Select(m => m.Id).Distinct().Count());
-        var gates = MapCatalog.All.SelectMany(m => m.Gates).ToList();
-        Assert.Equal(gates.Count, gates.Select(g => g.Id).Distinct().Count());
-    }
-
-    [Fact]
-    public void Every_gate_leads_to_a_gate_that_leads_back()
-    {
-        foreach (var map in MapCatalog.All)
-        foreach (var gate in map.Gates)
-        {
-            var target = MapCatalog.Get(gate.TargetMapId);
-            var back = target.FindGate(gate.TargetGateId);
-            Assert.NotNull(back);
-            Assert.Equal(map.Id, back.TargetMapId);
-            Assert.Equal(gate.Id, back.TargetGateId);
-            Assert.False(gate.ExitOnly && back.ExitOnly); // one side at least jumps
-            Assert.Equal(gate.Position, map.Clamp(gate.Position)); // on the map
-        }
-    }
-
-    [Fact]
-    public void Arrival_is_in_the_middle_of_the_gate_on_the_target_map()
-    {
-        foreach (var gate in MapCatalog.All.SelectMany(m => m.Gates).Where(g => !g.ExitOnly))
-        {
-            var (mapId, position) = MapCatalog.Arrival(gate);
-            var exit = MapCatalog.Get(mapId).FindGate(gate.TargetGateId)!;
-            Assert.Equal(gate.TargetMapId, mapId);
-            Assert.Equal(exit.Position, position);
-        }
     }
 
     [Fact]
@@ -77,63 +47,8 @@ public class MapCatalogTests
     }
 
     [Fact]
-    public void Every_map_is_reached_from_every_home_and_the_far_base_is_five_jumps_away()
+    public void The_pirate_maps_have_an_outpost_and_no_owner()
     {
-        foreach (var faction in Factions.All)
-        {
-            var home = MapCatalog.HomeOf(faction);
-            var jumps = new Dictionary<int, int> { [home] = 0 };
-            var queue = new Queue<int>([home]);
-            while (queue.TryDequeue(out var id))
-                foreach (var gate in MapCatalog.Get(id).Gates.Where(g => !g.ExitOnly))
-                    if (jumps.TryAdd(gate.TargetMapId, jumps[id] + 1)) queue.Enqueue(gate.TargetMapId);
-            Assert.Equal(MapCatalog.All.Count, jumps.Count);
-            Assert.Equal(5, jumps[MapCatalog.IdOf(MapCatalog.RegionOf(faction), 10)]);
-        }
-    }
-
-    [Fact]
-    public void Maps_are_linked_as_designed()
-    {
-        static int Id(string code) => MapCatalog.All.Single(m => m.Name == code).Id;
-        static HashSet<string> Links(string code) =>
-            MapCatalog.Get(Id(code)).Gates.Select(g => MapCatalog.Get(g.TargetMapId)).Where(m => !m.IsMoon).Select(m => m.Name).ToHashSet();
-
-        foreach (var f in new[] { 1, 2, 3 })
-        {
-            Assert.Equal([$"{f}-2", $"{f}-3"], Links($"{f}-1"));
-            Assert.Equal([$"{f}-1", $"{f}-3"], Links($"{f}-2"));
-            Assert.Equal([$"{f}-1", $"{f}-2", $"{f}-4", $"{f}-5"], Links($"{f}-3"));
-            Assert.Equal([$"{f}-3", $"{f}-5"], Links($"{f}-4"));
-            Assert.Equal([$"{f}-3", $"{f}-4", $"{f}-6"], Links($"{f}-5"));
-            Assert.Equal(["4-1", $"{f}-5", $"{f}-7", $"{f}-8"], Links($"{f}-6"));
-            Assert.Equal([$"{f}-6", $"{f}-8"], Links($"{f}-7"));
-            Assert.Equal([$"{f}-6", $"{f}-7", $"{f}-9", $"{f}-10"], Links($"{f}-8"));
-            Assert.Equal([$"{f}-8", $"{f}-10"], Links($"{f}-9"));
-            Assert.Equal([$"{f}-8", $"{f}-9"], Links($"{f}-10"));
-        }
-        Assert.Equal(["1-6", "2-6", "3-6", "4-2", "4-3", "5-1"], Links("4-1"));
-        Assert.Equal(["4-1", "4-4"], Links("4-2"));
-        Assert.Equal(["4-1", "4-4"], Links("4-3"));
-        Assert.Equal(["4-2", "4-3", "4-5"], Links("4-4"));
-        Assert.Equal(["4-4", "4-6"], Links("4-5"));
-        Assert.Equal(["4-5"], Links("4-6"));
-    }
-
-    [Fact]
-    public void The_pirate_maps_open_from_4_1_and_go_round_one_way_back_to_5_1()
-    {
-        static string Code(int id) => MapCatalog.Get(id).Name;
-        static string[] Jumps(string code) => MapCatalog.All.Single(m => m.Name == code).Gates
-            .Where(g => !g.ExitOnly && !MapCatalog.Get(g.TargetMapId).IsMoon).Select(g => Code(g.TargetMapId)).Order().ToArray();
-
-        Assert.Equal(["1-6", "2-6", "3-6", "4-2", "4-3", "5-1"], Jumps("4-1"));
-        Assert.Equal(["4-1", "5-2", "5-3"], Jumps("5-1"));
-        Assert.Equal(["5-4"], Jumps("5-2"));
-        Assert.Equal(["5-4"], Jumps("5-3"));
-        Assert.Equal(["5-5", "5-6"], Jumps("5-4"));
-        Assert.Equal(["5-1"], Jumps("5-5"));
-        Assert.Equal(["5-1"], Jumps("5-6"));
         for (var id = MapCatalog.PirateGate; id <= MapCatalog.PirateLair; id++)
         {
             var map = MapCatalog.Get(id);
@@ -156,38 +71,50 @@ public class MapCatalogTests
     }
 
     [Fact]
-    public void An_exit_only_gate_is_where_ships_come_out_and_cannot_be_jumped_through()
-    {
-        var north = MapCatalog.Get(MapCatalog.PirateNorth);
-        var exit = north.Gates.Single(g => g.ExitOnly);
-        Assert.Equal(MapCatalog.PirateGate, exit.TargetMapId);
-        Assert.Null(north.GateInRange(exit.Position));
-
-        var gate = MapCatalog.Get(MapCatalog.PirateGate);
-        var way = gate.Gates.Single(g => g.TargetMapId == MapCatalog.PirateNorth);
-        Assert.False(way.ExitOnly);
-        Assert.Equal(way, gate.GateInRange(way.Position));
-        Assert.Equal((MapCatalog.PirateNorth, exit.Position), MapCatalog.Arrival(way));
-
-        // Out of 5-5 to 5-1, onto a gate there that does not lead back.
-        var homeward = MapCatalog.Get(MapCatalog.PirateFields).Gates.Single(g => !g.ExitOnly);
-        var (mapId, at) = MapCatalog.Arrival(homeward);
-        Assert.Equal(MapCatalog.PirateGate, mapId);
-        Assert.Null(gate.GateInRange(at));
-    }
-
-    [Fact]
-    public void Gates_are_apart_and_clear_of_the_station()
+    public void Every_map_has_a_tower_in_two_corners_apart_and_clear_of_the_middle()
     {
         foreach (var map in MapCatalog.All)
         {
-            foreach (var gate in map.Gates)
-                Assert.True(Vector2.Distance(gate.Position, map.StationPosition) > 400, map.Name);
-            for (var i = 0; i < map.Gates.Count; i++)
-            for (var j = i + 1; j < map.Gates.Count; j++)
-                Assert.True(Vector2.Distance(map.Gates[i].Position, map.Gates[j].Position) > 4 * WorldConfig.GateRange,
-                    map.Name);
+            Assert.Equal([TowerSide.Left, TowerSide.Right], map.Towers.Select(tower => tower.Side));
+            foreach (var tower in map.Towers)
+            {
+                Assert.Equal(map.Id, tower.MapId);
+                Assert.Equal(tower, map.Tower(tower.Side));
+                Assert.True(map.Contains(tower.Position));
+                Assert.True(Vector2.Distance(tower.Position, map.Center) > 400, map.Name);
+            }
+            Assert.True(map.Towers[0].Position.X < map.Center.X && map.Towers[0].Position.Y < map.Center.Y);
+            Assert.True(map.Towers[1].Position.X > map.Center.X && map.Towers[1].Position.Y > map.Center.Y);
         }
+    }
+
+    [Fact]
+    public void Portals_lie_in_the_middle_and_lead_both_ways()
+    {
+        foreach (var map in MapCatalog.All.Where(m => m.Portal is not null))
+        {
+            Assert.Equal(map.Center, map.Portal!.Position);
+            Assert.False(map.HasStation);
+            Assert.All(map.Portal.Exits, exit => Assert.Contains(map.Id, MapCatalog.Get(exit).Portal!.Exits));
+        }
+        Assert.Equal(7 * 2, MapCatalog.All.Sum(m => m.Portal?.Exits.Count ?? 0));
+    }
+
+    [Fact]
+    public void Towers_portals_and_stations_shelter_ships_close_to_them()
+    {
+        var home = MapCatalog.Default;
+        var tower = home.Tower(TowerSide.Right);
+        Assert.Equal(tower, home.TowerAt(tower.Position + new Vector2(WorldConfig.ShelterRadius - 1, 0)));
+        Assert.True(home.IsSheltered(tower.Position));
+        Assert.False(home.IsSheltered(tower.Position + new Vector2(WorldConfig.ShelterRadius + 1, 0)));
+        Assert.True(home.IsSheltered(home.StationPosition));
+        Assert.False(home.IsAtPortal(home.Center));
+
+        var crossing = MapCatalog.Get(MapCatalog.Crossing);
+        Assert.True(crossing.IsAtPortal(crossing.Center));
+        Assert.True(crossing.IsSheltered(crossing.Center));
+        Assert.Equal(3, crossing.Shelters.Count());
     }
 
     [Fact]
@@ -196,7 +123,7 @@ public class MapCatalogTests
         Assert.Equal(101, MapCatalog.RespawnMapFor(Faction.Helion, 101));
         Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, 110));
         Assert.Equal(101, MapCatalog.RespawnMapFor(Faction.Helion, 105));
-        Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.Crossing)); // 3 jumps away, 1-1 is 4
+        Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, MapCatalog.Crossing)); // beyond the home system
         Assert.Equal(110, MapCatalog.RespawnMapFor(Faction.Helion, 106));
         Assert.Equal(201, MapCatalog.RespawnMapFor(Faction.Vanta, 101)); // not at an enemy base
         Assert.Equal(210, MapCatalog.RespawnMapFor(Faction.Vanta, 307));
@@ -219,10 +146,6 @@ public class MapCatalogTests
             Assert.Equal((planet.Owner, planet.Tier, planet.Pirate), (moon.Owner, moon.Tier, moon.Pirate));
             Assert.False(moon.HasStation);
             Assert.NotEqual(MoonJob.None, moon.MoonJob);
-            var gate = Assert.Single(moon.Gates);
-            Assert.False(gate.ExitOnly); // the pirates' moons too have a way back
-            Assert.Equal(planet.Id, gate.TargetMapId);
-            Assert.False(planet.FindGate(gate.TargetGateId)!.ExitOnly);
             Assert.Same(StarSystemCatalog.Of(planet.Id), StarSystemCatalog.Of(moon.Id));
             Assert.Equal(0, MapCatalog.NumberOf(moon.Id));
         }
@@ -243,14 +166,5 @@ public class MapCatalogTests
         Assert.Equal(MapCatalog.Crossing, MapCatalog.Resolve(MapCatalog.Crossing, Faction.Vanta));
         Assert.Equal(201, MapCatalog.Resolve(999, Faction.Vanta));
         Assert.Equal(201, MapCatalog.Resolve(28, Faction.Vanta)); // an id of the old world
-    }
-
-    [Fact]
-    public void Gate_in_range_finds_the_nearest_gate_only_within_range()
-    {
-        var frontier = MapCatalog.Get(MapCatalog.Crossing);
-        var gate = frontier.Gates[0];
-        Assert.Equal(gate, frontier.GateInRange(gate.Position + new Vector2(WorldConfig.GateRange - 1, 0)));
-        Assert.Null(frontier.GateInRange(gate.Position + new Vector2(WorldConfig.GateRange + 1, 0)));
     }
 }

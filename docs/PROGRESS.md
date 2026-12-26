@@ -635,3 +635,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Ekipman penceresinde Silahlar, Dronlar ve Pet bölümleri başlığına basınca katlanır.
 - Hızlı erişim paletinde bir sekme yalnızca karşılığı varsa görünür (ör. maden aracı takılı değilse Maden sekmesi yok).
 - Protokol 57, kayıt sürümü aynı (16). Testler: 446. Ayrı veritabanıyla gerçek istemcide sekmeler ve katlama denendi.
+
+### Sistem içi warp ve portallar (2026-12-26, dal `claude/project-thread-nevar0`)
+- Sistem içindeki bütün kapılar kalktı. Her gezegende ve uyduda iki korumalı warp kulesi var; J menüsünden sistemdeki her yere warp yapılır. Hazırlık güvenli bölgede 2 sn, açıkta 6–12 sn; yolculuk 3 sn + yörünge farkı başına 1 sn.
+- Dış gezegenlerin ortasında tek, korumalı portal var; komşu sistem J menüsünden seçilir. Korsanların tek yönlü yolu kalktı.
+- J'ye iki kez basmak son kalkılan kuleye (portalda son gelinen sisteme) götürür, J ve rakam o sıradaki gezegene. Yıldız Sistemi penceresinden de warp yapılır.
+- Protokol 58, kayıt sürümü aynı (16). Testler: 464. Ayrı veritabanı ve iki sunucuyla gerçek istemcide menü, iptal, açıkta hazırlık, yolculuk, sunucu değiştirerek warp, portaldan geçiş ve bekleme süresi denendi. Başka oyuncunun isabetinin hazırlığı uzatması yalnızca testlerle denendi. Gelir yeniden ölçüldü.

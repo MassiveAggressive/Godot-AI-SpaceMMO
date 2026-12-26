@@ -14,7 +14,7 @@ namespace SpaceMMO.ZoneServer;
 /// <item>support skills, a share of what the main skill earned, or as much, when the deed was of their kind: hits on
 /// moving or far targets, rockets fired and rockets that hit, damage the hull took, shield points regenerated;</item>
 /// <item>units mined from asteroids: mining and the skill of the asteroid's kind;</item>
-/// <item>damage the shield took; the way flown in a fight; gates jumped through; what was collected.</item>
+/// <item>damage the shield took; what was collected.</item>
 /// </list>
 /// The ship flown gets <see cref="SkillCatalog.ShipShare"/> of it all, each deed counted once (not again for the drones
 /// or the pet that did it, nor for support skills).

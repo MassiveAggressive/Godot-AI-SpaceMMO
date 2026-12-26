@@ -83,6 +83,18 @@ public sealed class RecordingMapEvents : IMapEvents
     public void AmmoChanged(ShipEntity ship, AmmoType type) => Log.Add($"ammo {ship.Id} {type}");
     public void RespawnDue(ShipEntity ship) => Log.Add($"respawn due {ship.Id}");
 
+    public void WarpChanged(ShipEntity ship) => Log.Add($"warp {ship.Id} {(ship.Warp is { } warp ? warp.EndsMs : "off")}");
+
+    /// <summary>What the map is told when a ship is ready to warp (the server takes it off the map).</summary>
+    public Action<ShipEntity>? SetOff { get; set; }
+    public List<(int Ship, SpaceMMO.Shared.World.TowerDefinition Target)> Warps { get; } = [];
+
+    public void WarpReady(ShipEntity ship, SpaceMMO.Shared.World.TowerDefinition target)
+    {
+        Warps.Add((ship.Id, target));
+        SetOff?.Invoke(ship);
+    }
+
     public void ShipLost(ShipEntity ship, HangarResult result) => Log.Add($"ship lost {ship.Id} {result.Reference}");
 
     public void PetLost(ShipEntity owner) => Log.Add($"pet lost {owner.Id}");
