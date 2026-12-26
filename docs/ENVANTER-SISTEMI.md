@@ -11,22 +11,20 @@ Durum (2026-12-26): plan, kodlanmadı. Sayıların hepsi ilk tahmindir, deneninc
 - EVE Online'daki gibi, bir istasyondaki eşyayı kullanmak için o istasyonda bulunmak gerekir.
 - Envanter ikiye ayrılır: gemi envanteri ve istasyon envanteri.
 
-**Cevap bekleyenler** (plan önerilen cevaba göre yazıldı):
+- Her eşya, dron ve pet tek yerde durur: aynı silah iki gemiye birden takılı kalamaz. İkinci gemiyi donatmak ikinci takım ister.
+- Cephane geminin deposunda taşınır, az yer tutar. Gemi yalnızca deposundaki cephaneyle ateş eder. Hızlı cephane satın alma yalnızca istasyonda çalışır.
 
-1. Bir eşya aynı anda birden çok gemiye takılı kalabilsin mi? Öneri: hayır, tek yerde dursun.
-2. Cephane geminin deposunda mı taşınsın? Öneri: evet; hızlı cephane satın alma yalnızca istasyonda çalışsın.
-
-Aşağıda bu iki karar dışındaki bütün kurallar Claude'un önerisidir ve değişebilir.
+Bunların dışındaki bütün kurallar Claude'un önerisidir ve değişebilir.
 
 ## 2. Bugün ve sonra
 
 | | Bugün | Sonra |
 | --- | --- | --- |
 | Silah, dron, pet, pet modülü | Tek ortak havuz, her üste kullanılır | Bir istasyonda, bir gemide takılı ya da deposunda |
-| Aynı silah iki gemide | Olur | Olmaz (karar 1) |
+| Aynı silah iki gemide | Olur | Olmaz |
 | Uçmayan gemiler | Her üste seçilir | Bırakıldıkları istasyonda durur |
 | Hammadde | Geminin deposu ve iki üste ortak depo | Geminin deposu ve her istasyonun ayrı envanteri |
-| Cephane | Yer tutmaz, gemiyle kaybolmaz | Geminin deposunda ya da istasyonda (karar 2) |
+| Cephane | Yer tutmaz, gemiyle kaybolmaz | Geminin deposunda ya da istasyonda |
 | Parça, plan, üretim işi | İki üste ortak | Bulundukları istasyonda |
 | Satın alma | Her yerde | İstasyonda; mal o istasyona gelir |
 | Eşya ve dron satışı, sökme | Satış her yerde, sökme üslerde | Yalnızca bulunulan istasyondaki ve gemideki eşyalar |
