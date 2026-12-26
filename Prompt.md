@@ -1,1 +1,0 @@
-hızlı erişimde silahlar sekmesini en başa al, cephaneyi ikinci sıraya, alışverişi 3. sıraya, pet sekmesini de pet yoksa kaldır.
