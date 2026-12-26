@@ -12,8 +12,13 @@ Durum (2026-12-26): plan, kodlanmadı. Sayıların hepsi ilk tahmindir, deneninc
 - Envanter ikiye ayrılır: gemi envanteri ve istasyon envanteri.
 - Her eşya, dron ve pet tek yerde durur: aynı silah iki gemiye birden takılı kalamaz. İkinci gemiyi donatmak ikinci takım ister.
 - Cephane geminin deposunda taşınır, az yer tutar. Gemi yalnızca deposundaki cephaneyle ateş eder. Hızlı cephane satın alma yalnızca istasyonda çalışır.
+- Hangi istasyonda hangi gemi ve eşya olduğunu gösteren ayrı bir **Varlıklar** penceresi olur.
+- Envanter hem ayrı bir penceredir hem de Ekipman penceresinin içinde görünür (EVE'nin fitting ekranı gibi).
+- Sistem EVE Online'dakinin aynısı olur. Bu yüzden EVE'nin kuralı olan yerde o alınır; ayrıldığımız yerler ve nedenleri 11. bölümdedir.
 
-Bunların dışındaki bütün kurallar Claude'un önerisidir ve değişebilir.
+**Cevap bekleyen:** gemi kaybı da EVE'deki gibi mi olsun (5. bölüm)? Plan "evet"e göre yazıldı.
+
+Bunların dışındaki kurallar ve bütün sayılar Claude'un önerisidir, değişebilir.
 
 ## 2. Bugün ve sonra
 
@@ -44,7 +49,7 @@ Bunların dışındaki bütün kurallar Claude'un önerisidir ve değişebilir.
 - Bugünkü depo (`Cargo`) büyür: hammaddenin yanına takılı olmayan silah, dron, pet, modül, parça, cephane ve kopya plan da girer. Hepsi aynı yeri paylaşır.
 - Takılı silahlar, gemiye ekli dronlar ve pet depoda yer tutmaz.
 - Petin deposu bugünkü gibi ayrı kalır ve yalnızca hammadde taşır.
-- Depo yalnızca uçulan geminindir. Gemi istasyonda bırakılınca deposu o istasyonun envanterine boşalır; bırakılan gemilerde eşya unutulmaz.
+- **Her geminin kendi deposu var ve içindekiler gemide kalır.** Gemi istasyonda bırakılınca deposu boşalmaz; o istasyondayken bırakılan geminin deposu da açılır, eşya alınıp konur. Envanter ve Varlıklar dolu depoları gösterdiği için eşya unutulmaz.
 - Gemi başka geminin deposunda taşınmaz. Başka üsse götürmek için uçurulur.
 
 ### Ne kadar yer tutar
@@ -70,11 +75,11 @@ Hammadde bugünkü gibi adet başına 1 birimdir; depo boyları değişmez.
 
 **İstasyonda** (70 m'lik güvenli bölgede) eşyalar iki envanter arasında sürüklenir. Donanım oradaki gemilerde değişir; takılacak eşya istasyondan ya da geminin deposundan gelir, çıkarılan istasyona iner.
 
-**Uzayda** deponun içi görülür, hammaddeyle güçlendirme yapılır ve petle hammadde aktarılır. Silah takılıp çıkarılmaz.
+**Uzayda** uçulan geminin deposunun içi görülür, hammaddeyle güçlendirme yapılır ve petle hammadde aktarılır. Silah takılıp çıkarılmaz.
 
 **Üsler arasında taşıma.** x-1'den x-10'a yol warp ve portalla Çaylak'ta bile yaklaşık 1 dakikadır (2 sn hazırlık, 24 sn portala uçuş, 3 sn geçiş, 2 sn hazırlık, 24 sn istasyona uçuş). Bu yüzden ücretli bir nakliye hizmeti şimdilik gerekmez.
 
-**Gemi değiştirme** yalnızca o istasyonda duran gemiler arasındadır. Pilot hep bir gemiyle geldiği için gemisiz kalmaz. x-10'daki gemiye geçmek için oraya uçulur.
+**Gemi değiştirme** yalnızca o istasyonda duran gemiler arasındadır. x-10'daki gemiye geçmek için oraya uçulur. Üste duran bir Çaylak'ı yoksa pilot Hangar'daki **"Çaylak Al"** düğmesiyle bedava bir tane alır (EVE'deki "Board my Corvette"): gemisini bırakıp öbür üsse Çaylak'la gidebilir. Bedava verilen Çaylak'ın silahları satılmaz, sökülmez ve ölünce enkaza düşmez; yoksa bedava kredi üretirdi.
 
 **Satın alma.** Mağaza her yerde açılır ve bakılır; Satın Al yalnızca istasyonda çalışır. Eşya istasyon envanterine gelir. Hızlı erişimdeki cephane satın alma doğrudan geminin deposuna koyar, sığmayan istasyonda kalır. Formasyonların yeri olmadığı için her yerde alınır.
 
@@ -82,14 +87,18 @@ Hammadde bugünkü gibi adet başına 1 birimdir; depo boyları değişmez.
 
 ## 5. Gemi kaybı
 
-- Kaybolanlar: gemi, takılı her şey, ekli dronlar ve pet, bugünkü gibi hammaddeler ve artık depodaki eşya, cephane ve kopya planlar.
-- Ekli olup uçmayan dronlar bugün hangara dönüyor. Artık gemide oldukları için onlar da kaybolur.
-- Sigorta takılı olanları öder, depodakileri ödemez. Değerli yük taşımak böylece risk olur.
-- Pilot bugünkü yerde doğar (x-1 ya da x-10). **Yalnızca o istasyonda duran** en pahalı silahlı gemiyle çıkar, yoksa Çaylak verilir. x-1'de yedek gemi tutmanın anlamı olur.
-- **Cephanesiz kalma önlenir:** doğulan istasyonda cephanesi olmayan pilota 1.000 Standart verilir. Bu olmazsa parası da biten pilot ateş edemezdi. Cephane istasyonda varsa gemiye ondan yüklenir.
-- "Yeniden Al" herhangi bir üste çalışır; gemi ve donanımı o üste gelir. EVE'de böyle bir düğme yok, oyunda kalması önerilir.
+Bu bölüm cevap bekleyen karara göre yazıldı: EVE'deki gibi.
 
-Ganimetin enkazda kalması ayrı bir fikirdir (`FIKIRLER.md`). Bu sistem ona hazır olur, ama bu plana dahil değildir.
+- Gemi yok olur. Takılı silahların, dronların, petin, modüllerin ve **o geminin deposundaki** her şeyin her yığını ya da parçası %50 olasılıkla enkazda kalır, öbürleri yok olur.
+- **Enkaz** geminin yok olduğu yerde durur ve onu ilk alana aittir: yok eden, sahibi ya da yoldan geçen. Alan, deposunda yer olduğu kadarını alır. Süresi bugünkü kutulardan uzun olmalı ki sahibi dönebilsin; öneri 10 dakika.
+- Yaratık ya da radyasyon öldürse de enkaz kalır. Yaratık kutuları bugünkü gibi yalnızca öldürenindir.
+- **Sigorta yalnızca gemiyi öder**, silahları, dronları, peti ve yükü ödemez. Bugünkü sigorta takılı eşyaları da ödüyor; enkazla birlikte öyle kalsaydı eşyanın %80'i sigortadan, yarısı enkazdan geri gelir, gemi patlatmak para kazandırırdı. Oranlar bugünkü gibi kalır (ilk 100.000 kredinin %80'i, kalanın %50'si).
+- "Yeniden Al" kalır, ama mağaza fiyatına kaybedilenleri bulunulan üsse alır ve takar. EVE'deki "eksikleri al" düğmesinin karşılığıdır.
+- Bu, ölmeyi bugünkünden pahalı yapar: `ShipLossTests`'teki 1–15 dakikalık geri kazanma hedefi yeniden ölçülür.
+- Pilot bugünkü yerde doğar (x-1 ya da x-10), **yalnızca o istasyonda duran** en pahalı silahlı gemisiyle; yoksa Çaylak verilir.
+- **Cephanesiz kalma önlenir:** doğulan istasyonda cephanesi olmayan pilota 1.000 Standart verilir. Cephane istasyonda varsa gemiye ondan yüklenir.
+
+Cevap "bugünkü gibi" olursa enkaz gelmez, eşyalar yok olur ve sigorta takılı eşyaları ödemeye devam eder.
 
 ## 6. Üretim
 
@@ -101,31 +110,84 @@ Ganimetin enkazda kalması ayrı bir fikirdir (`FIKIRLER.md`). Bu sistem ona haz
 
 ## 7. Pencereler
 
-**Envanter (R)** tek pencerede iki envanteri gösterir. Solda yerler, sağda seçilen yerin içi:
+Üç pencere birlikte çalışır: **Envanter** bulunduğun yerde eşya taşır, **Ekipman** gemiyi donatır ve envanteri içinde gösterir, **Varlıklar** her istasyondaki her şeyi listeler.
+
+### Envanter (R)
+
+Solda yerlerin ağacı, sağda seçilen yerin içi:
 
 ```
 ┌ Envanter ─────────────────────────────────────────┐
-│ GEMİ                 │ 1-1 İstasyonu     [ara…]   │
-│ ▸ Kale     640/1200  │ Silahlar   ▣ ▣ ▣ ▣         │
-│ ▸ Pet      120/1000  │ Dronlar    ▣ ▣             │
-│ İSTASYON             │ Cephane    ▣ ▣ ▣           │
-│ ▸ 1-1 (buradasın)    │ Hammadde   ▣ ▣ ▣ ▣ ▣       │
-│ BAŞKA YERDE          │                            │
-│ ▸ 1-10     34 eşya   │                            │
-│ ▸ 5-4       2 eşya   │ [Gemiye al]  [Sat]         │
+│ ▾ Kale (uçtuğun)     │ 1-1 › Eşyalar    [ara…] ▽  │
+│    Depo     640/1200 │ Silahlar   ▣ ▣ ▣ ▣         │
+│    Pet      120/1000 │ Dronlar    ▣ ▣             │
+│ ▾ 1-1 İstasyonu      │ Cephane    ▣ ▣ ▣           │
+│    Eşyalar           │ Hammadde   ▣ ▣ ▣ ▣ ▣       │
+│    ▾ Gemiler         │                            │
+│       Mamut   0/50000│ 34 eşya · değeri 412.000   │
 └───────────────────────────────────────────────────┘
 ```
 
-- Eşyalar soldaki yerin üstüne ya da ikinci bir Envanter panelinin içine sürüklenir. Çoklu seçim ve miktar kutusu bugünkü gibi çalışır.
-- Başka yerdekiler soluktur, "Rota" düğmesi Yıldız Sistemi penceresinde o gezegeni gösterir.
-- Arama bütün istasyonlara bakar: "LZ-5 nerede?" sorusunun cevabı oradadır.
+- Yalnızca ulaşılabilen yerleri gösterir: istasyonda gemi, istasyon ve orada duran gemilerin depoları; uzayda yalnızca uçulan gemi ve peti.
+- Eşya ağaçtaki bir yerin üstüne bırakılarak taşınır. Shift ile bir yere basınca ya da onu dışarı sürükleyince kendi penceresinde açılır; iki pencere arasında da sürüklenir.
+- Üstte depo çubuğu, ad araması ve tür filtresi; altta seçilenlerin (seçim yoksa hepsinin) adedi ve tahmini değeri. Çoklu seçim ve miktar kutusu bugünkü gibi çalışır.
 
-**Öbür pencereler:**
+### Ekipman (E)
 
-- **Hammaddeler (K)** kalkar: depo ve pet aktarması Envanter'e, satış da istasyon sayfasına geçer. K tuşu Envanter'i geminin deposuyla açar. Güçlendirme penceresi (T) kalır.
-- **Hangar (H):** buradaki gemiler üstte; başka yerdekiler altta soluk, yanlarında haritanın kodu ("1-10'da").
-- **Ekipman (E):** yalnızca buradaki gemileri düzenler. Uzayda ve uzaktaki gemilerde salt okunurdur.
-- **Kaydet / Geri Yükle:** dizilim gemi başına "hangi modelden kaç tane, nerede" diye saklanır. Geri yükleme istasyonda ve depoda bulduklarını takar, eksikleri listeler.
+EVE'nin fitting ekranı gibi üç sütun: solda envanter, ortada gemi, sağda değerler.
+
+```
+┌ Ekipman: Kale ────────────────────────────────────┐
+│[Envanter][Dizilimler]│ Gemi │ Dronlar │ Pet │ Değerler │
+│ [ara…]  ▽ tür        │ Silahlar           │ Güç 224/250│
+│ ☑ İstasyon ☑ Depo    │  ▣ ▣ ▣ ▣ ▣ □ □     │ CPU 210/250│
+│ LZ-3   ▣ ▣ ▣         │                    │ Hasar …    │
+│ RA-2   ▣             │ Depo  640/1200     │ Kalkan …   │
+│ Nöbetçi ▣ ▣          │ [Deneme] [Kaydet]  │ Hız …      │
+└───────────────────────────────────────────────────┘
+```
+
+- Soldaki **Envanter** sekmesi, Envanter penceresinin aynı parçasıdır ve aynı veriyi gösterir. Biri değişince öbürü de değişir; ikisi aynı anda açık olabilir.
+- Soldaki liste yalnızca açık sekmeye (Gemi, Dronlar, Pet) takılabilenleri öne alır; istasyondakiler ve geminin deposundakiler ayrı ayrı açılıp kapatılır.
+- Eşya soldan slota sürüklenir ya da çift basılır; slottan sola sürüklenince iner. Ortadaki Depo çubuğunun üstüne bırakılan, geminin deposuna gider.
+- **Dizilimler** sekmesi kayıtlı dizilimleri gösterir (aşağıda). Sol sütun bir düğmeyle gizlenir.
+- Yalnızca bulunulan üsteki gemiler donatılır. Uzayda pencere açılır, ama yalnızca bakılır ve denenir.
+- **Deneme modu** (EVE'deki simülasyon): her yerde, sahip olunmayan eşyalarla da gemi donatılır; değerler, güç ve CPU görünür, gerçek gemi değişmez.
+
+### Kayıtlı dizilimler
+
+- Dizilim ada ve gemi modeline göre kaydedilir: hangi modelden kaç tane, nerede. Belirli eşyalara değil modellere bağlıdır, bu yüzden her istasyonda ve o modelden her gemide kullanılır.
+- Seçilince istasyondaki ve depodaki eşyalardan takılır. Eksikler listelenir; tek düğmeyle mağazadan alınabilir.
+- Bugünkü Kaydet ve Geri Yükle'nin yerini alır.
+
+### Varlıklar (A)
+
+Her istasyonda ne olduğunu gösterir. Her yerden açılır ve yalnızca bakmak içindir.
+
+```
+┌ Varlıklar ────────────────────────────────────────┐
+│ [ara: LZ-5…]                 [Hepsi][Gemiler]     │
+│ ▾ 1-1 Aurelia · buradasın        3 gemi, 34 eşya  │
+│    ▾ Titan   11 silah, 6 dron, depo 210/1800      │
+│    ▸ Köstebek                                     │
+│    LZ-3 Lazer  ×8                                 │
+│    Titanyum    ×4.200                             │
+│ ▸ 1-10 Halkyon · 1 geçiş          1 gemi, 12 eşya │
+│ ▸ 5-4 Kızıl Pus · 3 geçiş               2 eşya    │
+│ Toplam değer 3.140.000              [Haritada göster]│
+└───────────────────────────────────────────────────┘
+```
+
+- İstasyonlar açılır liste hâlindedir; yakın olan üsttedir ve kaç sistem geçişi uzakta olduğu yazar.
+- Gemi açılınca takılı eşyaları, dronları, peti ve deposu görünür. Uçtuğun gemi de en üstte durur.
+- Arama bütün istasyonlara, gemilerin içine ve depolarına bakar ("LZ-5 nerede?").
+- "Haritada göster" Yıldız Sistemi penceresinde o gezegeni seçer; oradan warp yapılır.
+- Süren üretim işleri de üslerinin altında, kalan süreleriyle durur.
+
+### Öbür pencereler
+
+- **Hammaddeler (K)** kalkar: depo ve pet aktarması Envanter'e geçer, hammadde satışı istasyonda Envanter'den yapılır. Güçlendirme penceresi (T) kalır.
+- **Hangar (H)** yalnızca bu istasyondaki gemileri gösterir (EVE'deki gemi hangarı); öbürleri Varlıklar'dadır.
 - **Üretim (U):** Depo sekmesi kalkar, yerini Envanter alır. Öbür sekmeler bulunulan üssü gösterir, işlerin yanında üssü yazar.
 
 ## 8. Bugünkü eşyalar nasıl taşınır
@@ -137,14 +199,17 @@ Kimsenin eşyası silinmez; pilot ilk girişinde kendiliğinden taşınır. Önc
 3. **Birden çok gemiye takılı eşyalar** önce uçulan gemide, sonra en pahalı gemide kalır; öbür gemilerde o slotlar boşalır. Eşya sayısı değişmez, ama bazı gemiler silahsız kalabilir. İlk girişte bir pencere hangi gemilerde slot boşaldığını söyler.
 4. **Cephaneden** uçulan gemiye seçili lazer cephanesinden 10.000, seçili roketten 1.000 yüklenir (varsa). Kalanı istasyona iner.
 5. Geri kalan her şey (gemiler, silahlar, dronlar, petler, modüller, depo, parçalar, planlar, süren işler) o istasyona yazılır.
-6. Eski kayıtlı dizilim ("Kaydet") yeni biçime çevrilir: her gemi için modeller ve sayıları.
+6. Eski kayıtlı dizilim ("Kaydet") her gemi için adlı bir dizilime çevrilir: modeller ve sayıları.
 
 ## 9. Teknik tasarım
 
 - **Yer bilgisi.** `OwnedItem.Fits` (gemi başına liste) kalkar, yerine tek `Place` gelir: istasyonda (harita kimliği), gemide takılı (gemi, dron ya da pet, sıra) ya da geminin deposunda. `OwnedDrone`, `OwnedPet`, `OwnedBlueprint` ve `OwnedShip` de yer taşır. `IndustryJob` üssünü tutar.
-- **Sayılan mallar.** `Materials`, `Ammo`, `Parts` ve `PetModules` için ortak bir `Store` sınıfı: geminin deposu bir `Store`, her istasyon bir `Store` (`HangarState.Stations`, harita kimliğiyle).
+- **Sayılan mallar.** `Materials`, `Ammo`, `Parts` ve `PetModules` için ortak bir `Store` sınıfı: her geminin deposu bir `Store` (`OwnedShip.Hold`), her istasyon bir `Store` (`HangarState.Stations`, harita kimliğiyle).
 - **Kurallar.** `HangarRules`, `LoadoutRules` ve `IndustryRules`'un istasyon isteyen her metodu bulunulan istasyonu parametre alır. Yeni `StorageRules` taşımayı ve yer hesabını yapar; yerler `ItemStats.Volume`, `AmmoStats` ve `DroneStats`'ta durur.
 - **Sunucu.** Hangi istasyonda olunduğunu istemci söylemez; sunucu geminin konumundan bulur (`MapDefinition.IsAtStation`). Bugün istasyon işlemlerinin hepsi tek yerde (`ZoneServer`) denetlendiği için değişiklik orada toplanır.
+- **Enkaz.** Yeni `World/Wreck`: `Loot` gibi haritada durur, ama sahibi yoktur ve içinde eşya, dron, pet ve sayılan mallar bulunur. Eşya başka pilotun hangarına geçince o hangarda yeni kimlik alır. Enkaz yalnızca bellektedir; sunucu kapanırsa içindekiler kaybolur. Kim ne aldı, `pilot_transactions`'a yazılır.
+- **İstemci.** Envanterin içi tek bir `InventoryView` bileşenidir; Envanter penceresi, ondan ayrılan pencereler ve Ekipman'ın sol sütunu aynısını kullanır. Varlıklar (`AssetsWindow`) sunucudan ek bir şey istemez, çünkü bütün hangar zaten istemcidedir.
+- **Dizilimler.** `HangarState.SavedLayout` yerine `Fittings` listesi (ad, gemi modeli, yerleriyle modeller). Deneme modu istemcide, `HangarState`'in bir kopyası ve aynı `LoadoutMath` ile çalışır; sunucuya gitmez.
 - **Savaş.** `Map` cephaneyi geminin deposundan harcar. Bitince ateş bugünkü gibi kesilir.
 - **Paketler.** `HangarActionType.MoveItems` (kimlikler, sayılan mallar, kaynak, hedef) eklenir. `DepotStore`, `DepotTake` artık kullanılmaz, numaraları yeniden verilmez. Protokol sürümü artar.
 - **Kayıt.** Her şey `pilots.hangar` içinde kalır, yeni tablo gerekmez. `CurrentSchemaVersion` 17 olur. Yalnızca yer değiştirmek sahipliği değiştirmediği için `hangar_history`'ye kopya yazdırmaz (`HangarJson.SameOwnership`).
@@ -157,19 +222,34 @@ Kimsenin eşyası silinmez; pilot ilk girişinde kendiliğinden taşınır. Önc
 
 Büyük ve geri alınması zor bir değişiklik olduğu için ayrı dalda yapılır. Her adımın sonunda oyun panelden denenebilir, ama `main`'e üçü bitince birlikte girmesi önerilir; yoksa eski kayıtlar iki kez taşınır.
 
-1. **Yerler ve taşıma.** Her şeyin tek yeri, istasyon envanterleri, eşyanın depoda taşınması, gemilerin istasyonda durması, kayıtların taşınması, yeni Envanter ve Hangar pencereleri.
-2. **Cephane ve gemi kaybı.** Cephane depoda, kendiliğinden doldurma, satın almanın istasyona bağlanması, ölüm ve Yeniden Al kuralları.
-3. **Üretim ve kolaylıklar.** Parça, plan ve işlerin üslere bağlanması, yeni dizilim kaydı, bütün istasyonlarda arama, gelir ölçümü.
+1. **Yerler ve pencereler.** Her şeyin tek yeri, istasyon envanterleri, her geminin kendi deposu, eşyanın taşınması, kayıtların taşınması; Envanter, Hangar, Varlıklar ve içinde envanter olan Ekipman penceresi.
+2. **Cephane ve gemi kaybı.** Cephane depoda, kendiliğinden doldurma, satın almanın istasyona bağlanması, bedava Çaylak, enkaz, sigorta ve Yeniden Al.
+3. **Dizilimler ve üretim.** Adlı dizilimler, eksikleri alma, deneme modu; parça, plan ve işlerin üslere bağlanması; gelir ölçümü.
 
 Test kolaylığı olarak `--dev` sunucusunda Envanter'e "Test: her şeyi buraya getir" düğmesi konur (`TEST-NOTLARI.md`).
 
 ## 11. EVE ile karşılaştırma
 
+**Aynısı olanlar:**
+
 | EVE Online'da | Bizde |
 | --- | --- |
-| [Eşya taşımak ve gemiyi soymak için istasyonda olmak gerekir](https://wiki.eveuniversity.org/Managing_Your_Assets) | Aynısı |
-| [Varlıklar penceresi uzaktaki eşyaları gösterir](https://wiki.eveuniversity.org/Managing_Your_Assets) | Envanter'de "Başka yerde" bölümü ve arama |
-| [Uzaktan satış emri verilebilir](https://wiki.eveuniversity.org/Managing_Your_Assets) (yetenekle) | Yok; oyuncu pazarıyla birlikte düşünülür |
-| [Depolar m³ ile ölçülür, taşıma için ayrı gemiler var](https://wiki.eveuniversity.org/Hauling) | Birimle; madencilik gemileri nakliye işini görür |
-| [İstasyonda bedava başlangıç gemisi alınır](https://wiki.eveuniversity.org/Corvettes) | Yalnızca ölünce, o üste gemi yoksa Çaylak verilir |
-| [Nakliye oyunculara sözleşmeyle yaptırılır](https://wiki.eveuniversity.org/Moving_your_items) | Şimdilik yok |
+| [Eşya taşımak ve gemiyi donatmak için istasyonda olmak gerekir](https://wiki.eveuniversity.org/Managing_Your_Assets) | Aynısı |
+| [Tek envanter penceresi, solda yerlerin ağacı; yerler Shift ile ayrı pencerede açılır](https://eveonline.com/article/unified-inventory) | Envanter (R) |
+| [Ad araması, filtre, tahmini değer](https://eveonline.com/article/unified-inventory), [depo çubuğu](https://eveonline.com/news/view/improvements-to-the-inventory) | Aynısı |
+| [Varlıklar penceresi her şeyin nerede olduğunu gösterir](https://wiki.eveuniversity.org/Neocom) | Varlıklar (A) |
+| [Fitting ekranının solunda gemiler, dizilimler ve donanım; simülasyon modu](https://www.eveonline.com/news/view/fitting-simulation-virtual-ship-fitting-in-eve-online) | Ekipman (E), solunda envanter ve dizilimler, deneme modu |
+| [Eksik modüller tek düğmeyle alınır](https://www.eveonline.com/news/view/fitting-simulation-virtual-ship-fitting-in-eve-online) | Kayıtlı dizilimde aynısı |
+| [İstasyonda bedava başlangıç gemisi alınır](https://wiki.eveuniversity.org/Corvettes) | "Çaylak Al" |
+| [Yok olan geminin eşyaları %50 olasılıkla düşer](https://forums.eveonline.com/t/ship-inventory-dropped-after-death/283084) | Enkaz (cevap bekliyor) |
+| [Sigorta yalnızca gemiyi öder, modül ve yükü ödemez](https://wiki.eveuniversity.org/Insuring_your_ship) | Aynısı (cevap bekliyor) |
+
+**Ayrılanlar ve nedenleri:**
+
+| EVE Online'da | Bizde | Neden |
+| --- | --- | --- |
+| İstasyona girilir (dock) | 70 m'lik güvenli bölgede durmak yeter | Oyunda kenetlenme yok |
+| [Varlıklar'dan uzaktan satış emri verilir](https://wiki.eveuniversity.org/Managing_Your_Assets) | Satış yalnızca bulunulan istasyonda | Oyuncu pazarı gelince birlikte düşünülür |
+| [Depo m³ ile ölçülür](https://wiki.eveuniversity.org/Hauling) | Birimle | Hammadde ve depolar zaten birimle |
+| Sigorta parayla alınır | Bedava ve kendiliğinden | Bugünkü oyun kuralı |
+| [Nakliye oyunculara sözleşmeyle yaptırılır](https://wiki.eveuniversity.org/Moving_your_items) | Şimdilik yok | Üsler arası yol ~1 dakika; oyuncu pazarıyla birlikte gelebilir |
