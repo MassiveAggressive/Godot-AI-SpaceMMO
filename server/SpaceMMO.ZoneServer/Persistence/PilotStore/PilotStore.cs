@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using SpaceMMO.Data;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.ZoneServer;
 
@@ -162,7 +163,7 @@ public sealed class PilotStore : IDisposable
             }
 
             var position = pilot is { PositionX: { } x, PositionY: { } y } ? new System.Numerics.Vector2(x, y) : (System.Numerics.Vector2?)null;
-            var load = HangarJson.Load(pilot.Hangar, pilot.Credits);
+            var load = HangarJson.Load(pilot.Hangar, pilot.Credits, MapCatalog.RespawnMapFor(pilot.Faction, pilot.MapId));
             if (load.State is not { } hangar)
             {
                 // Written by a newer version: playing it here would save it back without what this server does not know.

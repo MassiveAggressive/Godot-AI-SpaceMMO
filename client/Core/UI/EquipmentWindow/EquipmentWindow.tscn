@@ -3,10 +3,10 @@
 [ext_resource type="Script" uid="uid://bm5q2pexolmmt" path="res://Core/UI/EquipmentWindow/EquipmentWindow.cs" id="1_window"]
 
 [node name="EquipmentWindow" type="PanelContainer"]
-custom_minimum_size = Vector2(300, 320)
+custom_minimum_size = Vector2(540, 380)
 offset_left = 60.0
 offset_top = 60.0
-offset_right = 660.0
+offset_right = 930.0
 offset_bottom = 600.0
 script = ExtResource("1_window")
 Title = "Ekipman"

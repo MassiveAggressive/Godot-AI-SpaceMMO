@@ -132,16 +132,19 @@ public class FittingTests
     public void The_order_is_each_ships_own_and_a_restored_layout_keeps_it()
     {
         var (state, items) = Fly(ShipType.Lancer, ItemType.Laser6, ItemType.Laser6, ItemType.Laser6, ItemType.Laser6);
-        foreach (var item in items.Reverse().Take(3)) Assert.True(HangarRules.Equip(state, item.Id, ShipType.Starter).Ok);
+        HangarRules.BuyItem(state, ItemType.Laser6, 3);
+        var others = state.Items.TakeLast(3).ToArray();
+        foreach (var item in others.Reverse()) Assert.True(HangarRules.Equip(state, item.Id, ShipType.Starter).Ok);
         var lancer = Online(state);
         var starter = Fitting.Of(state, ShipType.Starter).Online.Order().ToArray();
         Assert.Equal(items[..3].Select(item => item.Id), lancer);
-        Assert.Equal(items[2..].Select(item => item.Id), starter);
+        Assert.Equal(others[1..].Select(item => item.Id), starter);
 
         HangarRules.SaveLayout(state);
         HangarRules.UnequipAll(state);
         HangarRules.UnequipAll(state, ShipType.Starter);
-        Assert.True(HangarRules.RestoreLayout(state).Ok);
+        Assert.True(HangarRules.RestoreLayout(state).Ok); // the ship flown
+        Assert.True(HangarRules.RestoreLayout(state, ShipType.Starter).Ok);
         Assert.Equal(lancer, Online(state));
         Assert.Equal(starter, Fitting.Of(state, ShipType.Starter).Online.Order());
     }

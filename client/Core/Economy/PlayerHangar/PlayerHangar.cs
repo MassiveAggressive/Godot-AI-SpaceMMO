@@ -89,8 +89,17 @@ public partial class PlayerHangar : Node
         net.ProgressChanged += OnProgress;
     }
 
+    /// <summary>The station the ship is at (its map; 0: in space), which decides what is in reach (<see cref="HangarState.Station"/>).</summary>
+    public Func<int> StationHere { get; set; } = () => 0;
+
     public override void _Process(double delta)
     {
+        if (State is { } here && StationHere() is var station && station != here.Station)
+        {
+            here.Station = station;
+            Version++; // what is in reach changed
+            Changed?.Invoke();
+        }
         if (State is not { Jobs.Count: > 0 } state) return;
         foreach (var job in state.Jobs)
             if (job.IsDone && _toldJobs.Add(job.Id)) JobFinished?.Invoke(job);
@@ -118,6 +127,19 @@ public partial class PlayerHangar : Node
         if (keys.Count > 0) NetworkClient.Instance.Send(new HangarBulkPacket(action, target, keys, ship));
     }
 
+    /// <summary>Moves things (by id) and goods between two places; what finds no room stays.</summary>
+    public void Move(Place from, Place to, IReadOnlyList<int> ids, IReadOnlyList<Goods> goods)
+    {
+        if (ids.Count + goods.Count > 0)
+            NetworkClient.Instance.Send(new StoragePacket(false, from, to, ids.Take(StoragePacket.MaxThings).ToList(), goods.Take(StoragePacket.MaxThings).ToList()));
+    }
+
+    /// <summary>Sells materials out of a place, at the station the ship is at.</summary>
+    public void Sell(Place from, IReadOnlyList<Goods> goods)
+    {
+        if (goods.Count > 0) NetworkClient.Instance.Send(new StoragePacket(true, from, from, [], goods));
+    }
+
     /// <summary>
     /// Unlocks selling for the session: the account API checks the password and gives a token for the zone server.
     /// Returns the error to show, or null once the token is on its way.
@@ -132,13 +154,6 @@ public partial class PlayerHangar : Node
 
     /// <summary>How long a timed boost (shield, speed) has left now (it runs in real time; the packet gave its end on this clock).</summary>
     public long BoostLeftMs(MaterialType type) => State?.BoostLeft(type) ?? 0;
-
-    /// <summary>
-    /// Sells <paramref name="count"/> units (0: all) of a material (null: every one sold here) at the station the
-    /// ship is at.
-    /// </summary>
-    public void SellMaterials(MaterialType? type, int count = 0) =>
-        Send(HangarActionType.SellMaterials, type is { } one ? (int)one : 0, count);
 
     /// <summary>Puts <paramref name="count"/> units of a material into what it strengthens (the server answers with the hangar).</summary>
     public void UseMaterial(MaterialType type, int count)
@@ -189,6 +204,7 @@ public partial class PlayerHangar : Node
         var energy = State is { } before ? packet.State.Energy - before.Energy : 0;
         var previous = State;
         State = packet.State;
+        State.Station = StationHere();
         Version++;
         if (previous is not null) TellProgress(previous.Skills, previous.Quests, State.Skills, State.Quests);
         if (previous is not null && State.Losses.LastOrDefault() is { } loss && loss.Id > (previous.Losses.LastOrDefault()?.Id ?? 0)
@@ -253,7 +269,7 @@ public partial class PlayerHangar : Node
             .Select(type => (type, count: packet.State.AllMaterialCount(type) - State.AllMaterialCount(type)))
             .Where(change => change.count > 0)
             .ToList();
-        State.Materials = packet.State.Materials;
+        State.FindShip(State.ActiveShip)!.Hold.Materials = packet.State.Materials;
         if (State.ActivePet is { } pet) pet.Materials = packet.State.ActivePet!.Materials;
         State.BoostEndsMs = packet.State.BoostEndsMs;
         State.LaserBoostRounds = packet.State.LaserBoostRounds;

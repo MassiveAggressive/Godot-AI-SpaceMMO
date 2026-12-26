@@ -22,7 +22,7 @@ namespace SpaceMMO.Client.UI;
 /// (a digit takes a planet, J again or Esc closes it; Esc also calls off a warp being made ready: <see cref="WarpBar"/>). There is no target panel (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
-/// with its key: hangar (H), equipment (E), inventory (R), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
+/// with its key: hangar (H), equipment (E), inventory (R), assets (A), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
 /// (F12), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
 /// last two buttons of the bar open the warp menu and log out. The bar's buttons do what the window keys do, and the quick bar's slots what
@@ -57,7 +57,7 @@ public partial class Hud : Control
     [Export] public HangarWindow HangarWindow { get; set; } = null!;
     [Export] public EquipmentWindow EquipmentWindow { get; set; } = null!;
     [Export] public InventoryWindow InventoryWindow { get; set; } = null!;
-    /// <summary>What those three share: the ship being edited and the commands.</summary>
+    /// <summary>What the hangar, equipment and inventory windows share: the ship being edited and the commands.</summary>
     private HangarDesk _desk = null!;
     [Export] public ShopWindow ShopWindow { get; set; } = null!;
     [Export] public ChatPanel Chat { get; set; } = null!;
@@ -71,7 +71,7 @@ public partial class Hud : Control
     [Export] public ShipStatsWindow ShipStatsWindow { get; set; } = null!;
     [Export] public PlayerStatsWindow PlayerStatsWindow { get; set; } = null!;
     [Export] public SettingsWindow SettingsWindow { get; set; } = null!;
-    [Export] public MaterialsWindow MaterialsWindow { get; set; } = null!;
+    [Export] public AssetsWindow AssetsWindow { get; set; } = null!;
     [Export] public BoostWindow BoostWindow { get; set; } = null!;
     [Export] public LogBookWindow LogBookWindow { get; set; } = null!;
     [Export] public QuestWindow QuestWindow { get; set; } = null!;
@@ -89,7 +89,7 @@ public partial class Hud : Control
     private Button _warpButton = null!;
     /// <summary>Debug builds with <c>--open-warp[=map]</c> open the warp menu once in game, with that map's side panels (screenshot tests).</summary>
     private bool _openWarp;
-    /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment and the inventory (1; 3 and 4 on the drones and pet tabs) or all three (2) once in game (screenshot tests).</summary>
+    /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment (1; 3 and 4 on the drones and pet tabs) or both (2) once in game (screenshot tests).</summary>
     private int _openHangarTab = -1;
     /// <summary>Debug builds with <c>--open-shop[=tab]</c> open the shop once in game (screenshot tests).</summary>
     private int _openShopTab = -1;
@@ -102,8 +102,10 @@ public partial class Hud : Control
     /// <summary>Debug builds with <c>--open-quickbar</c> open the quick bar's palette once in game (screenshot tests).</summary>
     private bool _openQuickBar;
     private int _openQuickBarTab;
-    /// <summary>Debug builds with <c>--open-materials</c> open the material windows once in game.</summary>
+    /// <summary>Debug builds with <c>--open-materials</c> open the inventory and the boosts once in game.</summary>
     private bool _openMaterials;
+    /// <summary>Debug builds with <c>--open-assets</c> open the assets window once in game.</summary>
+    private bool _openAssets;
     /// <summary>Debug builds with <c>--open-stars</c> open the star system window once in game.</summary>
     private bool _openStars;
     /// <summary>Debug builds with <c>--open-pet</c> open the pet window once in game.</summary>
@@ -125,10 +127,15 @@ public partial class Hud : Control
         var selling = new SellPrompt { Name = "SellPrompt" };
         AddChild(selling);
         selling.Setup(Hangar);
-        _desk = new HangarDesk(Hangar, IsDocked) { Selling = selling };
+        _desk = new HangarDesk(Hangar, IsDocked, IsAtOutpost, IsPetNear) { Selling = selling };
+        Hangar.StationHere = () => IsAtStation() ? NetworkClient.Instance.CurrentMap!.Id : 0;
         HangarWindow.Setup(Hangar, _desk);
         EquipmentWindow.Setup(_desk);
         InventoryWindow.Setup(_desk);
+        InventoryWindow.View.WindowRequested += OpenInventory;
+        AssetsWindow.Setup(Hangar);
+        AssetsWindow.MapRequested += StarSystemWindow.Show;
+        HangarWindow.AssetsRequested += AssetsWindow.Open;
         HangarWindow.EditRequested += ship => EditShip(ship);
         HangarWindow.Selected += ship =>
         {
@@ -156,7 +163,6 @@ public partial class Hud : Control
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
         ShipStatsWindow.Setup(Entities, Hangar);
         PlayerStatsWindow.Setup(Combat, Hangar);
-        MaterialsWindow.Setup(Hangar, IsAtStation, IsAtOutpost, IsPetNear);
         BoostWindow.Setup(Hangar);
         QuestWindow.Setup(Hangar, IsAtStation);
         SkillWindow.Setup(Hangar);
@@ -181,7 +187,7 @@ public partial class Hud : Control
         Hangar.EnergyGained += OnEnergyGained;
         Entities.NpcDestroyed += name => LogBookWindow.Add($"{name} yok edildi", UiStyle.Text);
         Invites.Setup(Social);
-        Bar.Setup(HangarWindow, EquipmentWindow, InventoryWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
+        Bar.Setup(HangarWindow, EquipmentWindow, InventoryWindow, AssetsWindow, ShopWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             LogBookWindow, QuestWindow, SkillWindow, IndustryWindow, SettingsWindow);
         _warp = new PlayerWarp(Entities, Combat);
         var warpBar = new WarpBar
@@ -234,6 +240,7 @@ public partial class Hud : Control
         _openQuickBar = OS.IsDebugBuild() && (CommandLine.Has("open-quickbar") || CommandLine.Value("open-quickbar") is not null);
         _openQuickBarTab = int.TryParse(CommandLine.Value("open-quickbar"), out var quickTab) ? quickTab : 0;
         _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
+        _openAssets = OS.IsDebugBuild() && CommandLine.Has("open-assets");
         _openStars = OS.IsDebugBuild() && CommandLine.Has("open-stars");
         _openWarp = OS.IsDebugBuild() && (CommandLine.Has("open-warp") || CommandLine.Value("open-warp") is not null);
         _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
@@ -310,8 +317,8 @@ public partial class Hud : Control
             case KeyAction.ShipStats:
                 ShipStatsWindow.Toggle();
                 break;
-            case KeyAction.Materials:
-                MaterialsWindow.Toggle();
+            case KeyAction.Assets:
+                AssetsWindow.Toggle();
                 break;
             case KeyAction.Boosts:
                 BoostWindow.Toggle();
@@ -342,14 +349,57 @@ public partial class Hud : Control
         GetViewport().SetInputAsHandled();
     }
 
-    /// <summary>Shows a ship's equipment (null: the ship flown) with the inventory beside it.</summary>
+    /// <summary>Shows a ship's equipment (null: the ship flown); the inventory is in the same window.</summary>
     private void EditShip(ShipId? ship, int tab = EquipmentWindow.ShipTab)
     {
         _desk.Edit(ship);
         EquipmentWindow.ShowTab(tab);
-        InventoryWindow.Open();
         EquipmentWindow.Open();
     }
+
+    /// <summary>Another inventory window, on a place; it is gone when closed.</summary>
+    private void OpenInventory(Place place)
+    {
+        var window = GD.Load<PackedScene>(InventoryWindow.SceneFilePath).Instantiate<InventoryWindow>();
+        window.Name = "InventoryWindowExtra";
+        Windows.AddChild(window);
+        window.Setup(_desk);
+        window.View.WindowRequested += OpenInventory;
+        window.OpenChanged += open =>
+        {
+            if (!open) window.QueueFree();
+        };
+        window.Position = InventoryWindow.Position + new Vector2(36, 36);
+        window.Open(place);
+    }
+
+    /// <summary>The first time after the update that gave things a place: where everything was put.</summary>
+    private void ShowMoveNotice(HangarState state)
+    {
+        if (state.Notice is null)
+        {
+            _moveNotice?.QueueFree(); // read, or another pilot is in now
+            _moveNotice = null;
+        }
+        if (state.Notice is not { } notice || _moveNotice is not null) return;
+        var emptied = notice.Ships.Where(ship => state.Owns(ship.Ship))
+            .Select(ship => $"\n· {state.ShipName(ship.Ship)}: {ship.Things} parça").ToList();
+        _moveNotice = new AcceptDialog
+        {
+            Title = "Eşyaların artık bir yeri var", OkButtonText = "Anladım", DialogAutowrap = true, MinSize = new Vector2I(460, 0),
+            DialogText = $"Bir eşya, durduğu istasyonda ya da geminde kullanılır. Uçtuğun gemide olmayan her şeyin {MapCatalog.Get(notice.Station).Name} istasyonunda. "
+                + $"Neyin nerede olduğunu Varlıklar penceresi ({KeyBindings.Label(KeyAction.Assets)}) gösterir."
+                + (emptied.Count == 0 ? "" : $"\n\nAynı eşya artık birden çok gemiye takılamıyor. Şu gemilerdeki ortak eşyalar başka bir gemide kaldı:{string.Concat(emptied)}"),
+        };
+        _moveNotice.VisibilityChanged += () =>
+        {
+            if (!_moveNotice.Visible) Hangar.Send(HangarActionType.DismissMoveNotice, 0);
+        };
+        AddChild(_moveNotice);
+        _moveNotice.PopupCentered();
+    }
+
+    private AcceptDialog? _moveNotice;
 
     /// <summary>Launches the pet or calls it back (the pet window's power button does the same).</summary>
     private void LaunchPet()
@@ -370,7 +420,7 @@ public partial class Hud : Control
         EquipmentWindow.ShortcutText = KeyBindings.Label(KeyAction.Equipment);
         InventoryWindow.ShortcutText = KeyBindings.Label(KeyAction.Inventory);
         ShopWindow.ShortcutText = KeyBindings.Label(KeyAction.Shop);
-        MaterialsWindow.ShortcutText = KeyBindings.Label(KeyAction.Materials);
+        AssetsWindow.ShortcutText = KeyBindings.Label(KeyAction.Assets);
         BoostWindow.ShortcutText = KeyBindings.Label(KeyAction.Boosts);
         SocialWindow.ShortcutText = KeyBindings.Label(KeyAction.Social);
         MapWindow.ShortcutText = KeyBindings.Label(KeyAction.Map);
@@ -439,6 +489,7 @@ public partial class Hud : Control
         Bar.Visible = inGame;
         Windows.Visible = inGame;
         if (!inGame || Entities.PlayerShip is null || Hangar.State is null) return;
+        ShowMoveNotice(Hangar.State);
         if (_openSocialTab >= 0)
         {
             SocialWindow.OpenTab(_openSocialTab);
@@ -477,9 +528,14 @@ public partial class Hud : Control
         }
         if (_openMaterials)
         {
-            MaterialsWindow.Open();
+            InventoryWindow.Open();
             BoostWindow.Open();
             _openMaterials = false;
+        }
+        if (_openAssets)
+        {
+            AssetsWindow.Open();
+            _openAssets = false;
         }
         if (_openStars)
         {
@@ -539,7 +595,7 @@ public partial class Hud : Control
 
     private void OnHangarRefused(string message)
     {
-        if (ShopWindow.Visible || _desk.Speaker is { Visible: true }) return; // the window that asked shows it itself
+        if (ShopWindow.Visible || _desk.Speaker?.IsVisibleInTree() == true) return; // the window that asked shows it itself
         ShowNotice(message);
     }
 
@@ -569,9 +625,9 @@ public partial class Hud : Control
     }
 
     private void OnMaterialsGained(MaterialType type, int count) =>
-        Gain($"+{count} {MaterialCatalog.Get(type).Name}", MaterialsWindow.ColorOf(type));
+        Gain($"+{count} {MaterialCatalog.Get(type).Name}", UiStyle.MaterialColor(type));
 
-    private void OnEnergyGained(long energy) => Gain($"+{energy:N0} Enerji", MaterialsWindow.EnergyColor);
+    private void OnEnergyGained(long energy) => Gain($"+{energy:N0} Enerji", UiStyle.EnergyColor);
 
     private void OnRewarded(RewardPacket reward)
     {

@@ -3,10 +3,10 @@
 [ext_resource type="Script" uid="uid://cn024qrewig0p" path="res://Core/UI/InventoryWindow/InventoryWindow.cs" id="1_window"]
 
 [node name="InventoryWindow" type="PanelContainer"]
-custom_minimum_size = Vector2(300, 320)
-offset_left = 668.0
-offset_top = 60.0
-offset_right = 1040.0
+custom_minimum_size = Vector2(460, 320)
+offset_left = 380.0
+offset_top = 90.0
+offset_right = 960.0
 offset_bottom = 600.0
 script = ExtResource("1_window")
 Title = "Envanter"

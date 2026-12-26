@@ -36,7 +36,7 @@ public class MapMiningTests
         state.Skills.Lines = [SkillLine.Mining];
         foreach (var tool in tools)
         {
-            var item = new OwnedItem { Id = state.NextItemId++, Type = tool };
+            var item = new OwnedItem { Id = state.NextItemId++, Type = tool, At = Hangars.Home };
             state.Items.Add(item);
             Assert.True(HangarRules.Equip(state, item.Id, state.ActiveShip).Ok);
         }

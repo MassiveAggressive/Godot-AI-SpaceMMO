@@ -1223,7 +1223,7 @@ public sealed class Map
     private void LoseShip(ShipEntity ship)
     {
         if (ship.Hangar is not { } hangar) return;
-        var result = HangarRules.LoseShip(hangar);
+        var result = HangarRules.LoseShip(hangar, MapCatalog.RespawnMapFor(ship.Faction, Definition.Id));
         ship.ShipId = hangar.ActiveShip;
         ship.Type = hangar.ActiveType;
         ship.Stats = LoadoutMath.Compute(hangar);

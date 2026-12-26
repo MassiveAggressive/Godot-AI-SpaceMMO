@@ -24,6 +24,7 @@ public enum PacketType : byte
     Weapons = 17,
     Warp = 18,
     WarpCancel = 19,
+    Storage = 20,
 
     // Server -> client: 100..199
     Welcome = 100,

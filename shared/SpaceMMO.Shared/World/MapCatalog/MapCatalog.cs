@@ -205,6 +205,19 @@ public static class MapCatalog
         new(map.Id, TowerSide.Right, map.At(RightTower)),
     ];
 
+    /// <summary>How many portals lie between two maps (0: the same star system, a warp away).</summary>
+    public static int PortalsBetween(int from, int to)
+    {
+        var (start, goal) = (StarSystemCatalog.Of(from), StarSystemCatalog.Of(to));
+        var reached = new HashSet<StarSystemDefinition> { start };
+        for (var steps = 0; ; steps++)
+        {
+            if (reached.Contains(goal)) return steps;
+            var next = reached.SelectMany(system => Get(system.ExitPlanet).Portal!.Exits).Select(StarSystemCatalog.Of).ToList();
+            reached.UnionWith(next);
+        }
+    }
+
     /// <summary>The portal in the middle of a system's outermost planet; null on every other map.</summary>
     private static PortalDefinition? PortalOf(MapDefinition map)
     {

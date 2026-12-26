@@ -29,7 +29,7 @@ public class HangarJsonTests
         Assert.Equal(100, read.AmmoCount(AmmoType.Plasma));
         Assert.Equal(AmmoType.Plasma, read.SelectedAmmo);
         Assert.Equal(300.5, read.Skills.Mastery[ItemType.Laser1]);
-        Assert.Equal([ShipType.Starter], read.Items[0].ShipsOn());
+        Assert.Equal((ShipId)ShipType.Starter, read.Items[0].Fit?.Ship);
         Assert.DoesNotContain("ActiveItems", json); // worked out, not stored
         Assert.DoesNotContain("IsStored", json);
         Assert.DoesNotContain("AllLinesOpen", json);
@@ -41,11 +41,12 @@ public class HangarJsonTests
     {
         var state = Hangars.Veteran();
         var before = HangarJson.Write(state);
-        state.Depot[MaterialType.Iron] = 1200;
+        state.Here().Materials[MaterialType.Iron] = 1200;
         state.Parts[PartType.HullPlate] = 7;
         var json = HangarJson.Write(state);
 
         var load = HangarJson.Load(json, credits: 0);
+        load.State!.Station = state.Station;
         Assert.Empty(load.Losses);
         Assert.Equal(1200, load.State!.DepotCount(MaterialType.Iron));
         Assert.Equal(7, load.State.PartCount(PartType.HullPlate));
@@ -103,8 +104,15 @@ public class HangarJsonTests
         foreach (var item in items) HangarRules.Equip(state, item.Id, ShipType.Lancer);
         var node = JsonNode.Parse(HangarJson.Write(state))!;
         node[nameof(HangarState.SchemaVersion)] = 12;
-        foreach (var fit in node[nameof(HangarState.Items)]!.AsArray().SelectMany(item => item![nameof(OwnedItem.Fits)]!.AsArray()))
-            fit!.AsObject().Remove(nameof(ItemFit.Order));
+        foreach (var item in node[nameof(HangarState.Items)]!.AsArray().Select(item => item!.AsObject()))
+        {
+            // As it was saved then: a list of fits, without an order, and no place.
+            var fit = item[nameof(OwnedItem.Fit)]?.DeepClone().AsObject();
+            fit?.Remove(nameof(ItemFit.Order));
+            item.Remove(nameof(OwnedItem.Fit));
+            item.Remove(nameof(OwnedItem.At));
+            item[nameof(OwnedItem.Fits)] = fit is null ? new JsonArray() : new JsonArray(fit);
+        }
 
         var load = HangarJson.Load(node.ToJsonString(), credits: 0);
         Assert.Empty(load.Losses);

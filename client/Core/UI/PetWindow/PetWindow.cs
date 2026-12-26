@@ -287,7 +287,7 @@ public partial class PetWindow : HudWindow
             var usable = module == PetModule.None || pet.Fitted.Contains(module);
             _module.SetItemDisabled(i, !usable);
             _module.SetItemTooltip(i, usable ? PetCatalog.ModuleText(module)
-                : _hangar.State!.PetModules.GetValueOrDefault(module) > 0 ? "Önce envanterden petin modül slotuna sürükle."
+                : _hangar.State!.SpareModules(module) > 0 ? "Önce envanterden petin modül slotuna sürükle."
                 : "Bu modül sende yok (mağaza: Pet ▸ Modüller).");
             if (module == pet.ActiveModule && _module.Selected != i) _module.Select(i);
         }

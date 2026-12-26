@@ -5,8 +5,7 @@ using SpaceMMO.Shared.Progression;
 namespace SpaceMMO.Shared.Industry;
 
 /// <summary>
-/// The station depot (<see cref="HangarState.Depot"/>, without a limit, the same one at both bases), the refinery,
-/// which turns materials in the depot into parts at once, and the jobs that build things of the parts with a blueprint
+/// The refinery, which turns materials in the inventory of the station the pilot is at (<see cref="HangarState.Depot"/>) into parts at once, and the jobs that build things of the parts with a blueprint
 /// (<see cref="IndustryJob"/>, in real time). All but buying blueprints works only at a base station; that the ship is at
 /// one is the server's check.
 /// </summary>
@@ -42,54 +41,17 @@ public static class IndustryRules
     };
 
     /// <summary>
-    /// Puts <paramref name="count"/> units (0: all) of a material (<paramref name="type"/> 0: of every one) from the holds
-    /// into the depot. The ship's units go first, then the pet's.
-    /// </summary>
-    public static HangarResult Store(HangarState state, MaterialType type, int count)
-    {
-        if (type != 0 && !MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
-        if (count < 0) return HangarError.InvalidCount;
-        var types = type == 0 ? HangarRules.HeldMaterials(state).ToList() : [type];
-        var stored = false;
-        foreach (var material in types)
-        {
-            var units = state.AllMaterialCount(material);
-            if (type != 0 && count > 0) units = Math.Min(units, count);
-            units = Math.Min(units, int.MaxValue - state.DepotCount(material));
-            if (units <= 0) continue;
-            var left = HangarRules.Take(state.Materials, material, units);
-            if (left > 0 && state.ActivePet is { } pet) HangarRules.Take(pet.Materials, material, left);
-            state.Depot[material] = state.DepotCount(material) + units;
-            stored = true;
-        }
-        return stored ? HangarError.None : HangarError.NotOwned;
-    }
-
-    /// <summary>Takes <paramref name="count"/> units (0: all) of a material out of the depot, as many as the ship's hold has room for.</summary>
-    public static HangarResult Withdraw(HangarState state, MaterialType type, int count)
-    {
-        if (!MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
-        if (count < 0) return HangarError.InvalidCount;
-        var held = state.DepotCount(type);
-        if (held <= 0) return HangarError.NotOwned;
-        if (state.CargoRoom <= 0) return HangarError.HoldFull;
-        var units = Math.Min(count == 0 ? held : Math.Min(count, held), state.CargoRoom);
-        HangarRules.Take(state.Depot, type, units);
-        state.Materials[type] = state.MaterialCount(type) + units;
-        return HangarError.None;
-    }
-
-    /// <summary>
-    /// Makes <paramref name="count"/> of a part from the materials in the depot: all of them or none. The refining skill
+    /// Makes <paramref name="count"/> of a part from the materials in this station's inventory: all of them or none. The refining skill
     /// learns by what they are worth.
     /// </summary>
     public static HangarResult Refine(HangarState state, PartType type, int count, double xpFactor = 1)
     {
         if (!RefineCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (count <= 0 || count > int.MaxValue - state.PartCount(type)) return HangarError.InvalidCount;
+        if (state.StoreAt(Place.AtStation(state.Station)) is not { } store) return HangarError.NotDocked;
         var yield = YieldPercent(state);
         if (count > RefineCatalog.MaxParts(type, state.Depot, yield)) return HangarError.NotEnoughMaterials;
-        foreach (var (material, units) in RefineCatalog.Cost(type, count, yield)) HangarRules.Take(state.Depot, material, (int)units);
+        foreach (var (material, units) in RefineCatalog.Cost(type, count, yield)) Economy.Store.Take(store.Materials, material, (int)units);
         state.Parts[type] = state.PartCount(type) + count;
         Learn(state, SkillType.Refining, RefineCatalog.ValueOf(type) * (double)count * SupportXpPerCredit * xpFactor);
         return HangarError.None;
@@ -99,9 +61,9 @@ public static class IndustryRules
     public static IReadOnlyList<(PartType Part, int Count)> PartsBack(ItemType type) => !BlueprintCatalog.IsKnown(type) ? []
         : BlueprintCatalog.Get(type).Parts.Select(part => (part.Part, part.Count * DismantlePercent / 100)).Where(part => part.Item2 > 0).ToList();
 
-    /// <summary>The items of a model that can be taken apart: those fitted nowhere.</summary>
+    /// <summary>The items of a model that can be taken apart: those within reach that are fitted to nothing.</summary>
     public static IEnumerable<OwnedItem> Spare(HangarState state, ItemType type) =>
-        state.Items.Where(item => item.Type == type && item.Fits.Count == 0);
+        state.Items.Where(item => item.Type == type && item.IsStored && state.IsHere(item));
 
     /// <summary>Takes <paramref name="count"/> unfitted items of a model apart: half of their parts go into the depot.</summary>
     public static HangarResult Dismantle(HangarState state, ItemType type, int count)
@@ -282,7 +244,7 @@ public static class IndustryRules
     };
 
     /// <summary>
-    /// Collects a finished job (<paramref name="jobId"/> 0: every one): what it built, copied or found out goes into the hangar,
+    /// Collects a finished job (<paramref name="jobId"/> 0: every one): what it built, copied or found out comes into the station's inventory,
     /// once, and the skills learn: production and mass production by what a build's parts were worth, research by how much building time it
     /// took (times <paramref name="xpFactor"/>, for test servers). A job there is no room for waits.
     /// </summary>

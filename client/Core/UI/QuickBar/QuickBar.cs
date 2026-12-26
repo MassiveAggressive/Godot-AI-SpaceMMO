@@ -505,7 +505,7 @@ public partial class QuickBar : VBoxContainer
         {
             if (!pet.Fitted.Contains(module))
             {
-                _notify(state.PetModules.GetValueOrDefault(module) > 0
+                _notify(state.SpareModules(module) > 0
                     ? $"{PetCatalog.ModuleName(module)} bu pette takılı değil; üs istasyonunda envanterden petin modül slotuna sürükle."
                     : $"{PetCatalog.ModuleName(module)} sende yok. Mağazanın Pet bölümünden alabilirsin.");
                 return;

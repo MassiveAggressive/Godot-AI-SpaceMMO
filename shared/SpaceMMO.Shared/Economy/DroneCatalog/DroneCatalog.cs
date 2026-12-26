@@ -7,9 +7,9 @@ namespace SpaceMMO.Shared.Economy;
 /// </summary>
 public static class DroneCatalog
 {
-    private static readonly DroneStats Spark = new("Kıvılcım", Slots: 1, Price: 20_000);
-    private static readonly DroneStats Sentinel = new("Nöbetçi", Slots: 2, Price: 75_000);
-    private static readonly DroneStats Guardian = new("Muhafız", Slots: 3, Price: 250_000);
+    private static readonly DroneStats Spark = new("Kıvılcım", Slots: 1, Price: 20_000, Volume: 40);
+    private static readonly DroneStats Sentinel = new("Nöbetçi", Slots: 2, Price: 75_000, Volume: 70);
+    private static readonly DroneStats Guardian = new("Muhafız", Slots: 3, Price: 250_000, Volume: 100);
 
     /// <summary>All kinds, in shop order.</summary>
     public static readonly IReadOnlyList<DroneType> All = [DroneType.Spark, DroneType.Sentinel, DroneType.Guardian];

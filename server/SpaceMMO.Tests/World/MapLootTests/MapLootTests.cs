@@ -21,6 +21,7 @@ public class MapLootTests
         var npc = map.AliveShips.Single();
         var hangar = Hangars.Veteran(credits: 100_000_000);
         for (var i = 0; i < 4; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
+        HangarRules.UnequipAll(hangar); // for the Bastion
         HangarRules.BuyShip(hangar, ShipType.Bastion);
         HangarRules.ActivateShip(hangar, ShipType.Bastion);
         foreach (var item in hangar.Items.Where(item => ItemCatalog.Get(item.Type).IsLaser).ToList())
@@ -83,7 +84,7 @@ public class MapLootTests
         map.CollectLoot(player, loot.Id, again);
         for (var t = again + TickMs; t <= again + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
         Assert.Equal((loot.Id, true), Assert.Single(_events.LootGone));
-        Assert.Equal(dropped, hangar.MaterialsHeld);
+        Assert.Equal(dropped, hangar.CargoUsed);
     }
 
     [Fact]

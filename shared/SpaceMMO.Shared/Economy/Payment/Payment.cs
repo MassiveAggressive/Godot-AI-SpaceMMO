@@ -17,5 +17,7 @@ public readonly record struct Payment(long Credits = 0, long Eter = 0, long Ener
     public static Payment Of(Currency currency, long amount) =>
         currency == Currency.Eter ? new Payment(Eter: amount) : new Payment(Credits: amount);
 
+    public static Payment operator +(Payment a, Payment b) => new(a.Credits + b.Credits, a.Eter + b.Eter, a.Energy + b.Energy);
+
     public static Payment operator -(Payment payment) => new(-payment.Credits, -payment.Eter, -payment.Energy);
 }

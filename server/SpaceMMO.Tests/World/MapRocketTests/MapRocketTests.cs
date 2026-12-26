@@ -37,10 +37,11 @@ public class MapRocketTests
         return (map, player, npc);
     }
 
-    /// <summary>A hangar of the Lancer (5 weapon slots, the starter's lasers left off it) with launchers and R-1 rockets.</summary>
+    /// <summary>A hangar of the Lancer (5 weapon slots, the starter's lasers in the station) with launchers and R-1 rockets.</summary>
     private static HangarState WithLaunchers(int rockets, params ItemType[] launchers)
     {
         var hangar = Hangars.Veteran(credits: 10_000_000).Without(SkillType.QuickLoading, SkillType.Guidance);
+        HangarRules.UnequipAll(hangar); // lasers a test may put on the Lancer
         HangarRules.BuyShip(hangar, ShipType.Lancer);
         HangarRules.ActivateShip(hangar, ShipType.Lancer);
         foreach (var launcher in launchers)

@@ -16,7 +16,7 @@ public enum HangarError : byte
     MaxLevel = 10,
     InventoryFull = 11,
     InvalidCount = 12,
-    /// <summary>Shop and hangar work only at the station.</summary>
+    /// <summary>Only at a station.</summary>
     NotDocked = 13,
     /// <summary>A development command on a server not started for development.</summary>
     NotAllowed = 14,
@@ -105,4 +105,12 @@ public enum HangarError : byte
     CannotDismantle = 63,
     /// <summary>The ship is too weak to take drones or a pet (<see cref="Gameplay.ShipStats.DroneBays"/>, <see cref="Gameplay.ShipStats.PetBay"/>).</summary>
     ShipTooWeak = 64,
+    /// <summary>The ship or the thing is at another station, or the pilot is at none.</summary>
+    NotHere = 65,
+    /// <summary>It is on another ship here: it has to come off first.</summary>
+    OnOtherShip = 66,
+    /// <summary>It is kept there already.</summary>
+    AlreadyThere = 67,
+    /// <summary>A pet's hold takes only raw materials.</summary>
+    OnlyMaterials = 68,
 }

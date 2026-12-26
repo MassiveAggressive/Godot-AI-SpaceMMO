@@ -25,6 +25,17 @@ public class ProtocolTests
     }
 
     [Fact]
+    public void Storage_commands_round_trip()
+    {
+        var sent = new StoragePacket(false, Place.AtStation(210), Place.InShip(ShipType.Bastion), [5, 9000], [new Goods(GoodsKind.Material, (int)MaterialType.Iron, 40),
+            new Goods(GoodsKind.PetModule, (int)PetModule.Collect, 0)]);
+        var read = StoragePacket.Read(RoundTrip(sent, PacketType.Storage));
+        Assert.Equal((sent.Sell, sent.From, sent.To), (read.Sell, read.From, read.To));
+        Assert.Equal(sent.Ids, read.Ids);
+        Assert.Equal(sent.Goods, read.Goods);
+    }
+
+    [Fact]
     public void Hello_round_trips()
     {
         var sent = new HelloPacket(7, "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl");
@@ -207,20 +218,20 @@ public class ProtocolTests
         state.ActivePet!.Out = true;
         state.ActivePet.Materials[MaterialType.Quartz] = 12;
         HangarRules.EquipPet(state, state.Items[2].Id);
-        state.Items[0].Place(ShipType.Bastion);
-        state.Items[0].Place(ShipType.Lancer, order: 7);
+        state.Items[0].FitTo(ShipType.Lancer, order: 7);
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         HangarRules.SetShipDrone(state, 0, true);
-        state.Items[1].Place(ShipType.Bastion, state.Drones[0].Id);
+        state.Items[1].FitTo(ShipType.Bastion, state.Drones[0].Id);
         HangarRules.SaveLayout(state);
         var sent = new HangarPacket(HangarError.NoFreeSlot, state);
         var read = HangarPacket.Read(RoundTrip(sent, PacketType.Hangar));
         Assert.Equal(HangarError.NoFreeSlot, read.Error);
+        read.State.Station = state.Station; // each side knows where the ship is
         Assert.Equal(AmmoType.Rocket3, read.State.SelectedRocket);
         Assert.Equal(55, read.State.AmmoCount(AmmoType.Rocket3));
         Assert.NotNull(read.State.ActivePet);
         Assert.Equal(10, read.State.PetLevel);
-        Assert.Equal(2, read.State.PetModules[PetModule.Kamikaze]);
+        Assert.Equal(2, read.State.Here().PetModules[PetModule.Kamikaze]);
         Assert.Equal([state.Pets[0].Id, state.Pets[1].Id], read.State.Pets.Select(pet => pet.Id));
         Assert.Equal(3, read.State.Pets[1].Materials[MaterialType.Iron]);
         Assert.Equal([PetModule.Collect], read.State.ActivePet.Fitted);
@@ -229,13 +240,13 @@ public class ProtocolTests
         Assert.Equal(12, read.State.PetMaterialCount(MaterialType.Quartz));
         Assert.True(read.State.Items[2].IsOnPet(ShipType.Bastion));
         Assert.Null(HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, Hangars.Veteran()), PacketType.Hangar)).State.ActivePet);
-        Assert.Equal([ShipType.Bastion, ShipType.Lancer], read.State.Items[0].ShipsOn());
+        Assert.Equal((ShipId)ShipType.Lancer, read.State.Items[0].Fit?.Ship);
         Assert.Equal(7, read.State.Items[0].FitOn(ShipType.Lancer)!.Order); // which items are online depends on it
-        Assert.Empty(read.State.Items[1].ShipsOn());
+        Assert.Equal((ShipId)ShipType.Bastion, read.State.Items[1].Fit?.Ship);
         Assert.Equal(state.Drones[0].Id, read.State.Items[1].DroneIn(ShipType.Bastion));
         Assert.Equal(DroneType.Sentinel, read.State.Drones[0].Type);
         Assert.Equal(state.Items.Count, read.State.SavedLayout!.Count);
-        Assert.Equal([ShipType.Bastion, ShipType.Lancer], read.State.SavedLayout[0].Fits.Select(fit => fit.Ship));
+        Assert.Equal([ShipType.Lancer], read.State.SavedLayout[0].Fits.Select(fit => fit.Ship));
         Assert.Equal(state.Drones[0].Id, read.State.SavedLayout[1].Fits.Single().Drone);
         var unsaved = new HangarPacket(HangarError.None, Hangars.Veteran());
         Assert.Null(HangarPacket.Read(RoundTrip(unsaved, PacketType.Hangar)).State.SavedLayout);
@@ -460,7 +471,7 @@ public class ProtocolTests
         Assert.Equal(transfer, HangarActionPacket.Read(RoundTrip(transfer, PacketType.HangarAction)));
 
         // The station depot and the parts go with the whole hangar.
-        state.Depot[MaterialType.Iron] = 1_000_000;
+        state.Here().Materials[MaterialType.Iron] = 1_000_000;
         state.Parts[Shared.Industry.PartType.ReactorCore] = 9;
         state.JobSpeed = 60;
         state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 501, Product = ItemType.Laser6, MaterialLevel = 4, TimeLevel = 10 });
@@ -471,6 +482,7 @@ public class ProtocolTests
             EndsMs = HangarState.UtcNowMs() + 3_600_000, Parts = { [Shared.Industry.PartType.FocusLens] = 270 },
         });
         read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
+        read.Station = state.Station;
         Assert.Equal(1_000_000, read.DepotCount(MaterialType.Iron));
         Assert.Equal(9, read.PartCount(Shared.Industry.PartType.ReactorCore));
         Assert.Equal(60, read.JobSpeed);

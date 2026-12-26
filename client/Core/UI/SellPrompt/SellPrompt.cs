@@ -51,7 +51,7 @@ public partial class SellPrompt : Control
         var what = ids.Count > 1 ? $"{ids.Count} eşyayı"
             : items.Count == 1 ? ItemCatalog.Get(items[0].Type).Name
             : $"{DroneCatalog.Get(drones[0].Type).Name} dronunu";
-        var note = drones.Count > 0 ? "\nSatılan dron bütün gemilerden kalkar, üstündeki lazerler envantere döner." : "";
+        var note = drones.Count > 0 ? "\nSatılan dron gemisinden kalkar, üstündeki lazerler istasyonda kalır." : "";
         WithSellingUnlocked(() => Confirm(
             $"{what} {string.Join(" + ", worth)} karşılığında satmak istiyor musun?\nSatılan eşya geri alınamaz.{note}",
             () => _hangar.SendBulk(HangarActionType.SellItem, ids)));

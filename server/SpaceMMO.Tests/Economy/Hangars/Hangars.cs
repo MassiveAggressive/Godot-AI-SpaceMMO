@@ -9,7 +9,7 @@ internal static class Hangars
 {
     /// <summary>
     /// The starter ship with two LZ-1 (a weapon slot free) of a pilot who may use everything: every line open, every
-    /// skill at the top.
+    /// skill at the top. It is at its first base.
     /// </summary>
     public static HangarState Veteran(long credits = 0)
     {
@@ -30,13 +30,19 @@ internal static class Hangars
         var order = 0;
         foreach (var item in state.ItemsOn(state.ActiveShip).ToList())
         {
-            item.TakeOff(state.ActiveShip);
-            item.Place(ShipType.Bastion, order: ++order);
+            item.FitTo(ShipType.Bastion, order: ++order);
         }
+        state.FindShip(state.ActiveShip)!.Station = HangarState.DefaultHome;
         state.Ships.Add(new OwnedShip { Id = ShipType.Bastion, Type = ShipType.Bastion });
         state.ActiveShip = ShipType.Bastion;
         return state;
     }
+
+    /// <summary>The station <see cref="HangarState.CreateStarter"/> begins at.</summary>
+    public static readonly Place Home = Place.AtStation(HangarState.DefaultHome);
+
+    /// <summary>The goods in the inventory of the station the pilot is at.</summary>
+    public static Store Here(this HangarState state) => state.StoreAt(Place.AtStation(state.Station))!;
 
     /// <summary>Takes the levels of these skills away, for tests that count with the plain values.</summary>
     public static HangarState Without(this HangarState state, params SkillType[] skills)

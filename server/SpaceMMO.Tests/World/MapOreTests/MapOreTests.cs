@@ -37,8 +37,8 @@ public class MapOreTests
     {
         var hangar = Hangars.Veteran(credits: 10_000_000);
         hangar.Skills.Lines = [.. hangar.Skills.Lines.Append(SkillLine.Mining).Distinct()];
-        foreach (var item in hangar.Items) item.TakeOff(hangar.ActiveShip);
-        var tool = new OwnedItem { Id = hangar.NextItemId++, Type = ItemType.MiningLaser1 };
+        foreach (var item in hangar.Items) item.KeepAt(Place.AtStation(hangar.Station));
+        var tool = new OwnedItem { Id = hangar.NextItemId++, Type = ItemType.MiningLaser1, At = Hangars.Home };
         hangar.Items.Add(tool);
         Assert.True(HangarRules.Equip(hangar, tool.Id, hangar.ActiveShip).Ok);
         return hangar;

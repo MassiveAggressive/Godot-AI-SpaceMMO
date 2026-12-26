@@ -51,7 +51,7 @@ public class ShipLossTests(ITestOutputHelper output)
         Assert.Equal([ItemType.Laser1, ItemType.Laser1, ItemType.Laser3], state.Items.Select(item => item.Type));
         Assert.Empty(state.Drones);
         Assert.Empty(state.Pets);
-        Assert.Equal(1, state.PetModules[PetModule.Defense]);
+        Assert.Equal(1, state.Here().PetModules[PetModule.Defense]);
         Assert.Empty(state.Materials);
         Assert.Equal(ammo, state.AmmoCount(AmmoType.Standard));
 
@@ -68,7 +68,7 @@ public class ShipLossTests(ITestOutputHelper output)
         var before = state.ActiveItems.Select(item => item.Id).ToList();
         HangarRules.LoseShip(state);
         var loss = state.Losses[0];
-        Assert.Equal(new Payment(Credits: FleetValue), HangarRules.RebuyPrice(state, loss));
+        Assert.Equal(new Payment(Credits: FleetValue), HangarRules.RebuyPrice(loss));
 
         state.Credits = FleetValue - 1;
         Assert.Equal(HangarError.NotEnoughCredits, HangarRules.Rebuy(state, loss.Id).Error);
@@ -95,7 +95,7 @@ public class ShipLossTests(ITestOutputHelper output)
         HangarRules.BuyPet(state);
         HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
         for (var i = 0; i < 10; i++) HangarRules.BuyDrone(state, DroneType.Spark);
-        Assert.Equal(new Payment(Credits: FleetValue), HangarRules.RebuyPrice(state, state.Losses[0]));
+        Assert.Equal(new Payment(Credits: FleetValue), HangarRules.RebuyPrice(state.Losses[0]));
         Assert.True(HangarRules.Rebuy(state, state.Losses[0].Id).Ok);
         Assert.Equal(2, state.CountShips(ShipType.Bastion)); // the one bought meanwhile stays, the lost one comes back as itself
         Assert.Equal(ShipType.Bastion, state.ActiveShip);
@@ -120,7 +120,7 @@ public class ShipLossTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void The_strongest_armed_ship_left_flies_next_and_a_lost_starter_comes_back()
+    public void The_strongest_armed_ship_left_flies_next_and_a_starter_only_when_none_is_armed()
     {
         var state = Hangars.Veteran(credits: 10_000_000);
         HangarRules.BuyShip(state, ShipType.Lancer);
@@ -129,8 +129,11 @@ public class ShipLossTests(ITestOutputHelper output)
         HangarRules.Equip(state, state.Items[^1].Id, ShipType.Lancer);
         HangarRules.LoseShip(state);
         Assert.Equal(ShipType.Lancer, state.ActiveShip);
-        Assert.True(state.Owns(ShipType.Starter));
-        Assert.True(state.ItemsOn(ShipType.Starter).Any());
+        Assert.False(state.Owns(ShipType.Starter));
+        HangarRules.LoseShip(state); // only the unarmed Titan is left
+        Assert.Equal(ShipType.Starter, state.ActiveType);
+        Assert.Equal(HangarState.StarterLasers, state.ActiveItems.Count());
+        Assert.True(state.Owns(ShipType.Titan));
     }
 
     [Fact]
@@ -157,6 +160,7 @@ public class ShipLossTests(ITestOutputHelper output)
         Assert.Empty(load.Losses);
         foreach (var copy in new[] { sent, load.State! })
         {
+            copy.Station = state.Station;
             Assert.Equal(state.Losses[0].InsuredCredits, copy.Losses[0].InsuredCredits);
             Assert.True(HangarRules.Rebuy(copy, state.Losses[0].Id).Ok);
             Assert.Equal(4, copy.Items.Count(item => item.Type == ItemType.Laser2 && item.IsTakenIn(ShipType.Bastion)));
@@ -180,8 +184,8 @@ public class ShipLossTests(ITestOutputHelper output)
         {
             Ship = ship,
             Type = ship,
-            Items = Enumerable.Range(0, lasers).Select(i => new OwnedItem { Id = i + 1, Type = laser }).ToList(),
-            Drones = Enumerable.Range(0, drones).Select(i => new OwnedDrone { Id = 100 + i, Type = drone }).ToList(),
+            Items = Enumerable.Range(0, lasers).Select(i => new OwnedItem { Id = i + 1, Type = laser, At = Hangars.Home }).ToList(),
+            Drones = Enumerable.Range(0, drones).Select(i => new OwnedDrone { Id = 100 + i, Type = drone, At = Hangars.Home }).ToList(),
             Pet = ship == ShipType.Lancer ? null : new OwnedPet { Fitted = [PetModule.Defense] },
         };
         var value = Insurance.ValueOf(loss);

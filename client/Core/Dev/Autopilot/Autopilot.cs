@@ -196,7 +196,7 @@ public partial class Autopilot : Node
         {
             if (Entities.Ores.MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } nearest) return;
             rock = nearest;
-            GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.MaterialsHeld}");
+            GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.CargoUsed}");
             Combat.SelectOre(rock.OreId);
         }
         var offset = rock.GamePosition - me.GamePosition;

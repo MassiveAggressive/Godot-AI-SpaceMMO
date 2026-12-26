@@ -22,6 +22,16 @@ public static class UiKit
     public static string Money(long amount, Currency currency) =>
         currency == Currency.Eter ? $"{amount:N0} Eter" : $"{amount:N0} kredi";
 
+    /// <summary>An amount in every currency it has: "1.200 kredi + 600 Eter".</summary>
+    public static string Money(Payment amount)
+    {
+        var parts = new List<string>();
+        if (amount.Credits != 0 || (amount.Eter == 0 && amount.Energy == 0)) parts.Add(Money(amount.Credits, Currency.Credits));
+        if (amount.Eter != 0) parts.Add(Money(amount.Eter, Currency.Eter));
+        if (amount.Energy != 0) parts.Add($"{amount.Energy:N0} Enerji");
+        return string.Join(" + ", parts);
+    }
+
     /// <summary>
     /// The first requirement not met in words, with the XP towards it: "Lazer 4 gerekir (1.240 / 75.000)". Null when
     /// all are met.

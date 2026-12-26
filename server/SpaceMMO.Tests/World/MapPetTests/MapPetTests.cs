@@ -493,7 +493,7 @@ public class MapPetTests
         Assert.Contains(_events.LootGone, gone => gone.collected);
         Assert.Empty(map.LootBoxes);
         Assert.True(player.Hangar.PetMaterialsHeld > 0); // into the pet's own hold
-        Assert.Equal(0, player.Hangar.MaterialsHeld);
+        Assert.Equal(0, player.Hangar.CargoUsed);
     }
 
     [Fact]

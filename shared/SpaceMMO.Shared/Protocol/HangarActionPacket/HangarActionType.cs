@@ -3,7 +3,7 @@ namespace SpaceMMO.Shared.Protocol;
 /// <summary>What a <see cref="HangarActionPacket"/> asks for. Values are part of the protocol.</summary>
 public enum HangarActionType : byte
 {
-    /// <summary>Arg: ship type (also one more of a model owned already). Buying works anywhere, not only at the station.</summary>
+    /// <summary>Arg: ship type (also one more of a model owned already). Ships are bought at a base station, what follows at any station.</summary>
     BuyShip = 1,
     /// <summary>Arg: ship id (<see cref="Economy.ShipId"/>).</summary>
     ActivateShip = 2,
@@ -27,13 +27,13 @@ public enum HangarActionType : byte
     EquipDrone = 12,
     /// <summary>Takes every item off the ship, its drones and its pet, and the pet's modules out.</summary>
     UnequipAll = 13,
-    /// <summary>Arg: drone id. Its items go to the inventory; needs selling unlocked; works anywhere.</summary>
+    /// <summary>Arg: drone id. Its items go to the inventory; needs selling unlocked; at the station it is at.</summary>
     SellDrone = 14,
     /// <summary>Keeps where every item is fitted (all ships, drones and pets). Works anywhere.</summary>
     SaveLayout = 15,
-    /// <summary>Puts every item back where <see cref="SaveLayout"/> kept it.</summary>
+    /// <summary>Puts every item of the ship back where <see cref="SaveLayout"/> kept it.</summary>
     RestoreLayout = 16,
-    /// <summary>Arg: item id (in a <see cref="HangarBulkPacket"/> drones too). Needs selling unlocked; works anywhere.</summary>
+    /// <summary>Arg: item id (in a <see cref="HangarBulkPacket"/> drones too). Needs selling unlocked; at the station it is at.</summary>
     SellItem = 17,
     // 18 was UpgradeDrone (paid upgrades were removed); not to be used again.
     /// <summary>
@@ -50,10 +50,10 @@ public enum HangarActionType : byte
     /// <summary>Flies the drones in formation Arg from now on (owned, or the default); allowed anywhere.</summary>
     SelectFormation = 23,
     // 24 was SetAutomation (launchers no longer join in a laser attack by themselves); not to be used again.
-    /// <summary>Buys Count pets (0 means one); allowed anywhere.</summary>
+    /// <summary>Buys Count pets (0 means one); at a station.</summary>
     BuyPet = 25,
     // 26 was UpgradePet (paid upgrades were removed); not to be used again.
-    /// <summary>Buys Count (0 means one) of pet module Arg (a <see cref="Economy.PetModule"/>); allowed anywhere.</summary>
+    /// <summary>Buys Count (0 means one) of pet module Arg (a <see cref="Economy.PetModule"/>); at a station.</summary>
     BuyPetModule = 27,
     /// <summary>Puts pet module Arg into a slot of the ship's pet (Count 1) or takes it out (Count 0); only at a station.</summary>
     FitPetModule = 28,
@@ -111,18 +111,12 @@ public enum HangarActionType : byte
     SetShipDrone = 47,
     /// <summary>Puts pet Arg with the ship, in place of the one there (Count 1), or takes the ship's off (Count 0); only at a base station.</summary>
     SetShipPet = 48,
+    // 49 and 50 were DepotStore and DepotTake (things are moved with a StoragePacket); not to be used again.
     /// <summary>
-    /// Puts Count units (0: all) of material Arg (0: of every one) from the ship's and the pet's holds into the station
-    /// depot; only at a base station.
-    /// </summary>
-    DepotStore = 49,
-    /// <summary>Takes Count units (0: all) of material Arg from the depot into the ship's hold; only at a base station.</summary>
-    DepotTake = 50,
-    /// <summary>
-    /// Refines materials in the depot into Count of part Arg (<see cref="Industry.PartType"/>); only at a base station.
+    /// Refines materials in the station's inventory into Count of part Arg (<see cref="Industry.PartType"/>); only at a base station.
     /// </summary>
     Refine = 51,
-    /// <summary>Development servers only (testing): Arg units of every material into the depot.</summary>
+    /// <summary>Development servers only (testing): Arg units of every material into the inventory of the station the ship is at, else into its hold.</summary>
     DevGrantMaterials = 52,
     /// <summary>Buys the original blueprint of a product (Arg: <see cref="Industry.Product.ToId"/>); anywhere.</summary>
     BuyBlueprint = 53,
@@ -150,4 +144,8 @@ public enum HangarActionType : byte
     PutOn = 61,
     /// <summary>Only in a <see cref="HangarBulkPacket"/>: takes the things off the ship again; only at a base station.</summary>
     TakeOff = 62,
+    /// <summary>The pilot read what moved when its hangar was put at stations (<see cref="Economy.MoveNotice"/>); anywhere.</summary>
+    DismissMoveNotice = 63,
+    /// <summary>Development servers only (testing): everything kept anywhere, and every ship, comes to this base station.</summary>
+    DevBringAll = 64,
 }

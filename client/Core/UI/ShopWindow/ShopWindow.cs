@@ -8,6 +8,7 @@ using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
 using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.UI;
 
@@ -15,8 +16,8 @@ namespace SpaceMMO.Client.UI;
 /// The shop (B). A menu bar on top: Gemiler, Dronlar, Silahlar (Lazer, Roketatar),
 /// Cephane (Lazer, Roket) and Pet (Pet, Modüller); a menu with several lists opens a drop-down to choose one. The chosen
 /// list's goods stand side by side along the bottom (icon, name, price); the one clicked fills the panel between
-/// the menu bar and the list with its values, a quantity box and the buy button. Buying works anywhere (fitting is
-/// the hangar's job, at the station). The shared <see cref="HangarRules"/> limits decide what the button allows;
+/// the menu bar and the list with its values, a quantity box and the buy button. What needs a place to be put is bought
+/// only at a station (ships at a base), into its inventory; ammunition and formations anywhere. The shared <see cref="HangarRules"/> limits decide what the button allows;
 /// the server checks again and the window shows its refusals. Debug builds have a test-credits button.
 /// </summary>
 [GlobalClass]
@@ -386,7 +387,7 @@ public partial class ShopWindow : HudWindow
             return;
         }
         ShowMoney(state);
-        _stationNote.Text = "";
+        _stationNote.Text = state.Station != 0 ? $"Aldıkların {MapCatalog.Get(state.Station).Name} istasyonunun envanterine konur." : "Uzaydasın: yalnızca cephane ve formasyon alabilirsin.";
 
         var entries = Entries(_section).ToList();
         if (_selected is not { } selected || !entries.Contains(selected)) _selected = entries.FirstOrDefault();
@@ -629,7 +630,7 @@ public partial class ShopWindow : HudWindow
                 var module = (PetModule)entry.Type;
                 Stat("Etkisi", PetCatalog.ModuleText(module));
                 Stat("Kullanım", "Envanterden petin modül slotuna sürüklenir; bir pet aynı modülden bir tane taşır");
-                if (state.PetModules.GetValueOrDefault(module) is > 0 and var spare) Stat("Envanterinde", $"{spare} tane");
+                if (state.SpareModules(module) is > 0 and var spare) Stat("Envanterinde", $"{spare} tane");
                 return ("Pet modülü", HangarRules.MaxItemsPerPurchase, 1);
             }
             case ShopSection.Formations:
@@ -718,6 +719,14 @@ public partial class ShopWindow : HudWindow
         _quickRemoveButton.Visible = listed;
     }
 
+    /// <summary>What is bought is put in the station's inventory (a ship in a base's hangar), so it takes being there; ammunition and formations do not.</summary>
+    private static string? WhyNotHere(HangarState state, ShopEntry entry) => entry.Section switch
+    {
+        ShopSection.LaserAmmo or ShopSection.Rockets or ShopSection.Formations => null,
+        ShopSection.Ships => state.AtBase ? null : "Gemi yalnızca üs istasyonunda alınır.",
+        _ => state.Station != 0 ? null : "Aldığın istasyonun envanterine konur: önce bir istasyona git.",
+    };
+
     private void UpdateTotal(HangarState state, long unit, int maxCount)
     {
         UpdateQuickButtons();
@@ -738,6 +747,7 @@ public partial class ShopWindow : HudWindow
                 _ => "Envanter dolu.",
             };
         else if (LockOf(state, entry) is { } locked) why = locked;
+        else if (WhyNotHere(state, entry) is { } away) why = away;
         else if (state.Balance(currency) < total) why = currency == Currency.Eter ? "Eterin yetmiyor." : "Kredin yetmiyor.";
         _buyButton.Disabled = why is not null;
         _buyButton.TooltipText = why ?? "";
