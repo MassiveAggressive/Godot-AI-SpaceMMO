@@ -101,8 +101,7 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 
 - İçerideki oyuncuya kimse ateş edemez, içeriden de ateş edilemez. İstasyonların bugünkü kuralıyla aynıdır.
 - Kuleye ya da portala giren oyuncuyu uzaylılar bırakır, kendisi onlara ateş etmiş olsa bile.
-- **Kulede (öneri):** son 5 saniyede bir oyuncuya ateş edeni kule korumaz, o süre boyunca açıktaymış gibi sayar. Yoksa kenarda durup ateş eden, bir adımda korumaya kaçardı.
-- **Portalda bu kural yoktur (kullanıcının kararı, 2026-12-26):** yakın zamanda ateş etmiş olmak portalın korumasını da geçişi de engellemez.
+- Az önce ateş etmiş olmak kulenin ya da portalın korumasını, oradan warp'ı ve geçişi engellemez (kullanıcının kararı, 2026-12-26).
 
 ## 5. Örnekler
 
@@ -130,12 +129,12 @@ Kullanıcı "belirli bir mesafedeki bütün sistemler" dedi. Penceredeki yıldı
 - **İstemci:** `Core/UI/WarpMenu` (fare ve dokunma; dokunmatikte satırın sağındaki ok yan paneli açar), `Core/Space/WarpTower`, hazırlık çubuğu, yolculuk görüntüsü. `Minimap` kuleleri gösterir. `StarSystemMap` sistem içi bağlantı çizgilerini çizmez. J'nin yazısı "Warp / portal" olur. Mobil için ekranda bir warp düğmesi de olur.
 - **Araçlar:** `Autopilot` ve `EconomySim`'in `Travel`'ı kapı yerine warp kullanır.
 - **Kayıtlar:** pilot kayıtları değişmez, kayıtlı konumlar geçerli kalır.
-- **Testler:** her haritada iki kule var ve istasyondan, portallardan, maden alanlarından uzakta; sistemdeki her harita listede; her sistemde tek portal var ve dış gezegende, komşuluk iki yönlü; hazırlık süreleri, uzatma ve iptal; kulede ve portalda ateş edilemez; 5 saniye kuralı; yolculukta kopan pilot hedefte açılır.
+- **Testler:** her haritada iki kule var ve istasyondan, portallardan, maden alanlarından uzakta; sistemdeki her harita listede; her sistemde tek portal var ve dış gezegende, komşuluk iki yönlü; hazırlık süreleri, uzatma ve iptal; kulede ve portalda ateş edilemez; yolculukta kopan pilot hedefte açılır.
 
 ## 8. Yapım sırası
 
 1. **Kuleler, portallar ve J menüsü:** eski kapılar kalkar, warp yalnızca kuleden yapılır.
-2. **Açıkta warp ve kaçış:** 6 ile 12 sn hazırlık, 5 saniye kuralı, J'ye iki kez basma ve rakamlar.
+2. **Açıkta warp ve kaçış:** 6 ile 12 sn hazırlık, J'ye iki kez basma ve rakamlar.
 3. **Görünüm:** kule modeli, hazırlık ve yolculuk efektleri, Yıldız Sistemi penceresinden (Y) warp.
 4. **Denge:** gelir simülasyonu ve oynanarak süre ayarı.
 
