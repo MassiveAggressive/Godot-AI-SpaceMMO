@@ -648,3 +648,9 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Projeye üç gemi modeli (Kama: 10 silah yuvası üstte; Kama Alt: 10 yuva kanatların altında; Girdap: dönen parçalı) ve EL-1 lazerinin modeli eklendi.
 - Showroom artık projedeki bu modelleri de gösterir (yerel klasör olmasa da açılır): PageUp/PageDown ile Kamalar 10 EL-1'le ya da silahsız, Girdap dönen parçalarıyla denenir. Hiçbiri henüz bir gemi tipine bağlı değil; oyuncunun taktığı silaha göre gösterme yok.
 - Protokol ve kayıt sürümü aynı. Testler: 460. Gerçek istemcide Kama (silahlı ve silahsız), silahlı Kama Alt ve Girdap görüntülendi; ekran kartlı bilgisayarda FPS ölçülmedi.
+
+### Yıldızlardan sisteme geçiş (2026-12-26, `main`'e birleştirildi)
+- Yıldız haritasında yıldızların arası sistemlerin boyuna göre 20 kat açıldı; sistemlerin boyu ve uzaktan bakınca haritanın görünüşü aynı. Sistem artık yaklaşana kadar parlak bir nokta, sonra küçükten başlayarak belirir: önce dıştaki gezegenler, sonra içtekiler, en son adları.
+- Yıldız haritasındaki yıldız noktaları yarı boya indi (`StarDot`); sistemin içindeki yıldızın boyu aynı.
+- Tekerlek yıldızlar arasında imlece en yakın yıldıza gider; uzaklaşınca sistem yıldız haritasındaki yerine döner. Yıldıza basınca olan uçuş yavaş başlar.
+- Yalnızca istemci değişti. Pencere sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
