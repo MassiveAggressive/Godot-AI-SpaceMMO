@@ -15,8 +15,7 @@ Durum (2026-12-26): plan, kodlanmadı. Sayıların hepsi ilk tahmindir, deneninc
 - Hangi istasyonda hangi gemi ve eşya olduğunu gösteren ayrı bir **Varlıklar** penceresi olur.
 - Envanter hem ayrı bir penceredir hem de Ekipman penceresinin içinde görünür (EVE'nin fitting ekranı gibi).
 - Sistem EVE Online'dakinin aynısı olur. Bu yüzden EVE'nin kuralı olan yerde o alınır; ayrıldığımız yerler ve nedenleri 11. bölümdedir.
-
-**Cevap bekleyen:** gemi kaybı da EVE'deki gibi mi olsun (5. bölüm)? Plan "evet"e göre yazıldı.
+- Gemi kaybı da EVE'deki gibi olur: eşyaların yaklaşık yarısı enkazda kalır ve onu alanın olur, öbür yarısı yok olur; sigorta yalnızca gemiyi öder.
 
 Bunların dışındaki kurallar ve bütün sayılar Claude'un önerisidir, değişebilir.
 
@@ -87,8 +86,6 @@ Hammadde bugünkü gibi adet başına 1 birimdir; depo boyları değişmez.
 
 ## 5. Gemi kaybı
 
-Bu bölüm cevap bekleyen karara göre yazıldı: EVE'deki gibi.
-
 - Gemi yok olur. Takılı silahların, dronların, petin, modüllerin ve **o geminin deposundaki** her şeyin her yığını ya da parçası %50 olasılıkla enkazda kalır, öbürleri yok olur.
 - **Enkaz** geminin yok olduğu yerde durur ve onu ilk alana aittir: yok eden, sahibi ya da yoldan geçen. Alan, deposunda yer olduğu kadarını alır. Süresi bugünkü kutulardan uzun olmalı ki sahibi dönebilsin; öneri 10 dakika.
 - Yaratık ya da radyasyon öldürse de enkaz kalır. Yaratık kutuları bugünkü gibi yalnızca öldürenindir.
@@ -97,8 +94,6 @@ Bu bölüm cevap bekleyen karara göre yazıldı: EVE'deki gibi.
 - Bu, ölmeyi bugünkünden pahalı yapar: `ShipLossTests`'teki 1–15 dakikalık geri kazanma hedefi yeniden ölçülür.
 - Pilot bugünkü yerde doğar (x-1 ya da x-10), **yalnızca o istasyonda duran** en pahalı silahlı gemisiyle; yoksa Çaylak verilir.
 - **Cephanesiz kalma önlenir:** doğulan istasyonda cephanesi olmayan pilota 1.000 Standart verilir. Cephane istasyonda varsa gemiye ondan yüklenir.
-
-Cevap "bugünkü gibi" olursa enkaz gelmez, eşyalar yok olur ve sigorta takılı eşyaları ödemeye devam eder.
 
 ## 6. Üretim
 
@@ -241,8 +236,8 @@ Test kolaylığı olarak `--dev` sunucusunda Envanter'e "Test: her şeyi buraya 
 | [Fitting ekranının solunda gemiler, dizilimler ve donanım; simülasyon modu](https://www.eveonline.com/news/view/fitting-simulation-virtual-ship-fitting-in-eve-online) | Ekipman (E), solunda envanter ve dizilimler, deneme modu |
 | [Eksik modüller tek düğmeyle alınır](https://www.eveonline.com/news/view/fitting-simulation-virtual-ship-fitting-in-eve-online) | Kayıtlı dizilimde aynısı |
 | [İstasyonda bedava başlangıç gemisi alınır](https://wiki.eveuniversity.org/Corvettes) | "Çaylak Al" |
-| [Yok olan geminin eşyaları %50 olasılıkla düşer](https://forums.eveonline.com/t/ship-inventory-dropped-after-death/283084) | Enkaz (cevap bekliyor) |
-| [Sigorta yalnızca gemiyi öder, modül ve yükü ödemez](https://wiki.eveuniversity.org/Insuring_your_ship) | Aynısı (cevap bekliyor) |
+| [Yok olan geminin eşyaları %50 olasılıkla düşer](https://forums.eveonline.com/t/ship-inventory-dropped-after-death/283084) | Enkaz |
+| [Sigorta yalnızca gemiyi öder, modül ve yükü ödemez](https://wiki.eveuniversity.org/Insuring_your_ship) | Aynısı |
 
 **Ayrılanlar ve nedenleri:**
 
