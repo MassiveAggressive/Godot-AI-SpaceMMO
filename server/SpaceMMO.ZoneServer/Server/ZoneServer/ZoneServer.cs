@@ -768,10 +768,9 @@ public sealed class ZoneServer
     // ---- Hangar ----
 
     /// <summary>
-    /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), selling items and drones
-    /// (once selling is unlocked for the session), putting free XP into skills, choosing ammunition and materials, saving the layout
-    /// work anywhere; fitting (also emptying a ship and restoring the saved layout), changing ships and selling
-    /// materials need the ship at a station.
+    /// A shop, hangar or ammunition command. Buying ammunition and formations, putting free XP into skills, choosing ammunition
+    /// and saving the layout work anywhere; what has a place (items, drones, pets) is bought and sold at a station, from
+    /// what is there and on the ship; ships are bought and changed, and things fitted, only at a base.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
     private void HandleHangarAction(Session session, HangarActionPacket action)

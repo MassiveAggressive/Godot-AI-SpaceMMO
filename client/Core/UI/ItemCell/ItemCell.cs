@@ -230,8 +230,9 @@ public partial class ItemCell : Control
         var faint = Offline || Idle || _locked;
         if (_icon is not null)
         {
-            var side = Size.X * 0.52f;
-            DrawTextureRect(_icon, new Rect2(new Vector2((Size.X - side) / 2f, 6f), new Vector2(side, side)), false,
+            var counted = Count > 1 || MaterialOf(Key) is not null; // the number is above it
+            var side = Size.X * (counted ? 0.42f : 0.52f);
+            DrawTextureRect(_icon, new Rect2(new Vector2((Size.X - side) / 2f, counted ? 14f : 6f), new Vector2(side, side)), false,
                 faint ? _tint with { A = 0.3f } : _tint);
         }
         var name = _name.Split(' ')[0];

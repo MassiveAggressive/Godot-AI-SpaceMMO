@@ -154,7 +154,7 @@ Her adımın sonunda oyun oynanabilir ve panelden denenebilir.
 **Başka bir şey denmezse böyle yapılacaklar:**
 
 3. Üretim gerçek saatle sürer, oyundan çıkınca devam eder.
-4. İstasyon deposu sınırsızdır, iki üste ortaktır (EVE'de her istasyonun deposu ayrıdır).
+4. İstasyon deposu sınırsızdır. (Önce iki üste ortaktı; envanter sistemiyle her istasyonunki ayrıldı: `ENVANTER-SISTEMI.md`.)
 5. Üretim hattı baştan açıktır. Madencilik hattı bugün gerçek oyunda kapalı ve açılış kuralı yok; öneri: Çaylak 1 olunca açılması. Açılmazsa üretim cevhersiz kalır.
 6. Sigortanın %80'lik payı 3. adımda %55'e iner.
 7. Formasyonlar yalnızca görünüş olduğu için, pet modülleri ise bir pette her türden bir tane kullanıldığı için üretilmez, mağazada kalır. Çaylak zaten bedava verilir.

@@ -187,7 +187,7 @@ public abstract partial class CellPane : VBoxContainer
     private Control BuildDetail()
     {
         var detail = UiKit.Column(2);
-        detail.CustomMinimumSize = new Vector2(0, 62);
+        detail.CustomMinimumSize = new Vector2(0, 66);
         var top = UiKit.Row(6);
         _name = UiKit.Label("", 14, UiStyle.Heading);
         _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;

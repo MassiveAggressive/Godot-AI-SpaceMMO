@@ -649,3 +649,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yıldız haritasındaki yıldız noktaları yarı boya indi (`StarDot`); sistemin içindeki yıldızın boyu aynı.
 - Tekerlek yıldızlar arasında imlece en yakın yıldıza gider; uzaklaşınca sistem yıldız haritasındaki yerine döner. Yıldıza basınca olan uçuş yavaş başlar.
 - Yalnızca istemci değişti. Pencere sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
+
+### Gemi ve istasyon envanteri, 1. adım (2026-12-26, `claude/project-thread-0c0z7v` dalında)
+- Her silah, dron, pet, modül ve hammadde tek yerdedir: bir istasyonda, bir geminin deposunda ya da bir gemide takılı. Yalnızca bulunulan istasyondaki ve uçulan gemideki şeyler kullanılır, takılır, satılır, sökülür; başka istasyona gemiyle taşınır. Uçulmayan gemiler bırakıldıkları istasyonda, depolarıyla durur.
+- Pencereler: Envanter (R; yerlerin listesi, arama, filtre, sürükleyerek taşıma, ayrı pencerede açma), Ekipman (E; solda envanter, ortada gemi, sağda değerler), yeni Varlıklar (A; her istasyonda ne var, arama, haritada gösterme). Hangar yalnızca buradaki gemileri gösterir. Hammaddeler (K) penceresi ve Üretim'in Depo sekmesi kalktı, işleri Envanter'e geçti.
+- Eski kayıtlar ilk girişte kendiliğinden taşınır, eşya silinmez; ortak takılı eşyalar tek gemide kalır, bir pencere bunu anlatır.
+- Ölünce doğulan istasyonda duran en pahalı silahlı gemiyle çıkılır, orada yoksa Çaylak verilir.
+- Protokol 61, kayıt sürümü 17. Testler: 472. Ayrı veritabanıyla gerçek istemcide eski bir kaydın açılması, takma, çıkarma, taşıma, gemi değiştirme, öbür üsse geçince eşyaların geride kalması ve gemi kaybı denendi.

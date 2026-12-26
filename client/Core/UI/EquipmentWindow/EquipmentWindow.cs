@@ -31,10 +31,10 @@ public partial class EquipmentWindow : HudWindow
     public override void _Ready()
     {
         base._Ready();
-        var row = UiKit.Row(10);
+        var row = UiKit.Row(6);
         Frame.GetNode<Control>("Body").AddChild(row);
 
-        _left = UiKit.Row(10);
+        _left = UiKit.Row(8);
         _inventory.CustomMinimumSize = new Vector2(InventoryWidth, 0);
         _left.AddChild(_inventory);
         _left.AddChild(new VSeparator());

@@ -236,14 +236,14 @@ public partial class AssetsWindow : HudWindow
     {
         var key = $"ship:{ship.Value}";
         var under = new List<Node>();
-        void Group(string name, string icon, List<Node> nodes)
+        void Group(string name, string icon, List<Node> nodes, int? count = null)
         {
             if (nodes.Count > 0)
-                under.Add(new Node($"{key}:{name}", name, icon, UiStyle.Text, nodes.Sum(node => node.Count), Worth.Sum(nodes.Select(node => node.Worth)), nodes));
+                under.Add(new Node($"{key}:{name}", name, icon, UiStyle.Text, count ?? nodes.Sum(node => node.Count), Worth.Sum(nodes.Select(node => node.Worth)), nodes));
         }
         Group("Takılı silahlar", "Weapon", Items(state.ItemsOn(ship)));
         var drones = state.DronesOf(ship).ToList();
-        Group("Dronlar", "Drone", Drones(drones).Concat(Items(drones.SelectMany(drone => state.ItemsOnDrone(drone.Id, ship)))).ToList());
+        Group("Dronlar", "Drone", Drones(drones).Concat(Items(drones.SelectMany(drone => state.ItemsOnDrone(drone.Id, ship)))).ToList(), drones.Count);
         if (state.PetOf(ship) is { } pet) under.Add(PetNode(pet, key, Items(state.ItemsOnPet(ship))));
         Group("Depo", "Inventory", Contents(state, Place.InShip(ship), key));
         return new Node(key, before + state.ShipName(ship), "Ship", UiStyle.Text, 0, Worth.Of(state, ship), under);

@@ -387,7 +387,7 @@ public partial class ShopWindow : HudWindow
             return;
         }
         ShowMoney(state);
-        _stationNote.Text = state.Station != 0 ? $"Aldıkların {MapCatalog.Get(state.Station).Name} istasyonunun envanterine konur." : "Uzaydasın: yalnızca cephane ve formasyon alabilirsin.";
+        _stationNote.Text = state.Station != 0 ? $"Aldıkların {MapCatalog.Get(state.Station).Name} istasyonunun envanterine konur." : "Uzayda yalnızca cephane ve formasyon alınır.";
 
         var entries = Entries(_section).ToList();
         if (_selected is not { } selected || !entries.Contains(selected)) _selected = entries.FirstOrDefault();
