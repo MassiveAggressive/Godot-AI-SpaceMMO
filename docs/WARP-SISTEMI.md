@@ -91,7 +91,7 @@ Savaşta menüde gezinmek zor olduğu için iki kısayol var:
 ## 5. Örnekler
 
 - **1-1'den 1-3'e:** J, 1-3'e tıkla. Kuledeysen 2 sn hazırlık ve 5 sn yolculukla 1-3'ün sol kulesindesin.
-- **1-4-1'de madende saldırı:** J'ye iki kez bas. Açıkta 6 ile 12 sn dayanırsan geldiğin kuleye dönersin. Kule yakınsa oraya uçarsın, 2 sn yeter.
+- **1-1-1'de maden kazarken saldırı:** J'ye iki kez bas. Açıkta 6 ile 12 sn dayanırsan geldiğin kuleye dönersin. Kule yakınsa oraya uçarsın, 2 sn yeter.
 - **1-1'den 1-6'ya:** 1-5'e warp yap, kuleden ortadaki portala uç, J ile Halkyon'a geç. 1-6'nın ortasında, korumasız çıkarsın.
 
 ## 6. Oyuna etkisi
