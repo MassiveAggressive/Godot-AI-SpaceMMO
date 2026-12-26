@@ -2,7 +2,7 @@
 
 Her eşyanın oyunda bir yeri olur: ya bir istasyonda ya da bir gemide. İstasyondaki eşya yalnızca o istasyondayken kullanılır, başka yere ancak gemiyle taşınır.
 
-Durum (2026-12-26): plan, kodlanmadı. Sayıların hepsi ilk tahmindir, denenince ayarlanır.
+Durum (2026-12-26): plan, kodlanmadı. Sayıların hepsi ilk tahmindir, denenince ayarlanır. Okunması kolay hâli: [Claude Doc](https://claude.ai/artifact/UcRTVuEM9PHP2qnkdieK2i).
 
 ## 1. Kararlar
 
@@ -10,7 +10,6 @@ Durum (2026-12-26): plan, kodlanmadı. Sayıların hepsi ilk tahmindir, deneninc
 
 - EVE Online'daki gibi, bir istasyondaki eşyayı kullanmak için o istasyonda bulunmak gerekir.
 - Envanter ikiye ayrılır: gemi envanteri ve istasyon envanteri.
-
 - Her eşya, dron ve pet tek yerde durur: aynı silah iki gemiye birden takılı kalamaz. İkinci gemiyi donatmak ikinci takım ister.
 - Cephane geminin deposunda taşınır, az yer tutar. Gemi yalnızca deposundaki cephaneyle ateş eder. Hızlı cephane satın alma yalnızca istasyonda çalışır.
 
