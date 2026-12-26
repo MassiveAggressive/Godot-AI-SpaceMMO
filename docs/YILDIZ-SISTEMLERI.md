@@ -1,5 +1,7 @@
 # Yıldız Sistemleri (plan)
 
+**Güncelleme (2026-12-26):** sistem içindeki kapılar kalktı; sistem içinde warp yapılır, sistemler arasına dış gezegendeki tek portaldan geçilir, korsanların tek yönlü yolu yok (`WARP-SISTEMI.md`). Aşağıda kapılarla ilgili yazılanlar ilk hâldir.
+
 Durum: kullanıcı onayladı (2026-12-24). 1. adım (gezegenler) ve 3. adımın Yıldız Sistemi penceresi ile kapı adları ile 2. adım (uydular) kodlandı; sıradaki 4. adım (gezegenlerin uzayda görünüşü). Çizimli hâli: https://claude.ai/artifact/Y6WqQzGX1ob8PWMAntJ2XP. Etkileşimli galaksi haritası (84 harita, bilgi, rota): https://claude.ai/artifact/1HeQu4M3ACK55K2Q4yjXUR
 
 Bugünkü 42 harita sekiz yıldız sisteminin gezegenleri olur, bunlara 42 yeni uydu haritası eklenir: toplam 84 harita. Her fraksiyonun iki komşu sistemi vardır: ana sistem (x-1..x-5) ve dış sistem (x-6..x-10). Bugünkü haritaların kodları ve kimlikleri, kademeleri, yaratıkları ve kayıtlar değişmez; değişen, bağlantılar, 4-1'de ölenin doğduğu üs, görünüm ve yeni uydulardır.
@@ -130,6 +132,5 @@ Her adım tek başına oynanabilir durumda biter.
 
 - x-6'da iki portal (x-5'e ve 4-1'e): tek portalı olsa fraksiyonun iki sistemi galaksinin kalanından kopardı.
 - 5-1'in portalı iki yönlü: korsanlara giren oradan hemen geri dönebilir (bugün ancak 5-5 ya da 5-6'dan çıkılıyor).
-- Sistem içinde de bugünkü kapılar kullanılır (EVE'deki kapısız sıçrama sonra eklenebilir).
 - Uyduların işleri (maden, av, kristal) ve fraksiyon toplamlarının eşitlenmesi.
 - Sistem adları.

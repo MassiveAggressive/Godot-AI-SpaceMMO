@@ -38,6 +38,9 @@ public static class UiStyle
     /// <summary>Theme variation of a button that is one of a row of tabs: text only, underlined when chosen.</summary>
     public const string TabButton = "TabButton";
 
+    /// <summary>Theme variation of a button that is a line of an open menu: bare, the accent under the mouse.</summary>
+    public const string MenuRow = "MenuRow";
+
     /// <summary>The text size of controls that do not set their own.</summary>
     public const int FontSize = 14;
 
@@ -196,6 +199,13 @@ public static class UiStyle
         return box;
     }
 
+    /// <summary>A line of an open menu (<see cref="MenuRow"/>); "hover" also marks the one whose side panel is open.</summary>
+    public static StyleBoxFlat MenuRowBox(string state) =>
+        Box(state is "hover" or "pressed" or "hover_pressed" ? Accent with { A = state == "hover" ? 0.22f : 0.32f } : Colors.Transparent);
+
+    /// <summary>The panel of an open menu: solid, nothing may show through it.</summary>
+    public static StyleBoxFlat MenuBox(float margin) => Box(MenuBack, MenuEdge, marginX: margin, marginY: margin);
+
     /// <summary>A tab: only a line under it, faint, or in the accent when chosen.</summary>
     private static StyleBoxFlat TabBox(bool selected, bool hovered)
     {
@@ -226,6 +236,8 @@ public static class UiStyle
         SetButton(theme, "Button", ButtonBox);
         theme.SetTypeVariation(RowButton, "Button");
         SetButton(theme, RowButton, RowBox);
+        theme.SetTypeVariation(MenuRow, "Button");
+        SetButton(theme, MenuRow, MenuRowBox);
         theme.SetTypeVariation(TabButton, "Button");
         SetButton(theme, TabButton, state => TabBox(state is "pressed" or "hover_pressed", state is "hover" or "hover_pressed"));
         theme.SetColor("font_color", TabButton, TextDim);
@@ -254,7 +266,7 @@ public static class UiStyle
         theme.SetFontSize("font_size", "TooltipLabel", 13);
 
         // Menus open over other texts: nothing may show through them.
-        theme.SetStylebox("panel", "PopupMenu", Box(MenuBack, MenuEdge, marginX: 5, marginY: 5));
+        theme.SetStylebox("panel", "PopupMenu", MenuBox(5));
         theme.SetStylebox("hover", "PopupMenu", Box(Accent with { A = 0.22f }));
         theme.SetStylebox("separator", "PopupMenu", Line(vertical: false));
         theme.SetColor("font_color", "PopupMenu", Text);

@@ -124,6 +124,19 @@ public class ShipCarryTests
         Assert.Equal(NewNow + 5000, arrived.NextRocketMs);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Only_a_ship_that_comes_by_warp_shows_its_arrival(bool warped)
+    {
+        var (oldMap, ship, session) = Pilot(pet: false);
+        var carry = Move(ShipCarry.Take(session, ship, oldMap, OldNow, keepHealth: true, UtcThen) with { Warped = warped }, otherProcess: true);
+        var newMap = new Map(_events, new Random(2), definition: MapCatalog.Get(MapCatalog.IdOf(1, 3)));
+        var arrived = newMap.SpawnPlayerShip("Alpha", NewNow, null, ship.Hangar, health: carry.Health);
+        carry.ApplyTo(new FakeSession(), arrived, newMap, NewNow, UtcThen + OnTheWay);
+        Assert.Equal(warped, NewNow - arrived.ArrivedMs < WarpRules.ArrivalMs);
+    }
+
     [Fact]
     public void A_carry_that_does_not_read_is_none() =>
         Assert.Null(ShipCarry.Deserialize("not json"));

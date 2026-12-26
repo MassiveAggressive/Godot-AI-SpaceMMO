@@ -23,10 +23,11 @@ public static class WorldConfig
     /// </summary>
     public const float StationRadius = 70f;
 
-    /// <summary>A ship this close to a jump gate may use it.</summary>
-    public const float GateRange = 60f;
-    /// <summary>A ship that has just come onto a map (through a gate, or any other way) may use a gate only this long (ms) later.</summary>
-    public const int GateCooldownMs = 5000;
+    /// <summary>
+    /// Around a warp tower or a portal (<see cref="MapDefinition.Towers"/>, <see cref="MapDefinition.Portal"/>): a safe zone
+    /// like the station's; the portal works this close.
+    /// </summary>
+    public const float ShelterRadius = 60f;
 
     /// <summary>
     /// Ships may fly past the map's edges as far as they like, into the radiation zone: a player or a pet there takes <see cref="RadiationDamageShare"/>

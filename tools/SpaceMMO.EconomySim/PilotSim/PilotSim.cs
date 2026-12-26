@@ -10,7 +10,7 @@ namespace SpaceMMO.EconomySim;
 /// <summary>
 /// One pilot alone on a real server map (its creatures, ore, rules), played by simple rules: a fighter goes for the
 /// creature that pays best for the time it takes and can be survived, keeps out of its reach where its own range allows,
-/// gives up on what repairs itself faster than it can be hurt, takes the loot, and flees through a gate to repair when nearly destroyed. A miner digs the ore that brings most for the
+/// gives up on what repairs itself faster than it can be hurt, takes the loot, and flees to a warp tower and home to repair when nearly destroyed. A miner digs the ore that brings most for the
 /// time, fights back with its drones, flees as well and sells whenever the hold is full. Flights beyond the map are
 /// reckoned (<see cref="Travel"/>), not flown, and nobody attacks there. Skills stay as they are.
 /// </summary>
@@ -52,13 +52,13 @@ internal sealed class PilotSim
         _map = new Map(new SimEvents(_result), new Random(seed), MapLayout.For(definition), definition,
             oreFields: MapLayout.OreFieldsFor(definition), richOre: MapContents.RichOre(definition))
         {
-            StationSafeZone = true,
+            SafeZones = true,
             XpFactor = 0,
         };
         var value = Insurance.ValueOf(HangarRules.PaidLossOf(_template));
         var paid = Insurance.For(value);
         _netLoss = new Payment(Credits: value.Credits - paid.Credits, Eter: value.Eter - paid.Eter);
-        _backAt = definition.Gates[0].Position;
+        _backAt = definition.Towers[0].Position;
     }
 
     public static SimResult Run(Stage stage, int mapId, int seed, double hours) => new PilotSim(stage, mapId, seed).Run(hours);
@@ -248,13 +248,13 @@ internal sealed class PilotSim
 
     // ---- Off the map ----
 
-    /// <summary>Flies to the station on this map or to the gate, and is gone for the time selling or repairing takes.</summary>
+    /// <summary>Flies to the station on this map or, fleeing, to the nearest tower (it warps away from anywhere to sell), and is gone for the time selling or repairing takes.</summary>
     private void Leave(ShipEntity ship, Vector2 at)
     {
         var definition = _map.Definition;
         var here = definition is { HasStation: true, Owner: Faction.Helion };
-        var goal = here ? definition.StationPosition : Travel.GateHome(definition, at, ship.Stats.Speed).Position;
-        if (Vector2.Distance(at, goal) > (here ? WorldConfig.StationRadius : WorldConfig.GateRange) * 0.8f)
+        var goal = here ? definition.StationPosition : _fleeing ? definition.Towers.MinBy(tower => Vector2.Distance(at, tower.Position))!.Position : at;
+        if (Vector2.Distance(at, goal) > (here ? WorldConfig.StationRadius : WorldConfig.ShelterRadius) * 0.8f)
         {
             if (!ship.Move.IsMovingAt(_now) || Vector2.Distance(ship.Move.To, goal) > 1f) _map.MoveTo(ship, goal, _now);
             return;

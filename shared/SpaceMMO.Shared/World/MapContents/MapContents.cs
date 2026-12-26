@@ -67,7 +67,7 @@ public static class MapContents
         [MapCatalog.PirateLair] = [(ShipType.Korsar, 8), (ShipType.Turgut, 12), (ShipType.Barbaros, 8)],
     };
 
-    /// <summary>5-5's ore regions, off the line between its two gates, each growing its own crystals.</summary>
+    /// <summary>5-5's ore regions, each growing its own crystals.</summary>
     private static readonly OreRegion[] PirateOreRegions =
     [
         new(new Vector2(650, 330), Radius: 110, Count: 14, GrowMs: 6000,
@@ -78,10 +78,10 @@ public static class MapContents
             [(MaterialType.Quartz, 50), (MaterialType.Amethyst, 30), (MaterialType.Iridium, 20)], Rocks: 4),
     ];
 
-    // Where ore regions lie, as shares of the map's size: clear of the station in the middle and of the gates.
+    // Where ore regions lie, as shares of the map's size: clear of the station (or portal) in the middle and of the towers.
     private static readonly Vector2[] OreSpots = [new(0.32f, 0.5f), new(0.68f, 0.5f)];
-    /// <summary>A mining moon has twice as many regions as a faction's map; its gate is in the west.</summary>
-    private static readonly Vector2[] MoonOreSpots = [new(0.48f, 0.22f), new(0.48f, 0.78f), new(0.8f, 0.25f), new(0.8f, 0.75f)];
+    /// <summary>A mining moon has twice as many regions as a faction's map, out of mining range of the towers.</summary>
+    private static readonly Vector2[] MoonOreSpots = [new(0.48f, 0.22f), new(0.48f, 0.78f), new(0.8f, 0.25f), new(0.72f, 0.7f)];
     /// <summary>A crystal moon stays far below 5-5, and has no iridium.</summary>
     private static readonly Vector2[] CrystalMoonSpots = [new(0.6f, 0.25f), new(0.6f, 0.75f)];
     private static readonly Vector2[] MiningOreSpots =

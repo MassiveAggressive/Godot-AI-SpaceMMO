@@ -18,7 +18,7 @@ internal sealed record SimResult
     public double LossesEter { get; set; }
     public double Kills { get; set; }
     public double Deaths { get; set; }
-    /// <summary>Times it fled through a gate to repair.</summary>
+    /// <summary>Times it fled to a warp tower to repair.</summary>
     public double Retreats { get; set; }
     /// <summary>Flights to a station to sell a full hold.</summary>
     public double Trips { get; set; }

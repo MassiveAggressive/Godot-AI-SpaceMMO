@@ -406,18 +406,18 @@ public class MapPetTests
     }
 
     [Fact]
-    public void The_pets_fire_does_not_draw_an_npc_to_a_gate()
+    public void The_pets_fire_does_not_draw_an_npc_to_a_tower()
     {
-        // A spartakus close to a gate goes for the pilot; the pet answers it; the pilot flies into the gate's shelter.
-        var gate = MapCatalog.Default.Gates[0].Position;
-        var toward = Vector2.Normalize(MapCatalog.Default.StationPosition - gate);
-        var spawner = new SpawnerConfig(ShipType.Spartakus, gate + toward * 170, Radius: 1, Count: 1, RespawnDelayMs: 600_000);
+        // A spartakus close to a tower goes for the pilot; the pet answers it; the pilot flies into the tower's shelter.
+        var tower = MapCatalog.Default.Towers[0].Position;
+        var toward = Vector2.Normalize(MapCatalog.Default.StationPosition - tower);
+        var spawner = new SpawnerConfig(ShipType.Spartakus, tower + toward * 170, Radius: 1, Count: 1, RespawnDelayMs: 600_000);
         var map = new Map(_events, new Random(3), [spawner]);
         map.Update(0);
         var npc = map.AliveShips.Single();
-        npc.Move = MoveState.Stationary(gate + toward * 170, 0);
+        npc.Move = MoveState.Stationary(tower + toward * 170, 0);
         var player = map.SpawnPlayerShip("Alpha", 0, hangar: PetHangar(PetModule.Defense));
-        player.Move = MoveState.Stationary(gate + toward * (NpcBrain.GateShelter + 50), 0);
+        player.Move = MoveState.Stationary(tower + toward * (NpcBrain.ShelterEdge + 50), 0);
         map.LaunchPet(player, true, 0);
         var pet = map.PetOf(player)!;
         map.SelectTarget(npc, player.Id, 0);
@@ -425,13 +425,13 @@ public class MapPetTests
         Run(map, 0, 5000);
         Assert.Contains(_events.Shots, s => s.attacker == pet.Id && s.target == npc.Id);
 
-        map.MoveTo(player, gate, 5000);
+        map.MoveTo(player, tower, 5000);
         for (var t = 5050L; t <= 20_000; t += TickMs)
         {
             map.Update(t);
             if (t >= 10_000) Assert.NotEqual(player.Id, npc.TargetId);
-            if (Vector2.Distance(player.PositionAt(t), gate) < WorldConfig.GateRange)
-                Assert.True(Vector2.Distance(npc.PositionAt(t), gate) >= NpcBrain.GateKeepOut - 5);
+            if (Vector2.Distance(player.PositionAt(t), tower) < WorldConfig.ShelterRadius)
+                Assert.True(Vector2.Distance(npc.PositionAt(t), tower) >= NpcBrain.ShelterKeepOut - 5);
         }
     }
 

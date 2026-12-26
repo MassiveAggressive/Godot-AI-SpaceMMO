@@ -17,14 +17,14 @@ namespace SpaceMMO.Client.UI;
 /// from above at a slant (<see cref="Project"/>) and all to one scale, as real systems are (<see cref="Layout"/>, <see cref="StarSystemBodies"/>;
 /// a bar in the corner gives the measure): a planet is tens of thousands of times smaller than its orbit. So from the whole
 /// system it is a glowing point and its moons cannot be told from it; zooming in, the moons come out around it, and from
-/// very near it is a globe lit by the star, in its true size; so are the moons and the star itself. Faint
-/// lines join linked planets, brighter for the one under the pointer; the pirates' one-way links are arrows. Bases carry
+/// very near it is a globe lit by the star, in its true size; so are the moons and the star itself. No lines
+/// join the planets: within a system a ship warps anywhere. Bases carry
 /// the hangar mark, the current map is ringed in green and hovering a map tells what it is.</para>
 /// <para>It opens on the system the player is in. The wheel zooms around the pointer, dragging (any button) moves the
 /// chart, and the buttons in the corner do the same for touch. Up close there is mostly nothing, so zooming in goes to
 /// the body nearest the pointer (<see cref="AimAt"/>). Pressing a star, a planet or a moon flies to it: to a planet with
 /// moons first so that all of them show, pressed again close up.</para>
-/// <para>While <see cref="Picking"/> (the test jump of debug builds), a press on a map other than the current one (released
+/// <para>While <see cref="Picking"/> (the window's warp button), a press on a map other than the current one (released
 /// without dragging) selects it (<see cref="Selected"/>, ringed in amber; <see cref="SelectionChanged"/>).</para>
 /// </summary>
 [GlobalClass]
@@ -88,8 +88,8 @@ public partial class StarSystemMap : Control
 
     /// <summary>The links between systems, once a pair.</summary>
     private static readonly List<(StarSystemDefinition From, StarSystemDefinition To)> SystemLinks = MapCatalog.All
-        .SelectMany(map => map.Gates.Where(gate => StarSystemCatalog.LeavesSystem(map.Id, gate) && map.Id < gate.TargetMapId)
-            .Select(gate => (StarSystemCatalog.Of(map.Id), StarSystemCatalog.Of(gate.TargetMapId)))).ToList();
+        .SelectMany(map => (map.Portal?.Exits ?? []).Where(exit => map.Id < exit)
+            .Select(exit => (StarSystemCatalog.Of(map.Id), StarSystemCatalog.Of(exit)))).ToList();
 
     /// <summary>The side of its star a system's name is on from afar: the first one no link leaves by.</summary>
     private static readonly Dictionary<StarSystemDefinition, Vector2> StarNameSides = Charts.Keys.ToDictionary(system => system, system =>
@@ -129,7 +129,7 @@ public partial class StarSystemMap : Control
     /// <summary>The selected map changed (only while <see cref="Picking"/>).</summary>
     public event System.Action? SelectionChanged;
 
-    /// <summary>The map selected for the test jump (0 none).</summary>
+    /// <summary>The map selected to go to (0 none).</summary>
     public int Selected { get; private set; }
 
     /// <summary>Whether a press on a map selects it; turning it off clears the selection.</summary>
@@ -526,7 +526,6 @@ public partial class StarSystemMap : Control
         }
         foreach (var (au, angle) in chart.Planets)
             DrawOrbit(chart.Star, au * chart.UnitsPerAu, angle, OrbitColor, _detail);
-        DrawLinks();
         DrawStar(star, StarSize, chart.Light, Mathf.Lerp(1f, 1.7f, _detail));
         foreach (var id in _focus.Planets)
         {
@@ -624,42 +623,6 @@ public partial class StarSystemMap : Control
             colors[i] = color with { A = Mathf.Lerp(0.5f, 0.14f, Mathf.Sqrt((float)back)) * shown };
         }
         DrawPolylineColors(points, colors, 1.2f, true);
-    }
-
-    /// <summary>The links between the planets in focus: faint, but bright for the planet under the pointer.
-    /// They are for the whole system: near a planet they are gone.</summary>
-    private void DrawLinks()
-    {
-        var shown = _detail * Mathf.Clamp(2f - (float)(_scale / (WholeSystemScale * 4)), 0f, 1f);
-        if (shown <= 0f) return;
-        var star = Charts[_focus].Star;
-        var hovered = _hovered != 0 ? PlanetOf(_hovered) : 0;
-        foreach (var map in _focus.Planets.Select(MapCatalog.Get))
-        foreach (var gate in map.Gates)
-        {
-            if (gate.ExitOnly || StarSystemCatalog.LeavesSystem(map.Id, gate)) continue; // drawn from the side that jumps
-            var target = MapCatalog.Get(gate.TargetMapId);
-            var oneWay = target.FindGate(gate.TargetGateId) is { ExitOnly: true };
-            if (target.IsMoon || !oneWay && map.Id > target.Id) continue; // once a pair
-            var bright = hovered == map.Id || hovered == target.Id;
-            var color = ColorOf(_focus) with { A = (bright ? 0.9f : oneWay ? 0.3f : 0.2f) * shown };
-            var (a, b) = (Places[map.Id].ToVector(), Places[target.Id].ToVector());
-            // A link that would run into the star bends around it.
-            var near = Geometry2D.GetClosestPointToSegment(star, a, b) - star;
-            var bend = (a + b) / 2f;
-            if (near.Length() is > 0.01f and < 9f) bend += near.Normalized() * (9f - near.Length()) * 2.5f;
-            var (from, middle, to) = (ToScreen(a), ToScreen(bend), ToScreen(b));
-            var (gapA, gapB) = (BodySize(map) + 7f, BodySize(target) + 7f);
-            if (from.DistanceTo(to) < gapA + gapB + 4f) continue;
-            from += (middle - from).Normalized() * gapA;
-            to += (middle - to).Normalized() * gapB;
-            DrawPolyline(Enumerable.Range(0, 17).Select(i => i / 16f)
-                .Select(t => from.Lerp(middle, t).Lerp(middle.Lerp(to, t), t)).ToArray(), color, bright ? 1.8f : 1f, true);
-            if (!oneWay) continue;
-            var direction = (to - middle).Normalized();
-            var side = direction.Orthogonal() * 4f;
-            DrawColoredPolygon([to, to - direction * 9f + side, to - direction * 9f - side], color with { A = Mathf.Min(1f, color.A * 2f) });
-        }
     }
 
     /// <summary>A planet or a moon in pixels: its true size, but never less than the point it is from afar.</summary>
@@ -870,7 +833,7 @@ public partial class StarSystemMap : Control
         var system = StarSystemCatalog.Of(map.Id);
         var lines = new List<string> { $"{map.Name} · {system.Name}" };
         if (map.Owner is { } owner) lines.Add(Factions.Name(owner));
-        else lines.Add(map.Pirate ? "Korsan bölgesi: içerideki kapılar tek yönlü" : "Ortak bölge");
+        else lines.Add(map.Pirate ? "Korsan bölgesi" : "Ortak bölge");
         lines.Add($"Çapı {KmText(StarSystemBodies.RadiusOf(map) * 2)}");
         if (map.IsMoon) lines.Add($"Gezegenine uzaklığı {KmText(StarSystemBodies.OrbitOf(map))}");
         else lines.Add($"Yıldızına uzaklığı {AuText(Charts[system].Planets[system.OrbitOf(map.Id) - 1].Au)}");
@@ -885,9 +848,9 @@ public partial class StarSystemMap : Control
         else if (map.Id == MapCatalog.DeepMap) lines.Add("En güçlü bosslar");
         else if (map.Id is MapCatalog.MiningMap or MapCatalog.RichMiningMap) lines.Add("Madencilik haritası: değerli madenler");
         else if (map.Id == MapCatalog.PirateLair) lines.Add("En güçlü korsanlar");
-        if (map.Id == system.ExitPlanet)
-            lines.Add("Sistemin dış portalı: " + string.Join(", ", map.Gates.Where(gate => StarSystemCatalog.LeavesSystem(map.Id, gate))
-                .Select(gate => $"{MapCatalog.Get(gate.TargetMapId).Name} ({StarSystemCatalog.Of(gate.TargetMapId).Name})")));
+        if (map.Portal is { } portal)
+            lines.Add("Sistemin dış portalı: " + string.Join(", ", portal.Exits
+                .Select(exit => $"{StarSystemCatalog.Of(exit).Name} ({MapCatalog.Get(exit).Name})")));
         lines.Add($"Kademe {map.Tier}");
         if (map.Id == NetworkClient.Instance.CurrentMap?.Id) lines.Add("Buradasın");
         return string.Join("\n", lines);

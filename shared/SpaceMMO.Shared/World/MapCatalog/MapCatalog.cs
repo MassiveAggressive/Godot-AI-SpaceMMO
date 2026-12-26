@@ -6,19 +6,19 @@ namespace SpaceMMO.Shared.World;
 /// <summary>
 /// The maps of the world: 42 planets of eight star systems (<see cref="StarSystemCatalog"/>) and their 42 moons. Each faction
 /// (1 Helion, 2 Vanta, 3 Kestrel) has ten, "f-1" .. "f-10", with a base station on f-1 (its home, where new pilots
-/// start) and on f-10. f-1 .. f-5 are its home system, f-6 .. f-10 the neighbouring one; the bases lie innermost and
-/// the way out of a system is only on its outermost planet: f-5 leads to f-6, f-6 also to the shared 4-1. The six
-/// shared maps (4-1 .. 4-6) are twice as wide: 4-1 is where the factions meet, 4-2 and 4-3 are the mining maps, 4-4
-/// joins their ways, 4-5 (<see cref="UberMap"/>) alone holds the uber NPCs and 4-6 (<see cref="DeepMap"/>), innermost,
-/// the strongest bosses. Players may fight players of other factions everywhere (stations' safe zones aside). Anyone
-/// may visit any map. The links are listed in docs/YILDIZ-SISTEMLERI.md.
+/// start) and on f-10. f-1 .. f-5 are its home system, f-6 .. f-10 the neighbouring one; the bases lie innermost. The six
+/// shared maps (4-1 .. 4-6) are twice as wide: 4-1 is where the factions meet, 4-2 and 4-3 are the mining maps, 4-5
+/// (<see cref="UberMap"/>) alone holds the uber NPCs and 4-6 (<see cref="DeepMap"/>), innermost, the strongest bosses. The
+/// pirate maps (<see cref="MapDefinition.Pirate"/>, 5-1 .. 5-6) have an outpost station on 5-4
+/// (<see cref="MapDefinition.Outpost"/>). Players may fight players of other factions everywhere (safe zones aside).
+/// Anyone may visit any map.
 /// <para>
-/// 4-1 also leads to the pirate maps (<see cref="Pirate"/>, region 5) and back: to 5-1, from there 5-2 or 5-3, both to
-/// 5-4 (an outpost station, <see cref="MapDefinition.Outpost"/>), then 5-5 or 5-6, both back to 5-1. The links between
-/// the pirate maps go one way only: the gate on the far side is <see cref="GateDefinition.ExitOnly"/>.
+/// Within a star system ships warp to any planet or moon, always to one of its two towers
+/// (<see cref="MapDefinition.Towers"/>, <see cref="WarpRules"/>). The way out of a system is the one portal in the middle
+/// of its outermost planet (<see cref="MapDefinition.Portal"/>, <see cref="SystemLinks"/>). See docs/WARP-SISTEMI.md.
 /// </para>
 /// <para>
-/// A moon ("1-2-1", the first moon of 1-2) is a small map with a single gate, to its planet and back. It has its
+/// A moon ("1-2-1", the first moon of 1-2) is a small map. It has its
 /// planet's owner and tier and one job (<see cref="MoonJob"/>); how many moons a planet has was rolled once
 /// (<see cref="Moons"/>).
 /// </para>
@@ -36,7 +36,7 @@ public static class MapCatalog
     public const int MiningMap = 402;
     /// <summary>4-3, the richer and more dangerous mining map.</summary>
     public const int RichMiningMap = 403;
-    /// <summary>4-4, where the ways through the mining maps meet.</summary>
+    /// <summary>4-4, a hunting map between the mining maps and the ubers.</summary>
     public const int OuterCrossing = 404;
     /// <summary>4-5: the only map with the uber NPCs.</summary>
     public const int UberMap = 405;
@@ -44,17 +44,17 @@ public static class MapCatalog
     public const int DeepMap = 406;
     /// <summary>The pirates' region in map codes (5-1 .. 5-6).</summary>
     public const int PirateRegion = 5;
-    /// <summary>5-1, the pirates' only way in (from 4-1) and out.</summary>
+    /// <summary>5-1, the pirates' outermost planet: its portal is the way in (from 4-1) and out.</summary>
     public const int PirateGate = 501;
-    /// <summary>5-2, one of the two ways on.</summary>
+    /// <summary>5-2, a pirate hunting map.</summary>
     public const int PirateNorth = 502;
-    /// <summary>5-3, the other.</summary>
+    /// <summary>5-3, another one.</summary>
     public const int PirateSouth = 503;
     /// <summary>5-4, the outpost: a station without hangar, where ore is traded for energy.</summary>
     public const int PirateOutpost = 504;
-    /// <summary>5-5, the crystal fields; its gate leads back to 5-1.</summary>
+    /// <summary>5-5, the crystal fields.</summary>
     public const int PirateFields = 505;
-    /// <summary>5-6, the strongest pirates; its gate leads back to 5-1.</summary>
+    /// <summary>5-6, the strongest pirates.</summary>
     public const int PirateLair = 506;
 
     /// <summary>A moon map's size; the same shape as the others.</summary>
@@ -74,68 +74,17 @@ public static class MapCatalog
         [502] = "MAA", [503] = "M", [504] = "A", [506] = "M",
     };
 
-    // Gate spots, as shares of the map's width and height, away from the station in the middle.
-    private static readonly Vector2 North = new(0.5f, 0.1f);
-    private static readonly Vector2 South = new(0.5f, 0.9f);
-    private static readonly Vector2 East = new(0.925f, 0.5f);
-    private static readonly Vector2 West = new(0.075f, 0.5f);
-    private static readonly Vector2 NorthEast = new(0.9f, 0.14f);
-    private static readonly Vector2 NorthWest = new(0.1f, 0.14f);
-    private static readonly Vector2 SouthEast = new(0.9f, 0.86f);
-    private static readonly Vector2 SouthWest = new(0.1f, 0.86f);
-    /// <summary>Where a planet's gates to its moons are, in their order: on the long edges, clear of all the others.</summary>
-    private static readonly Vector2[] MoonSpots = [new(0.3f, 0.1f), new(0.7f, 0.9f), new(0.7f, 0.1f)];
+    // Where every map's towers are, as shares of its width and height: the same corners everywhere, so pilots learn them once.
+    private static readonly Vector2 LeftTower = new(0.1f, 0.14f);
+    private static readonly Vector2 RightTower = new(0.9f, 0.86f);
 
-    /// <summary>
-    /// Where each map of a faction has its gate to another (map numbers; above 100, a shared map): in the home system the
-    /// inner planets lie to the west, in the outer one, entered from its outermost planet, to the east.
-    /// </summary>
-    private static readonly Dictionary<int, (int To, Vector2 At)[]> FactionGates = new()
-    {
-        [1] = [(2, NorthEast), (3, SouthEast)],
-        [2] = [(1, West), (3, East)],
-        [3] = [(1, West), (2, North), (4, NorthEast), (5, East)],
-        [4] = [(3, West), (5, East)],
-        [5] = [(3, West), (4, North), (6, East)],
-        [6] = [(5, NorthWest), (Crossing, SouthWest), (7, NorthEast), (8, SouthEast)],
-        [7] = [(6, West), (8, South)],
-        [8] = [(6, West), (7, North), (9, NorthEast), (10, East)],
-        [9] = [(8, SouthWest), (10, South)],
-        [10] = [(8, West), (9, North)],
-    };
-
-    /// <summary>The two-way gates of the shared maps and 5-1; 4-1's to the factions' maps are added by <see cref="SideOf"/>.</summary>
-    private static readonly Dictionary<int, (int To, Vector2 At)[]> SharedGates = new()
-    {
-        [Crossing] = [(MiningMap, North), (RichMiningMap, South), (PirateGate, East)],
-        [MiningMap] = [(Crossing, West), (OuterCrossing, East)],
-        [RichMiningMap] = [(Crossing, West), (OuterCrossing, East)],
-        [OuterCrossing] = [(MiningMap, North), (RichMiningMap, South), (UberMap, East)],
-        [UberMap] = [(OuterCrossing, West), (DeepMap, East)],
-        [DeepMap] = [(UberMap, West)],
-        [PirateGate] = [(Crossing, West)],
-    };
-
-    /// <summary>The pirates' one-way links: from (its gate) to (where ships come out).</summary>
-    private static readonly (int From, Vector2 At, int To, Vector2 ExitAt)[] OneWayLinks =
+    /// <summary>The star systems next to each other: the outermost planets whose portals join them, both ways.</summary>
+    private static readonly (int A, int B)[] SystemLinks =
     [
-        (PirateGate, NorthEast, PirateNorth, West),
-        (PirateGate, SouthEast, PirateSouth, West),
-        (PirateNorth, East, PirateOutpost, NorthWest),
-        (PirateSouth, East, PirateOutpost, SouthWest),
-        (PirateOutpost, NorthEast, PirateFields, West),
-        (PirateOutpost, SouthEast, PirateLair, West),
-        (PirateFields, East, PirateGate, North),
-        (PirateLair, East, PirateGate, South),
+        .. Factions.All.Select(faction => (IdOf(RegionOf(faction), LastStartingTier), IdOf(RegionOf(faction), LastStartingTier + 1))),
+        .. Factions.All.Select(faction => (IdOf(RegionOf(faction), LastStartingTier + 1), Crossing)),
+        (Crossing, PirateGate),
     ];
-
-    /// <summary>On 4-1 Helion's gate lies in the northwest, Vanta's in the west, Kestrel's in the southwest.</summary>
-    private static Vector2 SideOf(Faction faction) => faction switch
-    {
-        Faction.Helion => NorthWest,
-        Faction.Vanta => West,
-        _ => SouthWest,
-    };
 
     public static readonly IReadOnlyList<MapDefinition> All = Build();
 
@@ -199,19 +148,6 @@ public static class MapCatalog
     /// </summary>
     public static int Resolve(int savedMapId, Faction faction) => Exists(savedMapId) ? savedMapId : HomeOf(faction);
 
-    /// <summary>
-    /// Where a ship that jumps through <paramref name="gate"/> comes out: in the middle of the gate on the other
-    /// side (it could jump straight back, but only if the player asks).
-    /// </summary>
-    public static (int MapId, Vector2 Position) Arrival(GateDefinition gate)
-    {
-        var target = Get(gate.TargetMapId);
-        return (target.Id, target.Clamp(target.FindGate(gate.TargetGateId)?.Position ?? target.Center));
-    }
-
-    /// <summary>A gate's id: its map's id and the id of the map it leads to (unique: two maps share one link).</summary>
-    private static int GateId(int from, int to) => from * 10000 + to;
-
     private static MapDefinition[] Build()
     {
         var maps = new List<MapDefinition>();
@@ -220,7 +156,7 @@ public static class MapCatalog
             var region = RegionOf(faction);
             for (var number = 1; number <= FactionMaps; number++)
                 maps.Add(new MapDefinition(IdOf(region, number), $"{region}-{number}", number == 1 ? faction : null,
-                    HasStation: number is 1 or FactionMaps, PvpAllowed: true, [])
+                    HasStation: number is 1 or FactionMaps, PvpAllowed: true)
                 {
                     Owner = faction,
                     Tier = number,
@@ -230,7 +166,7 @@ public static class MapCatalog
                  {
                      (Crossing, 5), (MiningMap, 6), (RichMiningMap, 7), (OuterCrossing, 8), (UberMap, 9), (DeepMap, 10),
                  })
-            maps.Add(new MapDefinition(id, $"4-{NumberOf(id)}", HomeOf: null, HasStation: false, PvpAllowed: true, [])
+            maps.Add(new MapDefinition(id, $"4-{NumberOf(id)}", HomeOf: null, HasStation: false, PvpAllowed: true)
             {
                 Tier = tier,
                 Width = 2 * WorldConfig.DefaultMapWidth,
@@ -238,7 +174,7 @@ public static class MapCatalog
             });
         for (var id = PirateGate; id <= PirateLair; id++)
             maps.Add(new MapDefinition(id, $"{PirateRegion}-{NumberOf(id)}", HomeOf: null,
-                HasStation: id == PirateOutpost, PvpAllowed: true, [])
+                HasStation: id == PirateOutpost, PvpAllowed: true)
             {
                 Tier = 10,
                 Pirate = true,
@@ -249,7 +185,7 @@ public static class MapCatalog
             var jobs = Moons.GetValueOrDefault(planet.Id, "");
             for (var moon = 1; moon <= jobs.Length; moon++)
                 maps.Add(new MapDefinition(MoonIdOf(planet.Id, moon), $"{planet.Name}-{moon}", HomeOf: null,
-                    HasStation: false, PvpAllowed: true, [])
+                    HasStation: false, PvpAllowed: true)
                 {
                     Owner = planet.Owner,
                     Tier = planet.Tier,
@@ -260,34 +196,20 @@ public static class MapCatalog
                     Height = MoonHeight,
                 });
         }
-        return maps.Select(map => map with { Gates = GatesOf(map) }).ToArray();
+        return maps.Select(map => map with { Towers = TowersOf(map), Portal = PortalOf(map) }).ToArray();
     }
 
-    /// <summary>The map's gates, from the tables above.</summary>
-    private static List<GateDefinition> GatesOf(MapDefinition map)
-    {
-        var gates = new List<GateDefinition>();
-        void Add(int to, Vector2 at, bool exitOnly = false) =>
-            gates.Add(new GateDefinition(GateId(map.Id, to), map.At(at), to, GateId(to, map.Id)) { ExitOnly = exitOnly });
+    private static TowerDefinition[] TowersOf(MapDefinition map) =>
+    [
+        new(map.Id, TowerSide.Left, map.At(LeftTower)),
+        new(map.Id, TowerSide.Right, map.At(RightTower)),
+    ];
 
-        if (map.Planet is { } planet)
-        {
-            Add(planet, West);
-            return gates;
-        }
-        for (var moon = 1; moon <= Moons.GetValueOrDefault(map.Id, "").Length; moon++)
-            Add(MoonIdOf(map.Id, moon), MoonSpots[moon - 1]);
-        if (map.Owner is { } owner)
-            foreach (var (to, at) in FactionGates[NumberOf(map.Id)])
-                Add(to > 100 ? to : IdOf(RegionOf(owner), to), at);
-        if (map.Id == Crossing)
-            foreach (var faction in Factions.All) Add(IdOf(RegionOf(faction), 6), SideOf(faction));
-        foreach (var (to, at) in SharedGates.GetValueOrDefault(map.Id, [])) Add(to, at);
-        foreach (var link in OneWayLinks)
-        {
-            if (link.From == map.Id) Add(link.To, link.At);
-            if (link.To == map.Id) Add(link.From, link.ExitAt, exitOnly: true);
-        }
-        return gates;
+    /// <summary>The portal in the middle of a system's outermost planet; null on every other map.</summary>
+    private static PortalDefinition? PortalOf(MapDefinition map)
+    {
+        var exits = SystemLinks.Where(link => link.A == map.Id).Select(link => link.B)
+            .Concat(SystemLinks.Where(link => link.B == map.Id).Select(link => link.A)).Order().ToArray();
+        return exits.Length == 0 ? null : new PortalDefinition(map.Id, map.Center, exits);
     }
 }

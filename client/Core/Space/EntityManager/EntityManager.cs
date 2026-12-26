@@ -15,7 +15,7 @@ namespace SpaceMMO.Client.Space;
 
 /// <summary>
 /// Creates, updates and removes ship views as the server reports entities, and shows combat as it happens:
-/// laser bolts, damage numbers, explosions. Everything is dropped when the player is put on a map (a jump).
+/// laser bolts, damage numbers, explosions. Everything is dropped when the player is put on a map.
 /// </summary>
 [GlobalClass]
 public partial class EntityManager : Node3D
@@ -77,6 +77,7 @@ public partial class EntityManager : Node3D
         net.OreSpawned += OnOreSpawned;
         net.OreGone += OnOreGone;
         net.Mining += OnMining;
+        net.WarpSigned += OnWarpSigned;
         Hangar.Changed += UpdatePlayerStats;
         Social.Changed += UpdateGroupColors;
     }
@@ -101,6 +102,7 @@ public partial class EntityManager : Node3D
         net.OreSpawned -= OnOreSpawned;
         net.OreGone -= OnOreGone;
         net.Mining -= OnMining;
+        net.WarpSigned -= OnWarpSigned;
         Hangar.Changed -= UpdatePlayerStats;
         Social.Changed -= UpdateGroupColors;
     }
@@ -239,8 +241,12 @@ public partial class EntityManager : Node3D
             GD.Print($"[Entities] Move {move.EntityId} -> ({move.Move.To.X:F0}, {move.Move.To.Y:F0})");
     }
 
+    private void OnWarpSigned(WarpSignPacket sign) => Find(sign.EntityId)?.SetWarpSign(sign.Sign);
+
     private void OnEntityDespawned(int entityId)
     {
+        // It set off, or it went out of view on its way there.
+        if (Find(entityId) is { IsWarping: true } leaving) WarpGlow.Burst(this, leaving.GlobalPosition, leaving.Radius);
         if (Remove(entityId) && NetworkClient.Instance.Verbose)
             GD.Print($"[Entities] Despawn {entityId}. Visible: {_ships.Count}.");
     }

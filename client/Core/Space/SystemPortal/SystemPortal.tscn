@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" uid="uid://bfcgmlsbwc3i" path="res://Core/Space/JumpGate/JumpGate.cs" id="1_gate"]
+[ext_resource type="Script" uid="uid://bfcgmlsbwc3i" path="res://Core/Space/SystemPortal/SystemPortal.cs" id="1_portal"]
 
 [sub_resource type="StandardMaterial3D" id="Material_ring"]
 albedo_color = Color(0.5, 0.45, 0.65, 1)
@@ -46,15 +46,15 @@ outer_radius = 60.5
 rings = 128
 ring_segments = 4
 
-[node name="JumpGate" type="Node3D" node_paths=PackedStringArray("Spinner", "RangeRing", "Label")]
-script = ExtResource("1_gate")
+[node name="SystemPortal" type="Node3D" node_paths=PackedStringArray("Spinner", "RangeRing", "Label")]
+script = ExtResource("1_portal")
 Spinner = NodePath("Spinner")
 RangeRing = NodePath("RangeRing")
 Label = NodePath("Label")
 metadata/_custom_type_script = "uid://bfcgmlsbwc3i"
 
 [node name="Spinner" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+transform = Transform3D(1.6, 0, 0, 0, 1.6, 0, 0, 0, 1.6, 0, 1.5, 0)
 
 [node name="Ring" type="MeshInstance3D" parent="Spinner"]
 mesh = SubResource("Mesh_ring")
@@ -76,7 +76,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 7.75)
 mesh = SubResource("Mesh_pylon")
 
 [node name="Core" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 0)
+transform = Transform3D(2.2, 0, 0, 0, 1, 0, 0, 0, 2.2, 0, 1.5, 0)
 cast_shadow = 0
 mesh = SubResource("Mesh_core")
 
@@ -92,6 +92,6 @@ billboard = 1
 no_depth_test = true
 modulate = Color(0.85, 0.75, 1, 1)
 outline_modulate = Color(0, 0, 0, 0.8)
-text = "Kapı"
+text = "Portal"
 font_size = 44
 outline_size = 12

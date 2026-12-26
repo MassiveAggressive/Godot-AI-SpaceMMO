@@ -14,7 +14,8 @@
 [ext_resource type="Script" uid="uid://dnge2ln5rvtx1" path="res://Core/Economy/PlayerHangar/PlayerHangar.cs" id="12_hangar"]
 [ext_resource type="PackedScene" path="res://Core/Space/Station/Station.tscn" id="13_station"]
 [ext_resource type="Script" uid="uid://wfvimaru55ot" path="res://Core/Space/MapView/MapView.cs" id="14_mapview"]
-[ext_resource type="PackedScene" path="res://Core/Space/JumpGate/JumpGate.tscn" id="15_gate"]
+[ext_resource type="PackedScene" path="res://Core/Space/SystemPortal/SystemPortal.tscn" id="15_portal"]
+[ext_resource type="PackedScene" path="res://Core/Space/WarpTower/WarpTower.tscn" id="15_tower"]
 [ext_resource type="Script" uid="uid://dncjnfqv12r5u" path="res://Core/Social/PlayerSocial/PlayerSocial.cs" id="16_social"]
 [ext_resource type="Script" uid="uid://c6rfep0i8vbsr" path="res://Core/Dev/ModelShowroom/ModelShowroom.cs" id="17_showroom"]
 [ext_resource type="Script" uid="uid://cdbb4lpu0etpw" path="res://Core/Space/SpaceRenderer/SpaceRenderer.cs" id="18_renderer"]
@@ -56,7 +57,8 @@ Camera = NodePath("../Camera")
 
 [node name="MapView" type="Node3D" parent="." node_paths=PackedStringArray("Station")]
 script = ExtResource("14_mapview")
-GateScene = ExtResource("15_gate")
+TowerScene = ExtResource("15_tower")
+PortalScene = ExtResource("15_portal")
 Station = NodePath("Station")
 metadata/_custom_type_script = "uid://wfvimaru55ot"
 

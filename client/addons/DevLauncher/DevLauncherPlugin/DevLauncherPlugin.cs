@@ -139,7 +139,7 @@ public partial class DevLauncherPlugin : EditorPlugin
         Append(Processes.StartClient($"Test{++_botNumber}", headless, autopilot: true));
     }
 
-    /// <summary>A test player that travels from gate to gate instead of hunting (watch it change maps and servers).</summary>
+    /// <summary>A test player that warps from planet to planet and through the portals instead of hunting (watch it change maps and servers).</summary>
     public void OnAddTraveller()
     {
         var headless = !EnsureUi() || !_windowed!.ButtonPressed;
@@ -224,7 +224,7 @@ public partial class DevLauncherPlugin : EditorPlugin
 
         var clientRow = new HBoxContainer();
         clientRow.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Oyunun kendisini penceresiz açıp otomatik pilotla dolaştırır: ağ üzerinden bağlanan gerçek bir oyuncu gibi. Kendi adıyla hesabına kendisi girer (yoksa açar). Düşman NPC'ler bunlardan farklıdır, sunucunun içinde çalışır."));
-        clientRow.AddChild(MakeButton("+ Gezgin", MethodName.OnAddTraveller, "Kapıdan kapıya uçup atlayan bir test oyuncusu: Kesişim Kuşağı üzerinden bütün haritaları sırayla gezer, Ferrum'a giderken sunucu değiştirir. Pencereli kutusu işaretliyse onu izleyebilirsin."));
+        clientRow.AddChild(MakeButton("+ Gezgin", MethodName.OnAddTraveller, "Gezegenden gezegene warp yapan bir test oyuncusu: sistemin gezegenlerini gezer, sonra portaldan sıradaki sisteme geçer, Ferrum'a giderken sunucu değiştirir. Pencereli kutusu işaretliyse onu izleyebilirsin."));
         _windowed = new CheckBox { Name = "Windowed", Text = "Pencereli", TooltipText = "Test oyuncusu kendi oyun penceresiyle açılsın." };
         clientRow.AddChild(_windowed);
         clientRow.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi. Kendi adıyla hesabına kendisi girer."));

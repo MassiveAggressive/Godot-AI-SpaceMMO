@@ -30,9 +30,6 @@ public static class StarSystemCatalog
     public static StarSystemDefinition Of(int mapId) =>
         ByMap.GetValueOrDefault(MapCatalog.Find(mapId)?.Planet ?? mapId) ?? throw new ArgumentOutOfRangeException(nameof(mapId), mapId, "In no star system.");
 
-    /// <summary>Whether a gate on <paramref name="mapId"/> leads to another star system.</summary>
-    public static bool LeavesSystem(int mapId, GateDefinition gate) => Of(mapId) != Of(gate.TargetMapId);
-
     private static StarSystemDefinition Home(string name, Faction faction) => new(name, faction, Maps(faction, [1, 2, 3, 4, 5]));
 
     private static StarSystemDefinition Outer(string name, Faction faction) => new(name, faction, Maps(faction, [10, 9, 8, 7, 6]));

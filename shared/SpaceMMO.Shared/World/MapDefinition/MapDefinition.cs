@@ -18,9 +18,14 @@ public sealed record MapDefinition(
     string Name,
     Faction? HomeOf,
     bool HasStation,
-    bool PvpAllowed,
-    IReadOnlyList<GateDefinition> Gates)
+    bool PvpAllowed)
 {
+    /// <summary>The two warp towers, the left one first (<see cref="TowerSide"/>).</summary>
+    public IReadOnlyList<TowerDefinition> Towers { get; init; } = [];
+
+    /// <summary>The way to the neighbouring star systems, on a system's outermost planet; null elsewhere.</summary>
+    public PortalDefinition? Portal { get; init; }
+
     /// <summary>The faction whose territory this is (null for the shared maps, 4-x and 5-x).</summary>
     public Faction? Owner { get; init; }
 
@@ -37,10 +42,10 @@ public sealed record MapDefinition(
     /// </summary>
     public bool Outpost { get; init; }
 
-    /// <summary>A pirate map (5-1 .. 5-6): reached only through 4-1, and one way beyond 5-1.</summary>
+    /// <summary>A pirate map (5-1 .. 5-6 and their moons).</summary>
     public bool Pirate { get; init; }
 
-    /// <summary>The map this one is a moon of (null for the planets): its only gate leads there and back.</summary>
+    /// <summary>The map this one is a moon of (null for the planets).</summary>
     public int? Planet { get; init; }
 
     /// <summary>What a moon is for; <see cref="World.MoonJob.None"/> for the planets.</summary>
@@ -82,32 +87,33 @@ public sealed record MapDefinition(
     /// <summary>At an outpost's station.</summary>
     public bool IsAtOutpost(Vector2 point) => Outpost && IsAtStation(point);
 
-    public GateDefinition? FindGate(int gateId)
+    public TowerDefinition Tower(TowerSide side) => Towers[(int)side];
+
+    /// <summary>The tower <paramref name="point"/> is at (within <see cref="WorldConfig.ShelterRadius"/>), if any.</summary>
+    public TowerDefinition? TowerAt(Vector2 point)
     {
-        foreach (var gate in Gates)
-            if (gate.Id == gateId) return gate;
+        foreach (var tower in Towers)
+            if (Vector2.Distance(point, tower.Position) <= WorldConfig.ShelterRadius) return tower;
         return null;
     }
 
-    /// <summary>
-    /// The nearest gate within <see cref="WorldConfig.GateRange"/> of <paramref name="point"/> that can be jumped
-    /// through (not <see cref="GateDefinition.ExitOnly"/>), if any.
-    /// </summary>
-    public GateDefinition? GateInRange(Vector2 point)
-    {
-        GateDefinition? best = null;
-        var bestDistance = WorldConfig.GateRange;
-        foreach (var gate in Gates)
-        {
-            if (gate.ExitOnly) continue;
-            var distance = Vector2.Distance(point, gate.Position);
-            if (distance > bestDistance) continue;
-            best = gate;
-            bestDistance = distance;
-        }
-        return best;
-    }
+    /// <summary>Close enough to the portal (if the map has one) to pass through it.</summary>
+    public bool IsAtPortal(Vector2 point) =>
+        Portal is { } portal && Vector2.Distance(point, portal.Position) <= WorldConfig.ShelterRadius;
 
-    public bool IsInGateRange(GateDefinition gate, Vector2 point) =>
-        Vector2.Distance(point, gate.Position) <= WorldConfig.GateRange;
+    /// <summary>
+    /// In a safe zone: at the station, a tower or the portal. Nobody fires there or at a player there, and getting ready
+    /// to warp takes less (<see cref="WarpRules.ShelteredPrepareMs"/>).
+    /// </summary>
+    public bool IsSheltered(Vector2 point) => IsAtStation(point) || IsAtPortal(point) || TowerAt(point) is not null;
+
+    /// <summary>Where the towers and the portal are: NPCs keep away from them.</summary>
+    public IEnumerable<Vector2> Shelters
+    {
+        get
+        {
+            foreach (var tower in Towers) yield return tower.Position;
+            if (Portal is { } portal) yield return portal.Position;
+        }
+    }
 }

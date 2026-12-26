@@ -7,12 +7,12 @@ namespace SpaceMMO.ZoneServer;
 /// <summary>
 /// Simple NPC behaviour, thought through twice a second:
 /// <list type="bullet">
-/// <item>No target: an aggressive NPC picks the nearest player within its aggro radius (not in the station's
-/// safe zone, not within <see cref="GateShelter"/> of a jump gate); otherwise it roams its spawn area, pausing
+/// <item>No target: an aggressive NPC picks the nearest player within its aggro radius (not in a
+/// safe zone, not within <see cref="ShelterEdge"/> of a tower or portal); otherwise it roams its spawn area, pausing
 /// between trips.</item>
 /// <item>Attacked: it fights back against the attacker (if it has no target yet), and remembers who provoked it.
 /// NPCs never fight pets: a pet's attack turns it on the pet's pilot. Only a pilot's own fire provokes it: a pet's
-/// attack does not let it follow the pilot to a gate.</item>
+/// attack does not let it follow the pilot to a tower or portal.</item>
 /// <item>Target: first it flies straight at the target until it is well within laser range; then it moves to a
 /// random place of its own on a ring around the target (at about 70% of its laser range, not across the target,
 /// drifting slowly round), so a pack spreads around its prey instead of piling up, and keeps that place as the
@@ -20,12 +20,12 @@ namespace SpaceMMO.ZoneServer;
 /// (<see cref="AggroReactionMs"/> when it picked the target, <see cref="DefendReactionMs"/> when it was attacked).
 /// As in DarkOrbit it follows its target anywhere on the map for as long as it sees it (<see cref="SightDistance"/>),
 /// however far from home and whether or not either of them can fire; only once it is out of sight does it fly back.
-/// It also leaves a target in the station's safe zone, and one that never fired at it and is within
-/// <see cref="GateShelter"/> of a jump gate, or that keeps just outside that for <see cref="GateWaitMs"/> without
+/// It also leaves a target in a safe zone (whoever fired first), and one that never fired at it and is within
+/// <see cref="ShelterEdge"/> of a tower or portal, or that keeps just outside that for <see cref="ShelterWaitMs"/> without
 /// either firing (that one is not picked again for <see cref="ForgetMs"/> unless it
-/// attacks). Only a pilot that fired at it (or the pet of one) may draw it to a jump gate: chasing anyone else it stays
-/// <see cref="GateKeepOut"/> away from the gates (and leaves that ring if it is in it), so it cannot reach a pilot
-/// close to a gate with its lasers either.</item>
+/// attacks). Only a pilot that fired at it (or the pet of one) may draw it to a tower or portal: chasing anyone else it stays
+/// <see cref="ShelterKeepOut"/> away from them (and leaves that ring if it is in it), so it cannot reach a pilot
+/// close to a tower or portal with its lasers either.</item>
 /// </list>
 /// </summary>
 public sealed class NpcBrain(NpcSpawner home)
@@ -64,21 +64,21 @@ public sealed class NpcBrain(NpcSpawner home)
     private const int MaxRoamPauseMs = 5000;
 
     /// <summary>
-    /// It cannot follow a target that never fired at it into the surroundings of a gate (<see cref="GateKeepOut"/>): it
+    /// It cannot follow a target that never fired at it into the surroundings of a tower or portal (<see cref="ShelterKeepOut"/>): it
     /// waits outside only this long (ms) after either last fired at the other (misses and the pet's count).
     /// </summary>
-    public const int GateWaitMs = 10_000;
+    public const int ShelterWaitMs = 10_000;
 
     /// <summary>A target it stopped waiting for is not picked again on its own for this long.</summary>
     private const int ForgetMs = 10_000;
 
-    /// <summary>How close to a gate an NPC goes chasing a target that did not fire at it...</summary>
-    public const float GateKeepOut = WorldConfig.GateRange + 60f;
+    /// <summary>How close to a tower or portal an NPC goes chasing a target that did not fire at it...</summary>
+    public const float ShelterKeepOut = WorldConfig.ShelterRadius + 60f;
     /// <summary>
-    /// ...and a pilot (or pet) this close to a gate is left alone by NPCs it did not fire at: from outside
-    /// <see cref="GateKeepOut"/> no NPC's lasers reach it.
+    /// ...and a pilot (or pet) this close to a tower or portal is left alone by NPCs it did not fire at: from outside
+    /// <see cref="ShelterKeepOut"/> no NPC's lasers reach it.
     /// </summary>
-    public const float GateShelter = WorldConfig.GateRange + 30f;
+    public const float ShelterEdge = WorldConfig.ShelterRadius + 30f;
 
     private long _nextThinkMs;
     private long _roamPauseUntilMs;
@@ -139,9 +139,9 @@ public sealed class NpcBrain(NpcSpawner home)
         var distance = Vector2.Distance(position, targetPosition);
         var lost = distance > SightDistance;
         var sheltered = target.IsPlayerSide
-                        && (map.IsInSafeZone(target, nowMs) || (NearGate(map, targetPosition, GateShelter) is not null && !Provoked(target)));
-        var waitedOut = !Provoked(target) && NearGate(map, targetPosition, GateKeepOut) is not null
-                        && nowMs - Math.Max(_lastFightMs, npc.LastAttackMs) >= GateWaitMs;
+                        && (map.IsInSafeZone(target, nowMs) || (NearShelter(map, targetPosition, ShelterEdge) is not null && !Provoked(target)));
+        var waitedOut = !Provoked(target) && NearShelter(map, targetPosition, ShelterKeepOut) is not null
+                        && nowMs - Math.Max(_lastFightMs, npc.LastAttackMs) >= ShelterWaitMs;
         if (lost || waitedOut || sheltered)
         {
             if (waitedOut)
@@ -158,7 +158,7 @@ public sealed class NpcBrain(NpcSpawner home)
 
         var range = npc.Stats.LaserRange;
         var provoked = Provoked(target);
-        var trespassing = !provoked && NearGate(map, position, GateKeepOut) is not null;
+        var trespassing = !provoked && NearShelter(map, position, ShelterKeepOut) is not null;
         var side = position - targetPosition;
         var sideAngle = side.LengthSquared() > 0.01f ? MathF.Atan2(side.Y, side.X) : _ringAngle;
         if (_settled && distance > range * LostRangeShare) _settled = false; // it got away: close in again
@@ -180,7 +180,7 @@ public sealed class NpcBrain(NpcSpawner home)
             _nextDriftMs = nowMs + map.Random.Next(MinDriftMs, MaxDriftMs);
         }
         var place = targetPosition + new Vector2(MathF.Cos(_ringAngle), MathF.Sin(_ringAngle)) * range * PreferredRangeShare;
-        var to = provoked ? map.Definition.Clamp(place) : OutsideGates(map, map.Definition.Clamp(place));
+        var to = provoked ? map.Definition.Clamp(place) : OutsideShelters(map, map.Definition.Clamp(place));
         var offPlace = Vector2.Distance(position, to) > Math.Max(3f, range * PlaceToleranceShare);
         var headingThere = npc.Move.IsMovingAt(nowMs) && Vector2.Distance(npc.Move.To, to) <= Math.Max(3f, range * PlaceToleranceShare);
         if ((offPlace || distance > range * ApproachRangeShare || trespassing) && !headingThere && nowMs >= _nextChaseMs)
@@ -220,21 +220,21 @@ public sealed class NpcBrain(NpcSpawner home)
         return best;
     }
 
-    /// <summary>The gate within <paramref name="distance"/> of <paramref name="point"/>, if any.</summary>
-    private static Vector2? NearGate(Map map, Vector2 point, float distance)
+    /// <summary>The tower or portal within <paramref name="distance"/> of <paramref name="point"/>, if any.</summary>
+    private static Vector2? NearShelter(Map map, Vector2 point, float distance)
     {
-        foreach (var gate in map.Definition.Gates)
-            if (Vector2.Distance(point, gate.Position) < distance) return gate.Position;
+        foreach (var shelter in map.Definition.Shelters)
+            if (Vector2.Distance(point, shelter) < distance) return shelter;
         return null;
     }
 
-    /// <summary><paramref name="point"/>, or the nearest place on the edge of the gate's keep-out ring.</summary>
-    private static Vector2 OutsideGates(Map map, Vector2 point)
+    /// <summary><paramref name="point"/>, or the nearest place on the edge of its keep-out ring.</summary>
+    private static Vector2 OutsideShelters(Map map, Vector2 point)
     {
-        if (NearGate(map, point, GateKeepOut) is not { } gate) return point;
-        var away = point - gate;
+        if (NearShelter(map, point, ShelterKeepOut) is not { } shelter) return point;
+        var away = point - shelter;
         var direction = away.LengthSquared() > 0.01f ? Vector2.Normalize(away) : Vector2.UnitX;
-        return map.Definition.Clamp(gate + direction * (GateKeepOut + 1f));
+        return map.Definition.Clamp(shelter + direction * (ShelterKeepOut + 1f));
     }
 
     /// <summary>Whether <paramref name="target"/> (or, for a pet, its pilot) fired at this NPC; a pet's own fire does not count.</summary>
@@ -278,7 +278,7 @@ public sealed class NpcBrain(NpcSpawner home)
         {
             if (!ship.IsPlayer || ship.IsDead || map.IsInSafeZone(ship, nowMs)) continue;
             var at = ship.PositionAt(nowMs);
-            if (NearGate(map, at, GateShelter) is not null) continue;
+            if (NearShelter(map, at, ShelterEdge) is not null) continue;
             if (ship.Id == _ignoredId && nowMs < _ignoredUntilMs) continue;
             var distance = Vector2.Distance(position, ship.PositionAt(nowMs));
             if (distance > best) continue;

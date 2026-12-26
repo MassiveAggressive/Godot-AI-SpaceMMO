@@ -157,6 +157,7 @@ public partial class ShipView : Node3D
     private (InstanceBatch Batch, Transform3D Local)[] _parts = [];
     private PackedScene? _modelOverride;
     private DroneFormation? _drones;
+    private WarpGlow? _warpGlow;
     private ShipView? _shotTarget;            // the ship this one last fired on...
     private double _faceShotTargetUntilLocalMs; // ...and until when it keeps facing it
     /// <summary>How long a ship keeps facing the ship it fired on (they fire about once a second).</summary>
@@ -227,6 +228,19 @@ public partial class ShipView : Node3D
             AddChild(_drones);
         }
         _drones.SetDrones(drones, DroneLook.Formation(look));
+    }
+
+    /// <summary>The ship gets ready to warp, as everyone sees by its glow.</summary>
+    public bool IsWarping { get; private set; }
+
+    /// <summary>Its glow: closing in while it gets ready, flying off for a while once it has come out.</summary>
+    public void SetWarpSign(WarpSign sign)
+    {
+        if (sign == WarpSign.Preparing && IsWarping) return;
+        IsWarping = sign == WarpSign.Preparing;
+        // The glow of an arrival goes by itself.
+        if (IsInstanceValid(_warpGlow)) _warpGlow!.QueueFree();
+        _warpGlow = sign == WarpSign.None ? null : WarpGlow.Around(this, arriving: sign == WarpSign.Arriving);
     }
 
     /// <summary>The player's own ship: all its values, worked out from its hangar.</summary>

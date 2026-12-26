@@ -4,11 +4,14 @@ using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.EconomySim;
 
-/// <summary>How long flights over several maps take: straight from gate to gate, the quickest way.</summary>
+/// <summary>
+/// How long it takes to get to another map, the quickest way: warps within a star system (<see cref="WarpRules"/>), flying
+/// to the portal in the middle of its outermost planet to leave it.
+/// </summary>
 internal static class Travel
 {
-    /// <summary>Pressing the key and the other map appearing.</summary>
-    private const double JumpSeconds = 1.5;
+    /// <summary>Choosing where to and the other map appearing.</summary>
+    private const double CommandSeconds = 1.5;
 
     /// <summary>From a place to a station of the pilot's own faction (any of them), or to another map.</summary>
     /// <param name="to">The map to reach; null: a station.</param>
@@ -24,8 +27,18 @@ internal static class Travel
             var map = MapCatalog.Get(here.Map);
             if (to == map.Id || (to is null && here.At == map.StationPosition && IsBase(map))) return (seconds, here.Map, here.At);
             if (to is null && IsBase(map)) queue.Enqueue((map.Id, map.StationPosition), seconds + Fly(here.At, map.StationPosition));
-            foreach (var gate in map.Gates.Where(gate => !gate.ExitOnly))
-                queue.Enqueue(MapCatalog.Arrival(gate), seconds + Math.Max(Fly(here.At, gate.Position), WorldConfig.GateCooldownMs / 1000.0) + JumpSeconds);
+            foreach (var tower in map.Towers) queue.Enqueue((map.Id, tower.Position), seconds + Fly(here.At, tower.Position));
+            if (map.Portal is { } portal)
+            {
+                var atPortal = seconds + Fly(here.At, portal.Position) + WarpRules.PortalPrepareMs / 1000.0;
+                foreach (var exit in portal.Exits)
+                    queue.Enqueue((exit, MapCatalog.Get(exit).Portal!.Position), atPortal + CommandSeconds);
+            }
+            var prepare = map.IsSheltered(here.At) ? WarpRules.ShelteredPrepareMs : WarpRules.OpenPrepareMs;
+            foreach (var target in MapCatalog.All.Where(other => WarpRules.CanReach(map.Id, other.Id)))
+            foreach (var tower in target.Towers)
+                queue.Enqueue((target.Id, tower.Position),
+                    seconds + CommandSeconds + prepare / 1000.0);
         }
         throw new InvalidOperationException($"No way from {from}");
 
@@ -34,12 +47,4 @@ internal static class Travel
 
     /// <summary>The pilots of the simulation are Helion's.</summary>
     private static bool IsBase(MapDefinition map) => map is { HasStation: true, Owner: Faction.Helion };
-
-    /// <summary>The gate the quickest way to a station leads through.</summary>
-    public static GateDefinition GateHome(MapDefinition map, Vector2 at, float speed) =>
-        map.Gates.Where(gate => !gate.ExitOnly).MinBy(gate =>
-        {
-            var (next, arrival) = MapCatalog.Arrival(gate);
-            return Vector2.Distance(at, gate.Position) / speed + Route(next, arrival, speed, null).Seconds;
-        })!;
 }

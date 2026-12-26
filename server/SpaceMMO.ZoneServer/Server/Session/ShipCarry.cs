@@ -45,6 +45,9 @@ public sealed record ShipCarry
     public int? PetHull { get; init; }
     public int? PetShield { get; init; }
 
+    /// <summary>The ship comes by a warp or a portal, which shows where it comes out (<see cref="ShipEntity.ArrivedMs"/>).</summary>
+    public bool Warped { get; init; }
+
     /// <summary>When the carry was taken (Unix milliseconds).</summary>
     public long TakenUtcMs { get; init; }
 
@@ -92,6 +95,7 @@ public sealed record ShipCarry
         ship.LastDamagedMs = nowMs - Math.Min(LongAgoMs, SinceDamageMs + gone);
         session.SellUnlocked = SellUnlocked;
         ship.ShieldRepairXp = ShieldRepairXp;
+        if (Warped) ship.ArrivedMs = nowMs;
         foreach (var (source, limit) in XpLimits) ship.XpLimits.Set(source, limit with { EndsMs = At(limit.EndsMs) });
         if (map.PetOf(ship) is { } pet && PetHull is { } petHull)
         {

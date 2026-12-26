@@ -18,16 +18,16 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// In-game HUD: the <see cref="QuickBar"/> at the bottom (keys 1-9, 0 and, on the second bar, F1-F10); invitations; the death notice, reward
-/// pop-ups and short notices (the server's too). J jumps through the gate the ship is at; there is no jump button,
-/// and no target panel either (the locked target shows only in space, with its ring and bars).
+/// pop-ups and short notices (the server's too). J opens the <see cref="WarpMenu"/>
+/// (a digit takes a planet, J again or Esc closes it; Esc also calls off a warp being made ready: <see cref="WarpBar"/>). There is no target panel (the locked target shows only in space, with its ring and bars).
 /// <para>
 /// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
 /// with its key: hangar (H), equipment (E), inventory (R), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
 /// (F12), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
-/// last button of the bar logs out. The bar's buttons do what the window keys do, and the quick bar's slots what
-/// 1-0 do. Esc and J have no
-/// buttons for now (touch screens will need them).
+/// last two buttons of the bar open the warp menu and log out. The bar's buttons do what the window keys do, and the quick bar's slots what
+/// 1-0 do. Esc has no
+/// button for the target (touch screens will need one).
 /// </para>
 /// The root ignores the mouse, so clicks outside the panels reach the space view.
 /// </summary>
@@ -35,8 +35,6 @@ namespace SpaceMMO.Client.UI;
 public partial class Hud : Control
 {
     private const float NoticeShowSeconds = 3f;
-    /// <summary>J waits this long after a press (the server answers with a new map or a notice).</summary>
-    private const double JumpRetryMs = 1200;
 
     [Signal] public delegate void LogoutRequestedEventHandler();
 
@@ -86,7 +84,11 @@ public partial class Hud : Control
     /// <summary>Shown while the ship is in the radiation zone (past the map's edges), where it takes damage.</summary>
     private Label _radiation = null!;
     private double _untilFps;
-    private double _jumpAllowedAtMs;
+    private PlayerWarp _warp = null!;
+    private WarpMenu _warpMenu = null!;
+    private Button _warpButton = null!;
+    /// <summary>Debug builds with <c>--open-warp[=map]</c> open the warp menu once in game, with that map's side panels (screenshot tests).</summary>
+    private bool _openWarp;
     /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment and the inventory (1; 3 and 4 on the drones and pet tabs) or all three (2) once in game (screenshot tests).</summary>
     private int _openHangarTab = -1;
     /// <summary>Debug builds with <c>--open-shop[=tab]</c> open the shop once in game (screenshot tests).</summary>
@@ -148,6 +150,7 @@ public partial class Hud : Control
         PetWindow.ShopRequested += () => ShopWindow.OpenTab(ShopWindow.PetTab);
         QuickBar.Setup(Hangar, Combat, _pet, ShowNotice);
         StarSystemWindow.Setup(Hangar);
+        StarSystemWindow.WarpRequested += map => _warp.To(map);
         ShopWindow.QuickBuyAdded += QuickBar.AddPurchase;
         ShopWindow.QuickBuyRemoved += QuickBar.RemovePurchase;
         ShopWindow.HasQuickBuy = QuickBar.HasPurchase;
@@ -180,6 +183,18 @@ public partial class Hud : Control
         Invites.Setup(Social);
         Bar.Setup(HangarWindow, EquipmentWindow, InventoryWindow, ShopWindow, MaterialsWindow, BoostWindow, Chat, SocialWindow, MapWindow, StarSystemWindow, PetWindow, ShipStatsWindow, PlayerStatsWindow,
             LogBookWindow, QuestWindow, SkillWindow, IndustryWindow, SettingsWindow);
+        _warp = new PlayerWarp(Entities, Combat);
+        var warpBar = new WarpBar
+        {
+            Name = "WarpBar", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1f, AnchorBottom = 1f, OffsetBottom = -150f, OffsetTop = -150f,
+            GrowHorizontal = GrowDirection.Both, GrowVertical = GrowDirection.Begin,
+        };
+        warpBar.Setup(_warp);
+        AddChild(warpBar);
+        _warpMenu = new WarpMenu { Name = "WarpMenu" };
+        _warpMenu.Setup(_warp);
+        AddChild(_warpMenu);
+        _warpButton = Bar.AddAction("Warp", "", () => _warpMenu.OpenAt(_warpButton.GetGlobalRect().Position + new Vector2(0, WindowBar.ButtonSize + 2)));
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;
@@ -220,6 +235,7 @@ public partial class Hud : Control
         _openQuickBarTab = int.TryParse(CommandLine.Value("open-quickbar"), out var quickTab) ? quickTab : 0;
         _openMaterials = OS.IsDebugBuild() && CommandLine.Has("open-materials");
         _openStars = OS.IsDebugBuild() && CommandLine.Has("open-stars");
+        _openWarp = OS.IsDebugBuild() && (CommandLine.Has("open-warp") || CommandLine.Value("open-warp") is not null);
         _openPet = OS.IsDebugBuild() && CommandLine.Has("open-pet");
         _openProgress = OS.IsDebugBuild() && (CommandLine.Has("open-progress") || CommandLine.Value("open-progress") is not null);
         _openSkills = CommandLine.Value("open-progress") == "skills";
@@ -243,7 +259,21 @@ public partial class Hud : Control
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (!IsVisibleInTree() || @event is not InputEventKey { Pressed: true, Echo: false } key) return;
-        if (KeyBindings.ActionFor(key.Keycode) is not { } action) return;
+        if (key.Keycode == Key.Escape && _warpMenu.IsOpen) _warpMenu.Close();
+        else if (key.Keycode == Key.Escape && _warp.Cancel()) ShowNotice("Warp iptal edildi.");
+        else if (_warpMenu.IsOpen && key.Keycode is >= Key.Key1 and <= Key.Key9) _warpMenu.ChoosePlanet((int)(key.Keycode - Key.Key0)); // not the quick bar's now
+        else if (key.Keycode != Key.Escape)
+        {
+            HandleKey(key.Keycode);
+            return;
+        }
+        else return; // the space view's: it drops the target
+        GetViewport().SetInputAsHandled();
+    }
+
+    private void HandleKey(Key key)
+    {
+        if (KeyBindings.ActionFor(key) is not { } action) return;
         switch (action)
         {
             case KeyAction.Hangar:
@@ -259,7 +289,8 @@ public partial class Hud : Control
                 ShopWindow.Toggle();
                 break;
             case KeyAction.Jump:
-                Jump();
+                if (_warpMenu.IsOpen) _warpMenu.Close();
+                else _warpMenu.OpenAt(GetLocalMousePosition());
                 break;
             case KeyAction.Social:
                 SocialWindow.Toggle();
@@ -352,6 +383,7 @@ public partial class Hud : Control
         SkillWindow.ShortcutText = KeyBindings.Label(KeyAction.Skills);
         IndustryWindow.ShortcutText = KeyBindings.Label(KeyAction.Industry);
         SettingsWindow.ShortcutText = KeyBindings.Label(KeyAction.Settings);
+        _warpButton.TooltipText = $"Warp ({KeyBindings.Label(KeyAction.Jump)})";
     }
 
     public override void _Process(double delta)
@@ -465,6 +497,13 @@ public partial class Hud : Control
             IndustryWindow.OpenTab(_openIndustryTab);
             _openIndustryTab = -1;
         }
+        if (_openWarp)
+        {
+            _warpMenu.OpenAt(Size * new Vector2(0.3f, 0.3f));
+            if (int.TryParse(CommandLine.Value("open-warp"), out var id) && MapCatalog.Find(id) is { } shown)
+                _warpMenu.Show(shown.Planet ?? id, shown.IsMoon ? id : 0);
+            _openWarp = false;
+        }
         if (_openPet)
         {
             PetWindow.Open();
@@ -497,30 +536,6 @@ public partial class Hud : Control
 
     private bool IsInGame() =>
         NetworkClient.Instance.CurrentState == NetworkClient.State.InGame && !Combat.IsDead && Hangar.State is not null;
-
-    /// <summary>The gate the player's ship is next to, if any.</summary>
-    private GateDefinition? GateInRange(bool inGame) =>
-        inGame && !Combat.IsDead && Entities.PlayerShip is { } me
-            ? NetworkClient.Instance.CurrentMap?.GateInRange(me.GamePosition)
-            : null;
-
-    /// <summary>Whether the player's ship is at the exit of a one-way link (a gate that cannot be jumped through).</summary>
-    private bool AtExitGate() =>
-        Entities.PlayerShip is { } me && NetworkClient.Instance.CurrentMap is { } map
-        && map.Gates.Any(gate => gate.ExitOnly && map.IsInGateRange(gate, me.GamePosition));
-
-    private void Jump()
-    {
-        if (GateInRange(NetworkClient.Instance.CurrentState == NetworkClient.State.InGame) is not { } gate)
-        {
-            ShowNotice(AtExitGate() ? "Bu kapı yalnızca çıkış: buradan geri dönülmez." : "Atlamak için bir kapıya yaklaş.");
-            return;
-        }
-        if (NetworkClient.LocalNowMs < _jumpAllowedAtMs) return;
-        _jumpAllowedAtMs = NetworkClient.LocalNowMs + JumpRetryMs;
-        NetworkClient.Instance.Send(new JumpPacket(gate.Id));
-        GD.Print($"[Hud] Jumping through gate {gate.Id} to {MapCatalog.Get(gate.TargetMapId).Name}.");
-    }
 
     private void OnHangarRefused(string message)
     {
