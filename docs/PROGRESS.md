@@ -643,3 +643,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - J ve rakam o sıradaki gezegene götürür. Yıldız Sistemi penceresinden de warp yapılır.
 - İkinci denemeden sonra: küçük haritada kule ve portal yazıları kalktı, J panelleri sabit genişlikte, üs ve portal ikonla gösteriliyor, dalgalar varışta tersine oynuyor.
 - Protokol 60, kayıt sürümü aynı (16). Testler: 460. Ayrı veritabanı ve iki sunucuyla gerçek istemcide menüler, hedef değiştirme, hasarla bozulma (radyasyonla), portal hazırlığı ve sunucu değiştirerek geçiş denendi. Gelir yeniden ölçüldü.
+
+### Kama, Girdap ve EL-1 modelleri (2026-12-26, dal `claude/project-thread-dzal7w`)
+- Projeye üç gemi modeli (Kama: 10 silah yuvası üstte; Kama Alt: 10 yuva kanatların altında; Girdap: dönen parçalı) ve EL-1 lazerinin modeli eklendi.
+- Showroom artık projedeki bu modelleri de gösterir (yerel klasör olmasa da açılır): PageUp/PageDown ile Kamalar 10 EL-1'le ya da silahsız, Girdap dönen parçalarıyla denenir. Hiçbiri henüz bir gemi tipine bağlı değil; oyuncunun taktığı silaha göre gösterme yok.
+- Protokol ve kayıt sürümü aynı. Testler: 460. Gerçek istemcide Kama (silahlı ve silahsız), silahlı Kama Alt ve Girdap görüntülendi; ekran kartlı bilgisayarda FPS ölçülmedi.
