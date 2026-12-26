@@ -1,6 +1,6 @@
 # Warp Sistemi
 
-Durum: kullanıcının isteğiyle kodlandı (2026-12-26, dal `claude/project-thread-nevar0`); `main`'e birleşmesi onay bekliyor. Öneri olarak yazılan seçimler (süreler, kule yerleri, rakamlar) denenerek değişebilir. Kulelerin ve portalın görünüşü basit şekillerden yapıldı, sonra kendi modelleri gelebilir.
+Durum: kullanıcının isteğiyle kodlandı ve onayıyla `main`'e girdi (2026-12-26). Öneri olarak yazılan seçimler (süreler, kule yerleri, rakamlar) denenerek değişebilir. Kulelerin ve portalın görünüşü basit şekillerden yapıldı, sonra kendi modelleri gelebilir.
 
 Bir yıldız sisteminin içinde her gezegene ve uyduya J menüsünden warp yapılır. Başka sisteme yalnızca dış gezegenin ortasındaki portaldan geçilir. Sistem içindeki bütün eski kapılar kalkar, yerlerine her haritada iki kule gelir.
 
