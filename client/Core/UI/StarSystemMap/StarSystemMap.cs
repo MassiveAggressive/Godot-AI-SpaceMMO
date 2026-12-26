@@ -54,7 +54,7 @@ public partial class StarSystemMap : Control
     /// <summary>The least radius a star is drawn with in its system, in pixels.</summary>
     private const float StarPixels = 9.5f;
     /// <summary>A star's radius on the chart of stars, in pixels at any zoom.</summary>
-    private const float StarDot = 5f;
+    private const float StarDot = 2.5f;
     /// <summary>The core of the point a planet or a moon is from afar, in pixels.</summary>
     private const float PlanetPoint = 2.9f, MoonPoint = 1.9f;
     /// <summary>The outermost orbit's radius in pixels at which a system begins to come out of its star.</summary>
