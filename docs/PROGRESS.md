@@ -655,3 +655,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yıldız haritasındaki yıldız noktaları yarı boya indi (`StarDot`); sistemin içindeki yıldızın boyu aynı.
 - Tekerlek yıldızlar arasında imlece en yakın yıldıza gider; uzaklaşınca sistem yıldız haritasındaki yerine döner. Yıldıza basınca olan uçuş yavaş başlar.
 - Yalnızca istemci değişti. Pencere sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
+
+### "Sunucu" editörün üst menüsünde (2026-12-26)
+- Alttaki "Sunucu" sekmesi üste, 2D, Script ve Asset Store'un yanına taşındı: solda bölümlere ayrılmış araçlar, sağda kayıt.
+- Sadeleşti: Başlat ve Durdur tek düğme; istemcileri, yük botlarını ve her şeyi kapatan üç düğmenin yerine "Oyuncuları Kapat". "Gezgin", "Pencereli" ve "F5'te sunucuları başlat" kutusu kaldırıldı (F5 hep başlatır; gezen oyuncu komut satırında `--autopilot=jump` ile duruyor).
+- Projenin geçici bir kopyasında gerçek editörde açılışı, görünüşü ve kapanışı denendi; sunucu başlatma düğmesi orada denenmedi.

@@ -7,13 +7,14 @@ using Godot;
 namespace SpaceMMO.Client.DevLauncher;
 
 /// <summary>
-/// Editor panel for testing without a terminal: starts the local servers, the zone server and the account API (also
-/// automatically when the game is run with F5), adds test players, extra game windows and load-test bots, and shows
-/// the server, API and bot logs. Test players log in by themselves with accounts named after them.
+/// The "Sunucu" screen of the editor, next to 2D, 3D and Script: testing without a terminal. Starts the local
+/// servers, the zone servers and the account API (also automatically when the game is run with F5), adds test players,
+/// extra game windows and load-test bots, and shows the server, API and bot logs. Test players log in by themselves
+/// with accounts named after them.
 /// <para>
 /// Survives the editor's C# reload after each build: that reload keeps this node and its plain fields, but plain
 /// C# objects in fields are lost. So the process manager is recreated on demand (its state is in a file), the
-/// log offset is a plain number, UI controls are found again by name if their fields come back empty, and buttons
+/// log offset is a plain number, UI controls are looked up by name, and buttons
 /// are connected by method name rather than lambdas. Started processes keep running through a reload; they are
 /// stopped by the buttons or when the editor closes.
 /// </para>
@@ -24,14 +25,18 @@ public partial class DevLauncherPlugin : EditorPlugin
     private const double RefreshSeconds = 0.25;
     private const int ServerStartTimeoutMs = 10_000;
     private const int MaxLogCharacters = 60_000;
-    private const string PanelName = "SpaceMmoDevLauncherPanel";
+    private const string PanelName = "SpaceMmoServerScreen";
     private const int BotsPerClick = 100;
+    private const string ApiStatus = "Api";
+    private const string DatabaseStatus = "Database";
+
+    private static readonly Color Running = new(0.45f, 0.85f, 0.5f);
+    private static readonly Color Busy = new(0.95f, 0.78f, 0.35f);
+    private static readonly Color Closed = new(0.6f, 0.6f, 0.6f);
+    private static readonly Color Failed = new(0.95f, 0.45f, 0.4f);
 
     private EditorDock? _dock;
-    private Label? _status;
-    private CheckBox? _autoStart;
-    private CheckBox? _windowed;
-    private TextEdit? _log;
+    private Control? _screen;
     private DevProcesses? _processes;
     private long _logOffset;
     private long _zoneBLogOffset;
@@ -41,23 +46,25 @@ public partial class DevLauncherPlugin : EditorPlugin
     private double _untilRefresh;
     private int _botNumber;
     private int _windowNumber;
-    private int _travellerNumber;
 
     private DevProcesses Processes => _processes ??= new DevProcesses();
 
     public override void _EnterTree()
     {
+        _screen = BuildScreen();
         _dock = new EditorDock
         {
             Title = "Sunucu",
-            DefaultSlot = EditorDock.DockSlot.Bottom,
-            AvailableLayouts = EditorDock.DockLayout.All,
+            // Not the title: the editor remembers where a dock was by this key, and "Sunucu" used to be at the bottom.
+            LayoutKey = "SpaceMmoServer",
+            IconName = "MultiplayerSynchronizer",
+            DefaultSlot = EditorDock.DockSlot.MainScreen,
+            AvailableLayouts = EditorDock.DockLayout.MainScreen | EditorDock.DockLayout.Floating,
         };
-        _dock.AddChild(BuildPanel());
+        _dock.AddChild(_screen);
         AddDock(_dock);
         Refresh();
         RunGameInOwnWindowOnce();
-        GD.Print("[DevLauncher] Sunucu paneli hazır (alt panel: Sunucu).");
     }
 
     /// <summary>
@@ -77,14 +84,14 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     public override void _ExitTree()
     {
-        if (!EnsureUi()) return;
-        RemoveDock(_dock!);
-        _dock!.QueueFree();
+        if (!IsInstanceValid(_dock)) _dock = Screen?.GetParent() as EditorDock;
+        if (_dock is not null)
+        {
+            RemoveDock(_dock);
+            _dock.QueueFree();
+        }
         _dock = null;
-        _status = null;
-        _autoStart = null;
-        _windowed = null;
-        _log = null;
+        _screen = null;
     }
 
     public override void _Notification(int what)
@@ -96,8 +103,7 @@ public partial class DevLauncherPlugin : EditorPlugin
     /// <summary>Called before the game runs (F5 and friends): makes sure a server is there to connect to.</summary>
     public override bool _Build()
     {
-        var autoStart = !EnsureUi() || _autoStart!.ButtonPressed;
-        if (!autoStart || DevProcesses.AreServersUp() || Processes.IsBuilding) return true;
+        if (DevProcesses.AreServersUp() || Processes.IsBuilding) return true;
 
         // Waits for the build: the game's own build runs right after, and two builds of the shared project at
         // once would collide. Running the game shows a busy editor anyway.
@@ -123,9 +129,9 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     // ---- Buttons ----
 
-    public void OnStartServer() => Append(Processes.StartServer(wait: false));
-
-    public void OnStopServer() => Append(Processes.StopServer());
+    /// <summary>Starts the servers, or stops them if any of them is running.</summary>
+    public void OnToggleServer() =>
+        Append(HasOwnServer ? Processes.StopServer() : Processes.StartServer(wait: false));
 
     public void OnRestartServer()
     {
@@ -133,46 +139,31 @@ public partial class DevLauncherPlugin : EditorPlugin
         Append(Processes.StartServer(wait: false));
     }
 
-    public void OnAddBot()
-    {
-        var headless = !EnsureUi() || !_windowed!.ButtonPressed;
-        Append(Processes.StartClient($"Test{++_botNumber}", headless, autopilot: true));
-    }
+    public void OnAddBot() => Append(Processes.StartClient($"Test{++_botNumber}", autopilot: true));
 
-    /// <summary>A test player that warps from planet to planet and through the portals instead of hunting (watch it change maps and servers).</summary>
-    public void OnAddTraveller()
-    {
-        var headless = !EnsureUi() || !_windowed!.ButtonPressed;
-        Append(Processes.StartClient($"Gezgin{++_travellerNumber}", headless, autopilot: true, travel: true));
-    }
-
-    public void OnAddWindow() =>
-        Append(Processes.StartClient($"Pilot{++_windowNumber + 1}", headless: false, autopilot: false));
-
-    public void OnStopClients() => Append(Processes.StopClients());
-
-    public void OnStopAll()
-    {
-        Processes.StopAll();
-        Append("Sunucular ve tüm istemciler kapatıldı.");
-    }
+    public void OnAddWindow() => Append(Processes.StartClient($"Pilot{++_windowNumber + 1}", autopilot: false));
 
     public void OnAddLoadBots() => Append(Processes.StartBots(BotsPerClick));
 
-    public void OnStopLoadBots() => Append(Processes.StopBots());
+    /// <summary>Closes everything opened from this screen except the servers.</summary>
+    public void OnStopPlayers()
+    {
+        if (Processes.ClientCount > 0) Append(Processes.StopClients());
+        if (Processes.BotProcessCount > 0) Append(Processes.StopBots());
+    }
 
     public void OnStartBenchmark() => Append(Processes.StartBenchmark());
 
     public void OnStartFormationEditor() => Append(Processes.StartFormationEditor());
 
-    /// <summary>Lists the hangar copies of the pilot named in the history row (newest first) into the log.</summary>
+    /// <summary>Lists the hangar copies of the pilot named in the history section (newest first) into the log.</summary>
     public void OnShowHangarHistory()
     {
         if (HistoryField("HistoryPilot") is not { } pilot) return;
         Append(HangarHistoryClient.List(pilot));
     }
 
-    /// <summary>Puts back the copy numbered in the history row (the pilot must be out of the game).</summary>
+    /// <summary>Puts back the copy numbered in the history section (the pilot must be out of the game).</summary>
     public void OnRestoreHangar()
     {
         if (HistoryField("HistoryPilot") is not { } pilot) return;
@@ -185,10 +176,10 @@ public partial class DevLauncherPlugin : EditorPlugin
         Append(HangarHistoryClient.Restore(pilot, id));
     }
 
-    /// <summary>The text of a history row field, or null (and a hint in the log) if it is empty.</summary>
+    /// <summary>The text of a history field, or null (and a hint in the log) if it is empty.</summary>
     private string? HistoryField(string name)
     {
-        var text = EnsureUi() ? (_dock!.FindChild(name, true, false) as LineEdit)?.Text.Trim() : null;
+        var text = Find<LineEdit>(name)?.Text.Trim();
         if (!string.IsNullOrEmpty(text)) return text;
         Append(name == "HistoryPilot" ? "Kayıt geçmişi için pilot adını yaz." : "Geri yüklenecek kopyanın numarasını yaz.");
         return null;
@@ -196,116 +187,150 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     public void OnClearLog()
     {
-        if (EnsureUi()) _log!.Text = "";
+        if (Find<TextEdit>("Log") is { } log) log.Text = "";
     }
 
     // ---- UI ----
 
-    private Control BuildPanel()
+    /// <summary>Tools in a narrow column on the left, the log over the rest of the screen.</summary>
+    private Control BuildScreen()
     {
-        var root = new VBoxContainer { Name = PanelName, CustomMinimumSize = new Vector2(0, 220) };
-
-        _status = new Label { Name = "Status" };
-        root.AddChild(_status);
-
-        var serverRow = new HBoxContainer();
-        serverRow.AddChild(MakeButton("Sunucuyu Başlat", MethodName.OnStartServer, "Oyun sunucularını (A: Aurelia, Noktis, Kesişim; B: Ferrum) ve hesap API'sini derleyip başlatır."));
-        serverRow.AddChild(MakeButton("Yeniden Başlat", MethodName.OnRestartServer, "Kodu derler ve sunucuları yeniden açar. Çevrimiçi pilotlar önce kaydedilir."));
-        serverRow.AddChild(MakeButton("Durdur", MethodName.OnStopServer));
-        _autoStart = new CheckBox
+        var scale = EditorInterface.Singleton.GetEditorScale();
+        var root = new HBoxContainer
         {
-            Name = "AutoStart",
-            Text = "F5'te sunucuları başlat",
-            ButtonPressed = true,
-            TooltipText = "Oyunu çalıştırırken sunucu kapalıysa önce onu derleyip başlatır.",
+            Name = PanelName,
+            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
         };
-        serverRow.AddChild(_autoStart);
-        root.AddChild(serverRow);
+        root.AddThemeConstantOverride("separation", (int)(12 * scale));
 
-        var clientRow = new HBoxContainer();
-        clientRow.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Oyunun kendisini penceresiz açıp otomatik pilotla dolaştırır: ağ üzerinden bağlanan gerçek bir oyuncu gibi. Kendi adıyla hesabına kendisi girer (yoksa açar). Düşman NPC'ler bunlardan farklıdır, sunucunun içinde çalışır."));
-        clientRow.AddChild(MakeButton("+ Gezgin", MethodName.OnAddTraveller, "Gezegenden gezegene warp yapan bir test oyuncusu: sistemin gezegenlerini gezer, sonra portaldan sıradaki sisteme geçer, Ferrum'a giderken sunucu değiştirir. Pencereli kutusu işaretliyse onu izleyebilirsin."));
-        _windowed = new CheckBox { Name = "Windowed", Text = "Pencereli", TooltipText = "Test oyuncusu kendi oyun penceresiyle açılsın." };
-        clientRow.AddChild(_windowed);
-        clientRow.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi. Kendi adıyla hesabına kendisi girer."));
-        clientRow.AddChild(MakeButton("İstemcileri Kapat", MethodName.OnStopClients));
-        clientRow.AddChild(MakeButton("Hepsini Kapat", MethodName.OnStopAll));
-        clientRow.AddChild(MakeButton("Kaydı Temizle", MethodName.OnClearLog));
-        root.AddChild(clientRow);
-
-        var loadRow = new HBoxContainer();
-        loadRow.AddChild(MakeButton($"+{BotsPerClick} Yük Botu", MethodName.OnAddLoadBots,
-            "Godot'suz, hafif sahte oyuncular: sunucuya gerçek protokolle bağlanır, haritada dolaşır, bir kısmı NPC avlar. " +
-            "Sunucunun kaç oyuncu kaldırdığını ölçmek için. Sunucu her 10 sn'de tick süresi, işlemci, bellek ve bant genişliğini kayda yazar."));
-        loadRow.AddChild(MakeButton("Yük Botlarını Kapat", MethodName.OnStopLoadBots));
-        loadRow.AddChild(MakeButton("FPS Testi (Dronlar)", MethodName.OnStartBenchmark,
-            "Sunucusuz, kendi penceresinde: aşama aşama 50'den 400'e kadar uçan gemi, her birinde 10 dron (dronsuz, " +
-            "Kıvılcım ve Nöbetçi karşılaştırmalı). V-Sync kapalı ölçer; ortalama FPS, %1 en kötü FPS ve çizim çağrılarını buraya yazar."));
-        loadRow.AddChild(MakeButton("Formasyon Editörü", MethodName.OnStartFormationEditor,
-            "Dronların dizilimini elle düzenle: formasyonu ve dron sayısını seç, dronları sürükle ya da koordinat yaz. " +
-            "Her değişiklik Assets/Formations/FormationLayouts.json'a hemen kaydedilir; açık oyun bir saniye içinde gösterir."));
-        root.AddChild(loadRow);
-
-        var historyRow = new HBoxContainer();
-        historyRow.AddChild(new Label
+        var scroll = new ScrollContainer
         {
-            Text = "Kayıt geçmişi:",
-            TooltipText = "Pilotun envanteri (gemiler, eşyalar, dronlar, pet...) sahip olunanlar her değiştiğinde önceki hâliyle saklanır: " +
-                          "son 20 kopya, 30 gün boyunca her günün sonuncusu. Bozulan bir kaydı buradan eski hâline döndürebilirsin.",
-            MouseFilter = Control.MouseFilterEnum.Pass,
-        });
-        historyRow.AddChild(new LineEdit { Name = "HistoryPilot", PlaceholderText = "Pilot adı", CustomMinimumSize = new Vector2(140, 0) });
-        historyRow.AddChild(MakeButton("Geçmişi Göster", MethodName.OnShowHangarHistory,
-            "Pilotun kayıtlı kopyalarını en yenisi üstte kayda yazar: ne zaman, neden alındığı ve içindekiler. Sunucular açık olmalı."));
-        historyRow.AddChild(new LineEdit { Name = "HistoryCopy", PlaceholderText = "Kopya no", CustomMinimumSize = new Vector2(90, 0) });
-        historyRow.AddChild(MakeButton("Geri Yükle", MethodName.OnRestoreHangar,
+            CustomMinimumSize = new Vector2(250 * scale, 0),
+            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
+        };
+        var tools = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        scroll.AddChild(tools);
+        root.AddChild(scroll);
+
+        AddSection(tools, "Sunucular", "F5'te kapalıysa kendiliğinden derlenip açılırlar; editör kapanınca kapanırlar.");
+        foreach (var zone in DevZone.All) AddStatus(tools, zone.Kind, $"Oyun sunucusu {zone.Name}", zone.MapNames);
+        AddStatus(tools, ApiStatus, "Hesap API", "Kayıt, giriş ve oyun biletleri.");
+        AddStatus(tools, DatabaseStatus, "Veritabanı", "PostgreSQL; Windows ile birlikte açılır.");
+        var serverRow = new HBoxContainer();
+        serverRow.AddChild(MakeButton("Başlat", MethodName.OnToggleServer, "Oyun sunucularını ve hesap API'sini derleyip başlatır; çalışıyorlarsa pilotları kaydedip durdurur.", "ToggleServer"));
+        serverRow.AddChild(MakeButton("Yeniden Başlat", MethodName.OnRestartServer, "Kodu derler ve sunucuları yeniden açar. Çevrimiçi pilotlar önce kaydedilir.", "RestartServer"));
+        tools.AddChild(serverRow);
+
+        AddSection(tools, "Oyuncular");
+        tools.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi. Kendi adıyla hesabına kendisi girer."));
+        tools.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Penceresiz, otomatik pilotla avlanan gerçek bir oyun istemcisi. Kendi adıyla hesabına kendisi girer."));
+        tools.AddChild(MakeButton($"+ {BotsPerClick} Yük Botu", MethodName.OnAddLoadBots,
+            "Hafif sahte oyuncular: sunucunun kaç oyuncu kaldırdığını ölçmek için. Sunucu her 10 sn'de tick süresini, işlemciyi, belleği ve bant genişliğini kayda yazar."));
+        tools.AddChild(MakeButton("Oyuncuları Kapat", MethodName.OnStopPlayers, "Buradan açılan pencereleri, test oyuncularını ve yük botlarını kapatır. Sunucular ve F5 ile açılan oyun açık kalır.", "StopPlayers"));
+
+        AddSection(tools, "Araçlar");
+        tools.AddChild(MakeButton("Formasyon Editörü", MethodName.OnStartFormationEditor,
+            "Dronların dizilimini elle düzenle. Her değişiklik hemen kaydedilir; açık oyun bir saniye içinde gösterir."));
+        tools.AddChild(MakeButton("FPS Testi", MethodName.OnStartBenchmark,
+            "Sunucusuz, kendi penceresinde: 50'den 400'e kadar uçan gemi ve dronları. Sonuçları kayda yazar."));
+
+        AddSection(tools, "Kayıt Geçmişi",
+            "Pilotun envanteri, sahip olunanlar her değiştiğinde önceki hâliyle saklanır: son 20 kopya, 30 gün boyunca " +
+            "her günün sonuncusu. Bozulan bir kaydı buradan eski hâline döndürebilirsin. Sunucular açık olmalı.");
+        AddFieldRow(tools, "HistoryPilot", "Pilot adı", MakeButton("Göster", MethodName.OnShowHangarHistory,
+            "Pilotun kopyalarını en yenisi üstte kayda yazar: ne zaman, neden alındığı ve içindekiler."));
+        AddFieldRow(tools, "HistoryCopy", "Kopya no", MakeButton("Geri Yükle", MethodName.OnRestoreHangar,
             "Numarası yazılan kopyayı pilotun envanterine (ve kredisine) geri koyar. Pilot oyundaysa yapılmaz. " +
             "Değiştirilen hâl de geçmişe kopyalanır, yani geri yükleme de geri alınabilir."));
-        root.AddChild(historyRow);
 
-        _log = new TextEdit
+        var logColumn = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        var logHeader = new HBoxContainer();
+        logHeader.AddChild(new Label { Text = "Kayıt", ThemeTypeVariation = "HeaderSmall", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        var clear = MakeButton("Temizle", MethodName.OnClearLog);
+        clear.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
+        logHeader.AddChild(clear);
+        logColumn.AddChild(logHeader);
+        logColumn.AddChild(new TextEdit
         {
             Name = "Log",
             Editable = false,
             SizeFlagsVertical = Control.SizeFlags.ExpandFill,
             WrapMode = TextEdit.LineWrappingMode.Boundary,
-        };
-        root.AddChild(_log);
+        });
+        root.AddChild(logColumn);
         return root;
     }
 
-    private Button MakeButton(string text, StringName method, string tooltip = "")
+    private static void AddSection(Container parent, string title, string tooltip = "")
     {
-        var button = new Button { Text = text, TooltipText = tooltip };
+        if (parent.GetChildCount() > 0) parent.AddChild(new HSeparator());
+        parent.AddChild(new Label
+        {
+            Text = title,
+            ThemeTypeVariation = "HeaderSmall",
+            TooltipText = tooltip,
+            MouseFilter = Control.MouseFilterEnum.Pass,
+        });
+    }
+
+    /// <summary>A line with a name on the left and a state on the right, set later by <see cref="SetStatus"/>.</summary>
+    private static void AddStatus(Container parent, string name, string title, string tooltip)
+    {
+        var row = new HBoxContainer { TooltipText = tooltip };
+        row.AddChild(new Label { Text = title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        row.AddChild(new Label { Name = StatusName(name) });
+        parent.AddChild(row);
+    }
+
+    private static string StatusName(string name) => $"Status_{name}";
+
+    private void SetStatus(string name, string text, Color color)
+    {
+        if (Find<Label>(StatusName(name)) is not { } label) return;
+        label.Text = text;
+        label.SelfModulate = color;
+    }
+
+    private static void AddFieldRow(Container parent, string name, string placeholder, Button button)
+    {
+        var row = new HBoxContainer();
+        row.AddChild(new LineEdit { Name = name, PlaceholderText = placeholder, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
+        row.AddChild(button);
+        parent.AddChild(row);
+    }
+
+    private Button MakeButton(string text, StringName method, string tooltip = "", string name = "")
+    {
+        var button = new Button { Text = text, TooltipText = tooltip, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+        if (name.Length > 0) button.Name = name;
         button.Connect(BaseButton.SignalName.Pressed, new Callable(this, method));
         return button;
     }
 
     /// <summary>
-    /// Makes sure the control fields point at the panel. After a C# reload they may come back empty while the panel
-    /// is still in the editor, so it is looked up by name. Returns false if there is no panel.
+    /// The screen's root. After a C# reload the field may come back empty while the screen is still in the editor, so
+    /// it is looked up by name then.
     /// </summary>
-    private bool EnsureUi()
+    private Control? Screen
     {
-        if (IsValid(_status) && IsValid(_autoStart) && IsValid(_windowed) && IsValid(_log) && IsValid(_dock))
-            return true;
-
-        if (EditorInterface.Singleton.GetBaseControl().FindChild(PanelName, true, false) is not Control panel)
-            return false;
-
-        _dock = panel.GetParent() as EditorDock;
-        _status = panel.GetNodeOrNull<Label>("Status");
-        _autoStart = panel.FindChild("AutoStart", true, false) as CheckBox;
-        _windowed = panel.FindChild("Windowed", true, false) as CheckBox;
-        _log = panel.GetNodeOrNull<TextEdit>("Log");
-        return IsValid(_status) && IsValid(_autoStart) && IsValid(_windowed) && IsValid(_log) && IsValid(_dock);
+        get
+        {
+            if (!IsInstanceValid(_screen))
+                _screen = EditorInterface.Singleton.GetBaseControl().FindChild(PanelName, true, false) as Control;
+            return _screen;
+        }
     }
 
-    private static bool IsValid(GodotObject? node) => node is not null && IsInstanceValid(node);
+    private T? Find<T>(string name) where T : Node => Screen?.FindChild(name, true, false) as T;
+
+    /// <summary>Any server started from here is running.</summary>
+    private bool HasOwnServer =>
+        DevZone.All.Any(zone => Processes.OwnZonePid(zone) is not null) || Processes.OwnApiPid is not null;
 
     private void Refresh()
     {
-        if (!EnsureUi()) return;
+        if (Screen is null) return;
 
         if (Processes.PollBuild() is { } buildResult) Append(buildResult);
         if (LogTail.ReadNew(Processes.ZoneLogPath(DevZone.All[0]), ref _logOffset) is { } text) AppendRaw(text);
@@ -316,13 +341,28 @@ public partial class DevLauncherPlugin : EditorPlugin
 
         var building = Processes.IsBuilding;
         if (!building) TakeRestartRequest();
-        var zones = string.Join(", ", DevZone.All.Select(zone => DevProcesses.IsZonePortOpen(zone)
-            ? Processes.OwnZonePid(zone) is { } pid ? $"{zone.Name} çalışıyor (PID {pid})" : $"{zone.Name} çalışıyor (dışarıdan)"
-            : building ? $"{zone.Name} derleniyor..." : $"{zone.Name} kapalı"));
-        var api = DevProcesses.IsApiPortOpen() ? "çalışıyor" : building ? "derleniyor..." : "kapalı";
-        var database = DevProcesses.IsDatabasePortOpen() ? "çalışıyor" : "KAPALI";
-        _status!.Text = $"Oyun sunucuları: {zones}   |   Hesap API: {api}   |   Veritabanı: {database}   |   " +
-                        $"Ek istemciler: {Processes.ClientCount}   |   Yük botu süreçleri: {Processes.BotProcessCount}";
+        foreach (var zone in DevZone.All)
+            SetServerStatus(zone.Kind, DevProcesses.IsZonePortOpen(zone), Processes.OwnZonePid(zone) is not null, building);
+        SetServerStatus(ApiStatus, DevProcesses.IsApiPortOpen(), Processes.OwnApiPid is not null, building);
+        var database = DevProcesses.IsDatabasePortOpen();
+        SetStatus(DatabaseStatus, database ? "çalışıyor" : "KAPALI", database ? Running : Failed);
+
+        var running = HasOwnServer;
+        if (Find<Button>("ToggleServer") is { } toggle)
+        {
+            toggle.Text = running ? "Durdur" : "Başlat";
+            toggle.Disabled = building;
+        }
+        if (Find<Button>("RestartServer") is { } restart) restart.Disabled = building || !running;
+        if (Find<Button>("StopPlayers") is { } stop) stop.Disabled = Processes.ClientCount + Processes.BotProcessCount == 0;
+    }
+
+    private void SetServerStatus(string name, bool open, bool own, bool building)
+    {
+        if (open) SetStatus(name, own ? "çalışıyor" : "çalışıyor (dışarıdan)", Running);
+        else if (building) SetStatus(name, "derleniyor...", Busy);
+        else if (own) SetStatus(name, "açılıyor...", Busy);
+        else SetStatus(name, "kapalı", Closed);
     }
 
     /// <summary>
@@ -335,7 +375,7 @@ public partial class DevLauncherPlugin : EditorPlugin
         var request = System.IO.Path.Combine(Processes.DevDir, "restart.request");
         if (!System.IO.File.Exists(request)) return;
         System.IO.File.Delete(request);
-        if (!DevZone.All.Any(zone => Processes.OwnZonePid(zone) is not null) && Processes.OwnApiPid is null)
+        if (!HasOwnServer)
         {
             Append("Sunucu kodu değişti; sunucular kapalı, F5'te yeni kodla açılacak.");
             return;
@@ -348,15 +388,15 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     private void AppendRaw(string text)
     {
-        if (!EnsureUi())
+        if (Find<TextEdit>("Log") is not { } log)
         {
             GD.Print(text.TrimEnd());
             return;
         }
-        var all = _log!.Text + text;
+        var all = log.Text + text;
         if (all.Length > MaxLogCharacters) all = all[^MaxLogCharacters..];
-        _log.Text = all;
-        _log.ScrollVertical = _log.GetLineCount();
+        log.Text = all;
+        log.ScrollVertical = log.GetLineCount();
     }
 }
 #endif

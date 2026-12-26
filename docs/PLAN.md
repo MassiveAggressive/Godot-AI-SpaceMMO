@@ -269,7 +269,7 @@ Her faz, **çalışan ve test edilebilir** bir sonuçla biter.
   - `Welcome` harita numarasını, `EntitySpawn` fraksiyonu taşır.
   - Yeni hata kodu `WrongServer`.
 - **Panel:**
-  - "Sunucuyu Başlat" iki oyun sunucusu süreci açar: A (UDP 7777) Aurelia, Noktis ve Kesişim'i; B (UDP 7778) Ferrum'u barındırır.
+  - "Sunucu" ekranındaki "Başlat" iki oyun sunucusu süreci açar: A (UDP 7777) Aurelia, Noktis ve Kesişim'i; B (UDP 7778) Ferrum'u barındırır.
   - Helion ve Vanta pilotları Kesişim'e aynı süreç içinde geçer. Ferrum'a giden herkes süreç değiştirir. İki yol da panelden denenebilir.
   - Kayıtlar `.dev/zone.log` ve `.dev/zone-b.log`.
 - **Kapsam dışı (sonraya):**

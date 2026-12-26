@@ -19,7 +19,7 @@ namespace SpaceMMO.Client.Dev;
 /// (<see cref="ShipView"/>), each with ten drones, in growing stages (<see cref="Stages"/>), and measures each stage
 /// with V-Sync off: average FPS, 1% low, frame time, the time spent in game code (process), the renderer's CPU and
 /// GPU time and draw calls. The battle stages also fire lasers and rockets between the ships (with damage numbers),
-/// set off explosions and lay out loot boxes. All ships are kept in view so every drone is drawn. Results go on screen and to <c>.dev/benchmark.log</c>, which the editor's "Sunucu" panel shows.
+/// set off explosions and lay out loot boxes. All ships are kept in view so every drone is drawn. Results go on screen and to <c>.dev/benchmark.log</c>, which the editor's "Sunucu" screen shows.
 /// Started from that panel (or <c>--path client res://Core/Dev/DroneBenchmark/DroneBenchmark.tscn</c>);
 /// <c>--quit-when-done</c> closes the window at the end, <c>--stage=N</c> starts at stage N (from 1) and
 /// <c>--stages=2,5</c> runs only those.

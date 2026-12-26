@@ -7,7 +7,7 @@ using SpaceMMO.Shared.Economy;
 namespace SpaceMMO.Client.Dev;
 
 /// <summary>
-/// Development tool for laying out drone formations by hand (opened from the editor's "Sunucu" panel). Pick a
+/// Development tool for laying out drone formations by hand (opened from the editor's "Sunucu" screen). Pick a
 /// formation and a drone count, then move, turn and scale drones on the board (<see cref="FormationCanvas"/>) or type
 /// their coordinates (metres, X to the right, Y forward from the ship's centre, for a ship of goliath_solace's size).
 /// The game's own formations are written to <see cref="FormationLayouts.Path"/> at once, so a game running beside it

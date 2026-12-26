@@ -365,24 +365,24 @@ public sealed class DevProcesses
     }
 
     /// <summary>
-    /// Starts another game client. Headless clients have no window and just add a ship to the map. With
-    /// <paramref name="travel"/> the autopilot warps from planet to planet and through the portals instead of hunting.
+    /// Starts another game client. With <paramref name="autopilot"/> it has no window and hunts on its own; otherwise
+    /// it is a window to play in.
     /// </summary>
-    public string StartClient(string playerName, bool headless, bool autopilot, bool travel = false)
+    public string StartClient(string playerName, bool autopilot)
     {
-        var start = new ProcessStartInfo(_godotExe) { UseShellExecute = false, CreateNoWindow = headless };
+        var start = new ProcessStartInfo(_godotExe) { UseShellExecute = false, CreateNoWindow = autopilot };
         start.ArgumentList.Add("--path");
         start.ArgumentList.Add(ClientDir);
-        if (headless) start.ArgumentList.Add("--headless");
+        if (autopilot) start.ArgumentList.Add("--headless");
         start.ArgumentList.Add("--");
         start.ArgumentList.Add($"--name={playerName}");
         start.ArgumentList.Add("--default-window"); // ignore the player's saved window size and full screen
-        if (autopilot) start.ArgumentList.Add(travel ? "--autopilot=jump" : "--autopilot");
+        if (autopilot) start.ArgumentList.Add("--autopilot");
 
         using var process = Process.Start(start);
         if (process is null) return "İstemci başlatılamadı.";
         Save(Load().Append(new Entry(ClientKind, process.Id)));
-        return $"'{playerName}' başlatıldı ({(headless ? "penceresiz" : "pencereli")}{(travel ? ", sistemleri geziyor" : autopilot ? ", otomatik pilot" : "")}).";
+        return $"'{playerName}' başlatıldı ({(autopilot ? "penceresiz, otomatik pilot" : "pencereli")}).";
     }
 
     /// <summary>

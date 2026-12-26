@@ -121,4 +121,4 @@ Not: Test kaydındaki "üçgen" sütunu karşılaştırılamaz. Godot, MultiMesh
 
 ## Testi tekrarlamak
 
-Editördeki "Sunucu" panelinde "FPS Testi (Dronlar)". Komut satırında `--stages=8,11` yalnızca o aşamaları, `--stage=11` 11'inci aşamadan sonrasını çalıştırır.
+Editörün üstündeki "Sunucu" ekranında "FPS Testi". Komut satırında `--stages=8,11` yalnızca o aşamaları, `--stage=11` 11'inci aşamadan sonrasını çalıştırır.
