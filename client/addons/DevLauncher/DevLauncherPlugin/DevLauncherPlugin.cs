@@ -1,5 +1,7 @@
 #if TOOLS
+using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using Godot;
@@ -10,11 +12,12 @@ namespace SpaceMMO.Client.DevLauncher;
 /// The "Sunucu" screen of the editor, next to 2D, 3D and Script: testing without a terminal. Starts the local
 /// servers, the zone servers and the account API (also automatically when the game is run with F5), adds test players,
 /// extra game windows and load-test bots, and shows the server, API and bot logs. Test players log in by themselves
-/// with accounts named after them.
+/// with accounts named after them. This class has the commands and keeps the screen (<see cref="DevScreen"/>) up to
+/// date, seldom while it is hidden.
 /// <para>
-/// Survives the editor's C# reload after each build: that reload keeps this node and its plain fields, but plain
-/// C# objects in fields are lost. So the process manager is recreated on demand (its state is in a file), the
-/// log offset is a plain number, UI controls are looked up by name, and buttons
+/// Survives the editor's C# reload after each build: that reload keeps the nodes and their plain fields, but plain
+/// C# objects in fields are lost. So the process manager is recreated on demand (its state is in files), the
+/// log offsets are in a Godot dictionary, controls are looked up by name if their fields come back empty, and buttons
 /// are connected by method name rather than lambdas. Started processes keep running through a reload; they are
 /// stopped by the buttons or when the editor closes.
 /// </para>
@@ -22,36 +25,27 @@ namespace SpaceMMO.Client.DevLauncher;
 [Tool]
 public partial class DevLauncherPlugin : EditorPlugin
 {
-    private const double RefreshSeconds = 0.25;
-    private const int ServerStartTimeoutMs = 10_000;
-    private const int MaxLogCharacters = 60_000;
-    private const string PanelName = "SpaceMmoServerScreen";
-    private const int BotsPerClick = 100;
-    private const string ApiStatus = "Api";
-    private const string DatabaseStatus = "Database";
+    public const int BotsPerClick = 100;
 
-    private static readonly Color Running = new(0.45f, 0.85f, 0.5f);
-    private static readonly Color Busy = new(0.95f, 0.78f, 0.35f);
-    private static readonly Color Closed = new(0.6f, 0.6f, 0.6f);
-    private static readonly Color Failed = new(0.95f, 0.45f, 0.4f);
+    private const double RefreshSeconds = 0.5;
+    private const double HiddenRefreshSeconds = 2;
+    private const int ServerStartTimeoutMs = 10_000;
 
     private EditorDock? _dock;
     private Control? _screen;
     private DevProcesses? _processes;
-    private long _logOffset;
-    private long _zoneBLogOffset;
-    private long _botLogOffset;
-    private long _apiLogOffset;
-    private long _benchmarkLogOffset;
-    private double _untilRefresh;
-    private int _botNumber;
-    private int _windowNumber;
+    /// <summary>How far each log file was read, by path.</summary>
+    private Godot.Collections.Dictionary<string, long> _logOffsets = [];
+    private double _sinceRefresh;
+    /// <summary>A server died on its own; until the servers are started or stopped.</summary>
+    private bool _crashed;
 
     private DevProcesses Processes => _processes ??= new DevProcesses();
 
     public override void _EnterTree()
     {
-        _screen = BuildScreen();
+        Processes.ForgetDead();
+        _screen = DevScreen.Create(this);
         _dock = new EditorDock
         {
             Title = "Sunucu",
@@ -82,9 +76,11 @@ public partial class DevLauncherPlugin : EditorPlugin
         GD.Print("[DevLauncher] Oyun artık F5'te kendi penceresinde açılacak (editörü yeniden başlatınca).");
     }
 
+    /// <summary>The editor is closing (or the plugin was turned off): everything started from here closes with it.</summary>
     public override void _ExitTree()
     {
-        if (!IsInstanceValid(_dock)) _dock = Screen?.GetParent() as EditorDock;
+        Processes.StopAll();
+        if (!IsInstanceValid(_dock)) _dock = FindScreen()?.GetParent() as EditorDock;
         if (_dock is not null)
         {
             RemoveDock(_dock);
@@ -94,21 +90,16 @@ public partial class DevLauncherPlugin : EditorPlugin
         _screen = null;
     }
 
-    public override void _Notification(int what)
-    {
-        if (what == NotificationWMCloseRequest)
-            Processes.StopAll();
-    }
-
     /// <summary>Called before the game runs (F5 and friends): makes sure a server is there to connect to.</summary>
     public override bool _Build()
     {
+        if (Processes.IsStopping) Append(Processes.StopServer()); // being restarted: done here instead
         if (DevProcesses.AreServersUp() || Processes.IsBuilding) return true;
 
         // Waits for the build: the game's own build runs right after, and two builds of the shared project at
         // once would collide. Running the game shows a busy editor anyway.
         Append("F5: sunucular başlatılıyor...");
-        Append(Processes.StartServer(wait: true));
+        Start(wait: true);
 
         var clock = Stopwatch.StartNew();
         while (!DevProcesses.AreServersUp() && clock.ElapsedMilliseconds < ServerStartTimeoutMs)
@@ -121,248 +112,132 @@ public partial class DevLauncherPlugin : EditorPlugin
 
     public override void _Process(double delta)
     {
-        _untilRefresh -= delta;
-        if (_untilRefresh > 0) return;
-        _untilRefresh = RefreshSeconds;
-        Refresh();
+        _sinceRefresh += delta;
+        if (_sinceRefresh < RefreshSeconds) return;
+        var visible = IsInstanceValid(_screen) && _screen!.IsVisibleInTree();
+        if (visible || _sinceRefresh >= HiddenRefreshSeconds) Refresh();
     }
 
     // ---- Buttons ----
 
     /// <summary>Starts the servers, or stops them if any of them is running.</summary>
-    public void OnToggleServer() =>
-        Append(HasOwnServer ? Processes.StopServer() : Processes.StartServer(wait: false));
+    public void OnToggleServer()
+    {
+        if (Processes.TakeSnapshot().HasOwnServer) Stop(restart: false);
+        else Start(wait: false);
+        Refresh();
+    }
 
     public void OnRestartServer()
     {
-        Append(Processes.StopServer());
-        Append(Processes.StartServer(wait: false));
+        Stop(restart: true);
+        Refresh();
     }
 
-    public void OnAddBot() => Append(Processes.StartClient($"Test{++_botNumber}", autopilot: true));
-
-    public void OnAddWindow() => Append(Processes.StartClient($"Pilot{++_windowNumber + 1}", autopilot: false));
-
-    public void OnAddLoadBots() => Append(Processes.StartBots(BotsPerClick));
-
-    /// <summary>Closes everything opened from this screen except the servers.</summary>
-    public void OnStopPlayers()
+    private void Start(bool wait)
     {
-        if (Processes.ClientCount > 0) Append(Processes.StopClients());
-        if (Processes.BotProcessCount > 0) Append(Processes.StopBots());
+        _crashed = false;
+        Append(Processes.StartServer(wait));
     }
 
-    public void OnStartBenchmark() => Append(Processes.StartBenchmark());
-
-    public void OnStartFormationEditor() => Append(Processes.StartFormationEditor());
-
-    /// <summary>Lists the hangar copies of the pilot named in the history section (newest first) into the log.</summary>
-    public void OnShowHangarHistory()
+    private void Stop(bool restart)
     {
-        if (HistoryField("HistoryPilot") is not { } pilot) return;
-        Append(HangarHistoryClient.List(pilot));
+        _crashed = false;
+        Append(Processes.BeginStop(restart));
     }
 
-    /// <summary>Puts back the copy numbered in the history section (the pilot must be out of the game).</summary>
-    public void OnRestoreHangar()
+    public void OnAddBot() => Do(Processes.StartPlayer(autopilot: true));
+
+    public void OnAddWindow() => Do(Processes.StartPlayer(autopilot: false));
+
+    public void OnAddLoadBots() => Do(Processes.StartBots(BotsPerClick));
+
+    /// <summary>Closes every player opened from this screen; the servers stay.</summary>
+    public void OnStopPlayers() => Do(Processes.StopPlayers());
+
+    /// <summary>The close button of a row of the players' table; its id is the process.</summary>
+    public void OnClosePlayer(TreeItem row, int column, int id, int mouseButton) => Do(Processes.StopPlayer(id));
+
+    public void OnStartBenchmark() => Do(Processes.StartBenchmark());
+
+    public void OnStartFormationEditor() => Do(Processes.StartFormationEditor());
+
+    private void Do(string message)
     {
-        if (HistoryField("HistoryPilot") is not { } pilot) return;
-        if (HistoryField("HistoryCopy") is not { } copy) return;
-        if (!long.TryParse(copy.TrimStart('#'), out var id))
-        {
-            Append("Kopya numarası bir sayı olmalı (listede # ile başlayan).");
-            return;
-        }
-        Append(HangarHistoryClient.Restore(pilot, id));
+        Append(message);
+        Refresh();
     }
 
-    /// <summary>The text of a history field, or null (and a hint in the log) if it is empty.</summary>
-    private string? HistoryField(string name)
+    // ---- Screen ----
+
+    private Control? FindScreen()
     {
-        var text = Find<LineEdit>(name)?.Text.Trim();
-        if (!string.IsNullOrEmpty(text)) return text;
-        Append(name == "HistoryPilot" ? "Kayıt geçmişi için pilot adını yaz." : "Geri yüklenecek kopyanın numarasını yaz.");
-        return null;
+        if (!IsInstanceValid(_screen))
+            _screen = EditorInterface.Singleton.GetBaseControl().FindChild(DevScreen.NodeName, true, false) as Control;
+        return _screen;
     }
 
-    public void OnClearLog()
-    {
-        if (Find<TextEdit>("Log") is { } log) log.Text = "";
-    }
-
-    // ---- UI ----
-
-    /// <summary>Tools in a narrow column on the left, the log over the rest of the screen.</summary>
-    private Control BuildScreen()
-    {
-        var scale = EditorInterface.Singleton.GetEditorScale();
-        var root = new HBoxContainer
-        {
-            Name = PanelName,
-            SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-        };
-        root.AddThemeConstantOverride("separation", (int)(12 * scale));
-
-        var scroll = new ScrollContainer
-        {
-            CustomMinimumSize = new Vector2(250 * scale, 0),
-            HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
-        };
-        var tools = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        scroll.AddChild(tools);
-        root.AddChild(scroll);
-
-        AddSection(tools, "Sunucular", "F5'te kapalıysa kendiliğinden derlenip açılırlar; editör kapanınca kapanırlar.");
-        foreach (var zone in DevZone.All) AddStatus(tools, zone.Kind, $"Oyun sunucusu {zone.Name}", zone.MapNames);
-        AddStatus(tools, ApiStatus, "Hesap API", "Kayıt, giriş ve oyun biletleri.");
-        AddStatus(tools, DatabaseStatus, "Veritabanı", "PostgreSQL; Windows ile birlikte açılır.");
-        var serverRow = new HBoxContainer();
-        serverRow.AddChild(MakeButton("Başlat", MethodName.OnToggleServer, "Oyun sunucularını ve hesap API'sini derleyip başlatır; çalışıyorlarsa pilotları kaydedip durdurur.", "ToggleServer"));
-        serverRow.AddChild(MakeButton("Yeniden Başlat", MethodName.OnRestartServer, "Kodu derler ve sunucuları yeniden açar. Çevrimiçi pilotlar önce kaydedilir.", "RestartServer"));
-        tools.AddChild(serverRow);
-
-        AddSection(tools, "Oyuncular");
-        tools.AddChild(MakeButton("+ Oyuncu Penceresi", MethodName.OnAddWindow, "Elle kontrol edebileceğin ikinci bir oyun penceresi. Kendi adıyla hesabına kendisi girer."));
-        tools.AddChild(MakeButton("+ Test Oyuncusu", MethodName.OnAddBot, "Penceresiz, otomatik pilotla avlanan gerçek bir oyun istemcisi. Kendi adıyla hesabına kendisi girer."));
-        tools.AddChild(MakeButton($"+ {BotsPerClick} Yük Botu", MethodName.OnAddLoadBots,
-            "Hafif sahte oyuncular: sunucunun kaç oyuncu kaldırdığını ölçmek için. Sunucu her 10 sn'de tick süresini, işlemciyi, belleği ve bant genişliğini kayda yazar."));
-        tools.AddChild(MakeButton("Oyuncuları Kapat", MethodName.OnStopPlayers, "Buradan açılan pencereleri, test oyuncularını ve yük botlarını kapatır. Sunucular ve F5 ile açılan oyun açık kalır.", "StopPlayers"));
-
-        AddSection(tools, "Araçlar");
-        tools.AddChild(MakeButton("Formasyon Editörü", MethodName.OnStartFormationEditor,
-            "Dronların dizilimini elle düzenle. Her değişiklik hemen kaydedilir; açık oyun bir saniye içinde gösterir."));
-        tools.AddChild(MakeButton("FPS Testi", MethodName.OnStartBenchmark,
-            "Sunucusuz, kendi penceresinde: 50'den 400'e kadar uçan gemi ve dronları. Sonuçları kayda yazar."));
-
-        AddSection(tools, "Kayıt Geçmişi",
-            "Pilotun envanteri, sahip olunanlar her değiştiğinde önceki hâliyle saklanır: son 20 kopya, 30 gün boyunca " +
-            "her günün sonuncusu. Bozulan bir kaydı buradan eski hâline döndürebilirsin. Sunucular açık olmalı.");
-        AddFieldRow(tools, "HistoryPilot", "Pilot adı", MakeButton("Göster", MethodName.OnShowHangarHistory,
-            "Pilotun kopyalarını en yenisi üstte kayda yazar: ne zaman, neden alındığı ve içindekiler."));
-        AddFieldRow(tools, "HistoryCopy", "Kopya no", MakeButton("Geri Yükle", MethodName.OnRestoreHangar,
-            "Numarası yazılan kopyayı pilotun envanterine (ve kredisine) geri koyar. Pilot oyundaysa yapılmaz. " +
-            "Değiştirilen hâl de geçmişe kopyalanır, yani geri yükleme de geri alınabilir."));
-
-        var logColumn = new VBoxContainer { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        var logHeader = new HBoxContainer();
-        logHeader.AddChild(new Label { Text = "Kayıt", ThemeTypeVariation = "HeaderSmall", SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        var clear = MakeButton("Temizle", MethodName.OnClearLog);
-        clear.SizeFlagsHorizontal = Control.SizeFlags.ShrinkEnd;
-        logHeader.AddChild(clear);
-        logColumn.AddChild(logHeader);
-        logColumn.AddChild(new TextEdit
-        {
-            Name = "Log",
-            Editable = false,
-            SizeFlagsVertical = Control.SizeFlags.ExpandFill,
-            WrapMode = TextEdit.LineWrappingMode.Boundary,
-        });
-        root.AddChild(logColumn);
-        return root;
-    }
-
-    private static void AddSection(Container parent, string title, string tooltip = "")
-    {
-        if (parent.GetChildCount() > 0) parent.AddChild(new HSeparator());
-        parent.AddChild(new Label
-        {
-            Text = title,
-            ThemeTypeVariation = "HeaderSmall",
-            TooltipText = tooltip,
-            MouseFilter = Control.MouseFilterEnum.Pass,
-        });
-    }
-
-    /// <summary>A line with a name on the left and a state on the right, set later by <see cref="SetStatus"/>.</summary>
-    private static void AddStatus(Container parent, string name, string title, string tooltip)
-    {
-        var row = new HBoxContainer { TooltipText = tooltip };
-        row.AddChild(new Label { Text = title, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        row.AddChild(new Label { Name = StatusName(name) });
-        parent.AddChild(row);
-    }
-
-    private static string StatusName(string name) => $"Status_{name}";
-
-    private void SetStatus(string name, string text, Color color)
-    {
-        if (Find<Label>(StatusName(name)) is not { } label) return;
-        label.Text = text;
-        label.SelfModulate = color;
-    }
-
-    private static void AddFieldRow(Container parent, string name, string placeholder, Button button)
-    {
-        var row = new HBoxContainer();
-        row.AddChild(new LineEdit { Name = name, PlaceholderText = placeholder, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill });
-        row.AddChild(button);
-        parent.AddChild(row);
-    }
-
-    private Button MakeButton(string text, StringName method, string tooltip = "", string name = "")
-    {
-        var button = new Button { Text = text, TooltipText = tooltip, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
-        if (name.Length > 0) button.Name = name;
-        button.Connect(BaseButton.SignalName.Pressed, new Callable(this, method));
-        return button;
-    }
-
-    /// <summary>
-    /// The screen's root. After a C# reload the field may come back empty while the screen is still in the editor, so
-    /// it is looked up by name then.
-    /// </summary>
-    private Control? Screen
+    /// <summary>The screen, built again in its dock if it was built by older code. Null if there is none.</summary>
+    private DevScreen? Screen
     {
         get
         {
-            if (!IsInstanceValid(_screen))
-                _screen = EditorInterface.Singleton.GetBaseControl().FindChild(PanelName, true, false) as Control;
-            return _screen;
+            if (FindScreen() is not { } found) return null;
+            if (found is DevScreen screen && DevScreen.IsCurrent(screen)) return screen;
+
+            if (found.GetParent() is not { } dock) return null;
+            dock.RemoveChild(found);
+            found.QueueFree();
+            screen = DevScreen.Create(this);
+            dock.AddChild(screen);
+            _screen = screen;
+            return screen;
         }
     }
-
-    private T? Find<T>(string name) where T : Node => Screen?.FindChild(name, true, false) as T;
-
-    /// <summary>Any server started from here is running.</summary>
-    private bool HasOwnServer =>
-        DevZone.All.Any(zone => Processes.OwnZonePid(zone) is not null) || Processes.OwnApiPid is not null;
 
     private void Refresh()
     {
-        if (Screen is null) return;
+        _sinceRefresh = 0;
+        if (Screen is not { } screen) return;
 
-        if (Processes.PollBuild() is { } buildResult) Append(buildResult);
-        if (LogTail.ReadNew(Processes.ZoneLogPath(DevZone.All[0]), ref _logOffset) is { } text) AppendRaw(text);
-        if (LogTail.ReadNew(Processes.ZoneLogPath(DevZone.All[1]), ref _zoneBLogOffset) is { } zoneBText) AppendRaw(zoneBText);
-        if (LogTail.ReadNew(Processes.BotsLogPath, ref _botLogOffset) is { } botText) AppendRaw(botText);
-        if (LogTail.ReadNew(Processes.ApiLogPath, ref _apiLogOffset) is { } apiText) AppendRaw(apiText);
-        if (LogTail.ReadNew(Processes.BenchmarkLogPath, ref _benchmarkLogOffset) is { } benchText) AppendRaw(benchText);
+        if (Processes.PollStop() is { } stopped) Append(stopped);
+        if (Processes.PollBuild() is { } built) Append(built);
+        if (!Processes.IsBuilding && !Processes.IsStopping) TakeRestartRequest();
 
-        var building = Processes.IsBuilding;
-        if (!building) TakeRestartRequest();
-        foreach (var zone in DevZone.All)
-            SetServerStatus(zone.Kind, DevProcesses.IsZonePortOpen(zone), Processes.OwnZonePid(zone) is not null, building);
-        SetServerStatus(ApiStatus, DevProcesses.IsApiPortOpen(), Processes.OwnApiPid is not null, building);
-        var database = DevProcesses.IsDatabasePortOpen();
-        SetStatus(DatabaseStatus, database ? "çalışıyor" : "KAPALI", database ? Running : Failed);
-
-        var running = HasOwnServer;
-        if (Find<Button>("ToggleServer") is { } toggle)
+        var now = Processes.TakeSnapshot();
+        foreach (var name in Processes.TakeCrashes())
         {
-            toggle.Text = running ? "Durdur" : "Başlat";
-            toggle.Disabled = building;
+            _crashed = true;
+            Append(DevResult.Failure($"{name} beklenmedik şekilde kapandı; nedeni yukarıdaki son satırlarında olabilir."));
         }
-        if (Find<Button>("RestartServer") is { } restart) restart.Disabled = building || !running;
-        if (Find<Button>("StopPlayers") is { } stop) stop.Disabled = Processes.ClientCount + Processes.BotProcessCount == 0;
+        ReadLogs(screen, now);
+        screen.ShowState(now, _crashed);
+        if (IsInstanceValid(_dock)) _dock!.TitleColor = _crashed ? DevUi.Bad : Colors.Transparent;
     }
 
-    private void SetServerStatus(string name, bool open, bool own, bool building)
+    private void ReadLogs(DevScreen screen, DevSnapshot now)
     {
-        if (open) SetStatus(name, own ? "çalışıyor" : "çalışıyor (dışarıdan)", Running);
-        else if (building) SetStatus(name, "derleniyor...", Busy);
-        else if (own) SetStatus(name, "açılıyor...", Busy);
-        else SetStatus(name, "kapalı", Closed);
+        foreach (var path in Processes.TakeStartedLogs()) _logOffsets[path] = 0;
+
+        foreach (var zone in DevZone.All)
+        {
+            if (ReadLog(Processes.ZoneLogPath(zone)) is not { } text) continue;
+            screen.Servers.ReadStats(zone.Kind, text);
+            screen.Log.Append(DevLogSource.Zone, text);
+        }
+        if (ReadLog(Processes.ApiLogPath) is { } api) screen.Log.Append(DevLogSource.Api, api);
+        foreach (var bots in now.Processes.Where(process => process.Kind == DevProcesses.BotsKind))
+            if (ReadLog(Processes.BotsLogPath(bots)) is { } text) screen.Log.Append(DevLogSource.Bots, text);
+        if (ReadLog(Processes.BenchmarkLogPath) is { } results) screen.Log.Append(DevLogSource.Benchmark, results);
+    }
+
+    /// <summary>What was written since the last time. A file met for the first time is from an earlier session: only what follows.</summary>
+    private string? ReadLog(string path)
+    {
+        if (!_logOffsets.TryGetValue(path, out var offset)) offset = LogTail.EndOf(path);
+        var text = LogTail.ReadNew(path, ref offset);
+        _logOffsets[path] = offset;
+        return text;
     }
 
     /// <summary>
@@ -372,31 +247,30 @@ public partial class DevLauncherPlugin : EditorPlugin
     /// </summary>
     private void TakeRestartRequest()
     {
-        var request = System.IO.Path.Combine(Processes.DevDir, "restart.request");
-        if (!System.IO.File.Exists(request)) return;
-        System.IO.File.Delete(request);
-        if (!HasOwnServer)
+        var request = Path.Combine(Processes.DevDir, "restart.request");
+        if (!File.Exists(request)) return;
+        File.Delete(request);
+        if (!Processes.TakeSnapshot().HasOwnServer)
         {
             Append("Sunucu kodu değişti; sunucular kapalı, F5'te yeni kodla açılacak.");
             return;
         }
         Append("Sunucu kodu değişti: sunucular yeniden başlatılıyor...");
-        OnRestartServer();
+        Stop(restart: true);
     }
 
-    private void Append(string line) => AppendRaw($"[Panel] {line}\n");
-
-    private void AppendRaw(string text)
+    private void Append(DevResult message)
     {
-        if (Find<TextEdit>("Log") is not { } log)
+        if (Screen is not { } screen)
         {
-            GD.Print(text.TrimEnd());
+            GD.Print(message.Text);
             return;
         }
-        var all = log.Text + text;
-        if (all.Length > MaxLogCharacters) all = all[^MaxLogCharacters..];
-        log.Text = all;
-        log.ScrollVertical = log.GetLineCount();
+        var mark = message.Failed ? "[Panel HATA]" : "[Panel]";
+        // Each line of a message gets a beginning of its own, except a failure's: those are what went wrong.
+        var lines = message.Text.TrimEnd().Split('\n');
+        var begin = $"{DateTime.Now:HH:mm:ss.fff} {mark} ";
+        screen.Log.Append(DevLogSource.Panel, begin + string.Join("\n" + (message.Failed ? "" : begin), lines));
     }
 }
 #endif

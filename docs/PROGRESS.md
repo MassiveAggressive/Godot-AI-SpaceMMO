@@ -442,7 +442,7 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
   - **Kayıt geçmişi:** yeni `hangar_history` tablosu. Bir kayıt pilotun sahip olduklarını değiştirince (gemi, eşya, seviye, dron, pet, formasyon, yetenek, takılı yerler) önceki hâli kopyalanır. Cephane, hammadde, kazanılan Eter/Enerji, seçimler ve ilerleme sayaçları kopya aldırmaz (`HangarJson.SameOwnership`). Saklananlar: son 20 kopya, 30 gün boyunca her günün sonuncusu ve yükleme kayıplarının kopyaları (90 gün, en fazla 20; `HangarHistoryRules`).
   - **Sürüm koruması:** her kayıtta `HangarState.SchemaVersion` damgası (şimdi 1). Daha yeni sürümün yazdığı kaydı açan sunucu pilotu oyuna almaz, kayda dokunmaz, oyuncuya nedenini yazar.
   - **Bilinmeyen veriyi atmama:** yüklemede tanınmayan alanlar ya da `Normalize`'ın attığı şeyler (eksilen gemi, eşya, seviye, dron, formasyon, pet, Eter…) varsa kaydın o hâli önce geçmişe kopyalanır ve sunucu kaydına uyarı yazılır.
-  - **Geri yükleme:** paneldeki "Kayıt geçmişi" satırı (pilot adı → Geçmişi Göster; kopya no → Geri Yükle). API'nin geliştirme uçlarını (`/dev/hangar-history`, `/dev/hangar-restore`) kullanır; oyundaki pilota yapılmaz, değiştirilen hâli de geçmişe kopyalar.
+  - **Geri yükleme:** paneldeki "Envanter Geçmişi" sekmesi (pilot adı → Kopyaları Göster; kopyayı seç → Seçileni Geri Yükle). API'nin geliştirme uçlarını (`/dev/hangar-history`, `/dev/hangar-restore`) kullanır; oyundaki pilota yapılmaz, değiştirilen hâli de geçmişe kopyalar.
   - Ayrı veritabanıyla uçtan uca denendi: bilinmeyen alan ve formasyon kopyalandı, sürüm 99 reddedildi (kayıt değişmedi), 43 kopyadan budama sonrası 33 kaldı, geri yükleme çalıştı. Kayıtlar ortalama ~0,9 KB, en büyüğü ~2,3 KB. Testler: 305.
 - Yetenek sistemi, Adım 1: sadeleştirme (2026-12-22, dal `yetenek-sistemi`, plan `docs/YETENEK-SISTEMI.md`):
   - **Konfigürasyonlar kalktı:** her geminin dronları ve peti dahil tek dizilimi var. C tuşu, hangardaki 1/2 düğmeleri ve Gemi penceresindeki numara yok.
@@ -660,3 +660,11 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Alttaki "Sunucu" sekmesi üste, 2D, Script ve Asset Store'un yanına taşındı: solda bölümlere ayrılmış araçlar, sağda kayıt.
 - Sadeleşti: Başlat ve Durdur tek düğme; istemcileri, yük botlarını ve her şeyi kapatan üç düğmenin yerine "Oyuncuları Kapat". "Gezgin", "Pencereli" ve "F5'te sunucuları başlat" kutusu kaldırıldı (F5 hep başlatır; gezen oyuncu komut satırında `--autopilot=jump` ile duruyor).
 - Projenin geçici bir kopyasında gerçek editörde açılışı, görünüşü ve kapanışı denendi; sunucu başlatma düğmesi orada denenmedi.
+
+### "Sunucu" ekranı düzenlendi ve uzun kullanıma uyarlandı (2026-12-26)
+- Üstte her zaman görünen durum ve Başlat/Durdur, Yeniden Başlat; altında Sunucular, Oyuncular, Araçlar, Envanter Geçmişi sekmeleri; en altta kayıt.
+- Sunucuların açık kaldığı süre, oyuncu sayısı, adım süresi, işlemci ve belleği tabloda; oyuncular tek tek kapatılabilir; envanter kopyası listeden seçilip onayla geri yüklenir.
+- Kayıt süzülür (kaynak, uyarı ve hatalar, arama), 10 sn'lik ölçümler gizli, en çok ~5.000 satır tutulur, yukarı kaydırılınca okunan yer kaymaz. Eski oturumların kaydı artık gösterilmez.
+- Durdurma ve yeniden başlatma editörü bekletmez (F5 bekletir). Kendiliğinden kapanan sunucu bildirilir. Ekran gizliyken 2 sn'de bir yenilenir.
+- Düzelen hatalar: editör kapanınca sunucular ve test oyuncuları açık kalıyordu; iki yük botu grubu aynı kayıt dosyasına yazıp satırları bozuyordu.
+- Ayrı veritabanı ve portlarla, projenin geçici bir kopyasında gerçek editörde denendi (40.000 satır, çalışırken yeniden derleme, sunucu çökmesi, geri yükleme, editörü kapatma).

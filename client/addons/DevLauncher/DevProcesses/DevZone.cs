@@ -25,7 +25,7 @@ public sealed record DevZone(string Kind, int Port, string Maps, string Name, st
             "zone-b.log", "zone-b.stop"),
     ];
 
-    /// <summary>The names of its maps, for messages.</summary>
+    /// <summary>The names of its maps, for the servers' table.</summary>
     public string MapNames => string.Join(", ",
         Maps.Split(',').Select(id => MapCatalog.Find(int.Parse(id))?.Name ?? id));
 

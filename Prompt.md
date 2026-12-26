@@ -1,1 +1,1 @@
-en altta sunucu sekmesi var. o sekmeyi 2d script veya asset store gibi en üstte menü haline getir. gerekli araçları o menü içerisine koy. ayrıca gereksiz şeyleri sil ve menüyü sadeleştir.
+sunucu panelini daha düzenli hale getir. gerekirse pencere içinde menüler oluştur. uzun süreli kullanım için optimize et.

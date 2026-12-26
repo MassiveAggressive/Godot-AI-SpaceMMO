@@ -7,7 +7,7 @@ namespace SpaceMMO.Client.DevLauncher;
 
 /// <summary>
 /// Asks the local account API's development endpoints for a pilot's hangar copies and to put one back (the
-/// "Kayıt Geçmişi" row of the panel). Short local calls, made on the editor's thread: the plugin keeps no background
+/// "Envanter Geçmişi" tab of the screen). Short local calls, made on the editor's thread: the plugin keeps no background
 /// threads. A client is made per call and disposed, so nothing outlives the editor's C# reload.
 /// </summary>
 public static class HangarHistoryClient

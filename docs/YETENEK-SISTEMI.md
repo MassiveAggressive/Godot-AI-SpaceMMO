@@ -302,7 +302,7 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 
 Şu an oyunda gerçek oyuncu yok; eski kayıtlar taşınmaz, sistem baştan başlar:
 - Yeni sistemle her pilotun hangarı, kredisi ve yetenekleri sıfırlanır; yeni başlangıç setiyle (Çaylak, 3 LZ-1, Standart cephane ve başlangıç kredisi) başlar.
-- Önceki hâl envanter korumasıyla kayıt geçmişine (`hangar_history`) alınır; gerekirse paneldeki "Kayıt geçmişi"nden bakılır.
+- Önceki hâl envanter korumasıyla kayıt geçmişine (`hangar_history`) alınır; gerekirse paneldeki "Envanter Geçmişi"nden bakılır.
 - `HangarState.CurrentSchemaVersion` artar.
 - Pilot XP'si ve seviyesine dokunulmaz.
 - Görevler: "Usta Eller" (iki yükseltme) yerine başka bir görev gelir (ör. "bir yeteneği 2. seviyeye çıkar").
@@ -360,7 +360,7 @@ Mızrak'ta 2 LZ-2 + 3 RA-1. Üç roketatar birlikte doluyor ve 3 roketlik salvol
 
 ## 18. Riskler
 
-- **Kayıt bozulması:** baştan başlama bütün hangarları değiştiriyor. Envanter koruması var (kayıt geçmişi, sürüm koruması); yanlış giden değişiklik paneldeki "Kayıt geçmişi"nden geri alınır.
+- **Kayıt bozulması:** baştan başlama bütün hangarları değiştiriyor. Envanter koruması var (kayıt geçmişi, sürüm koruması); yanlış giden değişiklik paneldeki "Envanter Geçmişi"nden geri alınır.
 - **Kredi birikmesi:** yükseltme kalkınca paranın en büyük harcandığı yer gidiyor. Yeni eşyalar, gemiler ve cephane harcamayı sürdürür; gerekirse onarım bedeli gibi yeni harcamalar düşünülür.
 - **Fazla tekrar (grind):** eşikler tek yerde, ölçümle ayarlanır.
 - **Az model:** hatlarda 2–4 model var; kilitlerin heyecanlı olması için hat başına ~5 model gerekir (Adım 7).

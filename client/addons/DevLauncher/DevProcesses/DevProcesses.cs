@@ -23,27 +23,39 @@ namespace SpaceMMO.Client.DevLauncher;
 /// Building runs in the background so the editor does not freeze: <see cref="StartServer"/> starts
 /// <c>dotnet build</c> of <c>SpaceMMO.Servers.slnf</c> (servers and bots; errors go to <c>.dev/build.log</c>,
 /// written as UTF-8) and <see cref="PollBuild"/>, called regularly by the panel, launches the servers once the
-/// build is over. The build's pid is kept in <c>.dev/build.pending</c> for the same reload reason.
+/// build is over. The build's pid is kept in <c>.dev/build.pending</c> for the same reload reason. Stopping works the
+/// same way (<see cref="BeginStop"/>, <see cref="PollStop"/>, <c>.dev/stop.pending</c>): the zone servers need a moment
+/// to save their pilots.
 /// </para>
 /// </summary>
 public sealed class DevProcesses
 {
-    private const string ApiKind = "api";
-    private const string ClientKind = "client";
-    private const string BotsKind = "bots";
+    public const string ApiKind = "api";
+    /// <summary>A game window to play in.</summary>
+    public const string WindowKind = "client";
+    /// <summary>A game client without a window, flown by the autopilot.</summary>
+    public const string TestPlayerKind = "test";
+    /// <summary>A process of load-test bots.</summary>
+    public const string BotsKind = "bots";
+    /// <summary>The benchmark or the formation editor: closes with the editor, but is not a player.</summary>
+    private const string ToolKind = "tool";
+    private const string BotsName = "Yuk";
     /// <summary>How long a zone server may take to save everyone and exit before it is killed.</summary>
     private const int ZoneStopTimeoutMs = 8000;
+    /// <summary>A stop this long overdue was left by an editor closed meanwhile.</summary>
+    private const int StaleStopMs = 60_000;
+    private const string RestartWord = "restart";
 
     public string RepoRoot { get; }
     public string ClientDir { get; }
     public string DevDir { get; }
-    public string BotsLogPath { get; }
     public string ApiLogPath { get; }
     /// <summary>Written by the drone FPS benchmark (<c>Core/Dev/DroneBenchmark</c>).</summary>
     public string BenchmarkLogPath { get; }
 
     private readonly string _processFile;
     private readonly string _buildPendingFile;
+    private readonly string _stopPendingFile;
     private readonly string _buildLogPath;
     private readonly string _serversFilter;
     private readonly string _serverExe;
@@ -54,17 +66,19 @@ public sealed class DevProcesses
     private readonly string _botsProcessName;
     private readonly string _godotExe;
     private readonly string _godotProcessName;
+    private readonly List<string> _startedLogs = [];
+    private readonly List<string> _crashes = [];
 
     public DevProcesses()
     {
         ClientDir = ProjectSettings.GlobalizePath("res://").TrimEnd('/', '\\');
         RepoRoot = Path.GetDirectoryName(ClientDir)!;
         DevDir = Path.Combine(RepoRoot, ".dev");
-        BotsLogPath = Path.Combine(DevDir, "bots.log");
         ApiLogPath = Path.Combine(DevDir, "api.log");
         BenchmarkLogPath = Path.Combine(DevDir, "benchmark.log");
         _processFile = Path.Combine(DevDir, "processes.txt");
         _buildPendingFile = Path.Combine(DevDir, "build.pending");
+        _stopPendingFile = Path.Combine(DevDir, "stop.pending");
         _buildLogPath = Path.Combine(DevDir, "build.log");
 
         _serversFilter = Path.Combine(RepoRoot, "SpaceMMO.Servers.slnf");
@@ -80,6 +94,8 @@ public sealed class DevProcesses
     public static int ApiPort => new Uri(NetConfig.DefaultAccountApiUrl).Port;
 
     public const int DatabasePort = 5432;
+
+    private const string ApiName = "Hesap API";
 
     /// <summary>The log file of a zone server.</summary>
     public string ZoneLogPath(DevZone zone) => Path.Combine(DevDir, zone.LogFile);
@@ -111,9 +127,46 @@ public sealed class DevProcesses
 
     public int? OwnApiPid => Load().FirstOrDefault(e => e.Kind == ApiKind)?.Pid;
 
-    public int ClientCount => Load().Count(e => e.Kind == ClientKind);
+    /// <summary>The log file of a process of load-test bots: one each, since two would overwrite each other's lines.</summary>
+    public string BotsLogPath(DevProcess bots) =>
+        Path.Combine(DevDir, bots.Name is BotsName + "1" or BotsKind ? "bots.log" : $"bots-{bots.Name[BotsName.Length..]}.log");
 
-    public int BotProcessCount => Load().Count(e => e.Kind == BotsKind);
+    /// <summary>
+    /// Everything the screen shows, asked from the system once: the ports, the running processes and what is going on.
+    /// </summary>
+    public DevSnapshot TakeSnapshot()
+    {
+        var processes = Load();
+        var network = IPGlobalProperties.GetIPGlobalProperties();
+        var udp = network.GetActiveUdpListeners().Select(endpoint => endpoint.Port).ToHashSet();
+        var tcp = network.GetActiveTcpListeners().Select(endpoint => endpoint.Port).ToHashSet();
+        var servers = DevZone.All
+            .Select(zone => new DevServer(zone.Kind, udp.Contains(zone.Port), processes.Find(p => p.Kind == zone.Kind)))
+            .Append(new DevServer(ApiKind, tcp.Contains(ApiPort), processes.Find(p => p.Kind == ApiKind)))
+            .ToList();
+        return new DevSnapshot(servers, tcp.Contains(DatabasePort), IsBuilding, IsStopping, processes);
+    }
+
+    /// <summary>The logs of the processes started since the last call: they begin anew and are read from their start.</summary>
+    public IReadOnlyList<string> TakeStartedLogs() => Take(_startedLogs);
+
+    /// <summary>The servers found dead since the last call although nobody stopped them.</summary>
+    public IReadOnlyList<string> TakeCrashes() => Take(_crashes);
+
+    private static IReadOnlyList<string> Take(List<string> list)
+    {
+        if (list.Count == 0) return [];
+        string[] taken = [.. list];
+        list.Clear();
+        return taken;
+    }
+
+    /// <summary>Drops what is left in the process file from an earlier editor (e.g. the computer was turned off).</summary>
+    public void ForgetDead()
+    {
+        Load();
+        _crashes.Clear();
+    }
 
     /// <summary>True while a background build is still running.</summary>
     public bool IsBuilding => ReadPending() is { } pending && IsAlive(pending.Pid, "dotnet");
@@ -122,7 +175,7 @@ public sealed class DevProcesses
     /// Builds the servers and bots, then starts the zone servers and the account API. With <paramref name="wait"/>
     /// false the build runs in the background and <see cref="PollBuild"/> finishes the job. Returns a log message.
     /// </summary>
-    public string StartServer(bool wait)
+    public DevResult StartServer(bool wait)
     {
         var message = "";
         if (IsAnyZonePortOpen() || IsApiPortOpen())
@@ -137,16 +190,18 @@ public sealed class DevProcesses
             message = StopServer() + "\n"; // only one of ours is up: start both afresh
         }
         if (IsBuilding) return "Bir derleme zaten sürüyor, bitince tekrar dene.";
+        if (IsStopping) return "Sunucular kapanıyor, bitince tekrar dene.";
         if (!IsDatabasePortOpen())
             message += $"Uyarı: veritabanı (PostgreSQL, TCP {DatabasePort}) çalışmıyor görünüyor; API açılamayabilir.\n";
 
         message += StopStrayServers();
-        return message + Build(wait, "Sunucular derleniyor (editör donmaz, bitince kendiliğinden başlar)...");
+        var build = Build(wait, "Sunucular derleniyor (editör donmaz, bitince kendiliğinden başlar)...");
+        return build with { Text = message + build.Text };
     }
 
     /// <summary>
     /// Starts <paramref name="count"/> load-test bots in one background process that logs to
-    /// <see cref="BotsLogPath"/>. They get their tickets from the local account API. The bots are built together
+    /// its own file (<see cref="BotsLogPath"/>). They get their tickets from the local account API. The bots are built together
     /// with the servers.
     /// </summary>
     public string StartBots(int count)
@@ -157,17 +212,28 @@ public sealed class DevProcesses
         return LaunchBots(count);
     }
 
-    public string StopBots()
+    /// <summary>Closes one player window, test player or process of load-test bots.</summary>
+    public string StopPlayer(int pid)
     {
-        var entries = Load();
-        var bots = entries.Where(e => e.Kind == BotsKind).ToList();
-        foreach (var bot in bots) Kill(bot);
-        Save(entries.Except(bots));
-        return bots.Count == 0 ? "Çalışan yük botu yok." : "Yük botları kapatıldı.";
+        var processes = Load();
+        if (processes.Find(p => p.Pid == pid && p.IsPlayer) is not { } player) return "Bu oyuncu zaten kapanmış.";
+        Kill(player);
+        Save(processes.Where(p => p != player));
+        return $"{player.Name} kapatıldı.";
+    }
+
+    /// <summary>Closes every player window, test player and load-test bot.</summary>
+    public string StopPlayers()
+    {
+        var processes = Load();
+        var players = processes.Where(p => p.IsPlayer).ToList();
+        foreach (var player in players) Kill(player);
+        Save(processes.Except(players));
+        return players.Count == 0 ? "Kapatılacak oyuncu yok." : $"Kapatıldı: {string.Join(", ", players.Select(p => p.Name))}.";
     }
 
     /// <summary>If a background build has just finished, starts what it was for (or reports the errors).</summary>
-    public string? PollBuild()
+    public DevResult? PollBuild()
     {
         if (ReadPending() is not { } pending || IsAlive(pending.Pid, "dotnet")) return null;
         File.Delete(_buildPendingFile);
@@ -175,7 +241,7 @@ public sealed class DevProcesses
     }
 
     /// <summary>Starts <c>dotnet build</c> of the servers and bots.</summary>
-    private string Build(bool wait, string startedMessage)
+    private DevResult Build(bool wait, string startedMessage)
     {
         Directory.CreateDirectory(DevDir);
         File.Delete(_buildLogPath);
@@ -188,7 +254,7 @@ public sealed class DevProcesses
             start.ArgumentList.Add(arg);
 
         using var process = Process.Start(start);
-        if (process is null) return "dotnet bulunamadı.";
+        if (process is null) return DevResult.Failure("dotnet bulunamadı.");
 
         if (wait)
         {
@@ -211,30 +277,32 @@ public sealed class DevProcesses
     /// After a build: launches the servers or returns the errors. Without an exit code (background build, which may
     /// have outlived a C# reload) the error log decides.
     /// </summary>
-    private string FinishBuild(bool? succeeded)
+    private DevResult FinishBuild(bool? succeeded)
     {
         var errors = File.Exists(_buildLogPath) ? File.ReadAllText(_buildLogPath).Trim() : "";
         var ok = succeeded ?? (errors.Length == 0 && File.Exists(_serverExe) && File.Exists(_apiExe));
-        if (!ok) return "Sunucular derlenemedi:\n" + (errors.Length > 0 ? errors : "(hata kaydı yok)");
+        if (!ok) return DevResult.Failure("Sunucular derlenemedi:\n" + (errors.Length > 0 ? errors : "(hata kaydı yok)"));
         return LaunchApi() + "\n" + string.Join("\n", DevZone.All.Select(LaunchZone));
     }
 
     private string LaunchBots(int count)
     {
-        var batch = BotProcessCount + 1;
+        var name = FreeName(BotsName, 1);
+        var log = BotsLogPath(new DevProcess(BotsKind, 0, name));
+        StartLog(log);
         var start = new ProcessStartInfo(_botsExe)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(_botsExe)!,
         };
-        foreach (var arg in new[] { "--count", count.ToString(), "--prefix", $"Yuk{batch}_", "--log-file", BotsLogPath })
+        foreach (var arg in new[] { "--count", count.ToString(), "--prefix", $"{name}_", "--log-file", log })
             start.ArgumentList.Add(arg);
 
         using var process = Process.Start(start);
         if (process is null) return "Yük botları başlatılamadı.";
-        Save(Load().Append(new Entry(BotsKind, process.Id)));
-        return $"{count} yük botu başlatıldı (saniyede 50 bağlanır). Ölçümler her 10 sn'de kayda düşer.";
+        Save(Load().Append(new DevProcess(BotsKind, process.Id, name)));
+        return $"{count} yük botu başlatıldı ({name}, saniyede 50 bağlanır). Sunucunun ölçümleri 10 sn'de bir Sunucular sekmesinde yenilenir.";
     }
 
     /// <summary>
@@ -250,13 +318,14 @@ public sealed class DevProcesses
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(_apiExe)!,
         };
+        StartLog(ApiLogPath);
         start.Environment["ASPNETCORE_ENVIRONMENT"] = "Development";
         start.ArgumentList.Add("--log-file");
         start.ArgumentList.Add(ApiLogPath);
 
         using var process = Process.Start(start);
         if (process is null) return "Hesap API'si başlatılamadı.";
-        Save(Load().Append(new Entry(ApiKind, process.Id)));
+        Save(Load().Append(new DevProcess(ApiKind, process.Id, ApiName)));
         return $"Hesap API'si başlatıldı (PID {process.Id}, {NetConfig.DefaultAccountApiUrl}).";
     }
 
@@ -270,6 +339,7 @@ public sealed class DevProcesses
             CreateNoWindow = true,
             WorkingDirectory = Path.GetDirectoryName(_serverExe)!,
         };
+        StartLog(ZoneLogPath(zone));
         foreach (var arg in new[]
                  {
                      "--port", zone.Port.ToString(), "--maps", zone.Maps, "--name", zone.Name,
@@ -282,8 +352,8 @@ public sealed class DevProcesses
 
         using var process = Process.Start(start);
         if (process is null) return $"Oyun sunucusu {zone.Name} başlatılamadı.";
-        Save(Load().Append(new Entry(zone.Kind, process.Id)));
-        return $"Oyun sunucusu {zone.Name} başlatıldı (PID {process.Id}, UDP {zone.Port}: {zone.MapNames}).";
+        Save(Load().Append(new DevProcess(zone.Kind, process.Id, zone.Name)));
+        return $"Oyun sunucusu {zone.Name} başlatıldı (PID {process.Id}, UDP {zone.Port}).";
     }
 
     /// <summary>
@@ -323,22 +393,80 @@ public sealed class DevProcesses
         }
     }
 
-    /// <summary>Stops the zone servers, the account API and the load-test bots that use them.</summary>
+    /// <summary>A server that is asked to stop, or was until a moment ago, is still being waited for.</summary>
+    public bool IsStopping => File.Exists(_stopPendingFile);
+
+    /// <summary>
+    /// Asks the servers to stop without waiting for them; <see cref="PollStop"/> does the rest, and builds and starts
+    /// them again if <paramref name="restart"/>.
+    /// </summary>
+    public string BeginStop(bool restart)
+    {
+        if (IsStopping) return "Sunucular zaten kapanıyor.";
+        var processes = Load();
+        if (!processes.Any(p => IsServer(p.Kind)))
+            return IsAnyZonePortOpen() || IsApiPortOpen()
+                ? "Bu panelin başlatmadığı bir sunucu çalışıyor; onu başlattığın yerden kapat."
+                : "Sunucular zaten kapalı.";
+
+        File.WriteAllText(_stopPendingFile, $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + ZoneStopTimeoutMs} {(restart ? RestartWord : "stop")}");
+        AskZonesToStop(processes);
+        return "Sunucular kapatılıyor (pilotlar kaydediliyor)...";
+    }
+
+    /// <summary>
+    /// Once the zone servers asked to stop are gone (or out of time) closes what is left, and restarts if that was
+    /// asked for. Returns a message then, null while there is nothing to say.
+    /// </summary>
+    public DevResult? PollStop()
+    {
+        if (!IsStopping) return null;
+        var (late, restart) = ReadStop();
+        if (late < 0 && Load().Any(p => IsZoneKind(p.Kind))) return null;
+
+        var message = StopServer();
+        // A request left by an editor that was closed meanwhile only stops.
+        if (!restart || late > StaleStopMs) return message;
+        var started = StartServer(wait: false);
+        return started with { Text = message + "\n" + started.Text };
+    }
+
+    /// <summary>How far past its deadline the stop is (negative before it), and whether a restart follows.</summary>
+    private (long LateMs, bool Restart) ReadStop()
+    {
+        var parts = File.ReadAllText(_stopPendingFile).Split(' ', 2);
+        var deadline = long.TryParse(parts[0], out var value) ? value : 0;
+        return (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - deadline, parts.Length > 1 && parts[1] == RestartWord);
+    }
+
+    private void AskZonesToStop(IEnumerable<DevProcess> processes)
+    {
+        foreach (var zone in DevZone.All)
+            if (processes.Any(p => p.Kind == zone.Kind))
+                File.WriteAllText(Path.Combine(DevDir, zone.StopFile), "");
+    }
+
+    /// <summary>
+    /// Stops the zone servers, the account API and the load-test bots that use them, waiting until they are gone. Also
+    /// ends a stop begun by <see cref="BeginStop"/>.
+    /// </summary>
     public string StopServer()
     {
+        var stopping = IsStopping; // asked already, and maybe gone
+        var timeoutMs = stopping ? (int)Math.Clamp(-ReadStop().LateMs, 0, ZoneStopTimeoutMs) : ZoneStopTimeoutMs;
         var entries = Load();
-        var servers = entries.Where(e => IsZoneKind(e.Kind) || e.Kind is ApiKind or BotsKind).ToList();
-        if (servers.Count == 0)
+        File.Delete(_stopPendingFile);
+        var servers = entries.Where(e => IsServer(e.Kind) || e.Kind == BotsKind).ToList();
+        if (servers.Count == 0 && !stopping)
             return IsAnyZonePortOpen() || IsApiPortOpen()
                 ? "Bu panelin başlatmadığı bir sunucu çalışıyor; onu başlattığın yerden kapat."
                 : "Sunucular zaten kapalı.";
 
         // Ask every zone server to stop first, then wait: they save their players at the same time.
         var zones = servers.Where(e => IsZoneKind(e.Kind)).ToList();
-        foreach (var zone in zones)
-            File.WriteAllText(Path.Combine(DevDir, DevZone.All.First(z => z.Kind == zone.Kind).StopFile), "");
+        if (!stopping) AskZonesToStop(zones);
         var saved = true;
-        foreach (var zone in zones) saved &= WaitForZoneServer(zone);
+        foreach (var zone in zones) saved &= WaitForZoneServer(zone, timeoutMs);
         foreach (var other in servers.Where(e => !IsZoneKind(e.Kind))) Kill(other);
         Save(entries.Except(servers));
         return saved ? "Sunucular durduruldu." : "Sunucular durduruldu (oyun sunucusu zamanında kapanmadı, son ilerleme kaydedilmemiş olabilir).";
@@ -348,13 +476,13 @@ public sealed class DevProcesses
     /// Waits a little for a zone server asked to shut down through its stop file (it saves every online pilot
     /// first). Kills it if it does not exit in time. Returns false in that case.
     /// </summary>
-    private bool WaitForZoneServer(Entry server)
+    private bool WaitForZoneServer(DevProcess server, int timeoutMs)
     {
         if (!IsAlive(server)) return true;
         try
         {
             using var process = Process.GetProcessById(server.Pid);
-            if (process.WaitForExit(ZoneStopTimeoutMs)) return true;
+            if (process.WaitForExit(timeoutMs)) return true;
         }
         catch (ArgumentException)
         {
@@ -366,10 +494,11 @@ public sealed class DevProcesses
 
     /// <summary>
     /// Starts another game client. With <paramref name="autopilot"/> it has no window and hunts on its own; otherwise
-    /// it is a window to play in.
+    /// it is a window to play in. Its account is the first free one: Test1, Test2... or Pilot2, Pilot3...
     /// </summary>
-    public string StartClient(string playerName, bool autopilot)
+    public string StartPlayer(bool autopilot)
     {
+        var playerName = autopilot ? FreeName("Test", 1) : FreeName("Pilot", 2);
         var start = new ProcessStartInfo(_godotExe) { UseShellExecute = false, CreateNoWindow = autopilot };
         start.ArgumentList.Add("--path");
         start.ArgumentList.Add(ClientDir);
@@ -381,7 +510,7 @@ public sealed class DevProcesses
 
         using var process = Process.Start(start);
         if (process is null) return "İstemci başlatılamadı.";
-        Save(Load().Append(new Entry(ClientKind, process.Id)));
+        Save(Load().Append(new DevProcess(autopilot ? TestPlayerKind : WindowKind, process.Id, playerName)));
         return $"'{playerName}' başlatıldı ({(autopilot ? "penceresiz, otomatik pilot" : "pencereli")}).";
     }
 
@@ -392,11 +521,12 @@ public sealed class DevProcesses
     public string StartBenchmark()
     {
         var start = new ProcessStartInfo(_godotExe) { UseShellExecute = false };
+        StartLog(BenchmarkLogPath);
         foreach (var arg in new[] { "--path", ClientDir, "res://Core/Dev/DroneBenchmark/DroneBenchmark.tscn", "--", "--default-window", "--quit-when-done" })
             start.ArgumentList.Add(arg);
         using var process = Process.Start(start);
         if (process is null) return "FPS testi başlatılamadı.";
-        Save(Load().Append(new Entry(ClientKind, process.Id)));
+        Save(Load().Append(new DevProcess(ToolKind, process.Id, "FPS testi")));
         return "FPS testi açıldı (yaklaşık 1,5 dakika sürer; sonuçlar buraya yazılır, pencere bitince kapanır).";
     }
 
@@ -408,17 +538,8 @@ public sealed class DevProcesses
             start.ArgumentList.Add(arg);
         using var process = Process.Start(start);
         if (process is null) return "Formasyon editörü başlatılamadı.";
-        Save(Load().Append(new Entry(ClientKind, process.Id)));
+        Save(Load().Append(new DevProcess(ToolKind, process.Id, "Formasyon editörü")));
         return "Formasyon editörü açıldı. Değişiklikler hemen kaydedilir; açık oyun bir saniye içinde gösterir.";
-    }
-
-    public string StopClients()
-    {
-        var entries = Load();
-        var clients = entries.Where(e => e.Kind == ClientKind).ToList();
-        foreach (var client in clients) Kill(client);
-        Save(entries.Except(clients));
-        return clients.Count == 0 ? "Kapatılacak istemci yok." : $"{clients.Count} istemci kapatıldı.";
     }
 
     public void StopAll()
@@ -428,29 +549,64 @@ public sealed class DevProcesses
         Save([]);
     }
 
-    private record Entry(string Kind, int Pid);
+    private static bool IsServer(string kind) => IsZoneKind(kind) || kind == ApiKind;
 
-    /// <summary>Recorded processes that are still alive (a recycled pid with another program's name is dropped).</summary>
-    private List<Entry> Load()
+    /// <summary>The first of prefix1, prefix2... that no running process has.</summary>
+    private string FreeName(string prefix, int first)
+    {
+        var taken = Load().Select(p => p.Name).ToHashSet();
+        var number = first;
+        while (taken.Contains(prefix + number)) number++;
+        return prefix + number;
+    }
+
+    /// <summary>Removes the log of an earlier run before its process starts a new one.</summary>
+    private void StartLog(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+            // still held by someone; the new process replaces it
+        }
+        _startedLogs.Add(path);
+    }
+
+    /// <summary>
+    /// Recorded processes that are still alive (a recycled pid with another program's name is dropped). A server that
+    /// is gone without having been stopped is noted for <see cref="TakeCrashes"/>.
+    /// </summary>
+    private List<DevProcess> Load()
     {
         if (!File.Exists(_processFile)) return [];
-        var entries = new List<Entry>();
+        var alive = new List<DevProcess>();
+        var dead = false;
         foreach (var line in File.ReadAllLines(_processFile))
         {
-            var parts = line.Split(' ', 2);
-            if (parts.Length == 2 && int.TryParse(parts[1], out var pid) && IsAlive(new Entry(parts[0], pid)))
-                entries.Add(new Entry(parts[0], pid));
+            var parts = line.Split(' ', 3);
+            if (parts.Length < 2 || !int.TryParse(parts[1], out var pid)) continue;
+            var process = new DevProcess(parts[0], pid, parts.Length > 2 ? parts[2] : parts[0]);
+            if (StartOf(pid, ExpectedName(process)) is { } started)
+            {
+                alive.Add(process with { Started = started });
+                continue;
+            }
+            dead = true;
+            if (IsServer(process.Kind) && !IsStopping) _crashes.Add(process.Name);
         }
-        return entries;
+        if (dead) Save(alive);
+        return alive;
     }
 
-    private void Save(IEnumerable<Entry> entries)
+    private void Save(IEnumerable<DevProcess> processes)
     {
         Directory.CreateDirectory(DevDir);
-        File.WriteAllLines(_processFile, entries.Select(e => $"{e.Kind} {e.Pid}"));
+        File.WriteAllLines(_processFile, processes.Select(p => $"{p.Kind} {p.Pid} {p.Name}"));
     }
 
-    private string ExpectedName(Entry entry) => entry.Kind switch
+    private string ExpectedName(DevProcess entry) => entry.Kind switch
     {
         _ when IsZoneKind(entry.Kind) => _serverProcessName,
         ApiKind => _apiProcessName,
@@ -458,22 +614,25 @@ public sealed class DevProcesses
         _ => _godotProcessName,
     };
 
-    private bool IsAlive(Entry entry) => IsAlive(entry.Pid, ExpectedName(entry));
+    private bool IsAlive(DevProcess entry) => IsAlive(entry.Pid, ExpectedName(entry));
 
-    private static bool IsAlive(int pid, string expectedName)
+    private static bool IsAlive(int pid, string expectedName) => StartOf(pid, expectedName) is not null;
+
+    /// <summary>When the process with this id started, or null if there is none or it is another program.</summary>
+    private static DateTime? StartOf(int pid, string expectedName)
     {
         try
         {
             using var process = Process.GetProcessById(pid);
-            return !process.HasExited && process.ProcessName == expectedName;
+            return process.HasExited || process.ProcessName != expectedName ? null : process.StartTime;
         }
-        catch (ArgumentException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            return false; // no such process
+            return null; // no such process, or it exited meanwhile
         }
     }
 
-    private void Kill(Entry entry)
+    private void Kill(DevProcess entry)
     {
         if (!IsAlive(entry)) return;
         try
