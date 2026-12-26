@@ -11,6 +11,8 @@ Bir yıldız sisteminin içinde her gezegene ve uyduya J menüsünden warp yapı
 - J, sağ tık menüsü gibi iç içe açılan bir panel açar: gezegenler, yanında kuleleri ve altta uyduları, uydunun yanında onun kuleleri.
 - Doğrudan gezegene tıklamak sol kuleye götürür.
 - Sistemler arası portallar dış gezegenlerin ortasındadır, onlara warp yapılamaz.
+- Şimdilik her yere herkes warp yapabilir, düşman üsleri de dahil. Sınır konup konmayacağı sonra belirlenir (`FIKIRLER.md`, karar bekleyenler).
+- Korsan sistemi (Kızıl Pus) öbür sistemler gibidir: tek yönlü yol kalkar, 5-1..5-6 arasında ve uydularında serbest warp yapılır. Karakola (5-4) doğrudan gidilir.
 
 Aşağıda "öneri" yazan her şey Claude'un seçimidir ve değişebilir.
 
@@ -54,7 +56,7 @@ Ayrıntılar (öneri):
 
 - Satırda gezegenin adı ve özelliği yazar: "1-1 · Üs", "1-5 · Halkyon portalı". Bulunulan harita işaretlidir.
 - Bulunulan gezegenin öbür kulesine de warp yapılabilir. İçinde durulan kule soluktur; o gezegene tıklamak öbür kuleye götürür.
-- Kapalı ya da yasak yer soluktur, nedeni yazar.
+- Sunucusu kapalı yer soluktur, nedeni yazar.
 - Menü açıkken gemi uçmayı sürdürür, menüye tıklamak gemiyi yönlendirmez. Esc, dışarı tıklamak ya da uzaya basmak menüyü kapatır.
 - Alt paneller kenara sığmazsa sola açılır. İmleç yan panele çapraz giderken panel kapanmaz.
 - Portalın 60 m çevresinde J, menü açmadan bugünkü gibi portaldan geçirir.
@@ -101,16 +103,13 @@ Savaşta menüde gezinmek zor olduğu için iki kısayol var:
 - **Ara gezegenlerden geçilmez.** Oyuncu karşılaşmaları portallarda ve değerli maden ile yaratıkların olduğu haritalarda toplanır.
 - **Portalda pusu kurulabilir.** Portaldan çıkan gemi ortada ve korumasızdır, en yakın kule 839 m, geniş 4-1'de 1353 m uzaktadır. Bu bilerek böyledir; oynanınca ağır gelirse çıkışta birkaç saniyelik koruma eklenir.
 - **4-5 ve 4-6 yakınlaşır.** Uberler ve en güçlü bosslar bugün 4-1'den üç ve dört atlayış ötede, warp ile tek adım olur.
+- **Korsanlara yol kısalır.** Karakol (5-4), kristal alanları (5-5) ve en güçlü korsanlar (5-6) 5-1'den tek warp ötededir. Önlerindeki tehlikeli yol kalktığı için kristal geliri ayrıca ölçülür.
+- **Düşman üslere tek adımda gelir.** x-5'ten x-1'e doğrudan warp yapılır; yeni oyuncuları orada yalnızca istasyon ve kuleler korur.
 - **Gelir artar.** Yol süresi azaldığı için `SpaceMMO.EconomySim` yeniden çalıştırılır, ödüller gerekirse ayarlanır.
 
-## 7. Açık kararlar
+## 7. Teknik tasarım
 
-1. **Düşman üslere warp yapabilsin mi?** Bugün düşman x-1'e ancak harita harita ilerleyerek ulaşır; serbest warp ile x-5'ten tek adımda gelir ve yeni oyuncuları avlayabilir. Öneri: x-1 ve uyduları düşmana kapalı, x-10 açık.
-2. **Kızıl Pus'ta da serbest warp olsun mu?** Bugün 5-1'den sonra hep ileri gidilir: 5-2 ya da 5-3, sonra karakol 5-4, sonra 5-5 ya da 5-6. Serbest warp kristallerin ve karakolun önündeki bu tehlikeli yolu kaldırır. Öneri: aynı kuleler ve menü kalır, ama listede yalnızca sıradaki gezegenler, bulunulan gezegen ve uyduları açık olur. 5-1'den 4-1'e portal hep açıktır.
-
-## 8. Teknik tasarım
-
-- **Ortak kod (`Shared/World`):** `TowerDefinition` (harita, sol ya da sağ, yer) ve `MapDefinition.Towers`. `MapCatalog`'da sistem içi kapılar ve `OneWayLinks` kalkar, yalnızca portallar kalır. `WarpRules`: bir haritadan gidilebilen yerler, yasaklar, hazırlık ve yolculuk süreleri. Menü de sunucu da aynı kuralı okur.
+- **Ortak kod (`Shared/World`):** `TowerDefinition` (harita, sol ya da sağ, yer) ve `MapDefinition.Towers`. `MapCatalog`'da sistem içi kapılar ve `OneWayLinks` kalkar, yalnızca portallar kalır. `GateDefinition.ExitOnly` da kalkar. `WarpRules`: bir haritadan gidilebilen yerler (şimdilik sistemdeki her yer; sonradan sınır konursa buraya yazılır), hazırlık ve yolculuk süreleri. Menü de sunucu da aynı kuralı okur.
 - **Protokol:** `WarpPacket` (harita, kule), `WarpCancelPacket`, `WarpStatePacket` (hazırlığın biteceği an, yolculuğun biteceği an, iptal) ve çevredekilerin gördüğü hazırlık efekti. `JumpPacket` portallar için kalır. `NetConfig.ProtocolVersion` artar, gidiş-dönüş testleri eklenir.
 - **Sunucu:** hazırlık `Map`'te işler. `Map.IsInSafeZone` kuleleri de sayar; `NpcSpawner` ve `NpcBrain` kulelerden bugün kapılardan durdukları kadar uzak durur.
 - **Yolculuk:** gemi kalkışta haritadan çıkar ve pilot hedef kulede kaydedilir; bağlantı koparsa orada açılır. Gemi yolculuk bitince hedef haritaya girer. Hedef harita başka süreçteyse kalan süre biletin içinde (`ShipCarry`) gider. Hedefin açık olduğuna hazırlığın başında ve kalkışta bakılır.
@@ -119,7 +118,7 @@ Savaşta menüde gezinmek zor olduğu için iki kısayol var:
 - **Kayıtlar:** pilot kayıtları değişmez, kayıtlı konumlar geçerli kalır.
 - **Testler:** her haritada iki kule var ve istasyondan, portallardan, maden alanlarından uzakta; sistemdeki her harita listede; portallar yalnızca dış gezegenlerde; hazırlık süreleri, uzatma ve iptal; kulede ateş edilemez; 5 saniye kuralı; yolculukta kopan pilot hedefte açılır.
 
-## 9. Yapım sırası
+## 8. Yapım sırası
 
 1. **Kuleler, portallar ve J menüsü:** eski kapılar kalkar, warp yalnızca kuleden yapılır.
 2. **Açıkta warp ve kaçış:** 6 ile 12 sn hazırlık, 5 saniye kuralı, J'ye iki kez basma ve rakamlar.
