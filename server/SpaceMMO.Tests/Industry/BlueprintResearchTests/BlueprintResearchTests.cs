@@ -11,7 +11,7 @@ public class BlueprintResearchTests
     private static (HangarState State, OwnedBlueprint Original) Researcher(Product product)
     {
         var state = Hangars.Veteran(credits: 1_000_000_000).Without(SkillType.Research, SkillType.MassProduction);
-        foreach (var part in RefineCatalog.All) state.Parts[part] = 100_000;
+        foreach (var part in RefineCatalog.All) state.Here().Parts[part] = 100_000;
         Assert.True(IndustryRules.BuyBlueprint(state, product).Ok);
         return (state, state.BlueprintFor(product)!);
     }
@@ -166,7 +166,7 @@ public class BlueprintResearchTests
     public void A_copy_found_needs_the_production_level_to_be_used()
     {
         var state = HangarState.CreateStarter(1_000_000);
-        foreach (var part in RefineCatalog.All) state.Parts[part] = 1000;
+        foreach (var part in RefineCatalog.All) state.Here().Parts[part] = 1000;
         Assert.Equal("found:item:Laser3:4", IndustryRules.AddFoundCopy(state, ItemType.Laser3, 4));
         var copy = Assert.Single(state.Blueprints);
         Assert.Null(state.BlueprintFor(ItemType.Laser3));

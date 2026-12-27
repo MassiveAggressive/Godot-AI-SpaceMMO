@@ -11,9 +11,12 @@ public sealed class OwnedPet
 {
     /// <summary>From the same counter as item ids.</summary>
     public int Id { get; set; }
+    /// <summary>Where it is kept, with what it holds, while it is with no ship.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Place At { get; set; }
     /// <summary>
     /// Modules in its module slots (<see cref="PetCatalog.ModuleSlots"/>), each kind once. Those in no pet are in
-    /// <see cref="HangarState.PetModules"/>.
+    /// a <see cref="Store"/>.
     /// </summary>
     public List<PetModule> Fitted { get; set; } = [];
     public PetModule ActiveModule { get; set; }

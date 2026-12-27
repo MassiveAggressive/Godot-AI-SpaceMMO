@@ -22,7 +22,7 @@ public static class KeyBindings
         [KeyAction.Equipment] = Key.E,
         [KeyAction.Inventory] = Key.R,
         [KeyAction.Shop] = Key.B,
-        [KeyAction.Materials] = Key.K,
+        [KeyAction.Assets] = Key.A,
         [KeyAction.Boosts] = Key.T,
         [KeyAction.Social] = Key.O,
         [KeyAction.Map] = Key.M,
@@ -65,6 +65,7 @@ public static class KeyBindings
     [
         ("Ctrl", "Lazer ateşini aç / kes (tek başına basılıp bırakılınca)"),
         ("Enter", "Sohbet"),
+        ("Ctrl+W", "Etkin pencereyi kapat (Ctrl+Shift+W: hepsini)"),
         ("Esc", "Warp hazırlığından vazgeç, yoksa hedefi bırak"),
     ];
 
@@ -126,7 +127,7 @@ public static class KeyBindings
         KeyAction.Equipment => "Ekipman",
         KeyAction.Inventory => "Envanter",
         KeyAction.Shop => "Mağaza",
-        KeyAction.Materials => "Hammaddeler",
+        KeyAction.Assets => "Varlıklar",
         KeyAction.Boosts => "Güçlendirme",
         KeyAction.Social => "Sosyal",
         KeyAction.Map => "Harita",

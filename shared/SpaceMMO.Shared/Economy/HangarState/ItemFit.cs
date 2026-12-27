@@ -4,9 +4,8 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// Where an item sits while <see cref="Ship"/> flies: on the ship itself, on one of the
-/// drones (<see cref="Drone"/>, by id) or on the pet (<see cref="Pet"/>). Every ship has its own layout, drones and
-/// pet included. On the ship itself <see cref="Order"/> tells which was fitted first: items come online in that order
+/// What an item is fitted to: <see cref="Ship"/> itself, one of its
+/// drones (<see cref="Drone"/>, by id) or its pet (<see cref="Pet"/>). On the ship itself <see cref="Order"/> tells which was fitted first: items come online in that order
 /// (<see cref="Fitting"/>).
 /// </summary>
 public sealed class ItemFit
@@ -23,6 +22,4 @@ public sealed class ItemFit
 
     [JsonIgnore]
     public bool OnShip => Drone == 0 && !Pet;
-
-    public ItemFit Copy() => new() { Ship = Ship, Drone = Drone, Pet = Pet, Order = Order };
 }

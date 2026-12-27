@@ -68,7 +68,7 @@ public class HangarGuardTests
     public void Items_and_ammunition_the_game_no_longer_has_are_dropped_and_reported()
     {
         var state = Equipped();
-        state.Items.Add(new OwnedItem { Id = 900, Type = (ItemType)80 }); // a multi rocket launcher of format 3
+        state.Items.Add(new OwnedItem { Id = 900, Type = (ItemType)80, At = Hangars.Home }); // a multi rocket launcher of format 3
         state.Ammo[AmmoType.Salvo1] = 40;
         var load = HangarJson.Load(HangarJson.Write(state), credits: 0);
 

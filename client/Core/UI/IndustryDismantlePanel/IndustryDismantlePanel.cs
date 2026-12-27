@@ -27,7 +27,7 @@ public partial class IndustryDismantlePanel : VBoxContainer
     public override void _Ready()
     {
         AddThemeConstantOverride("separation", 8);
-        var note = UiKit.Label($"Kullanmadığın eşyayı parçalarına ayırır. Tarifindeki her parçanın %{IndustryRules.DismantlePercent} kadarı depoya döner. "
+        var note = UiKit.Label($"Bu istasyonda duran eşyayı parçalarına ayırır. Tarifindeki her parçanın %{IndustryRules.DismantlePercent} kadarı geri gelir. "
                                + "Bir gemiye, drona ya da pete takılı eşyalar burada görünmez.", 12, UiStyle.TextDim, wrap: true);
         note.CustomMinimumSize = new Vector2(520, 0);
         AddChild(note);
@@ -36,7 +36,7 @@ public partial class IndustryDismantlePanel : VBoxContainer
         _rows.AddThemeConstantOverride("h_separation", 12);
         _rows.AddThemeConstantOverride("v_separation", 6);
         list.AddChild(_rows);
-        _empty = UiKit.Label("Sökülecek boş eşyan yok.", 12, UiStyle.TextDim);
+        _empty = UiKit.Label("Bu istasyonda sökülecek eşyan yok.", 12, UiStyle.TextDim);
         list.AddChild(_empty);
         AddChild(UiKit.Scroll(list));
     }
@@ -45,7 +45,7 @@ public partial class IndustryDismantlePanel : VBoxContainer
 
     public void Refresh(HangarState state, bool atBase)
     {
-        var spare = state.Items.Where(item => item.Fits.Count == 0).GroupBy(item => item.Type).ToDictionary(group => group.Key, group => group.Count());
+        var spare = state.Items.Where(item => item.IsStored && !item.Free && item.At == state.Storage).GroupBy(item => item.Type).ToDictionary(group => group.Key, group => group.Count());
         var shown = ItemCatalog.All.Where(type => spare.ContainsKey(type) && IndustryRules.PartsBack(type).Count > 0).ToList();
         if (!shown.SequenceEqual(_items.Keys)) BuildRows(shown);
         _rows.Visible = shown.Count > 0;

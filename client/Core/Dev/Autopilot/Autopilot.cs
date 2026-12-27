@@ -30,7 +30,8 @@ namespace SpaceMMO.Client.Dev;
 /// station on 5-4, trades the ore it carries for energy.
 /// </para>
 /// <para>
-/// With <c>--pointer-test</c> (debug) it adds <see cref="PointerTest"/>, which plays a held mouse press near the ship.
+/// With <c>--pointer-test</c> (debug) it adds <see cref="PointerTest"/>, which plays a held mouse press near the ship;
+/// with <c>--window-test</c> <see cref="WindowTest"/>, which tries out the HUD's windows.
 /// </para>
 /// Does nothing otherwise.
 /// </summary>
@@ -79,6 +80,7 @@ public partial class Autopilot : Node
                 HoldSeconds = double.TryParse(CommandLine.Value("hold"), System.Globalization.CultureInfo.InvariantCulture, out var hold) ? hold : 0 });
         if (OS.IsDebugBuild() && double.TryParse(CommandLine.Value("frame-probe"), System.Globalization.CultureInfo.InvariantCulture, out var seconds))
             AddChild(new FrameProbe { Entities = Entities, Seconds = seconds });
+        if (OS.IsDebugBuild() && (CommandLine.Has("window-test") || CommandLine.Value("window-test") is not null)) AddChild(new WindowTest());
         _portals = CommandLine.Value("autopilot") == "portal";
         _travel = _portals || CommandLine.Value("autopilot") == "jump";
         _ore = CommandLine.Value("autopilot") == "ore";
@@ -196,7 +198,7 @@ public partial class Autopilot : Node
         {
             if (Entities.Ores.MinBy(ore => GameVector.Distance(ore.GamePosition, me.GamePosition)) is not { } nearest) return;
             rock = nearest;
-            GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.MaterialsHeld}");
+            GD.Print($"[Autopilot] Mining {rock.Ore} {rock.OreId} ({rock.OreAmount} units), hold {Hangar.State?.CargoUsed}");
             Combat.SelectOre(rock.OreId);
         }
         var offset = rock.GamePosition - me.GamePosition;

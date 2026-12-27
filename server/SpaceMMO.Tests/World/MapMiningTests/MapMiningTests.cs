@@ -36,7 +36,7 @@ public class MapMiningTests
         state.Skills.Lines = [SkillLine.Mining];
         foreach (var tool in tools)
         {
-            var item = new OwnedItem { Id = state.NextItemId++, Type = tool };
+            var item = new OwnedItem { Id = state.NextItemId++, Type = tool, At = Hangars.Home };
             state.Items.Add(item);
             Assert.True(HangarRules.Equip(state, item.Id, state.ActiveShip).Ok);
         }
@@ -111,7 +111,7 @@ public class MapMiningTests
         map.CollectOre(player, 0, 5000);
         Assert.Equal(0, player.MineOreId);
 
-        hangar.Materials[MaterialType.Lumen] = hangar.CargoCapacity - 2; // room for two
+        hangar.Materials[MaterialType.Lumen] = hangar.CargoRoom - 2; // room for two
         map.CollectOre(player, rock.Id, 5000);
         Run(map, 5000, 20_000);
         Assert.Equal(2, hangar.MaterialCount(MaterialType.Iron));

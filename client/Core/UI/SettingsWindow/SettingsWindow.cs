@@ -12,7 +12,7 @@ namespace SpaceMMO.Client.UI;
 /// <item><b>Ses</b>: the master, music and effects volumes and muting (<see cref="GameAudio"/>).</item>
 /// <item><b>Kısayollar</b>: every changeable key (<see cref="KeyBindings"/>): press its button, then the new key (Esc
 /// gives up); a key taken from another action gives that one the old key. The fixed keys are listed below them.</item>
-/// <item><b>Arayüz</b>: the interface's size and the frame counter.</item>
+/// <item><b>Arayüz</b>: the interface's size, how solid the windows are, the frame counter and putting every window back.</item>
 /// </list>
 /// Every choice is kept at once.
 /// </summary>
@@ -42,6 +42,8 @@ public partial class SettingsWindow : HudWindow
     private Label _keyNote = null!;
 
     private OptionButton _uiScale = null!;
+    private OptionButton _opacity = null!;
+    private static readonly int[] OpacityChoices = [100, 90, 80, 70, 60, 50];
     private CheckButton _showFps = null!;
 
     private IReadOnlyList<Vector2I> _sizes = [];
@@ -265,8 +267,15 @@ public partial class SettingsWindow : HudWindow
         _uiScale = Picker(grid, "Arayüz boyutu", "Pencerelerin, yazıların ve düğmelerin boyutu (pencere büyüdükçe arayüz de büyür).");
         foreach (var percent in GameWindow.UiScaleChoices) _uiScale.AddItem($"%{percent}", percent);
         _uiScale.ItemSelected += index => GameWindow.UiScalePercent = _uiScale.GetItemId((int)index);
+        _opacity = Picker(grid, "Pencere zemini", "Pencerelerin arkasındaki uzayın ne kadar görüneceği. Tek bir pencere, menüsündeki \"Saydam zemin\" ile daha da saydam olur.");
+        foreach (var percent in OpacityChoices) _opacity.AddItem(percent == 100 ? "%100 (koyu)" : $"%{percent}", percent);
+        _opacity.ItemSelected += index => ClientSettings.WindowOpacityPercent = _opacity.GetItemId((int)index);
         _showFps = Toggle(grid, "FPS göster", "Saniyedeki kare sayısını sağ alt köşede gösterir.");
         _showFps.Toggled += on => ClientSettings.ShowFps = on;
+        var reset = UiKit.Button("Pencereleri ilk yerlerine getir", () => Layer.ResetAll(), 30);
+        reset.TooltipText = "Bütün pencerelerin yerini ve boyutunu sıfırlar, kilitlerini açar.";
+        reset.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        tab.AddChild(reset);
     }
 
     // ---- All ----
@@ -309,6 +318,7 @@ public partial class SettingsWindow : HudWindow
         _mute.SetPressedNoSignal(GameAudio.Muted);
 
         _uiScale.Selected = _uiScale.GetItemIndex(GameWindow.UiScalePercent);
+        _opacity.Selected = _opacity.GetItemIndex(ClientSettings.WindowOpacityPercent);
         _showFps.SetPressedNoSignal(ClientSettings.ShowFps);
         ShowKeys();
     }

@@ -196,7 +196,7 @@ public class MapWeaponsTests
         var cycle = MiningMath.CycleMs(hangar);
         for (var id = 1; id <= 3; id++)
         {
-            hangar.Items.Add(new OwnedItem { Id = id, Type = ItemType.MiningLaser1 });
+            hangar.Items.Add(new OwnedItem { Id = id, Type = ItemType.MiningLaser1, At = Hangars.Home });
             Assert.True(HangarRules.Equip(hangar, id, hangar.ActiveShip).Ok);
         }
         var player = map.SpawnPlayerShip("Alpha", 0, position: rock.Position + new Vector2(10, 0), hangar: hangar);

@@ -11,9 +11,10 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// The hangar (H): the ships the player owns, as cards (several of a model are numbered). The selected one's values with
+/// The hangar (H): the ship flown and those parked at this station, as cards (several of a model are numbered); a line says
+/// how many wait at other stations and opens the <see cref="AssetsWindow"/>. The selected one's values with
 /// its own equipment, "Aktif Et" (fly it; greyed on the ship flown) and under it "Düzenle", which opens that ship in the
-/// <see cref="EquipmentWindow"/> with the <see cref="InventoryWindow"/> beside it (the ship need not be the one flown);
+/// <see cref="EquipmentWindow"/> (the ship need not be the one flown);
 /// while the equipment is open, selecting another ship shows that one there. Under the cards are the last ships lost, each
 /// with a button that buys it again with everything that was on it. Opens anywhere to look; changes are made only at the
 /// station (the server checks again and the window shows its refusals).
@@ -28,6 +29,8 @@ public partial class HangarWindow : HudWindow
     private (long Credits, long Eter) _shownCredits;
 
     private HFlowContainer _cards = null!;
+    private Button _elsewhere = null!;
+    private Button _starter = null!;
     private Control _lossPanel = null!;
     private VBoxContainer _lossRows = null!;
     private ShipId? _selectedShip;
@@ -40,6 +43,8 @@ public partial class HangarWindow : HudWindow
 
     /// <summary>"Düzenle": the ship is to be shown in the equipment window.</summary>
     public event Action<ShipId>? EditRequested;
+    /// <summary>The ships at other stations are asked for.</summary>
+    public event Action? AssetsRequested;
     /// <summary>Another ship was selected here.</summary>
     public event Action<ShipId>? Selected;
 
@@ -55,6 +60,16 @@ public partial class HangarWindow : HudWindow
         _cards.AddThemeConstantOverride("h_separation", 6);
         _cards.AddThemeConstantOverride("v_separation", 6);
         left.AddChild(UiKit.Scroll(_cards));
+        _elsewhere = UiKit.Button("", () => AssetsRequested?.Invoke(), 26);
+        _elsewhere.TooltipText = "Hangi istasyonda ne olduğunu gösterir.";
+        left.AddChild(_elsewhere);
+        _starter = UiKit.Button("Çaylak Al", () =>
+        {
+            Speak();
+            _selectedShip = null;
+            _hangar.Send(HangarActionType.TakeStarter, 0);
+        }, 26);
+        left.AddChild(_starter);
         _lossRows = UiKit.Column(6);
         _lossPanel = _lossRows;
         left.AddChild(_lossPanel);
@@ -84,7 +99,7 @@ public partial class HangarWindow : HudWindow
         _useShip = UiKit.Button("Aktif Et", OnUseShipPressed, 30);
         details.AddChild(_useShip);
         var edit = UiKit.Button("Düzenle", OnEditShipPressed, 30);
-        edit.TooltipText = "Bu geminin ekipmanını envanterle yan yana açar; gemiyi etkin etmez.";
+        edit.TooltipText = "Bu geminin ekipmanını açar; gemiyi etkin etmez.";
         details.AddChild(edit);
         page.AddChild(details);
     }
@@ -139,17 +154,24 @@ public partial class HangarWindow : HudWindow
         if (!Visible || _hangar.State is not { } state) return;
         _shownDocked = _desk.Docked;
         _shownVersion = _hangar.Version;
-        if (_selectedShip is not { } selected || !state.Owns(selected)) _selectedShip = selected = state.ActiveShip;
+        if (_selectedShip is not { } selected || !state.ShipHere(selected)) _selectedShip = selected = state.ActiveShip;
         FillCards(state, selected);
         FillDetails(state, selected);
         FillLosses(state);
+        _starter.Visible = state.ActiveType != ShipType.Starter;
+        _starter.Disabled = !_shownDocked;
+        _starter.TooltipText = _shownDocked ? "Bedava bir Çaylak'a (burada duran varsa ona) biner, bu gemiyi burada bırakırsın. Başka istasyondaki gemilerine gitmek için."
+            : "Yalnızca üs istasyonunda.";
     }
 
     private void FillCards(HangarState state, ShipId selected)
     {
         UiKit.Clear(_cards);
         var order = ShipCatalog.PlayerShips.ToList();
-        foreach (var owned in state.Ships.OrderBy(owned => order.IndexOf(owned.Type)))
+        var away = state.Ships.Count(owned => !state.ShipHere(owned.Id));
+        _elsewhere.Visible = away > 0;
+        _elsewhere.Text = $"Başka istasyonlarda {away} gemi";
+        foreach (var owned in state.Ships.Where(owned => state.ShipHere(owned.Id)).OrderBy(owned => order.IndexOf(owned.Type)))
         {
             var (id, type) = (owned.Id, owned.Type);
             var active = state.ActiveShip == id;
@@ -196,33 +218,10 @@ public partial class HangarWindow : HudWindow
     private void FillDetails(HangarState state, ShipId selected)
     {
         var model = state.TypeOf(selected);
-        var shown = ShipCatalog.Get(model);
-        // Each ship has its own layout, drones and pet: the values are those it would fly with.
-        var equipped = state.ItemsOn(selected).ToList();
-        var stats = LoadoutMath.Compute(state, selected);
-        var fitting = Fitting.Of(state, selected);
         var isActive = state.ActiveShip == selected;
         _shipName.Text = state.ShipName(selected);
-        _shipState.Text = isActive ? "uçtuğun gemi" : "hangarda";
-        UiKit.Clear(_shipStats);
-        void Stat(string name, string value) => UiKit.AddStat(_shipStats, name, value);
-        Stat("Gövde", stats.MaxHull.ToString("N0"));
-        Stat("Kalkan", stats.MaxShield.ToString("N0"));
-        Stat("Hız", $"{stats.Speed:F1} m/s");
-        Stat("Lazer hasarı", $"{stats.LaserDamageMin}-{stats.LaserDamageMax}");
-        Stat("Menzil", $"{stats.LaserRange:F0} m");
-        Stat("Silahlar", $"{equipped.Count} / {shown.WeaponSlots}");
-        Stat("Güç", $"{fitting.PowerUsed:N0} / {fitting.Power:N0}");
-        Stat("CPU", $"{fitting.CpuUsed:N0} / {fitting.Cpu:N0}");
-        if (equipped.Count(item => state.CanUse(item.Type) && !fitting.IsOnline(item)) is > 0 and var offline)
-            Stat("Kapalı silah", $"{offline} (güç ya da CPU yetmiyor)");
-        Stat("Depo", $"{shown.Cargo:N0} birim");
-        Stat("Dronlar", shown.DroneBays == 0 ? "taşımaz"
-            : $"{state.DronesOf(selected).Count()} / {shown.DroneBays}, {state.FlyingDronesOf(selected).Count()} uçuyor");
-        Stat("Pet", !shown.PetBay ? "taşımaz" : state.PetOf(selected) is not null ? "var" : "yok");
-        var value = Insurance.ValueOf(HangarRules.PaidLossOf(state, selected));
-        Stat("Kaybedilirse", MoneyText(value));
-        Stat("Sigorta öder", MoneyText(Insurance.For(value)));
+        _shipState.Text = isActive ? "uçtuğun gemi" : "bu istasyonda";
+        ShipValues.Fill(_shipStats, state, selected);
         FillShipBonuses(state, model);
 
         var shipLock = UiKit.LockText(state.Skills, Requirements.For(model));
@@ -232,10 +231,6 @@ public partial class HangarWindow : HudWindow
             : shipLock ?? (_shownDocked ? "" : "Gemi yalnızca üs istasyonunda değiştirilir.");
     }
 
-    private static string MoneyText(Payment amount) => amount.Eter == 0
-        ? UiKit.Money(amount.Credits, Currency.Credits)
-        : $"{UiKit.Money(amount.Credits, Currency.Credits)} + {UiKit.Money(amount.Eter, Currency.Eter)}";
-
     /// <summary>The last ships lost, newest first, each with what was on it, its price and the button to buy it all again.</summary>
     private void FillLosses(HangarState state)
     {
@@ -244,10 +239,10 @@ public partial class HangarWindow : HudWindow
         _lossPanel.Visible = state.Losses.Count > 0;
         if (state.Losses.Count == 0) return;
         _lossRows.AddChild(new HSeparator());
-        _lossRows.AddChild(UiKit.Label("Kaybedilenler", 13, UiStyle.Text));
+        _lossRows.AddChild(LossTitle());
         foreach (var loss in Enumerable.Reverse(state.Losses))
         {
-            var price = HangarRules.RebuyPrice(state, loss);
+            var price = HangarRules.RebuyPrice(loss);
             var parts = new List<string>();
             if (loss.Items.Count > 0) parts.Add($"{loss.Items.Count} silah");
             if (loss.Drones.Count > 0) parts.Add($"{loss.Drones.Count} dron");
@@ -256,7 +251,7 @@ public partial class HangarWindow : HudWindow
             var text = UiKit.Column(0);
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             text.AddChild(UiKit.Label($"{ShipCatalog.Get(loss.Type).Name}{(parts.Count > 0 ? $" · {string.Join(", ", parts)}" : "")}", 14));
-            text.AddChild(UiKit.Label(MoneyText(price), 12, UiStyle.TextDim));
+            text.AddChild(UiKit.Label(UiKit.Money(price), 12, UiStyle.TextDim));
             text.TooltipText = LossText(loss);
             text.MouseFilter = MouseFilterEnum.Stop;
             row.AddChild(text);
@@ -269,11 +264,20 @@ public partial class HangarWindow : HudWindow
             });
             buy.Disabled = poor || !_shownDocked;
             buy.TooltipText = !_shownDocked ? "Yalnızca üs istasyonunda alınır."
-                : poor ? $"Eksik: {MoneyText(new Payment(Math.Max(0, price.Credits - state.Credits), Math.Max(0, price.Eter - state.Eter)))}"
+                : poor ? $"Eksik: {UiKit.Money(new Payment(Math.Max(0, price.Credits - state.Credits), Math.Max(0, price.Eter - state.Eter)))}"
                 : "Hepsini satın alır, eski yerlerine takar ve bu gemiyi etkin eder.";
             row.AddChild(buy);
             _lossRows.AddChild(row);
         }
+    }
+
+    private static Label LossTitle()
+    {
+        var title = UiKit.Label("Kaybedilenler", 13, UiStyle.Text);
+        title.TooltipText = "Sigorta yalnızca geminin kendisini öder. Üstündekilerin yarısı kadarı enkazda kalır, onu ilk alan alır; ötesi kaybolur.\n"
+            + "Yeniden Al her şeyi mağaza fiyatından alır.";
+        title.MouseFilter = MouseFilterEnum.Pass;
+        return title;
     }
 
     /// <summary>Everything that was on a lost ship, a line for each kind.</summary>

@@ -37,10 +37,11 @@ public class MapRocketTests
         return (map, player, npc);
     }
 
-    /// <summary>A hangar of the Lancer (5 weapon slots, the starter's lasers left off it) with launchers and R-1 rockets.</summary>
+    /// <summary>A hangar of the Lancer (5 weapon slots, the starter's lasers in the station) with launchers and R-1 rockets.</summary>
     private static HangarState WithLaunchers(int rockets, params ItemType[] launchers)
     {
         var hangar = Hangars.Veteran(credits: 10_000_000).Without(SkillType.QuickLoading, SkillType.Guidance);
+        HangarRules.UnequipAll(hangar); // lasers a test may put on the Lancer
         HangarRules.BuyShip(hangar, ShipType.Lancer);
         HangarRules.ActivateShip(hangar, ShipType.Lancer);
         foreach (var launcher in launchers)
@@ -76,8 +77,8 @@ public class MapRocketTests
     public void Launchers_fire_another_kind_of_rocket_when_the_selected_one_is_out()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 0);
-        HangarRules.BuyAmmo(hangar, AmmoType.Rocket3, 1);
-        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 1);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket3, 1, intoHold: true);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 1, intoHold: true);
         Assert.Equal(AmmoType.Rocket1, hangar.SelectedRocket);
         var (map, player, _) = Setup(hangar);
 
@@ -283,7 +284,7 @@ public class MapRocketTests
     public void Choosing_other_rockets_loads_the_launchers_again_from_the_start()
     {
         var hangar = WithLauncher(ItemType.RocketLauncher1, rockets: 10);
-        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 10);
+        HangarRules.BuyAmmo(hangar, AmmoType.Rocket2, 10, intoHold: true);
         var (map, player, _) = Setup(hangar);
         map.SetRocketAttack(player, false, 0);
         Run(map, 0, 1600);

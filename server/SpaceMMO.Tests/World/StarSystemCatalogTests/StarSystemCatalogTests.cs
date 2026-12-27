@@ -52,4 +52,17 @@ public class StarSystemCatalogTests
         Assert.Equal(["Kesişim"], Neighbours("Kızıl Pus"));
         Assert.Equal(Faction.Helion, StarSystemCatalog.Of(MapCatalog.HomeOf(Faction.Helion)).Owner);
     }
+
+    [Theory]
+    [InlineData(101, 105, 0)]
+    [InlineData(101, 1021, 0)]
+    [InlineData(101, 106, 1)]
+    [InlineData(101, 401, 2)]
+    [InlineData(101, 201, 4)]
+    [InlineData(504, 310, 2)]
+    public void Portals_between_maps_are_counted(int from, int to, int portals)
+    {
+        Assert.Equal(portals, MapCatalog.PortalsBetween(from, to));
+        Assert.Equal(portals, MapCatalog.PortalsBetween(to, from));
+    }
 }

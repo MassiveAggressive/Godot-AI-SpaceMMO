@@ -36,6 +36,7 @@ public sealed class Map
     private readonly List<ShipEntity> _updateBuffer = new();
     private readonly List<Rocket> _rockets = new();
     private readonly List<Loot> _loot = new();
+    private readonly List<Wreck> _wrecks = new();
     private int _nextLootId = 1;
     private readonly List<Ore> _ores = new();
     private readonly List<OreField> _oreFields;
@@ -50,6 +51,8 @@ public sealed class Map
     public const float LootPickupRange = 1.5f;
     /// <summary>How long a loot box waits for its owner.</summary>
     public const int LootLifetimeMs = 60_000;
+    /// <summary>How long a wreck stays: long enough for its pilot to come back for it from the base.</summary>
+    public const int WreckLifetimeMs = 600_000;
     private long _lastRocketStepMs = -1;
     private readonly EntityIdSource _ids;
     private readonly SkillXp _skillXp;
@@ -307,7 +310,7 @@ public sealed class Map
         var loot = _loot[index];
         if (owner.Hangar is { } hangar)
         {
-            if (loot.Blueprint is { } copy)
+            if (loot.Blueprint is { } copy && !intoPet && IndustryRules.HasRoomForCopy(hangar)) // (a pet carries only materials)
             {
                 loot.Blueprint = null;
                 _events.BlueprintFound(owner, IndustryRules.AddFoundCopy(hangar, copy.Product, copy.Runs));
@@ -330,7 +333,7 @@ public sealed class Map
                 _events.MaterialsChanged(owner);
                 Collected(owner, hangar, took, loot: true, intoPet);
             }
-            if (loot.Materials.Count > 0)
+            if (loot.Materials.Count > 0 || loot.Blueprint is not null)
             {
                 if (intoPet) return false; // the pet just stops collecting
                 if (owner.CollectLootId == loot.Id) owner.CollectLootId = 0;
@@ -473,11 +476,16 @@ public sealed class Map
         _events.ShipMoved(ship);
     }
 
-    /// <summary>Sends the ship right onto one of its loot boxes, to collect it there (others' boxes are ignored).</summary>
+    /// <summary>
+    /// Sends the ship right onto one of its loot boxes or anyone's wreck, to collect it there (others' boxes are ignored).
+    /// </summary>
     public void CollectLoot(ShipEntity ship, int lootId, long nowMs)
     {
-        if (ship.IsDead || _loot.Find(l => l.Id == lootId) is not { } loot || loot.OwnerId != ship.Id) return;
-        MoveTo(ship, loot.Position, nowMs);
+        if (ship.IsDead) return;
+        var at = _loot.Find(loot => loot.Id == lootId && loot.OwnerId == ship.Id)?.Position
+            ?? (ship.IsPlayer ? _wrecks.Find(wreck => wreck.Id == lootId)?.Position : null);
+        if (at is not { } place) return;
+        MoveTo(ship, place, nowMs);
         ship.CollectLootId = lootId;
         ship.GatherSinceMs = 0;
     }
@@ -768,6 +776,7 @@ public sealed class Map
         }
         FlyRockets(nowMs);
         UpdateLoot(nowMs);
+        UpdateWrecks(nowMs);
         UpdateOres(nowMs);
 
         foreach (var ship in _updateBuffer)
@@ -875,16 +884,51 @@ public sealed class Map
             var owner = Find(loot.OwnerId);
             if (owner is { IsDead: false } && owner.CollectLootId == loot.Id && Vector2.Distance(owner.PositionAt(nowMs), loot.Position) <= LootPickupRange)
             {
-                if (owner.GatherSinceMs == 0) owner.GatherSinceMs = nowMs;
-                if (nowMs - owner.GatherSinceMs < MaterialCatalog.LootGatherMs) continue;
-                owner.GatherSinceMs = 0;
-                TakeLoot(owner, i);
+                if (Gathered(owner, nowMs)) TakeLoot(owner, i);
             }
             else if (nowMs >= loot.ExpiresMs || owner is null)
             {
                 _loot.RemoveAt(i);
                 _events.LootGone(owner, loot, collected: false);
             }
+        }
+    }
+
+    /// <summary>Counts how long a ship has stayed on what it collects; whether it was long enough.</summary>
+    private static bool Gathered(ShipEntity ship, long nowMs)
+    {
+        if (ship.GatherSinceMs == 0) ship.GatherSinceMs = nowMs;
+        if (nowMs - ship.GatherSinceMs < MaterialCatalog.LootGatherMs) return false;
+        ship.GatherSinceMs = 0;
+        return true;
+    }
+
+    /// <summary>What is left of players' ships (everyone on the map sees it).</summary>
+    public IReadOnlyList<Wreck> Wrecks => _wrecks;
+
+    /// <summary>
+    /// A wreck is anyone's who was sent to it (<see cref="CollectLoot"/>) and stayed on it: what fits goes into the hold, the rest stays for the
+    /// next one. Those past their time go.
+    /// </summary>
+    private void UpdateWrecks(long nowMs)
+    {
+        for (var i = _wrecks.Count - 1; i >= 0; i--)
+        {
+            var wreck = _wrecks[i];
+            foreach (var ship in _ships.Values)
+            {
+                if (ship.CollectLootId != wreck.Id || ship.IsDead || ship.Hangar is not { } hangar
+                    || Vector2.Distance(ship.PositionAt(nowMs), wreck.Position) > LootPickupRange || !Gathered(ship, nowMs)) continue;
+                ship.CollectLootId = 0;
+                var taken = wreck.Contents.TakeInto(hangar);
+                if (taken.Length > 0) _events.WreckTaken(ship, wreck, taken);
+                if (wreck.Contents.IsEmpty) break;
+                _events.CargoFull(ship);
+            }
+            var emptied = wreck.Contents.IsEmpty;
+            if (!emptied && nowMs < wreck.ExpiresMs) continue;
+            _wrecks.RemoveAt(i);
+            _events.WreckGone(wreck, emptied);
         }
     }
 
@@ -1206,7 +1250,7 @@ public sealed class Map
             RemovePet(ship);
             ship.Tally.Deaths++;
             ship.RespawnAtMs = nowMs + WorldConfig.PlayerRespawnDelayMs;
-            LoseShip(ship);
+            LoseShip(ship, nowMs);
             _events.CombatStateChanged(ship);
         }
         else
@@ -1218,18 +1262,31 @@ public sealed class Map
 
     /// <summary>
     /// A destroyed player loses the ship and all on it at once, not when it comes back: leaving the game meanwhile saves
-    /// nothing. It takes over the values of the ship the pilot goes on with; others see them when it respawns.
+    /// nothing. Part of it stays in a wreck where it was. It takes over the values of the ship the pilot goes on with; others see them when it respawns.
     /// </summary>
-    private void LoseShip(ShipEntity ship)
+    private void LoseShip(ShipEntity ship, long nowMs)
     {
         if (ship.Hangar is not { } hangar) return;
-        var result = HangarRules.LoseShip(hangar);
+        var (type, left) = (ship.Type, Wreckage.Of(hangar, Random));
+        var result = HangarRules.LoseShip(hangar, MapCatalog.RespawnMapFor(ship.Faction, Definition.Id));
         ship.ShipId = hangar.ActiveShip;
         ship.Type = hangar.ActiveType;
         ship.Stats = LoadoutMath.Compute(hangar);
         ship.Launchers = null;
         ship.Volley = null;
         _events.ShipLost(ship, result);
+        if (left.IsEmpty) return;
+        var wreck = new Wreck
+        {
+            Id = _nextLootId++,
+            PilotName = ship.Name,
+            Ship = type,
+            Position = ship.PositionAt(nowMs),
+            ExpiresMs = nowMs + WreckLifetimeMs,
+            Contents = left,
+        };
+        _wrecks.Add(wreck);
+        _events.WreckLeft(wreck);
     }
 
     /// <summary>Brings a destroyed player back, fully repaired, near the spawn center (the station if there is one).</summary>

@@ -55,9 +55,12 @@ internal sealed class PilotSim
             SafeZones = true,
             XpFactor = 0,
         };
-        var value = Insurance.ValueOf(HangarRules.PaidLossOf(_template));
-        var paid = Insurance.For(value);
-        _netLoss = new Payment(Credits: value.Credits - paid.Credits, Eter: value.Eter - paid.Eter);
+        // The insurance pays part of the ship; the pilot flies back and takes from the wreck what it left of the rest.
+        var loss = HangarRules.LossOf(_template);
+        var hull = ShipCatalog.Get(loss.Type).Price;
+        var all = HangarRules.RebuyPrice(loss);
+        _netLoss = new Payment(Credits: hull - Insurance.For(loss.Type) + (long)((all.Credits - hull) * (1 - Wreckage.KeptShare)),
+            Eter: (long)(all.Eter * (1 - Wreckage.KeptShare)));
         _backAt = definition.Towers[0].Position;
     }
 
@@ -89,6 +92,7 @@ internal sealed class PilotSim
             Died(ship);
             return;
         }
+        if (_hangar.AmmoCount(_stage.Ammo) < AmmoRules.DefaultRounds / 2) CountAmmo();
         var at = ship.PositionAt(_now);
         var health = (float)(ship.Hull + ship.Shield) / (ship.Stats.MaxHull + ship.Stats.MaxShield);
         if (_fleeing || _selling)
@@ -287,7 +291,7 @@ internal sealed class PilotSim
         _result.Deaths++;
         _result.Losses += _netLoss.Credits;
         _result.LossesEter += _netLoss.Eter;
-        CountAmmo(); // ammunition stays, the hold's contents are gone
+        CountAmmo(); // the hold's contents are gone
         _map.RemovePlayerShip(ship);
         _hangar = Stage.Copy(_template);
         var home = MapCatalog.Get(MapCatalog.RespawnMapFor(Faction.Helion, _map.Definition.Id));
@@ -320,8 +324,10 @@ internal sealed class PilotSim
         _hangar.Materials.Clear();
     }
 
+    /// <summary>Counts what was fired since the last time and fills the hold up again.</summary>
     private void CountAmmo()
     {
         _result.Ammo += (_template.AmmoCount(_stage.Ammo) - _hangar.AmmoCount(_stage.Ammo)) * (double)AmmoCatalog.Get(_stage.Ammo).PricePerRound;
+        _hangar.Ammo[_stage.Ammo] = _template.AmmoCount(_stage.Ammo);
     }
 }

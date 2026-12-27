@@ -28,27 +28,27 @@ public static class LoadoutRules
     /// Where each of the things would go: the drones, the pet and its modules first (what comes with them may go into their
     /// slots), then the items: to <paramref name="target"/> while it has room, else to the ship, its drones (those that fly
     /// first), its pet. An item in use on this ship only moves, and only to a target named. What finds no room, or what the
-    /// skills do not allow, is left out. The place of an item is <see cref="ShipItself"/> or the drone's or pet's id.
+    /// skills do not allow, or is at another station or on another ship, is left out. The place of an item is <see cref="ShipItself"/> or the drone's or pet's id.
     /// </summary>
     public static List<(int Key, int Place)> Plan(HangarState state, IEnumerable<int> keys, int target = Anywhere, ShipId? ship = null)
     {
         var plan = new List<(int Key, int Place)>();
         var on = ship ?? state.ActiveShip;
-        if (state.FindShip(on) is not { } owned) return plan;
+        if (state.FindShip(on) is not { } owned || !state.ShipHere(on)) return plan;
         var stats = ShipCatalog.Get(owned.Type);
         var wanted = keys.Distinct().ToList();
 
         var drones = state.DronesOf(on).ToList();
         foreach (var drone in wanted.Select(state.FindDrone).OfType<OwnedDrone>())
         {
-            if (drones.Contains(drone) || drones.Count >= stats.DroneBays || !Requirements.Meets(state.Skills, Requirements.For(drone.Type))) continue;
+            if (!HangarRules.IsFree(state, drone) || drones.Count >= stats.DroneBays || !Requirements.Meets(state.Skills, Requirements.For(drone.Type))) continue;
             plan.Add((drone.Id, Anywhere));
             drones.Add(drone);
         }
 
         var pet = state.PetOf(on);
         if (stats.PetBay && Requirements.Meets(state.Skills, Requirements.Pet)
-            && wanted.Select(state.FindPet).FirstOrDefault(other => other is not null && other != pet) is { } newPet)
+            && wanted.Select(state.FindPet).FirstOrDefault(other => other is not null && HangarRules.IsFree(state, other)) is { } newPet)
         {
             plan.Add((newPet.Id, Anywhere));
             pet = newPet;
@@ -58,7 +58,7 @@ public static class LoadoutRules
             var slots = PetCatalog.ModuleSlots(state.PetLevel) - pet.Fitted.Count;
             foreach (var module in wanted.Select(ModuleOf).Where(module => module != PetModule.None))
             {
-                if (slots <= 0 || pet.Fitted.Contains(module) || state.PetModules.GetValueOrDefault(module) <= 0
+                if (slots <= 0 || pet.Fitted.Contains(module) || state.SpareModules(module) <= 0
                     || !Requirements.Meets(state.Skills, Requirements.For(module))) continue;
                 plan.Add((ModuleKey(module), Anywhere));
                 slots--;
@@ -84,7 +84,7 @@ public static class LoadoutRules
             var category = ItemCatalog.Get(item.Type).Category;
             bool Takes(int place) => room.GetValueOrDefault(place) > 0
                                      && (place == ShipItself || (place == pet?.Id ? PetCatalog.Carries(category) : DroneCatalog.Carries(category)));
-            if (!state.CanUse(item.Type)) continue;
+            if (!state.CanUse(item.Type) || !state.IsHere(item) || (item.Fit is { } used && used.Ship != on)) continue;
             int? place = target != Anywhere && Takes(target) ? target : null;
             if (target == Drones && places.FindIndex(at => at != ShipItself && at != pet?.Id && Takes(at)) is >= 0 and var free) place = places[free];
             if (item.FitOn(on) is { } now)
@@ -110,7 +110,7 @@ public static class LoadoutRules
         var changed = false;
         foreach (var (key, place) in plan)
         {
-            if (place != Anywhere) state.FindItem(key)!.TakeOff(on);
+            if (place != Anywhere) state.TakeOff(state.FindItem(key)!); // on this ship already: it moves
             var result = place switch
             {
                 Anywhere => PutOne(state, key, on),
@@ -129,27 +129,33 @@ public static class LoadoutRules
         var on = ship ?? state.ActiveShip;
         if (Plan(state, [key], Anywhere, on).Count > 0) return HangarError.None;
         if (state.FindShip(on) is not { } owned) return HangarError.NotOwned;
+        if (!state.ShipHere(on)) return HangarError.NotHere;
         var stats = ShipCatalog.Get(owned.Type);
         if (state.FindDrone(key) is { } drone)
             return stats.DroneBays == 0 ? HangarError.ShipTooWeak
                 : owned.Drones.Contains(key) ? HangarError.AlreadyEquipped
                 : owned.Drones.Count >= stats.DroneBays ? HangarError.TooManyOnShip
+                : !HangarRules.IsFree(state, drone) ? Elsewhere(state.IsHere(drone))
                 : TooLow(state, Requirements.For(drone.Type));
-        if (state.FindPet(key) is not null)
-            return !stats.PetBay ? HangarError.ShipTooWeak : owned.Pet == key ? HangarError.AlreadyEquipped : TooLow(state, Requirements.Pet);
+        if (state.FindPet(key) is { } other)
+            return !stats.PetBay ? HangarError.ShipTooWeak : owned.Pet == key ? HangarError.AlreadyEquipped
+                : !HangarRules.IsFree(state, other) ? Elsewhere(state.IsHere(other)) : TooLow(state, Requirements.Pet);
         if (ModuleOf(key) is not PetModule.None and var module)
         {
             if (state.PetOf(on) is not { } pet) return !stats.PetBay ? HangarError.ShipTooWeak : HangarError.PetNotOnShip;
             if (pet.Fitted.Contains(module)) return HangarError.AlreadyEquipped;
-            return state.PetModules.GetValueOrDefault(module) <= 0 ? HangarError.NotOwned
+            return state.SpareModules(module) <= 0 ? HangarError.NotOwned
                 : !Requirements.Meets(state.Skills, Requirements.For(module)) ? TooLow(state, Requirements.For(module))
                 : HangarError.NoFreeSlot;
         }
         if (state.FindItem(key) is not { } item) return HangarError.NotOwned;
         return item.IsTakenIn(on) ? HangarError.AlreadyEquipped
+            : item.Fit is not null || !state.IsHere(item) ? Elsewhere(state.IsHere(item))
             : !state.CanUse(item.Type) ? TooLow(state, Requirements.For(item.Type))
             : HangarError.NoFreeSlot;
     }
+
+    private static HangarError Elsewhere(bool here) => here ? HangarError.OnOtherShip : HangarError.NotHere;
 
     /// <summary>The things of these that are on the ship: on itself, its drones and its pet, or the drones and the pet themselves.</summary>
     public static List<int> OnShip(HangarState state, IEnumerable<int> keys, ShipId? ship = null)
@@ -165,13 +171,14 @@ public static class LoadoutRules
     public static HangarResult TakeOff(HangarState state, IReadOnlyCollection<int> keys, ShipId? ship = null)
     {
         var on = ship ?? state.ActiveShip;
+        if (!state.ShipHere(on)) return HangarError.NotHere;
         var there = OnShip(state, keys, on);
         if (there.Count == 0) return HangarError.NotEquipped;
         // The modules before the pet they are in.
         foreach (var key in there.OrderBy(key => key))
         {
             if (key < 0) HangarRules.FitPetModule(state, ModuleOf(key), false, on);
-            else if (state.FindItem(key) is { } item) item.TakeOff(on);
+            else if (state.FindItem(key) is { } item) state.TakeOff(item);
             else if (state.FindDrone(key) is not null) HangarRules.SetShipDrone(state, key, false, on);
             else HangarRules.SetShipPet(state, key, false, on);
         }

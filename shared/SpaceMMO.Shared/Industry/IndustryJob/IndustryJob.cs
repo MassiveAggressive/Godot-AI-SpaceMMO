@@ -6,13 +6,15 @@ namespace SpaceMMO.Shared.Industry;
 
 /// <summary>
 /// Something being built, or a blueprint being researched or copied (<see cref="Kind"/>). It runs in real time, played or not: nothing counts down, the end is a time on the real clock
-/// (<see cref="HangarState.UtcNowMs"/>) looked at when the pilot collects. The parts are gone from the depot since the start and are
+/// (<see cref="HangarState.UtcNowMs"/>) looked at when the pilot collects. The parts are gone from the station's inventory since the start and are
 /// kept here, so calling the job off gives back just what it took, also if the recipe changed since.
 /// </summary>
 public sealed class IndustryJob
 {
     public int Id { get; set; }
     public JobKind Kind { get; set; }
+    /// <summary>The base (its map) it runs at: started, collected and called off only there.</summary>
+    public int Station { get; set; }
     /// <summary>The <see cref="OwnedBlueprint"/> it is done with.</summary>
     public int Blueprint { get; set; }
     public Product Product { get; set; }
@@ -41,6 +43,7 @@ public sealed class IndustryJob
     {
         writer.Put(Id);
         writer.Put((byte)Kind);
+        writer.Put(Station);
         writer.Put(Blueprint);
         writer.Put(Product.ToId());
         writer.Put(Runs);
@@ -61,6 +64,7 @@ public sealed class IndustryJob
         {
             Id = reader.GetInt(),
             Kind = (JobKind)reader.GetByte(),
+            Station = reader.GetInt(),
             Blueprint = reader.GetInt(),
             Product = Product.FromId(reader.GetInt()),
             Runs = reader.GetInt(),

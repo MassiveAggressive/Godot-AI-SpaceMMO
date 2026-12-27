@@ -11,6 +11,7 @@ IconName = "Skill"
 ShortcutText = "V"
 BackgroundAlpha = 0.97
 Resizable = true
+Maximizable = true
 metadata/_custom_type_script = "uid://bu6l088dwmxe0"
 
 [node name="Frame" type="VBoxContainer" parent="."]

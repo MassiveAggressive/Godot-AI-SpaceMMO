@@ -42,7 +42,7 @@ public partial class BoostWindow : HudWindow
         foreach (var type in MaterialCatalog.Boosting)
         {
             var cell = MaterialCell.Create(type);
-            cell.TooltipText = MaterialsWindow.Describe(type) + "\nGüçlendireceği şeyin üstüne sürükle.";
+            cell.TooltipText = MaterialCell.Describe(type) + "\nGüçlendireceği şeyin üstüne sürükle.";
             materials.AddChild(cell);
             _materials[type] = cell;
         }

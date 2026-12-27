@@ -337,6 +337,7 @@ public partial class QuickBar : VBoxContainer
         if (slot.Action is { BuyCount: not null, Ammo: { } bought } && _hangar.State is { } buyer)
         {
             slot.SetState(Short(buyer.AmmoCount(bought)), false, false);
+            slot.SetDim(buyer.Station == 0); // sold only at stations
             return;
         }
         if (slot.Action?.Ammo is not { } type || _hangar.State is not { } state)
@@ -380,7 +381,12 @@ public partial class QuickBar : VBoxContainer
         }
         if (action is { BuyCount: { } count, Ammo: { } bought })
         {
-            _hangar.Send(HangarActionType.BuyAmmo, (int)bought, count);
+            if (_hangar.State is not { Station: not 0 })
+            {
+                _notify("Cephane yalnızca istasyonda satın alınır.");
+                return;
+            }
+            _hangar.Send(HangarActionType.BuyAmmo, (int)bought, count, 1); // into the hold
             _notify($"{count:N0} {AmmoCatalog.Get(bought).Name} satın alınıyor.");
             return;
         }
@@ -394,8 +400,8 @@ public partial class QuickBar : VBoxContainer
         if (state.AmmoCount(type) == 0)
         {
             _notify(ammo.IsLaser
-                ? $"{ammo.Name} cephanen yok. Mağazanın Cephane bölümünden alabilirsin."
-                : $"{ammo.Name} kalmadı. Mağazanın Cephane bölümünden alabilirsin.");
+                ? $"Gemide {ammo.Name} cephanesi yok. İstasyonda satın alabilir ya da oradakinden yükleyebilirsin."
+                : $"Gemide {ammo.Name} yok. İstasyonda satın alabilir ya da oradakinden yükleyebilirsin.");
             return;
         }
         if (ammo.IsRocket)
@@ -505,7 +511,7 @@ public partial class QuickBar : VBoxContainer
         {
             if (!pet.Fitted.Contains(module))
             {
-                _notify(state.PetModules.GetValueOrDefault(module) > 0
+                _notify(state.SpareModules(module) > 0
                     ? $"{PetCatalog.ModuleName(module)} bu pette takılı değil; üs istasyonunda envanterden petin modül slotuna sürükle."
                     : $"{PetCatalog.ModuleName(module)} sende yok. Mağazanın Pet bölümünden alabilirsin.");
                 return;

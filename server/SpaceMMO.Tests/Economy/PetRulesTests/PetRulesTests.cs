@@ -41,7 +41,7 @@ public class PetRulesTests
         HangarRules.BuyPetModule(state, PetModule.Kamikaze);
         Assert.True(HangarRules.FitPetModule(state, PetModule.Defense, true).Ok);
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.FitPetModule(state, PetModule.Defense, true).Error); // each kind once
-        Assert.Equal(1, state.PetModules[PetModule.Defense]);
+        Assert.Equal(1, state.Here().PetModules[PetModule.Defense]);
         Assert.Equal(HangarError.NotOwned, HangarRules.FitPetModule(state, PetModule.Collect, true).Error);
         Assert.Equal(HangarError.NotEquipped, HangarRules.SetPetModule(state, PetModule.Kamikaze).Error);
         Assert.True(HangarRules.SetPetModule(state, PetModule.Defense).Ok);
@@ -50,14 +50,14 @@ public class PetRulesTests
         HangarRules.BuyPet(state);
         Assert.True(HangarRules.SetShipPet(state, state.Pets[1].Id, true).Ok);
         Assert.True(HangarRules.FitPetModule(state, PetModule.Defense, true).Ok);
-        Assert.False(state.PetModules.ContainsKey(PetModule.Defense));
+        Assert.False(state.Here().PetModules.ContainsKey(PetModule.Defense));
         Assert.Equal([PetModule.Defense], state.Pets[0].Fitted);
         Assert.Equal(PetModule.Defense, state.Pets[0].ActiveModule);
 
         HangarRules.SetPetModule(state, PetModule.Defense);
         Assert.True(HangarRules.FitPetModule(state, PetModule.Defense, false).Ok);
         Assert.Equal(PetModule.None, state.ActivePet!.ActiveModule);
-        Assert.Equal(1, state.PetModules[PetModule.Defense]);
+        Assert.Equal(1, state.Here().PetModules[PetModule.Defense]);
         Assert.Equal(HangarError.NotEquipped, HangarRules.FitPetModule(state, PetModule.Defense, false).Error);
         state.Skills.Set(SkillType.PetControl, 0); // one slot
         Assert.True(HangarRules.FitPetModule(state, PetModule.Defense, true).Ok);
@@ -76,7 +76,7 @@ public class PetRulesTests
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.EquipPet(state, laser.Id).Error);
         Assert.True(HangarRules.Unequip(state, laser.Id).LoadoutChanged);
         Assert.True(HangarRules.EquipPet(state, laser.Id).Ok);
-        Assert.Empty(laser.ShipsOn());
+        Assert.Equal(state.ActiveShip, laser.Fit?.Ship);
         Assert.True(laser.IsOnPet(ShipType.Bastion));
         Assert.True(LoadoutMath.Compute(state).LaserDamageMax < shipDamage);
         Assert.True(PetCatalog.Stats(state, 30f).LaserDamageMax > 0);
@@ -132,7 +132,7 @@ public class PetRulesTests
         Assert.True(HangarRules.UnequipAll(state).Ok);
         Assert.Empty(state.ActivePet!.Fitted);
         Assert.Equal(PetModule.None, state.ActivePet.ActiveModule);
-        Assert.Equal(1, state.PetModules[PetModule.Defense]);
+        Assert.Equal(1, state.Here().PetModules[PetModule.Defense]);
         Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipAll(state).Error);
     }
 }

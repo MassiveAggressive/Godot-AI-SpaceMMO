@@ -7,7 +7,7 @@ namespace SpaceMMO.Shared.Economy;
 /// mastery of the model raises its damage (<see cref="Progression.Mastery"/>), a mining tool's <see cref="Yield"/>:
 /// the units it breaks off in a cycle (<see cref="MiningMath"/>). On a ship it needs <see cref="Power"/> and <see cref="Cpu"/>
 /// of the ship's (<see cref="Fitting"/>). <see cref="Price"/> is in <see cref="Currency"/>: the special equipment costs
-/// Eter.
+/// Eter. Not fitted, it takes <see cref="Volume"/> units of a hold.
 /// </summary>
 public sealed record ItemStats(
     string Name,
@@ -19,7 +19,8 @@ public sealed record ItemStats(
     int DamageMax = 0,
     int ReloadMs = 0,
     Currency Currency = Currency.Credits,
-    int Yield = 0)
+    int Yield = 0,
+    int Volume = 0)
 {
     public bool IsLaser => Category == ItemCategory.Laser;
 

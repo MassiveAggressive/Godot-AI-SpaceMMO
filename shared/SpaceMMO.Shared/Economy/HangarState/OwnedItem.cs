@@ -4,59 +4,70 @@ using SpaceMMO.Shared.Gameplay;
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
-/// An item a pilot owns, and where it is fitted. Items are a shared pool and every ship has its own layout
-/// (<see cref="Fits"/>): while a ship flies an item sits on it, on one of the drones or on the pet
-/// (<see cref="ItemFit"/>), at most once. What other ships do with the item does not matter to this one: only one ship
-/// flies at a time, so the same item may be fitted to every ship (or to a drone of every ship).
+/// An item a pilot owns, and the one place it is in: fitted to a ship, one of its drones or its pet (<see cref="Fit"/>), or else kept
+/// at a station or in a ship's hold (<see cref="At"/>).
 /// </summary>
 public sealed class OwnedItem
 {
     /// <summary>Unique among the pilot's items (see <see cref="HangarState.NextItemId"/>).</summary>
     public int Id { get; set; }
     public ItemType Type { get; set; }
-    /// <summary>Where the item is, at most one place per ship.</summary>
-    public List<ItemFit> Fits { get; set; } = [];
+    /// <summary>What it is fitted to (null: nothing, it is <see cref="At"/> its place).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ItemFit? Fit { get; set; }
+    /// <summary>Where it is kept while it is not fitted.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public Place At { get; set; }
 
-    /// <summary>Where the item is while <paramref name="ship"/> flies (null: not in use there).</summary>
-    public ItemFit? FitOn(ShipId ship) => Fits.Find(fit => fit.Ship == ship);
+    /// <summary>
+    /// Given with a starter ship (<see cref="HangarState.GiveStarterShip"/>): it is not sold or taken apart, and is gone when its ship is
+    /// destroyed; otherwise giving it would make credits.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Free { get; set; }
 
-    /// <summary>The ships the item is fitted to themselves (not to their drones or pets).</summary>
-    public List<ShipId> ShipsOn() => Fits.Where(fit => fit.OnShip).Select(fit => fit.Ship).ToList();
+    /// <summary>
+    /// Only in hangars saved when an item could be fitted to several ships at once: one place for each
+    /// (<see cref="HangarState.Normalize"/> keeps one).
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ItemFit>? Fits { get; set; }
+
+    /// <summary>Where on <paramref name="ship"/> it is (null: not on it).</summary>
+    public ItemFit? FitOn(ShipId ship) => Fit is { } fit && fit.Ship == ship ? fit : null;
 
     /// <summary>Fitted to <paramref name="ship"/> itself.</summary>
     public bool IsIn(ShipId ship) => FitOn(ship) is { OnShip: true };
 
-    /// <summary>The drone it is on while <paramref name="ship"/> flies, if any.</summary>
+    /// <summary>The drone of <paramref name="ship"/> it is on, if any.</summary>
     public int? DroneIn(ShipId ship) => FitOn(ship) is { Drone: > 0 } fit ? fit.Drone : null;
 
     public bool IsOnDrone(int droneId, ShipId ship) => DroneIn(ship) == droneId;
 
-    /// <summary>On the pet while <paramref name="ship"/> flies.</summary>
+    /// <summary>On the pet of <paramref name="ship"/>.</summary>
     public bool IsOnPet(ShipId ship) => FitOn(ship) is { Pet: true };
 
-    /// <summary>
-    /// Whether the item is used while <paramref name="ship"/> flies: on it, on a drone or on the pet. Such an item is
-    /// not in that ship's inventory and cannot be fitted anywhere else for it.
-    /// </summary>
+    /// <summary>Whether <paramref name="ship"/> uses it: on itself, a drone or the pet.</summary>
     public bool IsTakenIn(ShipId ship) => FitOn(ship) is not null;
 
-    /// <summary>Fitted nowhere.</summary>
+    /// <summary>Fitted to nothing.</summary>
     [JsonIgnore]
-    public bool IsStored => Fits.Count == 0;
+    public bool IsStored => Fit is null;
 
     /// <summary>
-    /// Puts the item on <paramref name="ship"/> itself (<paramref name="drone"/> 0, no pet), a drone or the pet, for that ship.
+    /// Fits it to <paramref name="ship"/> itself (<paramref name="drone"/> 0, no pet), a drone or the pet.
     /// <see cref="HangarState.Fit"/> does it on the ship as the last thing fitted there (<paramref name="order"/>).
     /// </summary>
-    public void Place(ShipId ship, int drone = 0, bool pet = false, int order = 0)
+    public void FitTo(ShipId ship, int drone = 0, bool pet = false, int order = 0)
     {
-        TakeOff(ship);
-        Fits.Add(new ItemFit { Ship = ship, Drone = pet ? 0 : drone, Pet = pet, Order = order });
+        Fit = new ItemFit { Ship = ship, Drone = pet ? 0 : drone, Pet = pet, Order = order };
+        At = default;
     }
 
-    /// <summary>Takes the item off wherever it is while <paramref name="ship"/> flies.</summary>
-    public bool TakeOff(ShipId ship) => Fits.RemoveAll(fit => fit.Ship == ship) > 0;
-
-    /// <summary>Takes the item off drone <paramref name="droneId"/> for every ship (the drone was sold).</summary>
-    public void TakeOffDrone(int droneId) => Fits.RemoveAll(fit => fit.Drone == droneId);
+    /// <summary>Takes it off whatever it is on and keeps it at <paramref name="place"/>.</summary>
+    public void KeepAt(Place place)
+    {
+        Fit = null;
+        At = place;
+    }
 }

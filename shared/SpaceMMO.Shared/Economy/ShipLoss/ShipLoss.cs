@@ -6,7 +6,8 @@ namespace SpaceMMO.Shared.Economy;
 /// <summary>
 /// What went with a destroyed ship: the ship, what was fitted to it, its drones and its pet, the drones that flew and the
 /// pet. Kept in the hangar (<see cref="HangarState.Losses"/>) so it can all be bought again in one go
-/// (<see cref="HangarRules.Rebuy"/>), each item back in its old place. What the hold carried is not listed: it is gone.
+/// (<see cref="HangarRules.Rebuy"/>), each item back in its old place, at shop prices: half of it may
+/// still be in the wreck (<see cref="Wreckage"/>). What the hold carried is not listed.
 /// </summary>
 public sealed class ShipLoss
 {
@@ -22,7 +23,7 @@ public sealed class ShipLoss
     public List<OwnedDrone> Drones { get; set; } = [];
     /// <summary>The pet with its modules (its hold empty), or null.</summary>
     public OwnedPet? Pet { get; set; }
-    /// <summary>What the insurance paid.</summary>
+    /// <summary>What the insurance paid (Eter only for losses from when it paid what was on the ship too).</summary>
     public long InsuredCredits { get; set; }
     public long InsuredEter { get; set; }
 

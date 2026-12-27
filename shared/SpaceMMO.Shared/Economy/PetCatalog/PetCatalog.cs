@@ -13,6 +13,9 @@ public static class PetCatalog
 {
     public const string Name = "Pet";
     public const long Price = 50_000;
+    /// <summary>The units of a ship's hold a pet with no ship takes (besides what its own hold carries), and a module in no pet.</summary>
+    public const int Volume = 200;
+    public const int ModuleVolume = 10;
     /// <summary>Pet levels for each level of pet control.</summary>
     public const int LevelsPerSkill = 2;
     public const int MaxLevel = LevelsPerSkill * SkillCatalog.MaxLevel;

@@ -199,27 +199,15 @@ public sealed class QuickAction
     private static QuickAction RocketAction(AmmoType type)
     {
         var rocket = AmmoCatalog.Get(type);
-        var tint = type switch
-        {
-            AmmoType.Rocket2 => new Color(0.5f, 1f, 0.6f),
-            AmmoType.Rocket3 => new Color(1f, 0.78f, 0.35f),
-            _ => new Color(0.75f, 0.85f, 1f),
-        };
         return new QuickAction($"rocket:{type}", QuickCategory.Rockets,
-            $"{rocket.Name} ({rocket.Damage} hasar; roketatarlar bunu atar)", "Rocket", tint,
+            $"{rocket.Name} ({rocket.Damage} hasar; roketatarlar bunu atar)", "Rocket", UiStyle.AmmoColor(type),
             rocket.Key, type);
     }
 
     private static QuickAction AmmoAction(AmmoType type)
     {
         var ammo = AmmoCatalog.Get(type);
-        var tint = type switch
-        {
-            AmmoType.Dense => new Color(0.45f, 0.9f, 0.5f),
-            AmmoType.Plasma => new Color(0.8f, 0.55f, 1f),
-            _ => new Color(0.85f, 0.88f, 0.95f),
-        };
         return new QuickAction($"ammo:{type}", QuickCategory.LaserAmmo,
-            $"{ammo.Name} cephane (x{ammo.DamageMultiplier:0} hasar)", "Ammo", tint, $"x{ammo.DamageMultiplier:0}", type);
+            $"{ammo.Name} cephane (x{ammo.DamageMultiplier:0} hasar)", "Ammo", UiStyle.AmmoColor(type), $"x{ammo.DamageMultiplier:0}", type);
     }
 }

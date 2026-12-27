@@ -121,7 +121,8 @@ public class MaterialRulesTests
     public void The_hold_takes_as_much_as_the_ship_allows()
     {
         var state = WithMaterials((MaterialType.Lumen, 300), (MaterialType.Quartz, 200));
-        Assert.Equal(500, state.MaterialsHeld);
+        state.Ammo.Clear(); // it takes room too
+        Assert.Equal(500, state.CargoUsed);
         Assert.Equal(Shared.Gameplay.ShipCatalog.Get(state.ActiveType).Cargo, state.CargoCapacity);
         Assert.Equal(state.CargoCapacity - 500, state.CargoRoom);
         state.Materials[MaterialType.Lumen] = state.CargoCapacity;

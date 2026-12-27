@@ -358,13 +358,13 @@ public sealed class PetBrain
         return Vector2.Distance(point, a + ab * t);
     }
 
-    /// <summary>The nearest of the pilot's loot boxes within <see cref="CollectRadius"/> of the pilot, if the groups chosen include them.</summary>
+    /// <summary>The nearest of the pilot's loot boxes with materials within <see cref="CollectRadius"/> of the pilot, if the groups chosen include them.</summary>
     private static Loot? NearestPickup(Map map, ShipEntity pet, ShipEntity owner, PetCollectGroup groups, long nowMs)
     {
         if ((groups & PetCollectGroup.CreatureMaterials) == 0) return null;
         var center = owner.PositionAt(nowMs);
         var from = pet.PositionAt(nowMs);
-        return map.LootOf(owner).Where(loot => Vector2.Distance(center, loot.Position) <= CollectRadius)
+        return map.LootOf(owner).Where(loot => loot.Materials.Count > 0 && Vector2.Distance(center, loot.Position) <= CollectRadius)
             .MinBy(loot => Vector2.Distance(from, loot.Position));
     }
 

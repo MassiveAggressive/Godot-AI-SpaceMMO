@@ -58,6 +58,13 @@ public partial class StarSystemWindow : HudWindow
 
     public void Setup(PlayerHangar hangar) => _hangar = hangar;
 
+    /// <summary>Opens with a map chosen.</summary>
+    public void Show(int map)
+    {
+        Open();
+        Map.Select(map);
+    }
+
     /// <summary>On another map the same choice may be out of reach, or be the map itself.</summary>
     private void OnJoined(WelcomePacket welcome)
     {

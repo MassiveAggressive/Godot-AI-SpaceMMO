@@ -106,6 +106,6 @@ public partial class MiningBeam : Node3D
         var end = Rock.GlobalPosition + _spot * Rock.OreRadius;
         var basis = Basis.LookingAt((end - from).Normalized(), Vector3.Up);
         _batch?.Add(new Transform3D(basis.ScaledLocal(new Vector3(width, width, from.DistanceTo(end))), (from + end) / 2f),
-            UI.MaterialsWindow.ColorOf(Rock.Ore).Lerp(Colors.White, 0.25f));
+            UI.UiStyle.MaterialColor(Rock.Ore).Lerp(Colors.White, 0.25f));
     }
 }

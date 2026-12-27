@@ -54,7 +54,7 @@ public class HangarRulesTests
     }
 
     [Fact]
-    public void Ships_are_bought_and_share_the_item_pool()
+    public void Ships_are_bought_and_a_thing_is_on_one_ship_only()
     {
         var state = Hangars.Veteran(credits: 15_000);
         Assert.Equal(HangarError.NotOwned, HangarRules.ActivateShip(state, ShipType.Lancer).Error);
@@ -70,21 +70,23 @@ public class HangarRulesTests
         Assert.Equal(43f * state.Bonus(BonusKind.Speed), bare.Speed, 0.01f);
         Assert.Equal(0, bare.LaserDamageMax);
 
-        // The starter's laser fits the Lancer too and stays on the starter.
+        // The starter's laser fits the Lancer only once it is off the starter.
         var laser = state.ItemsOn(ShipType.Starter).First(i => i.Type == ItemType.Laser1);
+        Assert.Equal(HangarError.OnOtherShip, HangarRules.Equip(state, laser.Id).Error);
+        Assert.True(HangarRules.Unequip(state, laser.Id, ShipType.Starter).Ok);
         Assert.True(HangarRules.Equip(state, laser.Id).Ok);
-        Assert.Equal([ShipType.Starter, ShipType.Lancer], laser.ShipsOn());
-        Assert.Equal(2, state.ItemsOn(ShipType.Starter).Count(i => i.Type == ItemType.Laser1));
+        Assert.Equal((ShipId)ShipType.Lancer, laser.Fit?.Ship);
+        Assert.Single(state.ItemsOn(ShipType.Starter));
         Assert.True(LoadoutMath.Compute(state).LaserDamageMax > 0);
 
-        // Taking it off the Lancer leaves it on the starter; taking all off empties only the active ship.
+        // Off the ship it is in the station's inventory; taking all off empties only the active ship.
         Assert.True(HangarRules.Unequip(state, laser.Id).Ok);
-        Assert.Equal([ShipType.Starter], laser.ShipsOn());
+        Assert.Null(laser.Fit);
+        Assert.Equal(Place.AtStation(state.Station), laser.At);
         HangarRules.Equip(state, laser.Id);
-        HangarRules.Equip(state, state.Items[1].Id);
         Assert.True(HangarRules.UnequipAll(state).LoadoutChanged);
         Assert.Empty(state.ItemsOn(ShipType.Lancer));
-        Assert.Equal(2, state.ItemsOn(ShipType.Starter).Count());
+        Assert.Single(state.ItemsOn(ShipType.Starter));
         Assert.Equal(HangarError.NotEquipped, HangarRules.UnequipAll(state).Error);
     }
 
@@ -198,8 +200,7 @@ public class HangarRulesTests
         HangarRules.BuyItem(state, ItemType.Laser1);
         var droneLaser = state.Items[^1];
         HangarRules.EquipDrone(state, droneLaser.Id, state.Drones[0].Id);
-        Assert.Equal(HangarError.NothingSaved, HangarRules.RestoreLayout(state).Error);
-        Assert.True(HangarRules.SaveLayout(state).Ok);
+        var kept = state.Keep();
 
         Assert.True(HangarRules.UnequipAll(state).LoadoutChanged);
         Assert.Empty(state.ActiveItems);
@@ -208,14 +209,14 @@ public class HangarRulesTests
         HangarRules.BuyItem(state, ItemType.Laser2);
         var bought = state.Items[^1];
         HangarRules.Equip(state, bought.Id);
-        Assert.True(HangarRules.RestoreLayout(state).LoadoutChanged);
+        Assert.True(SavedFittingRules.Apply(state, kept).LoadoutChanged);
         Assert.Equal(3, state.ActiveItems.Count());
         Assert.Equal(state.Drones[0].Id, droneLaser.DroneIn(ShipType.Bastion));
         Assert.True(bought.IsStored); // bought after the save
 
         // A drone sold since the save leaves its place empty.
         HangarRules.SellDrone(state, state.Drones[0].Id);
-        HangarRules.RestoreLayout(state);
+        SavedFittingRules.Apply(state, kept);
         Assert.True(droneLaser.IsStored);
     }
 
@@ -224,49 +225,46 @@ public class HangarRulesTests
     {
         var state = Hangars.VeteranWithHelpers(credits: 10_000_000);
         HangarRules.BuyShip(state, ShipType.Falcon);
-        HangarRules.BuyDrone(state, DroneType.Sentinel);
-        HangarRules.SetShipDrone(state, 0, true);
-        HangarRules.BuyPet(state);
-        HangarRules.SetShipPet(state, state.Pets[^1].Id, true);
-        HangarRules.SetShipDrone(state, 0, true, ShipType.Falcon);
-        HangarRules.SetShipPet(state, state.Pets[^1].Id, true, ShipType.Falcon);
-        for (var i = 0; i < 3; i++) HangarRules.BuyItem(state, ItemType.Laser1);
-        var drone = state.Drones[0].Id;
-        var (a, b, c) = (state.Items[^3], state.Items[^2], state.Items[^1]);
+        HangarRules.BuyDrone(state, DroneType.Sentinel, 2);
+        HangarRules.BuyPet(state, 2);
+        var (drone, falconDrone) = (state.Drones[0].Id, state.Drones[1].Id);
+        HangarRules.SetShipDrone(state, drone, true);
+        HangarRules.SetShipPet(state, state.Pets[0].Id, true);
+        HangarRules.SetShipDrone(state, falconDrone, true, ShipType.Falcon);
+        HangarRules.SetShipPet(state, state.Pets[1].Id, true, ShipType.Falcon);
+        for (var i = 0; i < 5; i++) HangarRules.BuyItem(state, ItemType.Laser1);
+        var (a, b, c, d, e) = (state.Items[^5], state.Items[^4], state.Items[^3], state.Items[^2], state.Items[^1]);
 
         // The Bastion (flown): one laser on its drone, one on its pet.
         Assert.True(HangarRules.EquipDrone(state, a.Id, drone).LoadoutChanged);
         Assert.True(HangarRules.EquipPet(state, b.Id).Ok);
 
-        // The Falcon, edited without flying it: its drone and pet start empty, the same items are free for it.
-        Assert.Empty(state.ItemsOnDrone(drone, ShipType.Falcon));
+        // The Falcon, edited without flying it, takes others: what is on the Bastion stays there.
         Assert.Empty(state.ItemsOnPet(ShipType.Falcon));
-        var falconDrone = HangarRules.EquipDrone(state, b.Id, drone, ShipType.Falcon);
-        Assert.True(falconDrone.Ok);
-        Assert.False(falconDrone.LoadoutChanged); // not the ship flown
-        Assert.True(HangarRules.EquipPet(state, a.Id, ShipType.Falcon).Ok);
-        Assert.True(HangarRules.Equip(state, c.Id, ShipType.Falcon).Ok);
+        Assert.Equal(HangarError.OnOtherShip, HangarRules.EquipDrone(state, b.Id, falconDrone, ShipType.Falcon).Error);
+        var edited = HangarRules.EquipDrone(state, c.Id, falconDrone, ShipType.Falcon);
+        Assert.True(edited.Ok);
+        Assert.False(edited.LoadoutChanged); // not the ship flown
+        Assert.True(HangarRules.EquipPet(state, d.Id, ShipType.Falcon).Ok);
+        Assert.True(HangarRules.Equip(state, e.Id, ShipType.Falcon).Ok);
         Assert.Equal(ShipType.Bastion, state.ActiveShip);
-
-        // The starter's layout is untouched.
         Assert.True(a.IsOnDrone(drone, ShipType.Bastion) && b.IsOnPet(ShipType.Bastion));
-        Assert.True(b.IsOnDrone(drone, ShipType.Falcon) && a.IsOnPet(ShipType.Falcon) && c.IsIn(ShipType.Falcon));
-        Assert.DoesNotContain(c, state.ActiveItems);
+        Assert.DoesNotContain(e, state.ActiveItems);
 
-        // Flying the Lancer brings its own drone and pet layout.
+        // Flying the Falcon brings its own drone and pet.
         HangarRules.ActivateShip(state, ShipType.Falcon);
-        Assert.Contains(b, state.ActiveItems);
         Assert.Contains(c, state.ActiveItems);
-        Assert.DoesNotContain(a, state.ActiveItems); // on the pet
-        Assert.Equal([a], state.ItemsOnPet(state.ActiveShip));
+        Assert.Contains(e, state.ActiveItems);
+        Assert.Equal([d], state.ItemsOnPet(state.ActiveShip));
 
-        // Taking everything off the starter leaves the Lancer alone.
+        // Taking everything off the Bastion leaves the Falcon alone.
         Assert.True(HangarRules.UnequipAll(state, ShipType.Bastion).Ok);
-        Assert.False(a.IsTakenIn(ShipType.Bastion));
-        Assert.True(a.IsOnPet(ShipType.Falcon));
+        Assert.Equal(Hangars.Home, a.At);
+        Assert.True(d.IsOnPet(ShipType.Falcon));
 
-        // A sold drone leaves every ship.
-        HangarRules.SellDrone(state, drone);
-        Assert.False(b.IsTakenIn(ShipType.Falcon));
+        // A sold drone leaves its ship, and what it carried stays at the station.
+        HangarRules.SellDrone(state, falconDrone);
+        Assert.Equal(Hangars.Home, c.At);
+        Assert.Empty(state.DronesOf(ShipType.Falcon));
     }
 }
