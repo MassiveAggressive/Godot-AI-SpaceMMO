@@ -87,7 +87,7 @@ public class IndustryRulesTests
     {
         var state = Hangars.Veteran();
         state.Here().Materials[MaterialType.Iron] = 70;
-        state.Parts[PartType.CableLoom] = 3;
+        state.Here().Parts[PartType.CableLoom] = 3;
         state.Materials[MaterialType.Iron] = 5;
         HangarRules.LoseShip(state);
         Assert.Equal(0, state.MaterialCount(MaterialType.Iron));

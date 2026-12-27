@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// One square of the equipment or the inventory: an item, a drone, a pet, a pet module, a raw material or ammunition (its icon, short
+/// One square of the equipment or the inventory: an item, a drone, a pet, a pet module, a raw material, ammunition, a part or a blueprint (its icon, short
 /// name and, for an item, the pilot's mastery of its model), or an empty slot. What it holds is its <see cref="Key"/>
-/// (<see cref="LoadoutRules"/>: an id, or a pet module as a negative number; a material as <see cref="MaterialKey"/>, ammunition as <see cref="AmmoKey"/>), so all kinds are picked, dragged and dropped
+/// (<see cref="LoadoutRules"/>: an id, or a pet module as a negative number; a material as <see cref="MaterialKey"/>, ammunition as <see cref="AmmoKey"/>, a part as <see cref="PartKey"/>), so all kinds are picked, dragged and dropped
 /// alike. A press picks it (<see cref="Pressed"/>), a double press puts it on the ship or takes it off
 /// (<see cref="DoublePressed"/>). A drag carries what the window says (<see cref="DragKeys"/>: everything picked together);
 /// the window that owns the cell decides with <see cref="CanAccept"/> what it takes and does the move in
@@ -31,10 +32,12 @@ public partial class ItemCell : Control
     public int Place { get; private set; }
     /// <summary>What Shift picks together: the item's or drone's model.</summary>
     public string Kind { get; private set; } = "";
-    /// <summary>How many the cell stands for (spare pet modules of a kind, units of a material, rounds); written from 2 on, a material's and ammunition's always.</summary>
+    /// <summary>How many the cell stands for (spare pet modules of a kind, units of a material, rounds); written from 2 on, a material's, ammunition's and parts' always.</summary>
     public int Count { get; set; } = 1;
     /// <summary>Where a drag from this cell says its things are kept.</summary>
     public Place From { get; set; }
+    /// <summary>Of a fitting tried out, not a thing the pilot has: it stays in the equipment window.</summary>
+    public bool Trial { get; set; }
 
     private const int FirstMaterialKey = 1000;
 
@@ -52,7 +55,15 @@ public partial class ItemCell : Control
     public static AmmoType? AmmoOf(int key) =>
         key < -FirstAmmoKey && AmmoCatalog.IsKnown((AmmoType)(-key - FirstAmmoKey)) ? (AmmoType)(-key - FirstAmmoKey) : null;
 
-    /// <summary>A material or ammunition: only carried, never fitted to a ship.</summary>
+    private const int FirstPartKey = 3000;
+
+    /// <summary>The key of a cell of parts made in the refinery.</summary>
+    public static int PartKey(PartType type) => -FirstPartKey - (int)type;
+
+    public static PartType? PartOf(int key) =>
+        key < -FirstPartKey && RefineCatalog.IsKnown((PartType)(-key - FirstPartKey)) ? (PartType)(-key - FirstPartKey) : null;
+
+    /// <summary>A material, ammunition or parts: only carried, never fitted to a ship.</summary>
     public static bool IsSupply(int key) => key < -FirstMaterialKey;
 
     public bool Selected
@@ -114,6 +125,8 @@ public partial class ItemCell : Control
     private bool _selected;
     private bool _offline;
     private bool _idle;
+    /// <summary>A note in the corner (a blueprint: what is left of a copy).</summary>
+    private string _corner = "";
 
     /// <summary>The cell of what <paramref name="key"/> stands for.</summary>
     public static ItemCell Of(HangarState state, int key, bool fitted, int place = LoadoutRules.Anywhere)
@@ -132,6 +145,17 @@ public partial class ItemCell : Control
             cell.Look(AmmoCatalog.IsRocket(ammo) ? "Rocket" : "Ammo", UiStyle.AmmoColor(ammo), AmmoCatalog.Get(ammo).Name, $"ammo:{ammo}");
             cell.TooltipText = $"{cell._name}\n{AmmoText(ammo)}";
             needs = Requirements.For(ammo);
+        }
+        else if (PartOf(key) is { } part)
+        {
+            cell.Look("Industry", UiStyle.PartColor(part), RefineCatalog.Get(part).Name, $"part:{part}");
+            cell.TooltipText = $"{cell._name}\n{PartText}";
+        }
+        else if (state.FindBlueprint(key) is { } plan)
+        {
+            cell.Look(IndustryBuildPanel.Look(plan.Product).Icon, UiStyle.BlueprintColor, BlueprintCatalog.Name(plan.Product), $"plan:{plan.Product}:{plan.IsCopy}");
+            cell._corner = plan.RunsLeft is { } runs ? $"{runs}×" : "ÖZGÜN";
+            cell.TooltipText = $"{IndustryPlansPanel.PlanName(plan)}\n{BlueprintText(plan)}";
         }
         else if (LoadoutRules.ModuleOf(key) is not PetModule.None and var module)
         {
@@ -212,6 +236,16 @@ public partial class ItemCell : Control
         return $"{(stats.IsRocket ? $"Roket, {stats.Damage} hasar" : $"Lazer cephanesi, x{stats.DamageMultiplier:0} hasar")} · {stats.PerUnit:N0} adedi depoda 1 birim yer tutar";
     }
 
+    public const string PartText = "Üretim parçası: bu istasyondaki işlerde kullanılır. Adedi depoda 1 birim yer tutar.";
+
+    /// <summary>What a blueprint is good for, in words.</summary>
+    public static string BlueprintText(OwnedBlueprint plan)
+    {
+        var research = IndustryPlansPanel.Research(plan);
+        return (plan.RunsLeft is { } runs ? $"{runs} üretim kaldı." : "Sınırsız kullanılır; geminin deposundayken gemiyle birlikte kaybedilebilir.")
+            + (research.Length > 0 ? $" Araştırılmış: {research}." : "");
+    }
+
     /// <summary>A pet's modules and what is in its hold, in words.</summary>
     public static string PetText(OwnedPet pet)
     {
@@ -267,6 +301,7 @@ public partial class ItemCell : Control
             DrawString(font, new Vector2(4, 12), $"{_mastery}", HorizontalAlignment.Right, Size.X - 8, 10, UiStyle.TextDim);
         if (Count > 1 || IsSupply(Key))
             DrawString(font, new Vector2(4, 12), $"{Count:N0}", HorizontalAlignment.Right, Size.X - 8, 11, UiStyle.Amber);
+        if (_corner.Length > 0) DrawString(font, new Vector2(4, 12), _corner, HorizontalAlignment.Right, Size.X - 8, 9, UiStyle.BlueprintColor);
         if (Offline) DrawString(font, new Vector2(4, 12), "KAPALI", HorizontalAlignment.Left, Size.X - 8, 9, UiStyle.Bad);
         if (_locked && UiStyle.Icon("Lock") is { } padlock) DrawTextureRect(padlock, new Rect2(4, 4, 13, 13), false, UiStyle.Text);
     }
@@ -311,7 +346,7 @@ public partial class ItemCell : Control
         SetDragPreview(holder);
         var data = new Godot.Collections.Dictionary
         {
-            ["things"] = new Godot.Collections.Array<int>(keys), ["fitted"] = Fitted, ["kind"] = (int)From.Kind, ["place"] = From.Id,
+            ["things"] = new Godot.Collections.Array<int>(keys), ["fitted"] = Fitted, ["kind"] = (int)From.Kind, ["place"] = From.Id, ["trial"] = Trial,
         };
         if (MaterialOf(Key) is { } material && MaterialCatalog.Get(material).Use != MaterialUse.None)
             data[MaterialCell.DragKey] = (int)material; // what a boost cell takes
@@ -330,6 +365,6 @@ public partial class ItemCell : Control
     public static CellDrag? Dragged(Variant data) =>
         data.VariantType == Variant.Type.Dictionary && data.AsGodotDictionary() is { } dict && dict.ContainsKey("things")
             ? new CellDrag(dict["things"].AsGodotArray().Select(id => id.AsInt32()).ToList(), dict["fitted"].AsBool(),
-                new Place((PlaceKind)dict["kind"].AsInt32(), dict["place"].AsInt32()))
+                new Place((PlaceKind)dict["kind"].AsInt32(), dict["place"].AsInt32()), dict["trial"].AsBool())
             : null;
 }

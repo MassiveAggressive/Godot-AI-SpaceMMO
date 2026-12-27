@@ -336,6 +336,9 @@ public sealed class ZoneServer
                 case PacketType.Storage:
                     HandleStorage(session, StoragePacket.Read(reader));
                     break;
+                case PacketType.SaveFitting:
+                    HandleSaveFitting(session, SaveFittingPacket.Read(reader));
+                    break;
                 case PacketType.UnlockSelling:
                     HandleUnlockSelling(session, UnlockSellingPacket.Read(reader));
                     break;
@@ -769,8 +772,8 @@ public sealed class ZoneServer
     // ---- Hangar ----
 
     /// <summary>
-    /// A shop, hangar or ammunition command. Buying ammunition and formations, putting free XP into skills, choosing ammunition
-    /// and saving the layout work anywhere; what has a place (items, drones, pets) is bought and sold at a station, from
+    /// A shop, hangar or ammunition command. Buying formations, putting free XP into skills, choosing ammunition
+    /// and keeping named fittings work anywhere; what has a place (items, drones, pets) is bought and sold at a station, from
     /// what is there and on the ship; ships are bought and changed, and things fitted, only at a base.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
@@ -873,8 +876,8 @@ public sealed class ZoneServer
             result = ClaimQuest(session, action.Arg);
         else if (action.Action == HangarActionType.UseMaterial)
             result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count);
-        else if (action.Action == HangarActionType.SaveLayout)
-            result = HangarRules.SaveLayout(hangar);
+        else if (action.Action == HangarActionType.DeleteFitting)
+            result = SavedFittingRules.Delete(hangar, action.Arg);
         else if (action.Action == HangarActionType.SellMaterials)
             // Anywhere at a station (the outpost's too, where pirate materials turn into energy).
             result = hangar.Station != 0
@@ -908,7 +911,8 @@ public sealed class ZoneServer
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Ship),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Ship),
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Ship),
-                HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar, action.Ship),
+                HangarActionType.ApplyFitting => SavedFittingRules.Apply(hangar, action.Arg, action.Ship),
+                HangarActionType.BuyMissing => SavedFittingRules.BuyMissing(hangar, action.Arg, action.Ship),
                 HangarActionType.Rebuy => HangarRules.Rebuy(hangar, action.Arg),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Ship),
                 HangarActionType.SetShipDrone => HangarRules.SetShipDrone(hangar, action.Arg, action.Count != 0, action.Ship),
@@ -988,6 +992,22 @@ public sealed class ZoneServer
         Send(session, new HangarPacket(error, hangar, missing));
     }
 
+    /// <summary>Keeping a named fitting, a new one or in place of an older one (<see cref="SavedFittingRules.Save"/>); anywhere.</summary>
+    private void HandleSaveFitting(Session session, SaveFittingPacket packet)
+    {
+        var now = NowMs;
+        if (now - session.LastHangarActionMs < MinHangarActionIntervalMs) return; // too frequent: drop
+        session.LastHangarActionMs = now;
+        Locate(session, now);
+        var result = SavedFittingRules.Save(session.Hangar, packet.Fitting);
+        if (result.Ok)
+        {
+            session.HangarDirty = true;
+            Save(session, now);
+        }
+        Send(session, new HangarPacket(result.Error, session.Hangar, result.Missing));
+    }
+
     /// <summary>
     /// Moving things picked in the inventory, or selling the materials among them (<see cref="StorageRules"/>): between the holds of the
     /// ship and its pet anywhere, with everything else where it is kept.
@@ -1051,7 +1071,7 @@ public sealed class ZoneServer
         var kind = result.Reference.StartsWith("quest:", StringComparison.Ordinal) ? PilotTransactionKinds.QuestReward
             : result.Spent.IsSpending ? PilotTransactionKinds.Purchase
             : PilotTransactionKinds.Sale;
-        session.UnsavedLedger.Add(new LedgerEntry(kind, -result.Spent, result.Reference));
+        session.UnsavedLedger.Add(new LedgerEntry(kind, -result.Spent, Cut(result.Reference)));
     }
 
     private void HandleUnlockSelling(Session session, UnlockSellingPacket unlock)

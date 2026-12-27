@@ -7,6 +7,7 @@ using SpaceMMO.Client.Net;
 using SpaceMMO.Client.Settings;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.UI;
@@ -14,7 +15,7 @@ namespace SpaceMMO.Client.UI;
 /// <summary>
 /// The assets window (A), like EVE's: everything the pilot owns and where it is, as a tree. The ship flown comes first, then
 /// the stations with something at them, nearest first (by portals); a ship opens to what is fitted to it, its drones, its
-/// pet and its hold. Things alike are one line with their number and worth (an estimate, <see cref="Worth"/>). The search
+/// pet and its hold; at a station its parts, blueprints and jobs show too. Things alike are one line with their number and worth (an estimate, <see cref="Worth"/>). The search
 /// looks everywhere. It works anywhere and only shows: moving things needs to be there
 /// (<see cref="InventoryWindow"/>). A station can be shown on the star chart (<see cref="MapRequested"/>).
 /// </summary>
@@ -215,7 +216,8 @@ public partial class AssetsWindow : HudWindow
     {
         var places = new List<Node> { ShipNode(state, state.ActiveShip, "Uçtuğun gemi: ") };
         var here = NetworkClient.Instance.CurrentMap?.Id;
-        var stations = state.Ships.Select(ship => ship.Station).Concat(state.Stations.Keys)
+        var stations = state.Ships.Select(ship => ship.Station).Concat(state.Stations.Keys).Concat(state.Jobs.Select(job => job.Station))
+            .Concat(state.Blueprints.Where(plan => plan.At.Kind == PlaceKind.Station).Select(plan => plan.At.Id))
             .Concat(state.Items.Where(item => item.IsStored).Select(item => item.At).Concat(state.Drones.Select(drone => drone.At)).Concat(state.Pets.Select(pet => pet.At))
                 .Where(place => place.Kind == PlaceKind.Station).Select(place => place.Id))
             .Where(id => id != 0 && MapCatalog.Find(id) is not null).Distinct();
@@ -224,7 +226,7 @@ public partial class AssetsWindow : HudWindow
         {
             var key = $"station:{id}";
             var ships = state.Ships.Where(ship => ship.Id != state.ActiveShip && ship.Station == id).Select(ship => ShipNode(state, ship.Id)).ToList();
-            var under = ships.Concat(Contents(state, Place.AtStation(id), key)).ToList();
+            var under = ships.Concat(Contents(state, Place.AtStation(id), key)).Concat(Jobs(state, id, key)).ToList();
             if (under.Count == 0) continue;
             var far = id == here ? "bu haritada" : jumps == 0 ? "bu sistemde" : $"{jumps} portal uzakta";
             places.Add(new Node(key, $"{MapCatalog.Get(id).Name} istasyonu · {far}", "Hangar", UiStyle.Accent, 0, Worth.Sum(under.Select(node => node.Worth)), under, id));
@@ -255,13 +257,34 @@ public partial class AssetsWindow : HudWindow
         var nodes = Items(state.Items.Where(item => item.IsStored && item.At == place));
         nodes.AddRange(Drones(state.Drones.Where(drone => state.ShipWith(drone) is null && drone.At == place)));
         nodes.AddRange(state.Pets.Where(pet => state.ShipWith(pet) is null && pet.At == place).Select(pet => PetNode(pet, key, [])));
+        AddBlueprints();
         if (state.StoreAt(place) is not { } store) return nodes;
         nodes.AddRange(store.PetModules.OrderBy(held => held.Key)
             .Select(held => Line(PetCatalog.ModuleName(held.Key), "Pet", ItemCell.ModuleTint(held.Key), held.Value, Worth.Of(held.Key, held.Value))));
         nodes.AddRange(AmmoCatalog.Lasers.Concat(AmmoCatalog.Rockets).Where(type => store.Count(type) > 0)
             .Select(type => Line(AmmoCatalog.Get(type).Name, AmmoCatalog.IsRocket(type) ? "Rocket" : "Ammo", UiStyle.AmmoColor(type), store.Count(type), Worth.Of(type, store.Count(type)))));
         nodes.AddRange(Materials(store.Materials));
+        nodes.AddRange(RefineCatalog.All.Where(type => store.Count(type) > 0)
+            .Select(type => Line(RefineCatalog.Get(type).Name, "Industry", UiStyle.PartColor(type), store.Count(type), Worth.Of(type, store.Count(type)))));
         return nodes;
+
+        void AddBlueprints()
+        {
+            var plans = state.Blueprints.Where(plan => plan.At == place).OrderBy(plan => plan.IsCopy).ThenBy(plan => plan.Product.ToId()).ToList();
+            if (plans.Count == 0) return;
+            var lines = plans.GroupBy(IndustryPlansPanel.PlanName)
+                .Select(kind => Line(kind.Key, "Industry", UiStyle.BlueprintColor, kind.Count(), Worth.Sum(kind.Select(Worth.Of)))).ToList();
+            nodes.Add(new Node($"{key}:plans", "Planlar", "Industry", UiStyle.BlueprintColor, plans.Count, Worth.Sum(lines.Select(line => line.Worth)), lines));
+        }
+    }
+
+    /// <summary>The jobs at a station, with the time left.</summary>
+    private static IEnumerable<Node> Jobs(HangarState state, int station, string key)
+    {
+        var jobs = state.Jobs.Where(job => job.Station == station).OrderBy(job => job.EndsMs)
+            .Select(job => Line($"{IndustryBuildPanel.Text(job)} · {(job.IsDone ? "teslim bekliyor" : IndustryBuildPanel.Time(job.LeftMs))}", "Clock",
+                job.IsDone ? UiStyle.Good : UiStyle.Text, 0, default)).ToList();
+        if (jobs.Count > 0) yield return new Node($"{key}:jobs", "Üretim işleri", "Clock", UiStyle.Text, jobs.Count, default, jobs);
     }
 
     private static List<Node> Items(IEnumerable<OwnedItem> items) => items.GroupBy(item => item.Type)

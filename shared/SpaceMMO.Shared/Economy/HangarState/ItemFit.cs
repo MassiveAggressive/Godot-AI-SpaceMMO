@@ -22,6 +22,4 @@ public sealed class ItemFit
 
     [JsonIgnore]
     public bool OnShip => Drone == 0 && !Pet;
-
-    public ItemFit Copy() => new() { Ship = Ship, Drone = Drone, Pet = Pet, Order = Order };
 }

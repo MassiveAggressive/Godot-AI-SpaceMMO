@@ -27,7 +27,8 @@ namespace SpaceMMO.Client.UI;
 /// beside it, or a window of its own): dragged here they go where the tab shown is about while it has room (<see cref="HangarDesk.Aim"/>), else wherever there
 /// is, or into the drone or pet they are let go on; dragged back they come off.
 /// Under the tabs is the ship's hold, how full it is; what is let go on it goes there.
-/// "Tümünü Çıkar" empties every slot of this ship, "Kaydet" keeps how every ship is fitted and "Geri Yükle" puts this one's back.
+/// "Tümünü Çıkar" empties every slot of this ship, "Dene" starts trying things out from how it is fitted now: while a fitting is tried out
+/// (<see cref="HangarDesk.Trial"/>) the pane shows and changes that ship, anywhere, and says so in amber.
 /// </summary>
 [GlobalClass]
 public partial class EquipmentPane : CellPane
@@ -49,8 +50,8 @@ public partial class EquipmentPane : CellPane
     private Label _ship = null!;
     private Label _flown = null!;
     private Button _clearButton = null!;
-    private Button _saveButton = null!;
-    private Button _restoreButton = null!;
+    private Button _tryButton = null!;
+    private Control _trialNote = null!;
     private ProgressBar _powerBar = null!;
     private Label _powerText = null!;
     private ProgressBar _cpuBar = null!;
@@ -59,7 +60,10 @@ public partial class EquipmentPane : CellPane
     private Label _holdText = null!;
 
     protected override string MoveText => "Çıkar";
-    protected override string Hint => ShownDocked ? "Eşyaları envanterden buraya sürükle; çift basınca çıkar." : HangarDesk.NotDocked;
+    protected override HangarState? Shown => Desk.Trial?.State ?? Desk.State;
+    protected override bool CanChange => Desk.Trial is not null || Desk.Docked;
+    protected override bool IsTrial => Desk.Trial is not null;
+    protected override string Hint => Desk.Trial is not null ? "Katalogdan buraya sürükle ya da çift bas; çift basınca çıkar." : ShownDocked ? "Eşyaları envanterden buraya sürükle; çift basınca çıkar." : HangarDesk.NotDocked;
 
     protected override Control BuildHeader()
     {
@@ -71,14 +75,18 @@ public partial class EquipmentPane : CellPane
         _flown.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         _flown.ClipText = true;
         top.AddChild(_flown);
-        _saveButton = SmallButton("Kaydet", () => Desk.Send(HangarActionType.SaveLayout));
-        _saveButton.TooltipText = "Bütün gemilerin takılı hâlini (dronları ve petleriyle) kaydeder.";
-        _restoreButton = SmallButton("Geri Yükle", () => Desk.Send(HangarActionType.RestoreLayout));
-        _clearButton = SmallButton("Tümünü Çıkar", () => Desk.Send(HangarActionType.UnequipAll));
-        top.AddChild(_saveButton);
-        top.AddChild(_restoreButton);
+        _tryButton = SmallButton("", OnTryPressed);
+        _clearButton = SmallButton("Tümünü Çıkar", () => Command(() =>
+        {
+            if (Desk.Trial is not null) return Desk.Change(trial => trial.Clear());
+            Desk.Send(HangarActionType.UnequipAll);
+            return "";
+        }));
         top.AddChild(_clearButton);
+        top.AddChild(_tryButton);
         header.AddChild(top);
+        _trialNote = UiKit.Inset(UiKit.Label("DENEME: hiçbir şey alınmaz, takılmaz ya da çıkarılmaz. Beğenirsen Dizilimler'den kaydet.", 12, UiStyle.Amber, wrap: true), 5);
+        header.AddChild(_trialNote);
 
         _tabs = new TabBar { FocusMode = FocusModeEnum.None, ClipTabs = false, SwitchOnDragHover = false };
         foreach (var tab in new[] { "Gemi", "Dronlar", "Pet" }) _tabs.AddTab(tab);
@@ -114,7 +122,7 @@ public partial class EquipmentPane : CellPane
         foreach (var target in new Control[] { hold, _holdBar })
             target.SetDragForwarding(
                 Callable.From((Vector2 _) => default(Variant)),
-                Callable.From((Vector2 _, Variant data) => ItemCell.Dragged(data) is { } drag && HoldPlace is { } to && Desk.CanCarry(drag.Keys, drag.From, to)),
+                Callable.From((Vector2 _, Variant data) => ItemCell.Dragged(data) is { Trial: false } drag && HoldPlace is { } to && Desk.CanCarry(drag.Keys, drag.From, to)),
                 Callable.From((Vector2 _, Variant data) =>
                 {
                     if (ItemCell.Dragged(data) is { } drag && HoldPlace is { } to) Command(() => Desk.Carry(drag.Keys, drag.From, to));
@@ -128,6 +136,12 @@ public partial class EquipmentPane : CellPane
     private Place? HoldPlace => Desk.State is { } state ? Place.InShip(Desk.Ship(state)) : null;
 
     protected override bool TakesDropsItself(Control control) => control == _holdRow;
+
+    private void OnTryPressed()
+    {
+        if (Desk.Trial is not null) Desk.EndTrial();
+        else if (Desk.State is { } state) Desk.Try(FittingTrial.Of(state, Desk.Ship(state)));
+    }
 
     /// <summary>Loot fills the hold without the hangar's version changing.</summary>
     protected override bool IsStale(HangarState state)
@@ -174,7 +188,7 @@ public partial class EquipmentPane : CellPane
     private int Aim() => _tabs.CurrentTab switch
     {
         DronesTab => LoadoutRules.Drones,
-        PetTab when Desk.State is { } state && state.PetOf(Desk.Ship(state)) is { } pet => pet.Id,
+        PetTab when Shown is { } state && state.PetOf(Desk.Ship(state)) is { } pet => pet.Id,
         _ => LoadoutRules.Anywhere, // the ship itself comes first
     };
 
@@ -210,7 +224,9 @@ public partial class EquipmentPane : CellPane
         var stats = ShipCatalog.Get(state.TypeOf(ship));
         var name = state.ShipName(ship);
         _ship.Text = name;
-        _flown.Text = ship == state.ActiveShip ? "uçtuğun gemi"
+        _trialNote.Visible = Desk.Trial is not null;
+        _holdRow.Visible = Desk.Trial is null;
+        _flown.Text = Desk.Trial is { } trial ? trial.From is { } from ? $"“{from.Name}” deneniyor" : "deneniyor" : ship == state.ActiveShip ? "uçtuğun gemi"
             : state.ShipHere(ship) ? "bu istasyonda bekliyor" : "başka bir istasyonda";
         FillButtons(state, ship, name);
         _refillHeld.Clear();
@@ -240,7 +256,8 @@ public partial class EquipmentPane : CellPane
             content.AddChild(UiKit.Label("Kırmızı çerçeveli silahlar kapalı: geminin gücü ya da CPU'su onlara yetmiyor.", 12,
                 UiStyle.TextDim, wrap: true));
         AddSection("Silahlar", $"{weapons.Count} / {stats.WeaponSlots}", content);
-        AddSection("Cephane", state.FindShip(ship)?.Refill is { } own ? own.Count == 0 ? "doldurma kapalı" : "elle ayarlı" : "kendiliğinden", BuildRefill(state, ship));
+        if (Desk.Trial is null)
+            AddSection("Cephane", state.FindShip(ship)?.Refill is { } own ? own.Count == 0 ? "doldurma kapalı" : "elle ayarlı" : "kendiliğinden", BuildRefill(state, ship));
 
         if (stats.DroneBays > 0 && !state.DronesOf(ship).Any()) FillDrones(state, ship, stats.DroneBays);
         if (stats.PetBay && state.PetOf(ship) is null) FillPet(state, ship);
@@ -307,10 +324,10 @@ public partial class EquipmentPane : CellPane
         _clearButton.Disabled = !ShownDocked || !anyFitted;
         _clearButton.TooltipText = !ShownDocked ? "Yalnızca üs istasyonunda."
             : $"{name} üstündeki bütün slotları boşaltır: gemi, dronlar, pet ve petin modülleri. Dronlar ve pet gemide kalır.";
-        _restoreButton.Disabled = !ShownDocked || state.SavedLayout is null;
-        _restoreButton.TooltipText = !ShownDocked ? "Yalnızca üs istasyonunda."
-            : state.SavedLayout is null ? "Henüz kayıt yok; önce Kaydet'e bas."
-            : "Kaydedilen eşyalardan bu istasyonda ve gemide olanları yerlerine geri takar (yalnızca bu gemi, dronları ve peti).";
+        _tryButton.Text = Desk.Trial is null ? "Dene" : "Denemeyi Bitir";
+        _tryButton.TooltipText = Desk.Trial is null
+            ? "Almadan dener: istediğin gemiye mağazadaki her şeyi takıp değerlerine bakarsın. Her yerde çalışır, gerçek gemin değişmez."
+            : "Gerçek gemine döner. Kaydetmediğin deneme kaybolur.";
     }
 
     /// <summary>Each drone with its slots in a frame of its own, side by side.</summary>
@@ -319,12 +336,16 @@ public partial class EquipmentPane : CellPane
         var drones = state.DronesOf(ship).ToList();
         var flying = state.FlyingDronesOf(ship).Select(drone => drone.Id).ToHashSet();
         var buttons = new List<Button>();
-        if (drones.Count < bays && state.Drones.Exists(drone => state.ShipWith(drone) is null && state.IsHere(drone)))
+        if (Desk.Trial is null && drones.Count < bays && state.Drones.Exists(drone => state.ShipWith(drone) is null && state.IsHere(drone)))
             buttons.Add(ChangeButton("Hepsini Ekle", "Envanterdeki dronları yer kaldıkça bu gemiye ekler (en çok slotlu olanlar önce).",
                 () => Desk.Send(HangarActionType.SetShipDrone, 0, 1)));
         if (drones.Count > 0)
             buttons.Add(ChangeButton("Hepsini Kaldır", "Bu geminin dronları envantere döner, üstlerindeki lazerler de.",
-                () => Desk.Send(HangarActionType.SetShipDrone)));
+                () =>
+                {
+                    if (Desk.Trial is not null) Desk.Change(trial => trial.RemoveDrones());
+                    else Desk.Send(HangarActionType.SetShipDrone);
+                }));
         var groups = Flow();
         foreach (var drone in drones)
         {
@@ -388,16 +409,23 @@ public partial class EquipmentPane : CellPane
             needed > used ? $"{used:N0} / {has:N0}  (hepsi {needed:N0})" : $"{used:N0} / {has:N0}";
     }
 
-    protected override string Move(IReadOnlyCollection<int> keys) => Desk.TakeOff(keys);
+    protected override string Move(IReadOnlyCollection<int> keys) =>
+        Desk.Trial is not null ? Desk.Change(trial => trial.TakeOff(keys)) : Desk.TakeOff(keys);
 
     protected override List<int> Movable(IReadOnlyList<int> keys) => keys.ToList();
 
-    // From the inventory anything (what does not go says why); from the window itself only to another drone, the pet or
-    // the ship.
-    protected override bool Takes(int place, CellDrag drag) => Desk.Docked
-        && (!drag.Fitted ? drag.Keys.Any(key => !ItemCell.IsSupply(key))
-            : place != LoadoutRules.Anywhere && Desk.Fits(drag.Keys, place).Count > 0);
+    // From the inventory (or, trying out, from the catalog) anything (what does not go says why); from the window itself only to
+    // another drone, the pet or the ship.
+    protected override bool Takes(int place, CellDrag drag) => CanChange && drag.Trial == Desk.Trial is not null && Shown is { } state
+        && (!drag.Fitted ? drag.Keys.Any(key => CanFit(state, key))
+            : place != LoadoutRules.Anywhere && LoadoutRules.Plan(state, drag.Keys, place, Desk.Ship(state)).Count > 0);
 
-    protected override string Drop(int place, CellDrag drag) =>
-        Desk.PutOn(drag.Keys.Where(key => !ItemCell.IsSupply(key)).ToList(), place);
+    protected override string Drop(int place, CellDrag drag)
+    {
+        if (Shown is not { } state) return "";
+        var keys = drag.Keys.Where(key => CanFit(state, key)).ToList();
+        return Desk.Trial is null ? Desk.PutOn(keys, place) : Desk.TryOn(keys, place);
+    }
+
+    private static bool CanFit(HangarState state, int key) => !ItemCell.IsSupply(key) && state.FindBlueprint(key) is null;
 }

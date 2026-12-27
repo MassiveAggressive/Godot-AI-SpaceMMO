@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Progression;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.UI;
 
@@ -31,6 +32,14 @@ public static class UiKit
         if (amount.Energy != 0) parts.Add($"{amount.Energy:N0} Enerji");
         return string.Join(" + ", parts);
     }
+
+    /// <summary>A place in words: "1-1 istasyonu", "Mızrak deposu".</summary>
+    public static string PlaceName(HangarState state, Place place) => place.Kind switch
+    {
+        PlaceKind.Station => $"{MapCatalog.Get(place.Id).Name} istasyonu",
+        PlaceKind.Ship => $"{state.ShipName(new ShipId(place.Id))} deposu",
+        _ => "Pet deposu",
+    };
 
     /// <summary>
     /// The first requirement not met in words, with the XP towards it: "Lazer 4 gerekir (1.240 / 75.000)". Null when

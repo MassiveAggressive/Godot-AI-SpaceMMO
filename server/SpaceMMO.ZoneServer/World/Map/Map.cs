@@ -310,7 +310,7 @@ public sealed class Map
         var loot = _loot[index];
         if (owner.Hangar is { } hangar)
         {
-            if (loot.Blueprint is { } copy)
+            if (loot.Blueprint is { } copy && !intoPet && IndustryRules.HasRoomForCopy(hangar)) // (a pet carries only materials)
             {
                 loot.Blueprint = null;
                 _events.BlueprintFound(owner, IndustryRules.AddFoundCopy(hangar, copy.Product, copy.Runs));
@@ -333,7 +333,7 @@ public sealed class Map
                 _events.MaterialsChanged(owner);
                 Collected(owner, hangar, took, loot: true, intoPet);
             }
-            if (loot.Materials.Count > 0)
+            if (loot.Materials.Count > 0 || loot.Blueprint is not null)
             {
                 if (intoPet) return false; // the pet just stops collecting
                 if (owner.CollectLootId == loot.Id) owner.CollectLootId = 0;

@@ -1,10 +1,12 @@
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// What things are worth, for the inventory and assets windows: ships, items, drones, pets and modules at the shop's price,
-/// ammunition too, materials at what a station pays for them. An estimate only; nothing is bought or sold at it.
+/// ammunition too, materials at what a station pays for them, parts at what is in them. An original blueprint is worth its price, a copy (which
+/// is not sold anywhere) nothing. An estimate only; nothing is bought or sold at it.
 /// </summary>
 public static class Worth
 {
@@ -22,6 +24,10 @@ public static class Worth
     public static Payment Of(MaterialType type, int count = 1) =>
         new(Credits: (long)MaterialCatalog.Get(type).SellPrice * count, Energy: (long)MaterialCatalog.Get(type).Energy * count);
 
+    public static Payment Of(PartType type, int count = 1) => new(Credits: RefineCatalog.ValueOf(type) * count);
+
+    public static Payment Of(OwnedBlueprint blueprint) => blueprint.IsCopy ? default : new(Credits: BlueprintCatalog.Price(blueprint.Product));
+
     /// <summary>A pet with its modules and what is in its hold.</summary>
     public static Payment Of(OwnedPet pet) => new Payment(Credits: PetCatalog.Price + pet.Fitted.Sum(PetCatalog.ModulePrice)) + Of(pet.Materials);
 
@@ -37,6 +43,8 @@ public static class Worth
             + Sum(state.StoreAt(place)?.PetModules.Select(held => Of(held.Key, held.Value)) ?? [])
             + Sum(state.Items.Where(item => item.IsStored && item.At == place).Select(Of))
             + Sum(state.StoreAt(place)?.Ammo.Select(held => Of(held.Key, held.Value)) ?? [])
+            + Sum(state.StoreAt(place)?.Parts.Select(held => Of(held.Key, held.Value)) ?? [])
+            + Sum(state.Blueprints.Where(blueprint => blueprint.At == place).Select(Of))
             + Sum(state.Drones.Where(drone => state.ShipWith(drone) is null && drone.At == place).Select(drone => Of(drone.Type)))
             + Sum(state.Pets.Where(pet => state.ShipWith(pet) is null && pet.At == place).Select(Of));
     }

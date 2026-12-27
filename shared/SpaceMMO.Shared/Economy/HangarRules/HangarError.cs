@@ -27,8 +27,7 @@ public enum HangarError : byte
     /// <summary>Drones and the pet carry only lasers.</summary>
     NotForDrone = 17,
     // 18 was TooManyDrones (a pilot may own as many as it likes now); not to be used again.
-    /// <summary>No layout was saved to restore.</summary>
-    NothingSaved = 19,
+    // 19 was NothingSaved; not to be used again.
     NotEnoughEter = 20,
     /// <summary>Selling needs the password once per session first.</summary>
     SellLocked = 21,
@@ -77,9 +76,9 @@ public enum HangarError : byte
     DroneNotOnShip = 48,
     /// <summary>The pet is not put with that ship.</summary>
     PetNotOnShip = 49,
-    /// <summary>The outpost has no depot and no refinery.</summary>
+    /// <summary>The outpost has no refinery and runs no jobs.</summary>
     NoDepot = 50,
-    /// <summary>The depot does not hold what the parts take.</summary>
+    /// <summary>The station's inventory does not hold what the parts take.</summary>
     NotEnoughMaterials = 51,
     /// <summary>The pilot does not have that blueprint.</summary>
     NoBlueprint = 52,
@@ -87,7 +86,7 @@ public enum HangarError : byte
     BlueprintInUse = 53,
     /// <summary>As many jobs as the pilot can run are there (finished ones count until collected).</summary>
     NoJobSlot = 54,
-    /// <summary>The depot does not hold the parts the job takes.</summary>
+    /// <summary>The station's inventory does not hold the parts the job takes.</summary>
     NotEnoughParts = 55,
     NoSuchJob = 56,
     JobNotDone = 57,
@@ -115,4 +114,14 @@ public enum HangarError : byte
     OnlyMaterials = 68,
     /// <summary>Given with the starter ship: it cannot be sold or taken apart (<see cref="OwnedItem.Free"/>).</summary>
     FreeItem = 69,
+    /// <summary>There is no named fitting with that number.</summary>
+    NoSuchFitting = 70,
+    /// <summary>As many named fittings as a pilot may keep (<see cref="SavedFittingRules.MaxFittings"/>).</summary>
+    TooManyFittings = 71,
+    /// <summary>The fitting is for another model of ship.</summary>
+    WrongShip = 72,
+    /// <summary>Everything the fitting takes is here.</summary>
+    NothingMissing = 73,
+    /// <summary>A fitting needs a name.</summary>
+    InvalidName = 74,
 }

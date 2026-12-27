@@ -200,6 +200,37 @@ public class ShipLossTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Blueprints_in_the_hold_are_lost_with_the_ship_and_may_be_in_the_wreck()
+    {
+        var state = Hangars.Veteran();
+        var hold = Place.InShip(state.ActiveShip);
+        state.Blueprints.Add(new OwnedBlueprint { Id = 800, Product = ItemType.Laser3, MaterialLevel = 7, At = hold });
+        state.Blueprints.Add(new OwnedBlueprint { Id = 801, Product = ItemType.Laser3, At = Hangars.Home });
+        state.Blueprints.Add(new OwnedBlueprint { Id = 802, Product = ItemType.Laser5, RunsLeft = 6, TimeLevel = 2, At = hold });
+        state.Hold.Add(PartType.HullPlate, 40);
+        var left = Enumerable.Range(0, 100).Select(seed => Wreckage.Of(state, new Random(seed)))
+            .First(one => one.Blueprints.Count == 2 && one.Goods.Count(PartType.HullPlate) == 40);
+        left.Items.Clear();
+        left.Goods.Ammo.Clear();
+        HangarRules.LoseShip(state);
+        Assert.Equal([801], state.Blueprints.Select(blueprint => blueprint.Id));
+
+        var taker = Hangars.Veteran();
+        for (var i = 0; i < ResearchCatalog.MaxCopies; i++) taker.Blueprints.Add(new OwnedBlueprint { Id = 900 + i, Product = ItemType.Laser1, RunsLeft = 1, At = Hangars.Home });
+        taker.NextItemId = 2000;
+        var room = taker.CargoRoom;
+        Assert.Contains("blueprint:item:Laser3", left.TakeInto(taker));
+        var original = taker.Blueprints[^1];
+        Assert.Equal((2000, (int?)null, 7, Place.InShip(taker.ActiveShip)), (original.Id, original.RunsLeft, original.MaterialLevel, original.At));
+        Assert.Equal(40, taker.Hold.Count(PartType.HullPlate));
+        Assert.Equal(room - 41, taker.CargoRoom);
+        Assert.Equal(6, Assert.Single(left.Blueprints).RunsLeft); // as many copies as a pilot may have
+        taker.Blueprints.RemoveAll(blueprint => blueprint.IsCopy);
+        Assert.Equal("copy:item:Laser5:6x1", left.TakeInto(taker));
+        Assert.True(left.IsEmpty);
+    }
+
+    [Fact]
     public void The_strongest_armed_ship_left_flies_next_and_a_starter_only_when_none_is_armed()
     {
         var state = Hangars.Veteran(credits: 10_000_000);

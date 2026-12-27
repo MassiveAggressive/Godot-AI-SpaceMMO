@@ -1,5 +1,6 @@
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.Tests;
@@ -76,6 +77,43 @@ public class HangarPlacesTests
         var saved = HangarJson.Write(state);
         Assert.Equal(saved, HangarJson.Write(HangarJson.Load(saved, 100).State!));
         Assert.Null(state.OldAmmo);
+    }
+
+    [Theory]
+    [InlineData(18)]
+    [InlineData(15)]
+    public void Parts_blueprints_and_jobs_go_to_the_base_and_the_saved_layout_becomes_a_fitting_for_each_ship(int version)
+    {
+        var old = $$$"""
+            {"SchemaVersion":{{{version}}},"ActiveShip":3,"NextItemId":40,
+             "Ships":[{"Id":3,"Type":3,"Drones":[20]},{"Id":2,"Type":2,"Drones":[],"Station":101}],
+             "Items":[{"Id":5,"Type":1,"Fit":{"Ship":3,"Order":1}},{"Id":6,"Type":1,"At":{"Kind":1,"Id":101}},{"Id":7,"Type":2,"Fit":{"Ship":3,"Drone":20}}],
+             "Drones":[{"Id":20,"Type":1}],
+             "Parts":{"HullPlate":12},
+             "Blueprints":[{"Id":30,"Product":{"Kind":1,"Type":1},"MaterialLevel":3,"TimeLevel":0},{"Id":31,"Product":{"Kind":1,"Type":2},"RunsLeft":4,"MaterialLevel":0,"TimeLevel":0}],
+             "Jobs":[{"Id":32,"Kind":0,"Blueprint":30,"Product":{"Kind":1,"Type":1},"Runs":2,"Count":2,"Parts":{"CableLoom":10},"EndsMs":5,"DurationMs":5}],
+             "SavedLayout":[{"Id":7,"Fits":[{"Ship":3,"Drone":20}]},{"Id":5,"Fits":[{"Ship":3,"Order":2}]},{"Id":6,"Fits":[{"Ship":2,"Order":1}]},{"Id":99,"Fits":[{"Ship":3,"Order":1}]}]}
+            """;
+        var load = HangarJson.Load(old, 100, home: 210);
+        Assert.Empty(load.Losses);
+        var state = load.State!;
+        var home = Place.AtStation(210);
+        Assert.Equal(12, state.Stations[210].Count(PartType.HullPlate));
+        Assert.Equal([home, home], state.Blueprints.Select(blueprint => blueprint.At));
+        Assert.Equal(210, state.Jobs.Single().Station);
+        Assert.Equal((210, version >= HangarState.PlacesVersion), (state.Notice!.Station, state.Notice.OnlyIndustry));
+        Assert.Null(state.OldParts);
+        Assert.Null(state.OldLayout);
+
+        var (bastion, lancer) = (state.Fittings[0], state.Fittings[1]);
+        Assert.Equal((ShipType.Bastion, "Kale"), (bastion.Ship, bastion.Name));
+        Assert.Equal([ItemType.Laser1], bastion.Weapons);
+        Assert.Equal([ItemType.Laser2], Assert.Single(bastion.Drones).Lasers);
+        Assert.Equal(ShipType.Lancer, lancer.Ship);
+        Assert.Equal([ItemType.Laser1], lancer.Weapons);
+
+        var saved = HangarJson.Write(state);
+        Assert.Equal(saved, HangarJson.Write(HangarJson.Load(saved, 100, home: 101).State!));
     }
 
     [Fact]

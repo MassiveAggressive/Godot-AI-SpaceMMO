@@ -13,7 +13,7 @@ namespace SpaceMMO.Client.UI;
 /// Production (U), in five tabs: what can be built (<see cref="IndustryBuildPanel"/>), the blueprints, researched and copied
 /// there (<see cref="IndustryPlansPanel"/>), the jobs running
 /// (<see cref="IndustryJobsPanel"/>), the refinery (a row for each part: what the amount set takes, what this station's
-/// inventory has of it, "Rafine Et") and items taken apart (<see cref="IndustryDismantlePanel"/>). It opens anywhere, to look; but for buying blueprints the buttons work only at a base station (the
+/// inventory has of it, "Rafine Et") and items taken apart (<see cref="IndustryDismantlePanel"/>). It opens anywhere, to look; the buttons work only at a base station (the
 /// server checks it too).
 /// </summary>
 [GlobalClass]
@@ -49,7 +49,7 @@ public partial class IndustryWindow : HudWindow
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
         Frame.GetNode<Control>("Body").AddChild(column);
 
-        _where = Note("Üretim, rafineri ve sökme yalnızca üs istasyonunda çalışır; plan her yerde alınır.", UiStyle.Amber);
+        _where = Note("Üretim, rafineri, sökme ve plan alma yalnızca üs istasyonunda çalışır. Her üssün hammaddesi, parçaları ve işleri kendinindir.", UiStyle.Amber);
         column.AddChild(_where);
         _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         column.AddChild(_tabs);
@@ -80,7 +80,7 @@ public partial class IndustryWindow : HudWindow
         var rows = new GridContainer { Columns = 5 };
         rows.AddThemeConstantOverride("h_separation", 10);
         rows.AddThemeConstantOverride("v_separation", 8);
-        foreach (var title in new[] { "Parça", "Eldeki", "Gereken (istasyondaki)", "Adet", "" }) rows.AddChild(UiKit.Label(title, 12, UiStyle.TextDim));
+        foreach (var title in new[] { "Parça", "Burada", "Gereken (istasyondaki)", "Adet", "" }) rows.AddChild(UiKit.Label(title, 12, UiStyle.TextDim));
         foreach (var type in RefineCatalog.All)
         {
             var part = type;

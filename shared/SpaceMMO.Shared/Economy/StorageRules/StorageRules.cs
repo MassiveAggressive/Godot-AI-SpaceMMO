@@ -1,3 +1,5 @@
+using SpaceMMO.Shared.Industry;
+
 namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
@@ -8,7 +10,7 @@ namespace SpaceMMO.Shared.Economy;
 public static class StorageRules
 {
     /// <summary>
-    /// Moves the things named by <paramref name="ids"/> (items, drones and pets, wherever within reach they are; from a ship they come
+    /// Moves the things named by <paramref name="ids"/> (items, drones, pets and blueprints, wherever within reach they are; from a ship they come
     /// off first) and the <paramref name="goods"/> in <paramref name="from"/> to <paramref name="to"/>, as far as there is room.
     /// </summary>
     public static HangarResult Move(HangarState state, IReadOnlyCollection<int> ids, IReadOnlyCollection<Goods> goods, Place from, Place to)
@@ -46,7 +48,7 @@ public static class StorageRules
 
     /// <summary>Where a thing is kept (the default place while it is on a ship); null if the pilot has no such thing.</summary>
     public static Place? PlaceOf(HangarState state, int id) =>
-        state.FindItem(id)?.At ?? state.FindDrone(id)?.At ?? state.FindPet(id)?.At;
+        state.FindItem(id)?.At ?? state.FindDrone(id)?.At ?? state.FindPet(id)?.At ?? state.FindBlueprint(id)?.At;
 
     /// <summary>Whether a thing is on a ship: an item fitted, a drone or a pet put with one.</summary>
     public static bool IsOnShip(HangarState state, int id) => ShipOf(state, id) is not null;
@@ -60,6 +62,7 @@ public static class StorageRules
         if (PlaceOf(state, id) is not { } at) return HangarError.NotOwned;
         if (at == to) return HangarError.AlreadyThere;
         if (to.Kind == PlaceKind.Pet) return HangarError.OnlyMaterials;
+        if (state.FindBlueprint(id) is { } blueprint) return MoveBlueprint(state, blueprint, to, ref room);
         var (item, drone, pet) = (state.FindItem(id), state.FindDrone(id), state.FindPet(id));
         if (!(item is not null ? state.IsHere(item) : drone is not null ? state.IsHere(drone) : state.IsHere(pet!))) return HangarError.NotHere;
         long volume = item is not null ? ItemCatalog.Get(item.Type).Volume
@@ -80,6 +83,17 @@ public static class StorageRules
         return new HangarResult(HangarError.None, LoadoutChanged: changed);
     }
 
+    /// <summary>A blueprint stays at its station while a job there runs with it.</summary>
+    private static HangarResult MoveBlueprint(HangarState state, OwnedBlueprint blueprint, Place to, ref long room)
+    {
+        if (!state.IsHere(blueprint.At)) return HangarError.NotHere;
+        if (state.IsInUse(blueprint)) return HangarError.BlueprintInUse;
+        if (OwnedBlueprint.Volume > room) return HangarError.HoldFull;
+        blueprint.At = to;
+        room -= OwnedBlueprint.Volume;
+        return HangarError.None;
+    }
+
     private static HangarError MoveGoods(HangarState state, Goods goods, Place from, Place to, ref long room)
     {
         if (goods.Count < 0) return HangarError.InvalidCount;
@@ -90,6 +104,8 @@ public static class StorageRules
             case GoodsKind.PetModule when PetCatalog.IsKnown((PetModule)goods.Type):
                 return MoveGoods(state.StoreAt(from)?.PetModules, state.StoreAt(to)?.PetModules, (PetModule)goods.Type, goods.Count,
                     PetCatalog.ModuleVolume, ref room);
+            case GoodsKind.Part when RefineCatalog.IsKnown((PartType)goods.Type):
+                return MoveGoods(state.StoreAt(from)?.Parts, state.StoreAt(to)?.Parts, (PartType)goods.Type, goods.Count, 1, ref room);
             case GoodsKind.Ammo when AmmoCatalog.IsKnown((AmmoType)goods.Type):
                 return state.StoreAt(from) is not { } source ? HangarError.NotOwned
                     : state.StoreAt(to) is not { } target ? HangarError.OnlyMaterials
@@ -142,6 +158,8 @@ public static class StorageRules
         foreach (var item in state.Items.Where(item => item.At.Kind == PlaceKind.Station)) item.At = here;
         foreach (var drone in state.Drones.Where(drone => drone.At.Kind == PlaceKind.Station)) drone.At = here;
         foreach (var pet in state.Pets.Where(pet => pet.At.Kind == PlaceKind.Station)) pet.At = here;
+        foreach (var blueprint in state.Blueprints.Where(blueprint => blueprint.At.Kind == PlaceKind.Station)) blueprint.At = here;
+        foreach (var job in state.Jobs) job.Station = here.Id;
     }
 
     /// <summary>Sells the materials among <paramref name="goods"/> out of <paramref name="from"/> (<see cref="HangarRules.SellMaterials(HangarState, MaterialType, int, bool)"/>).</summary>

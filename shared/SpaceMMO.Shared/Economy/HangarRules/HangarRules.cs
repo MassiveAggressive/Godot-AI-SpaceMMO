@@ -151,6 +151,7 @@ public static class HangarRules
         state.Items.RemoveAll(item => item.IsTakenIn(loss.Ship) || item.At.IsIn(loss.Ship));
         state.Drones.RemoveAll(drone => loss.Drones.Contains(drone) || drone.At.IsIn(loss.Ship));
         state.Pets.RemoveAll(pet => pet.Id == loss.Pet?.Id || pet.At.IsIn(loss.Ship));
+        state.Blueprints.RemoveAll(blueprint => blueprint.At.IsIn(loss.Ship));
 
         loss.Id = state.NextItemId++;
         if (!RebuyPrice(loss).IsNone) // before a starter ship is given: that one gets another number than a lost one
@@ -243,18 +244,6 @@ public static class HangarRules
     /// </summary>
     private static List<(OwnedItem Item, ItemFit Fit)> InFitOrder(IEnumerable<(OwnedItem Item, ItemFit Fit)> places) =>
         places.OrderBy(place => place.Fit.Order).ThenByDescending(place => ItemCatalog.Get(place.Item.Type).Power).ToList();
-
-    /// <summary>Puts the drone or a pet an item was on with that ship again, if one is free here and the ship has room.</summary>
-    private static void PutAlong(HangarState state, ItemFit place)
-    {
-        if (state.FindShip(place.Ship) is not { } ship) return;
-        if (place.Pet)
-        {
-            // Which pet it was is not kept with an item: any will do.
-            if (ship.Pet == 0 && state.Pets.Find(pet => IsFree(state, pet)) is { } pet) SetShipPet(state, pet.Id, true, ship.Id);
-        }
-        else if (state.FindDrone(place.Drone) is { } drone && IsFree(state, drone)) SetShipDrone(state, drone.Id, true, ship.Id);
-    }
 
     /// <summary>Whether a drone or a pet can be put with a ship here: it is with none, and within reach.</summary>
     public static bool IsFree(HangarState state, OwnedDrone drone) => state.ShipWith(drone) is null && state.IsHere(drone);
@@ -458,36 +447,6 @@ public static class HangarRules
         var price = SellPrice(drone.Type);
         state.Credits += price;
         return new HangarResult(HangarError.None, new Payment(Credits: -price), $"sell-drone:{drone.Type}", LoadoutChanged: true);
-    }
-
-    /// <summary>Keeps what every item is fitted to, on every ship, drone and pet (replacing an older save).</summary>
-    public static HangarResult SaveLayout(HangarState state)
-    {
-        state.SavedLayout = state.Items.Select(ItemPlacement.Of).ToList();
-        return HangarError.None;
-    }
-
-    /// <summary>
-    /// Puts <paramref name="ship"/>'s items back where <see cref="SaveLayout"/> kept them, with the drones and the pet they were on, as far as
-    /// they are within reach and on no other ship; what else was on the ship comes off.
-    /// </summary>
-    public static HangarResult RestoreLayout(HangarState state, ShipId? ship = null)
-    {
-        if (state.SavedLayout is not { } saved) return HangarError.NothingSaved;
-        var on = ShipFor(state, ship);
-        if (!state.ShipHere(on)) return HangarError.NotHere;
-        var places = saved.Select(place => (Item: state.FindItem(place.Id), Fit: place.Fits.Find(fit => fit.Ship == on)))
-            .Where(place => place.Item is not null && place.Fit is not null).DistinctBy(place => place.Item).ToList();
-        if (places.Count == 0) return HangarError.NothingSaved;
-        foreach (var item in state.Items.Where(item => item.IsTakenIn(on))) state.TakeOff(item);
-        foreach (var (item, fit) in InFitOrder(places.Select(place => (place.Item!, place.Fit!))))
-        {
-            PutAlong(state, fit);
-            _ = fit.Pet ? EquipPet(state, item.Id, on)
-                : fit.Drone > 0 ? EquipDrone(state, item.Id, fit.Drone, on)
-                : Equip(state, item.Id, on);
-        }
-        return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on));
     }
 
     /// <summary>Buys <paramref name="count"/> drones (0 counts as one) into the station's inventory; <see cref="SetShipDrone"/> puts them with a ship.</summary>
@@ -912,7 +871,6 @@ public static class HangarRules
         HangarError.ShipTooWeak => "Bu gemi dron ve pet taşıyamaz; daha güçlü bir gemi gerekir.",
         HangarError.DroneNotOnShip => "Bu dron o gemiye ekli değil.",
         HangarError.PetNotOnShip => "Bu gemide pet yok; üs istasyonunda envanterden geminin ekipman penceresine sürükleyerek ekleyebilirsin.",
-        HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",
         HangarError.NotEnoughEter => "Eterin yetmiyor.",
         HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
         HangarError.NoSuchMap => "Böyle bir harita yok.",
@@ -925,12 +883,12 @@ public static class HangarRules
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetTooFar => $"Hammadde aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.",
         HangarError.HoldFull => "Orada yeterli yer yok.",
-        HangarError.NoDepot => "Bu istasyonda depo, rafineri ve üretim yok; hepsi üslerde.",
-        HangarError.NotEnoughMaterials => "İstasyon deposundaki hammadde buna yetmiyor.",
+        HangarError.NoDepot => "Bu istasyonda rafineri ve üretim yok; ikisi de üslerde.",
+        HangarError.NotEnoughMaterials => "Bu istasyondaki hammadde buna yetmiyor.",
         HangarError.NoBlueprint => "Bunun planı sende yok.",
         HangarError.BlueprintInUse => "Bu plan başka bir işte kullanılıyor.",
         HangarError.NoJobSlot => "Başka iş başlatamazsın; önce süren işi bitir ve teslim al.",
-        HangarError.NotEnoughParts => "Depodaki parçalar buna yetmiyor.",
+        HangarError.NotEnoughParts => "Bu istasyondaki parçalar buna yetmiyor.",
         HangarError.NoSuchJob => "Böyle bir iş yok.",
         HangarError.JobNotDone => "İş henüz bitmedi.",
         HangarError.NotOriginal => "Kopya plan araştırılamaz ve kopyalanamaz.",
@@ -940,6 +898,11 @@ public static class HangarRules
         HangarError.NotHere => "Bu başka bir istasyonda; kullanmak için orada olmalısın.",
         HangarError.OnOtherShip => "Bu başka bir gemide takılı; önce oradan çıkar.",
         HangarError.AlreadyThere => "Zaten orada.",
+        HangarError.NoSuchFitting => "Böyle bir dizilim yok.",
+        HangarError.TooManyFittings => $"En fazla {SavedFittingRules.MaxFittings} dizilim saklanır; önce birini sil.",
+        HangarError.WrongShip => "Bu dizilim başka bir gemi modeli için.",
+        HangarError.NothingMissing => "Eksik bir şey yok.",
+        HangarError.InvalidName => "Dizilime bir ad ver.",
         HangarError.OnlyMaterials => "Petin deposu yalnızca hammadde taşır.",
         HangarError.FreeItem => "Çaylak'la bedava gelen lazer satılmaz ve sökülmez.",
         HangarError.CannotDismantle => "Bu eşya sökülemez.",

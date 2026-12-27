@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Client.UI;
@@ -64,6 +65,13 @@ public abstract partial class CellPane : VBoxContainer
     /// <summary>It was built again (what is owned, in reach or fitted changed).</summary>
     public event Action<HangarState>? Filled;
 
+    /// <summary>The hangar whose things it shows (the pilot's; that of the fitting tried out in some panes).</summary>
+    protected virtual HangarState? Shown => Desk.State;
+    /// <summary>Whether what is on a ship can be changed now.</summary>
+    protected virtual bool CanChange => Desk.Docked;
+    /// <summary>Whether it shows a fitting tried out, not things the pilot has: they stay in the equipment window and are not sold.</summary>
+    protected virtual bool IsTrial => false;
+
     /// <summary>What is above the cells.</summary>
     protected abstract Control BuildHeader();
     protected abstract void Fill(HangarState state);
@@ -124,6 +132,7 @@ public abstract partial class CellPane : VBoxContainer
         Desk.Hangar.Refused += ShowMessage;
         Desk.Selling.Refused += ShowMessage;
         Desk.ShipChanged += OnShipChanged;
+        Desk.TrialChanged += Refresh;
     }
 
     public override void _ExitTree()
@@ -133,6 +142,7 @@ public abstract partial class CellPane : VBoxContainer
         Desk.Hangar.Refused -= ShowMessage;
         Desk.Selling.Refused -= ShowMessage;
         Desk.ShipChanged -= OnShipChanged;
+        Desk.TrialChanged -= Refresh;
     }
 
     /// <summary>The window was opened.</summary>
@@ -144,7 +154,7 @@ public abstract partial class CellPane : VBoxContainer
 
     public override void _Process(double delta)
     {
-        if (IsVisibleInTree() && Desk is not null && Desk.Docked != ShownDocked) Refresh();
+        if (IsVisibleInTree() && Desk is not null && CanChange != ShownDocked) Refresh();
         PlaceMessage();
     }
 
@@ -163,14 +173,14 @@ public abstract partial class CellPane : VBoxContainer
     private void OnHangarChanged()
     {
         if (!IsVisibleInTree()) return;
-        if (Desk.State is not { } state || Desk.Hangar.Version != _shownVersion || IsStale(state)) Refresh();
+        if (Shown is not { } state || Desk.Hangar.Version != _shownVersion || IsStale(state)) Refresh();
         else FillDetail(state);
     }
 
     protected void Refresh()
     {
-        if (!IsVisibleInTree() || Desk?.State is not { } state) return;
-        ShownDocked = Desk.Docked;
+        if (!IsVisibleInTree() || Desk is null || Shown is not { } state) return;
+        ShownDocked = CanChange;
         _shownVersion = Desk.Hangar.Version;
         UiKit.Clear(Sections);
         Fill(state);
@@ -242,11 +252,43 @@ public abstract partial class CellPane : VBoxContainer
         return flow;
     }
 
+    /// <summary>The squares grow a little so that a full row reaches the right edge, however wide the window is.</summary>
+    protected void FitCells()
+    {
+        var width = Sections.Size.X;
+        if (width < ItemCell.CellSize) return;
+        var columns = Mathf.FloorToInt((width + Gap) / (ItemCell.CellSize + Gap));
+        var side = Mathf.Floor((width + Gap) / columns) - Gap;
+        foreach (var cell in CellsIn(Sections)) cell.CustomMinimumSize = new Vector2(side, side);
+    }
+
+    /// <summary>Strongest first, by what the item adds.</summary>
+    protected static IEnumerable<OwnedItem> Strongest(IEnumerable<OwnedItem> items) => items.OrderByDescending(item =>
+    {
+        var stats = ItemCatalog.Get(item.Type);
+        var rocketsPerMinute = stats.ReloadMs > 0 ? 60_000f / stats.ReloadMs : 0f;
+        return stats.DamageMin + stats.DamageMax + rocketsPerMinute + stats.Yield;
+    });
+
+    /// <summary>The items' sections, in the order shown.</summary>
+    protected static readonly ItemCategory[] Categories =
+        [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MiningLaser, ItemCategory.CrystalCutter];
+
+    protected static string CategoryName(ItemCategory category) => category switch
+    {
+        ItemCategory.Laser => "Lazerler",
+        ItemCategory.RocketLauncher => "Roketatarlar",
+        ItemCategory.MiningLaser => "Maden lazerleri",
+        ItemCategory.CrystalCutter => "Kristal kesiciler",
+        _ => category.ToString(),
+    };
+
     /// <summary>Adds a cell and connects it to the window.</summary>
     protected ItemCell Add(Container grid, ItemCell cell)
     {
         cell.DragEnabled = CanDrag;
         cell.From = From;
+        cell.Trial = IsTrial;
         cell.Pressed += OnCellPressed;
         cell.Released += OnCellReleased;
         cell.DoublePressed += OnCellDoublePressed;
@@ -339,7 +381,7 @@ public abstract partial class CellPane : VBoxContainer
         _moveButton.Disabled = !ShownDocked;
         _moveButton.TooltipText = ShownDocked ? "" : "Yalnızca üs istasyonunda.";
         var sold = SellPrompt.Sellable(state, _picked).Count;
-        _sellButton.Visible = sold > 0 && state.Station != 0;
+        _sellButton.Visible = sold > 0 && state.Station != 0 && !IsTrial;
         _sellButton.Text = sold > 1 ? $"Sat ({sold})" : "Sat";
         FillMore(state);
     }
@@ -368,6 +410,8 @@ public abstract partial class CellPane : VBoxContainer
             return (MaterialCatalog.Get(material).Name, $"{MaterialCell.Use(material)}\n{MaterialCell.PriceText(material)}");
         if (ItemCell.AmmoOf(key) is { } ammo)
             return (AmmoCatalog.Get(ammo).Name, WithLock(state, Requirements.For(ammo), ItemCell.AmmoText(ammo)));
+        if (ItemCell.PartOf(key) is { } part) return (RefineCatalog.Get(part).Name, ItemCell.PartText);
+        if (state.FindBlueprint(key) is { } plan) return (IndustryPlansPanel.PlanName(plan), ItemCell.BlueprintText(plan));
         if (LoadoutRules.ModuleOf(key) is not PetModule.None and var module)
             return (PetCatalog.ModuleName(module), WithLock(state, Requirements.For(module), PetCatalog.ModuleText(module)));
         if (items.Count == 1)
@@ -423,7 +467,7 @@ public abstract partial class CellPane : VBoxContainer
     private void ShowPicked()
     {
         foreach (var cell in Cells()) cell.Selected = _picked.Contains(cell.Key);
-        if (Desk.State is { } state) FillDetail(state);
+        if (Shown is { } state) FillDetail(state);
     }
 
     private void PickOnly(int key)

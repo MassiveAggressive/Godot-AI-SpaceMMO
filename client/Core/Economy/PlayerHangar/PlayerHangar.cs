@@ -121,6 +121,9 @@ public partial class PlayerHangar : Node
     public void Send(HangarActionType action, int arg, int count = 0, int target = 0, ShipId? ship = null) =>
         NetworkClient.Instance.Send(new HangarActionPacket(action, arg, count, target, ship));
 
+    /// <summary>Keeps a named fitting (a new one, or in place of the one with its id).</summary>
+    public void SaveFitting(SavedFitting fitting) => NetworkClient.Instance.Send(new SaveFittingPacket(fitting));
+
     /// <summary>One action on several things at once (putting them on a ship, taking them off, selling them), by their <see cref="LoadoutRules"/> keys.</summary>
     public void SendBulk(HangarActionType action, IReadOnlyList<int> keys, int target = 0, ShipId? ship = null)
     {
@@ -227,10 +230,11 @@ public partial class PlayerHangar : Node
             // Gone with what it was for there: collected, not called off.
             var collected = job.Kind switch
             {
-                JobKind.Build => job.Parts.All(part => now.PartCount(part.Key) == before.PartCount(part.Key)),
+                JobKind.Build => job.Parts.All(part => PartsAt(now, part.Key) == PartsAt(before, part.Key)),
                 JobKind.Copy => now.Blueprints.Count > before.Blueprints.Count,
                 _ => plan is not null && plan.LevelOf(job.Kind) == job.Runs,
             };
+            int PartsAt(HangarState state, PartType part) => state.StoreAt(Place.AtStation(job.Station))?.Count(part) ?? 0;
             copied |= collected && job.Kind == JobKind.Copy;
             if (collected) JobCollected?.Invoke(job);
         }

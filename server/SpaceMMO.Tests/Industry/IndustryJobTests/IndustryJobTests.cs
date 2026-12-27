@@ -11,7 +11,7 @@ public class IndustryJobTests
     private static (HangarState State, int Blueprint) Builder(Product product)
     {
         var state = Hangars.Veteran(credits: 100_000_000);
-        foreach (var part in RefineCatalog.All) state.Parts[part] = 100_000;
+        foreach (var part in RefineCatalog.All) state.Here().Parts[part] = 100_000;
         Assert.True(IndustryRules.BuyBlueprint(state, product).Ok);
         return (state, state.BlueprintFor(product)!.Id);
     }
@@ -110,7 +110,7 @@ public class IndustryJobTests
         var credits = state.Credits;
         Assert.Equal(HangarError.NoBlueprint, IndustryRules.StartJob(state, 9999, 1).Error);
         foreach (var runs in new[] { 0, -1, 101, int.MaxValue }) Assert.Equal(HangarError.InvalidCount, IndustryRules.StartJob(state, blueprint, runs).Error);
-        state.Parts[PartType.PowerCell] = 3;
+        state.Here().Parts[PartType.PowerCell] = 3;
         Assert.Equal(1, IndustryRules.RunsInStock(state, state.BlueprintFor(ItemType.Laser1)!));
         Assert.Equal(HangarError.NotEnoughParts, IndustryRules.StartJob(state, blueprint, 2).Error);
         state.Credits = 57; // the fee is 58
@@ -121,7 +121,7 @@ public class IndustryJobTests
         state.Credits = credits;
         Assert.True(IndustryRules.StartJob(state, blueprint, 1).Ok);
         Assert.Equal(HangarError.BlueprintInUse, IndustryRules.StartJob(state, blueprint, 1).Error);
-        state.Parts[PartType.PowerCell] = 100;
+        state.Here().Parts[PartType.PowerCell] = 100;
         var other = state.BlueprintFor(ShipType.Lancer)!.Id;
         Assert.Equal(HangarError.NoJobSlot, IndustryRules.StartJob(state, other, 1).Error);
     }

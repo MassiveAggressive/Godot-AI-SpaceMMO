@@ -32,10 +32,7 @@ public enum HangarActionType : byte
     UnequipAll = 13,
     /// <summary>Arg: drone id. Its items go to the inventory; needs selling unlocked; at the station it is at.</summary>
     SellDrone = 14,
-    /// <summary>Keeps where every item is fitted (all ships, drones and pets). Works anywhere.</summary>
-    SaveLayout = 15,
-    /// <summary>Puts every item of the ship back where <see cref="SaveLayout"/> kept it.</summary>
-    RestoreLayout = 16,
+    // 15 and 16 were SaveLayout and RestoreLayout (there are named fittings now); not to be used again.
     /// <summary>Arg: item id (in a <see cref="HangarBulkPacket"/> drones too). Needs selling unlocked; at the station it is at.</summary>
     SellItem = 17,
     // 18 was UpgradeDrone (paid upgrades were removed); not to be used again.
@@ -121,13 +118,13 @@ public enum HangarActionType : byte
     Refine = 51,
     /// <summary>Development servers only (testing): Arg units of every material into the inventory of the station the ship is at, else into its hold.</summary>
     DevGrantMaterials = 52,
-    /// <summary>Buys the original blueprint of a product (Arg: <see cref="Industry.Product.ToId"/>); anywhere.</summary>
+    /// <summary>Buys the original blueprint of a product (Arg: <see cref="Industry.Product.ToId"/>) into the station's inventory; only at a base station.</summary>
     BuyBlueprint = 53,
     /// <summary>Starts building Count runs with blueprint Arg; this and the next two only at a base station.</summary>
     StartJob = 54,
-    /// <summary>Collects finished job Arg (0: every finished one).</summary>
+    /// <summary>Collects finished job Arg of this station (0: every finished one).</summary>
     CollectJobs = 55,
-    /// <summary>Calls job Arg off: the parts come back, the fee does not.</summary>
+    /// <summary>Calls job Arg of this station off: the parts come back, the fee does not.</summary>
     CancelJob = 56,
     /// <summary>
     /// Researches original blueprint Arg by Count levels (Target: <see cref="Industry.JobKind"/>, the parts or the time); this and the
@@ -136,9 +133,9 @@ public enum HangarActionType : byte
     StartResearch = 57,
     /// <summary>Makes Target copies of original blueprint Arg, each good for Count runs.</summary>
     CopyBlueprint = 58,
-    /// <summary>Takes Count unfitted items of model Arg (<see cref="Economy.ItemType"/>) apart: some of their parts go into the depot.</summary>
+    /// <summary>Takes Count unfitted items of model Arg (<see cref="Economy.ItemType"/>) apart: some of their parts go into the station's inventory.</summary>
     Dismantle = 59,
-    /// <summary>Throws blueprint copy Arg away; anywhere.</summary>
+    /// <summary>Throws blueprint copy Arg away, if it is within reach.</summary>
     DiscardBlueprint = 60,
     /// <summary>
     /// Only in a <see cref="HangarBulkPacket"/>: puts the things (items, drones, a pet, spare pet modules; <see cref="Economy.LoadoutRules"/>)
@@ -158,4 +155,13 @@ public enum HangarActionType : byte
     /// Arg 0: what is selected again (Count 1) or nothing at all (Count 0). Anywhere.
     /// </summary>
     SetRefill = 66,
+    /// <summary>
+    /// Puts named fitting Arg (<see cref="Economy.SavedFitting"/>) on the ship, with the things within reach; this and <see cref="BuyMissing"/> only at a
+    /// base station.
+    /// </summary>
+    ApplyFitting = 67,
+    /// <summary>Forgets named fitting Arg; anywhere.</summary>
+    DeleteFitting = 68,
+    /// <summary>Buys what is not here of named fitting Arg for the ship, and puts it on.</summary>
+    BuyMissing = 69,
 }

@@ -89,7 +89,7 @@ public partial class Hud : Control
     private Button _warpButton = null!;
     /// <summary>Debug builds with <c>--open-warp[=map]</c> open the warp menu once in game, with that map's side panels (screenshot tests).</summary>
     private bool _openWarp;
-    /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment (1; 3 and 4 on the drones and pet tabs) or both (2) once in game (screenshot tests).</summary>
+    /// <summary>Debug builds with <c>--open-hangar[=n]</c> open the hangar (0), the equipment (1; 3 and 4 on the drones and pet tabs, 5 with the named fittings, 6 trying out) or both (2) once in game (screenshot tests).</summary>
     private int _openHangarTab = -1;
     /// <summary>Debug builds with <c>--open-shop[=tab]</c> open the shop once in game (screenshot tests).</summary>
     private int _openShopTab = -1;
@@ -176,7 +176,7 @@ public partial class Hud : Control
         Hangar.JobFinished += job =>
         {
             var text = $"{(job.IsBuild ? "Üretim" : job.Kind == JobKind.Copy ? "Kopyalama" : "Araştırma")} bitti: {IndustryBuildPanel.Text(job)}";
-            ShowNotice($"{text}. Üssünde Üretim penceresinden ({KeyBindings.Label(KeyAction.Industry)}) teslim al.");
+            ShowNotice($"{text}. {MapCatalog.Get(job.Station).Name} istasyonunda Üretim penceresinden ({KeyBindings.Label(KeyAction.Industry)}) teslim al.");
             LogBookWindow.Add(text, UiStyle.Good);
         };
         Hangar.JobCollected += job => Gain($"Teslim alındı: {IndustryBuildPanel.Text(job)}", UiStyle.Good);
@@ -352,6 +352,7 @@ public partial class Hud : Control
     /// <summary>Shows a ship's equipment (null: the ship flown); the inventory is in the same window.</summary>
     private void EditShip(ShipId? ship, int tab = EquipmentWindow.ShipTab)
     {
+        _desk.EndTrial();
         _desk.Edit(ship);
         EquipmentWindow.ShowTab(tab);
         EquipmentWindow.Open();
@@ -386,8 +387,11 @@ public partial class Hud : Control
             .Select(ship => $"\n· {state.ShipName(ship.Ship)}: {ship.Things} parça").ToList();
         _moveNotice = new AcceptDialog
         {
-            Title = "Eşyaların artık bir yeri var", OkButtonText = "Anladım", DialogAutowrap = true, MinSize = new Vector2I(460, 0),
-            DialogText = $"Bir eşya, durduğu istasyonda ya da geminde kullanılır; gemi yalnızca kendi deposundaki cephaneyi atar ve istasyona gelince oradakinden kendiliğinden tamamlanır. Uçtuğun gemide olmayan her şeyin {MapCatalog.Get(notice.Station).Name} istasyonunda. "
+            Title = notice.OnlyIndustry ? "Üretimin artık bir yeri var" : "Eşyaların artık bir yeri var", OkButtonText = "Anladım", DialogAutowrap = true, MinSize = new Vector2I(460, 0),
+            DialogText = notice.OnlyIndustry
+                ? $"Parçaların, planların ve üretim işlerin artık bir üste duruyor: hepsi {MapCatalog.Get(notice.Station).Name} istasyonunda. Üretim, bulunduğun üssün parçalarını ve planlarını kullanır; ikisi de geminin deposunda taşınır. "
+                  + "Kaydettiğin gemi dizilimi, Ekipman penceresindeki Dizilimler sekmesinde adlı dizilimlere dönüştü."
+                : $"Bir eşya, durduğu istasyonda ya da geminde kullanılır; gemi yalnızca kendi deposundaki cephaneyi atar ve istasyona gelince oradakinden kendiliğinden tamamlanır. Uçtuğun gemide olmayan her şeyin {MapCatalog.Get(notice.Station).Name} istasyonunda. "
                 + $"Neyin nerede olduğunu Varlıklar penceresi ({KeyBindings.Label(KeyAction.Assets)}) gösterir."
                 + (emptied.Count == 0 ? "" : $"\n\nAynı eşya artık birden çok gemiye takılamıyor. Şu gemilerdeki ortak eşyalar başka bir gemide kaldı:{string.Concat(emptied)}"),
         };
@@ -498,6 +502,8 @@ public partial class Hud : Control
         {
             if (_openHangarTab > 0)
                 EditShip(null, _openHangarTab switch { 3 => EquipmentWindow.DronesTab, 4 => EquipmentWindow.PetTab, _ => EquipmentWindow.ShipTab });
+            if (_openHangarTab == 5) EquipmentWindow.ShowFittings();
+            if (_openHangarTab == 6) _desk.Try(FittingTrial.Of(Hangar.State, Hangar.State.ActiveShip));
             if (_openHangarTab is 0 or 2) HangarWindow.Open();
             if (CommandLine.Has("maximize")) HangarWindow.ToggleMaximized();
             _openHangarTab = -1;

@@ -200,8 +200,7 @@ public class HangarRulesTests
         HangarRules.BuyItem(state, ItemType.Laser1);
         var droneLaser = state.Items[^1];
         HangarRules.EquipDrone(state, droneLaser.Id, state.Drones[0].Id);
-        Assert.Equal(HangarError.NothingSaved, HangarRules.RestoreLayout(state).Error);
-        Assert.True(HangarRules.SaveLayout(state).Ok);
+        var kept = state.Keep();
 
         Assert.True(HangarRules.UnequipAll(state).LoadoutChanged);
         Assert.Empty(state.ActiveItems);
@@ -210,14 +209,14 @@ public class HangarRulesTests
         HangarRules.BuyItem(state, ItemType.Laser2);
         var bought = state.Items[^1];
         HangarRules.Equip(state, bought.Id);
-        Assert.True(HangarRules.RestoreLayout(state).LoadoutChanged);
+        Assert.True(SavedFittingRules.Apply(state, kept).LoadoutChanged);
         Assert.Equal(3, state.ActiveItems.Count());
         Assert.Equal(state.Drones[0].Id, droneLaser.DroneIn(ShipType.Bastion));
         Assert.True(bought.IsStored); // bought after the save
 
         // A drone sold since the save leaves its place empty.
         HangarRules.SellDrone(state, state.Drones[0].Id);
-        HangarRules.RestoreLayout(state);
+        SavedFittingRules.Apply(state, kept);
         Assert.True(droneLaser.IsStored);
     }
 

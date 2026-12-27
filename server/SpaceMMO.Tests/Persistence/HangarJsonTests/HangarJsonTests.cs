@@ -42,7 +42,7 @@ public class HangarJsonTests
         var state = Hangars.Veteran();
         var before = HangarJson.Write(state);
         state.Here().Materials[MaterialType.Iron] = 1200;
-        state.Parts[PartType.HullPlate] = 7;
+        state.Here().Parts[PartType.HullPlate] = 7;
         var json = HangarJson.Write(state);
 
         var load = HangarJson.Load(json, credits: 0);
@@ -61,7 +61,7 @@ public class HangarJsonTests
         Assert.True(IndustryRules.BuyBlueprint(state, ItemType.Laser1).Ok);
         var bought = HangarJson.Write(state);
         Assert.False(HangarJson.SameOwnership(before, bought));
-        state.Parts[PartType.CableLoom] = state.Parts[PartType.PowerCell] = 100;
+        state.Here().Parts[PartType.CableLoom] = state.Here().Parts[PartType.PowerCell] = 100;
         Assert.True(IndustryRules.StartJob(state, state.Blueprints[0].Id, 4).Ok);
         var json = HangarJson.Write(state);
         Assert.False(HangarJson.SameOwnership(bought, json));
@@ -69,6 +69,8 @@ public class HangarJsonTests
         var load = HangarJson.Load(json, credits: 0);
         Assert.Empty(load.Losses);
         var job = Assert.Single(load.State!.Jobs);
+        Assert.Equal(Hangars.Home.Id, job.Station);
+        load.State.Station = Hangars.Home.Id;
         Assert.Equal((ItemType.Laser1, 4, state.Jobs[0].EndsMs, 20), ((ItemType)job.Product.Type, job.Count, job.EndsMs, job.Parts[PartType.CableLoom]));
         Assert.Equal(state.Blueprints[0].Id, load.State.BlueprintFor(ItemType.Laser1)!.Id);
         Assert.True(load.State.NextItemId > job.Id);

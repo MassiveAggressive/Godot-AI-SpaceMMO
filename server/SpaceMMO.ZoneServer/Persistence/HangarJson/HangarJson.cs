@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.ZoneServer;
@@ -35,8 +36,8 @@ public static class HangarJson
         nameof(HangarState.Credits), nameof(HangarState.Eter), nameof(HangarState.Energy),
         nameof(HangarState.ActiveShip), nameof(HangarState.Ammo), nameof(HangarState.SelectedAmmo),
         nameof(HangarState.SelectedRocket),
-        "Materials", "Depot", // of hangars saved before things had a place
-        nameof(HangarState.Stations), nameof(HangarState.Notice), nameof(HangarState.BoostEndsMs), nameof(HangarState.Parts),
+        "Materials", "Depot", "Parts", // of hangars saved before things had a place
+        nameof(HangarState.Stations), nameof(HangarState.Notice), nameof(HangarState.BoostEndsMs),
         nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
         nameof(HangarState.ActiveFormation),
         .. Retired,
@@ -156,6 +157,8 @@ public static class HangarJson
         foreach (var kind in new[] { nameof(HangarState.Items), nameof(HangarState.Drones) })
             if (hangar[kind] is JsonArray things)
                 foreach (var thing in things.OfType<JsonObject>()) thing.Remove(nameof(OwnedItem.At));
+        if (hangar[nameof(HangarState.Blueprints)] is JsonArray blueprints)
+            foreach (var blueprint in blueprints.OfType<JsonObject>()) blueprint.Remove(nameof(OwnedBlueprint.At));
         if (hangar[nameof(HangarState.Skills)] is JsonObject skills)
         {
             // XP comes in all the time: only a level gained (or lost) counts as a change.
@@ -227,7 +230,8 @@ public static class HangarJson
         ["cephane türü"] = AmmoKinds(state),
         ["hammadde"] = Goods(state.OldMaterials) + Goods(state.OldDepot) + Stores(state).Sum(store => Goods(store.Materials))
                        + AllPets(state).Sum(pet => Goods(pet.Materials)),
-        ["parça türü"] = state.Parts.Count(pair => pair.Value > 0),
+        ["parça türü"] = Stores(state).SelectMany(store => store.Parts).Concat(state.OldParts ?? [])
+            .Where(held => held.Value > 0).Select(held => held.Key).Distinct().Count(),
         ["plan"] = state.Blueprints.Count,
         ["üretim işi"] = state.Jobs.Count,
         ["pet"] = AllPets(state).Count(),

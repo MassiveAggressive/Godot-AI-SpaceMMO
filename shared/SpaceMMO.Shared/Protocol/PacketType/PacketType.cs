@@ -25,6 +25,7 @@ public enum PacketType : byte
     Warp = 18,
     WarpCancel = 19,
     Storage = 20,
+    SaveFitting = 21,
 
     // Server -> client: 100..199
     Welcome = 100,

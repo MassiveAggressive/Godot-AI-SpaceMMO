@@ -1,4 +1,5 @@
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 
 namespace SpaceMMO.Shared.Economy;
 
@@ -14,9 +15,11 @@ public sealed class Wreckage
     public List<ItemType> Items { get; init; } = [];
     public List<DroneType> Drones { get; init; } = [];
     public int Pets { get; private set; }
+    /// <summary>Blueprints that were in the hold, with what they were researched to.</summary>
+    public List<OwnedBlueprint> Blueprints { get; init; } = [];
     public Store Goods { get; init; } = new();
 
-    public bool IsEmpty => Items.Count == 0 && Drones.Count == 0 && Pets == 0 && Goods.IsEmpty;
+    public bool IsEmpty => Items.Count == 0 && Drones.Count == 0 && Pets == 0 && Blueprints.Count == 0 && Goods.IsEmpty;
 
     /// <summary>
     /// What the ship flown would leave if it were destroyed now, each thing by the luck of <paramref name="random"/>. What was given for free
@@ -30,6 +33,7 @@ public sealed class Wreckage
         {
             Items = state.Items.Where(item => !item.Free && (item.IsTakenIn(ship) || item.At.IsIn(ship)) && Kept()).Select(item => item.Type).ToList(),
             Drones = state.Drones.Where(drone => (state.ShipWith(drone)?.Id == ship || drone.At.IsIn(ship)) && Kept()).Select(drone => drone.Type).ToList(),
+            Blueprints = state.Blueprints.Where(blueprint => blueprint.At.IsIn(ship) && Kept()).ToList(),
         };
         foreach (var pet in state.Pets.Where(pet => state.ShipWith(pet)?.Id == ship || pet.At.IsIn(ship)))
         {
@@ -40,6 +44,7 @@ public sealed class Wreckage
         foreach (var (type, units) in state.Hold.Materials.Where(_ => Kept())) left.Goods.Add(type, units);
         foreach (var (module, count) in state.Hold.PetModules.Where(_ => Kept())) left.Goods.Add(module, count);
         foreach (var (type, rounds) in state.Hold.Ammo.Where(_ => Kept())) left.Goods.Add(type, rounds);
+        foreach (var (type, count) in state.Hold.Parts.Where(_ => Kept())) left.Goods.Add(type, count);
         return left;
     }
 
@@ -60,6 +65,17 @@ public sealed class Wreckage
             return true;
         }
 
+        foreach (var blueprint in Blueprints.OrderBy(blueprint => blueprint.IsCopy).ThenByDescending(blueprint => BlueprintCatalog.Price(blueprint.Product)).ToList())
+        {
+            if ((blueprint.IsCopy && IndustryRules.CopyRoom(state) <= 0) || !Fits(OwnedBlueprint.Volume)) continue;
+            Blueprints.Remove(blueprint);
+            state.Blueprints.Add(new OwnedBlueprint
+            {
+                Id = state.NextItemId++, Product = blueprint.Product, RunsLeft = blueprint.RunsLeft,
+                MaterialLevel = blueprint.MaterialLevel, TimeLevel = blueprint.TimeLevel, At = hold,
+            });
+            taken.Add(blueprint.IsCopy ? $"copy:{blueprint.Product}:{blueprint.RunsLeft}" : $"blueprint:{blueprint.Product}");
+        }
         foreach (var type in Items.OrderByDescending(type => ItemCatalog.Get(type).Currency).ThenByDescending(type => ItemCatalog.Get(type).Price).ToList())
         {
             if (!Fits(ItemCatalog.Get(type).Volume)) continue;
@@ -90,6 +106,14 @@ public sealed class Wreckage
             room -= (long)count * PetCatalog.ModuleVolume;
             state.Hold.Add(module, count);
             parts.Add($"{module}x{count}");
+        }
+        foreach (var type in Goods.Parts.Keys.OrderByDescending(RefineCatalog.ValueOf).ToList())
+        {
+            var count = Store.Take(Goods.Parts, type, (int)Math.Min(int.MaxValue, room));
+            if (count == 0) continue;
+            room -= count;
+            state.Hold.Add(type, count);
+            parts.Add($"{type}x{count}");
         }
         foreach (var type in Goods.Materials.Keys.OrderByDescending(type => MaterialCatalog.Get(type).SellPrice).ToList())
         {

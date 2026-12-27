@@ -222,7 +222,8 @@ public class ProtocolTests
         HangarRules.BuyDrone(state, DroneType.Sentinel);
         HangarRules.SetShipDrone(state, 0, true);
         state.Items[1].FitTo(ShipType.Bastion, state.Drones[0].Id);
-        HangarRules.SaveLayout(state);
+        state.Keep(name: "Avcı dizilimi");
+        state.Notice = new MoveNotice { Station = 110, OnlyIndustry = true, Ships = [new EmptiedShip(ShipType.Lancer, 3)] };
         state.Here().Ammo[AmmoType.Plasma] = 9;
         state.FindShip(ShipType.Lancer)!.Refill = new() { [AmmoType.Plasma] = 2_500 };
         state.Items[^1].Free = true;
@@ -253,11 +254,8 @@ public class ProtocolTests
         Assert.Equal((ShipId)ShipType.Bastion, read.State.Items[1].Fit?.Ship);
         Assert.Equal(state.Drones[0].Id, read.State.Items[1].DroneIn(ShipType.Bastion));
         Assert.Equal(DroneType.Sentinel, read.State.Drones[0].Type);
-        Assert.Equal(state.Items.Count, read.State.SavedLayout!.Count);
-        Assert.Equal([ShipType.Lancer], read.State.SavedLayout[0].Fits.Select(fit => fit.Ship));
-        Assert.Equal(state.Drones[0].Id, read.State.SavedLayout[1].Fits.Single().Drone);
-        var unsaved = new HangarPacket(HangarError.None, Hangars.Veteran());
-        Assert.Null(HangarPacket.Read(RoundTrip(unsaved, PacketType.Hangar)).State.SavedLayout);
+        SameFitting(state.Fittings[0], Assert.Single(read.State.Fittings));
+        Assert.Equal((110, true, 3), (read.State.Notice!.Station, read.State.Notice.OnlyIndustry, read.State.Notice.Ships.Single().Things));
         Assert.Equal(Bytes(sent), Bytes(read));
         Assert.Equal(state.NextItemId, read.State.NextItemId);
 
@@ -482,13 +480,13 @@ public class ProtocolTests
 
         // The station depot and the parts go with the whole hangar.
         state.Here().Materials[MaterialType.Iron] = 1_000_000;
-        state.Parts[Shared.Industry.PartType.ReactorCore] = 9;
+        state.Here().Parts[Shared.Industry.PartType.ReactorCore] = 9;
         state.JobSpeed = 60;
-        state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 501, Product = ItemType.Laser6, MaterialLevel = 4, TimeLevel = 10 });
+        state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 501, Product = ItemType.Laser6, MaterialLevel = 4, TimeLevel = 10, At = Hangars.Home });
         for (var i = 0; i < 300; i++) state.Blueprints.Add(new Shared.Industry.OwnedBlueprint { Id = 600 + i, Product = ItemType.Laser6, RunsLeft = i });
         state.Jobs.Add(new Shared.Industry.IndustryJob
         {
-            Id = 502, Kind = Shared.Industry.JobKind.Copy, Blueprint = 501, Product = ItemType.Laser6, Runs = 3, Count = 3, DurationMs = 7_200_000,
+            Id = 502, Station = 110, Kind = Shared.Industry.JobKind.Copy, Blueprint = 501, Product = ItemType.Laser6, Runs = 3, Count = 3, DurationMs = 7_200_000,
             EndsMs = HangarState.UtcNowMs() + 3_600_000, Parts = { [Shared.Industry.PartType.FocusLens] = 270 },
         });
         read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
@@ -500,11 +498,34 @@ public class ProtocolTests
         Assert.Equal((501, false, 4, 10), (original.Id, original.IsCopy, original.MaterialLevel, original.TimeLevel));
         Assert.Equal(Enumerable.Range(0, 300), read.Blueprints.Skip(1).Select(copy => copy.RunsLeft!.Value));
         var job = Assert.Single(read.Jobs);
-        Assert.Equal(Shared.Industry.JobKind.Copy, job.Kind);
+        Assert.Equal((Shared.Industry.JobKind.Copy, 110), (job.Kind, job.Station));
+        Assert.Equal(Hangars.Home, original.At);
         Assert.Equal((502, 501, (Shared.Industry.Product)ItemType.Laser6, 3, 3, 7_200_000L), (job.Id, job.Blueprint, job.Product, job.Runs, job.Count, job.DurationMs));
         Assert.InRange(job.LeftMs, 3_590_000, 3_600_000);
         Assert.Equal(270, job.Parts[Shared.Industry.PartType.FocusLens]);
         Assert.Equal(state.Skills.Xp.Count, read.Skills.Xp.Count); // what follows them is still read right
+    }
+
+    [Fact]
+    public void A_named_fitting_goes_whole()
+    {
+        var fitting = new SavedFitting
+        {
+            Id = 7, Name = "Maden, ağır", Ship = ShipType.Falcon, Weapons = [ItemType.MiningLaser3, ItemType.Laser5], Pet = true, PetLasers = [ItemType.Laser2],
+            Drones = [new FittedDrone { Type = DroneType.Guardian, Lasers = [ItemType.Laser3, ItemType.Laser3] }, new FittedDrone { Type = DroneType.Spark }],
+            Modules = [PetModule.Collect, PetModule.Defense],
+        };
+        SameFitting(fitting, SaveFittingPacket.Read(RoundTrip(new SaveFittingPacket(fitting), PacketType.SaveFitting)).Fitting);
+    }
+
+    private static void SameFitting(SavedFitting a, SavedFitting b)
+    {
+        Assert.Equal((a.Id, a.Name, a.Ship, a.Pet), (b.Id, b.Name, b.Ship, b.Pet));
+        Assert.Equal(a.Weapons, b.Weapons);
+        Assert.Equal(a.Drones.Select(drone => drone.Type), b.Drones.Select(drone => drone.Type));
+        Assert.Equal(a.Drones.Select(drone => drone.Lasers), b.Drones.Select(drone => drone.Lasers));
+        Assert.Equal(a.PetLasers, b.PetLasers);
+        Assert.Equal(a.Modules, b.Modules);
     }
 
     [Fact]
@@ -522,12 +543,13 @@ public class ProtocolTests
         state.Eter += FormationCatalog.Get(FormationType.Wall).Price;
         HangarRules.BuyFormation(state, FormationType.Wall);
         HangarRules.SelectFormation(state, FormationType.Ring);
-        HangarRules.SaveLayout(state);
+        for (var i = 0; i < SavedFittingRules.MaxFittings; i++) state.Keep(name: $"Dizilim {i}");
         var read = HangarPacket.Read(RoundTrip(new HangarPacket(HangarError.None, state), PacketType.Hangar)).State;
         Assert.Equal(321, read.Eter);
         Assert.Equal(state.Items.Count, read.Items.Count);
         Assert.Equal(5, read.MaterialCount(MaterialType.Pyrox));
-        Assert.Equal(state.SavedLayout!.Count, read.SavedLayout!.Count);
+        Assert.Equal(state.Fittings.Select(fitting => fitting.Name), read.Fittings.Select(fitting => fitting.Name));
+        Assert.Equal(state.NextItemId, read.NextItemId);
         Assert.Equal([FormationType.Ring, FormationType.Wall], read.Formations);
         Assert.Equal(FormationType.Ring, read.ActiveFormation);
     }

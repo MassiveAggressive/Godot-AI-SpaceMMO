@@ -22,6 +22,8 @@ public partial class IndustryPlansPanel : HBoxContainer
     /// <summary>The chosen blueprint's id (0: none).</summary>
     private int _selected;
     private bool _askedDiscard;
+    /// <summary>The blueprints listed and where they are.</summary>
+    private string _shownPlaces = "";
 
     private VBoxContainer _list = null!;
     private Label _empty = null!;
@@ -61,6 +63,10 @@ public partial class IndustryPlansPanel : HBoxContainer
     }
 
     public void Setup(PlayerHangar hangar) => _hangar = hangar;
+
+    /// <summary>A blueprint in words: "LZ-1 Lazer özgün planı", "LZ-1 Lazer kopya planı (10 üretim)".</summary>
+    public static string PlanName(OwnedBlueprint plan) =>
+        plan.RunsLeft is { } runs ? IndustryBuildPanel.CopyText(plan.Product, runs) : $"{BlueprintCatalog.Name(plan.Product)} özgün planı";
 
     /// <summary>What research did for a blueprint, in words ("malzeme −%3, süre −%8"; empty: nothing yet).</summary>
     public static string Research(OwnedBlueprint blueprint)
@@ -164,6 +170,8 @@ public partial class IndustryPlansPanel : HBoxContainer
         return label;
     }
 
+    private const string NotHere = "Bu plan burada değil: bulunduğu istasyonda kullanılır ya da geminin deposunda başka bir üsse taşınır.";
+
     private void OnDiscardPressed()
     {
         if (_askedDiscard) _hangar.Send(HangarActionType.DiscardBlueprint, _selected);
@@ -180,7 +188,9 @@ public partial class IndustryPlansPanel : HBoxContainer
 
     public void Refresh(HangarState state, bool atBase)
     {
-        if (!Ordered(state).Select(plan => plan.Id).SequenceEqual(_entries.Keys)) BuildList(state);
+        var places = string.Join(',', Ordered(state).Select(plan => $"{plan.Id}@{plan.At}"));
+        if (places != _shownPlaces) BuildList(state);
+        _shownPlaces = places;
         _empty.Visible = state.Blueprints.Count == 0;
         var plan = state.Blueprints.Find(owned => owned.Id == _selected);
         if (plan is null && Ordered(state).FirstOrDefault() is { } first)
@@ -204,7 +214,8 @@ public partial class IndustryPlansPanel : HBoxContainer
         _icon.Texture = UiStyle.Icon(icon);
         _icon.Modulate = tint;
         _name.Text = BlueprintCatalog.Name(plan.Product);
-        _kind.Text = plan.IsCopy ? "Kopya plan" : "Özgün plan: sınırsız kullanılır";
+        _kind.Text = $"{(plan.IsCopy ? "Kopya plan" : "Özgün plan: sınırsız kullanılır")} · {UiKit.PlaceName(state, plan.At)}";
+        var here = state.IsHere(plan.At);
         _original.Visible = !plan.IsCopy;
         _copy.Visible = plan.IsCopy;
         var busy = state.Jobs.Exists(job => job.Blueprint == plan.Id);
@@ -214,11 +225,12 @@ public partial class IndustryPlansPanel : HBoxContainer
             _copyText.Text = $"{plan.RunsLeft} üretim kaldı; bitince plan da biter. Üret sekmesinde bu planı seçip kullanırsın."
                              + (research.Length > 0 ? $"\nAraştırılmış: {research}." : "");
             _discard.Text = _askedDiscard ? "Emin misin?" : "Kopyayı Sil";
-            _discard.Disabled = busy;
-            _why.Text = busy ? "Bu plan bir işte kullanılıyor." : "";
+            _discard.Disabled = busy || !here;
+            _why.Text = busy ? "Bu plan bir işte kullanılıyor." : here ? "" : NotHere;
             return;
         }
         var why = UiKit.LockText(state.Skills, BlueprintCatalog.Needs(plan.Product)) ?? (busy ? "Bu plan bir işte kullanılıyor."
+            : !here ? NotHere
             : state.Jobs.Count(job => !job.IsBuild) >= IndustryRules.ResearchSlots ? "Aynı anda tek araştırma ya da kopyalama yapılır; süren iş bitip teslim alınınca yenisi başlar."
             : "");
         _why.Text = why;
@@ -281,7 +293,7 @@ public partial class IndustryPlansPanel : HBoxContainer
             var note = UiKit.Label("", 11);
             note.MouseFilter = MouseFilterEnum.Ignore;
             end.AddChild(note);
-            button.TooltipText = plan.IsCopy ? "Kopya plan: kalan üretim sayısı" : "Özgün plan: malzeme ve süre araştırmasının seviyesi";
+            button.TooltipText = UiKit.PlaceName(state, plan.At) + "\n" + (plan.IsCopy ? "Kopya plan: kalan üretim sayısı" : "Özgün plan: malzeme ve süre araştırmasının seviyesi");
             _list.AddChild(button);
             _entries[id] = (button, note);
         }

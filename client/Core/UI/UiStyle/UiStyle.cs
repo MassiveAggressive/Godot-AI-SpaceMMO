@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 
 namespace SpaceMMO.Client.UI;
 
@@ -83,6 +84,20 @@ public static class UiStyle
 
     /// <summary>The colour energy is shown in.</summary>
     public static readonly Color EnergyColor = new(1f, 0.85f, 0.3f);
+
+    /// <summary>Blueprints, originals and copies.</summary>
+    public static readonly Color BlueprintColor = new(0.5f, 0.75f, 1f);
+
+    /// <summary>The parts made in the refinery.</summary>
+    public static Color PartColor(PartType type) => type switch
+    {
+        PartType.HullPlate => new Color(0.72f, 0.78f, 0.9f),
+        PartType.CableLoom => new Color(0.95f, 0.55f, 0.3f),
+        PartType.PowerCell => new Color(0.55f, 1f, 0.6f),
+        PartType.FocusLens => new Color(0.6f, 0.85f, 1f),
+        PartType.ControlCircuit => new Color(0.4f, 0.95f, 0.85f),
+        _ => new Color(1f, 0.6f, 0.9f),
+    };
 
     /// <summary>The colour a material is drawn in (boxes, crystals, the gains feed).</summary>
     public static Color MaterialColor(MaterialType type) => type switch

@@ -13,9 +13,9 @@ namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// The "Üret" tab of the production window: on the left everything that can be built (dim without its blueprint, a
-/// padlock where the skills do not reach), on the right the chosen one: the parts it takes and what the depot has of
+/// padlock where the skills do not reach), on the right the chosen one: the parts it takes and what this station has of
 /// them, the blueprint used (the original or a copy), the amount, the time and the fee, and the button that buys the
-/// blueprint or, once owned, starts the job.
+/// blueprint or, once there is one here, starts the job. Blueprints and parts of other stations do not count; it says where they are.
 /// </summary>
 [GlobalClass]
 public partial class IndustryBuildPanel : HBoxContainer
@@ -185,7 +185,7 @@ public partial class IndustryBuildPanel : HBoxContainer
         parts.AddThemeConstantOverride("h_separation", 16);
         parts.AddThemeConstantOverride("v_separation", 3);
         parts.AddChild(UiKit.Label("Parça", 12, UiStyle.TextDim));
-        parts.AddChild(UiKit.Label("Eldeki / gereken", 12, UiStyle.TextDim));
+        parts.AddChild(UiKit.Label("Burada / gereken", 12, UiStyle.TextDim));
         for (var i = 0; i < RefineCatalog.All.Count; i++)
         {
             var row = (UiKit.Label("", 13), UiKit.Label("", 13));
@@ -232,13 +232,13 @@ public partial class IndustryBuildPanel : HBoxContainer
 
     /// <summary>The blueprint to build with (null: the original, which is not bought).</summary>
     private OwnedBlueprint? Chosen(HangarState state) =>
-        state.Blueprints.Find(owned => owned.Id == _planId && owned.IsCopy && owned.Product == _selected) ?? state.BlueprintFor(_selected);
+        state.Blueprints.Find(owned => owned.Id == _planId && owned.IsCopy && owned.Product == _selected && state.IsHere(owned.At)) ?? state.BlueprintFor(_selected);
 
     /// <summary>The original and the copies of the product to choose from; without the original the first free copy is taken.</summary>
     private OwnedBlueprint? RefreshPlans(HangarState state)
     {
         var original = state.BlueprintFor(_selected);
-        var copies = state.Blueprints.Where(owned => owned.IsCopy && owned.Product == _selected).ToList();
+        var copies = state.Blueprints.Where(owned => owned.IsCopy && owned.Product == _selected && state.IsHere(owned.At)).ToList();
         if (_planId != 0 && !copies.Exists(copy => copy.Id == _planId))
         {
             _planId = 0; // used up: choose again
@@ -248,7 +248,7 @@ public partial class IndustryBuildPanel : HBoxContainer
             _planId = (copies.Find(copy => !state.Jobs.Exists(job => job.Blueprint == copy.Id)) ?? copies.FirstOrDefault())?.Id ?? 0;
         var plans = new List<(int Id, string Text)>
         {
-            (0, original is null ? "Özgün plan: sende yok" : "Özgün plan" + Researched(original)),
+            (0, original is null ? Elsewhere(state, _selected) is { } far ? $"Özgün plan burada değil: {UiKit.PlaceName(state, far.At)}" : "Özgün plan: sende yok" : "Özgün plan" + Researched(original)),
         };
         plans.AddRange(copies.Select(copy => (copy.Id, $"Kopya plan: {copy.RunsLeft} üretim kaldı{Researched(copy)}")));
         if (!plans.SequenceEqual(_shownPlans))
@@ -262,6 +262,10 @@ public partial class IndustryBuildPanel : HBoxContainer
         return Chosen(state);
     }
 
+    /// <summary>The original kept where it cannot be used from here.</summary>
+    private static OwnedBlueprint? Elsewhere(HangarState state, Product product) =>
+        state.Blueprints.Find(owned => owned.Product == product && !owned.IsCopy && !state.IsHere(owned.At));
+
     private static string Researched(OwnedBlueprint plan) => IndustryPlansPanel.Research(plan) is { Length: > 0 } text ? $" ({text})" : "";
 
     public void Refresh(HangarState state, bool atBase)
@@ -269,11 +273,13 @@ public partial class IndustryBuildPanel : HBoxContainer
         foreach (var (product, entry) in _entries)
         {
             var owned = state.Blueprints.Exists(plan => plan.Product == product);
+            var here = state.Blueprints.Exists(plan => plan.Product == product && state.IsHere(plan.At));
             var open = Requirements.Meets(state.Skills, BlueprintCatalog.Needs(product));
             entry.Button.SetPressedNoSignal(product == _selected);
             entry.Button.Modulate = owned ? Colors.White : new Color(1, 1, 1, open ? 0.75f : 0.5f);
             entry.State.Visible = owned;
-            entry.State.Text = state.BlueprintFor(product) is null ? "Kopya var" : "Plan var";
+            entry.State.Text = !here ? "Başka yerde" : state.BlueprintFor(product) is null ? "Kopya var" : "Plan var";
+            entry.State.AddThemeColorOverride("font_color", here ? UiStyle.Good : UiStyle.TextDim);
             entry.Lock.Visible = !open;
         }
 
@@ -311,14 +317,15 @@ public partial class IndustryBuildPanel : HBoxContainer
         {
             var price = BlueprintCatalog.Price(_selected);
             _start.Text = $"Planı Satın Al ({UiKit.Money(price, Currency.Credits)})";
-            _why.Text = locked is null && state.Credits < price ? "Kredin plana yetmiyor." : "";
-            _start.Disabled = locked is not null || state.Credits < price;
+            _why.Text = locked is not null ? "" : !atBase ? "Plan üs istasyonunda alınır ve orada kalır." : state.Credits < price ? "Kredin plana yetmiyor."
+                : Elsewhere(state, _selected) is null ? "" : "Bu planın var ama başka yerde; oradan getirebilir ya da yenisini alabilirsin.";
+            _start.Disabled = !atBase || locked is not null || state.Credits < price;
             return;
         }
         var why = locked is not null ? ""
             : state.Jobs.Exists(job => job.Blueprint == blueprint.Id) ? "Bu plan bir işte kullanılıyor."
             : state.Jobs.Count(job => job.IsBuild) >= IndustryRules.JobSlots(state) ? "Süren iş bitip teslim alınınca yenisi başlar."
-            : IndustryRules.RunsInStock(state, blueprint) < runs ? "Parçalar yetmiyor; Rafineri sekmesinde yapılır."
+            : IndustryRules.RunsInStock(state, blueprint) < runs ? atBase ? "Bu istasyondaki parçalar yetmiyor; Rafineri sekmesinde yapılır." : ""
             : state.Credits < fee ? "Kredin iş ücretine yetmiyor."
             : "";
         _start.Text = "Üretimi Başlat";

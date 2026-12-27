@@ -24,13 +24,19 @@ public sealed class HangarState
     /// (a new field, a new enum value or catalog entry that can be owned): a server meeting a hangar written by a newer
     /// version than its own refuses the pilot instead of loading it and saving it back with the unknown parts dropped.
     /// </summary>
-    public const int CurrentSchemaVersion = 18;
+    public const int CurrentSchemaVersion = 19;
 
     /// <summary>The first save format in which everything has a place; older hangars are put at one station (<see cref="Normalize"/>).</summary>
     public const int PlacesVersion = 17;
 
     /// <summary>The first save format in which ammunition is kept in holds and at stations; before, it was the pilot's.</summary>
     public const int AmmoPlacesVersion = 18;
+
+    /// <summary>
+    /// The first save format in which parts, blueprints and jobs are at a station too (before, they were the pilot's), and with named fittings
+    /// (<see cref="Fittings"/>) instead of one saved layout.
+    /// </summary>
+    public const int IndustryPlacesVersion = 19;
 
     /// <summary>
     /// The oldest save format still loaded. Hangars saved before it start over with the starter kit (the old one is kept in
@@ -68,8 +74,11 @@ public sealed class HangarState
     public AmmoType SelectedRocket { get; set; } = AmmoType.Rocket1;
     /// <summary>The next id for an item, a drone, a pet...</summary>
     public int NextItemId { get; set; } = 1;
-    /// <summary>Where every item was fitted when the pilot last saved the layout (null: never saved).</summary>
-    public List<ItemPlacement>? SavedLayout { get; set; }
+    /// <summary>Named fittings, to put on any ship of their model (<see cref="SavedFittingRules"/>).</summary>
+    public List<SavedFitting> Fittings { get; set; } = [];
+    /// <summary>Only in hangars saved before <see cref="IndustryPlacesVersion"/>: where every item was when the pilot saved the layout of all ships.</summary>
+    [JsonPropertyName("SavedLayout"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<ItemPlacement>? OldLayout { get; set; }
     /// <summary>The goods the pilot keeps at each station (by its map; no limit). Safe when a ship is lost.</summary>
     public Dictionary<int, Store> Stations { get; set; } = new();
     /// <summary>What a pilot is told once after its hangar was put at stations (null: nothing).</summary>
@@ -85,9 +94,10 @@ public sealed class HangarState
     public Dictionary<AmmoType, int>? OldAmmo { get; set; }
     [JsonPropertyName("PetModules"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public Dictionary<PetModule, int>? OldPetModules { get; set; }
-    /// <summary>Parts made by the refinery, at whichever base.</summary>
-    public Dictionary<PartType, int> Parts { get; set; } = new();
-    /// <summary>Blueprints: originals bought, copies made or found; and the jobs running with them now.</summary>
+    /// <summary>Only in hangars saved before <see cref="IndustryPlacesVersion"/>: all the pilot's parts.</summary>
+    [JsonPropertyName("Parts"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<PartType, int>? OldParts { get; set; }
+    /// <summary>Blueprints: originals bought, copies made or found; and the jobs running with them now, each at its base.</summary>
     public List<OwnedBlueprint> Blueprints { get; set; } = [];
     public List<IndustryJob> Jobs { get; set; } = [];
     /// <summary>Development servers build faster for testing (times this); not saved.</summary>
@@ -219,7 +229,7 @@ public sealed class HangarState
     public OwnedShip? ShipWith(OwnedPet pet) => Ships.Find(ship => ship.Pet == pet.Id);
 
     /// <summary>Where what comes off a ship goes: the station it is at, or in space its own hold.</summary>
-    public Place StorageFor(ShipId ship) => FindShip(ship) is { Station: > 0 } parked ? Place.AtStation(parked.Station)
+    public Place StorageFor(ShipId ship) => ship != ActiveShip && FindShip(ship) is { Station: > 0 } parked ? Place.AtStation(parked.Station)
         : Station != 0 ? Place.AtStation(Station) : Place.InShip(ship);
 
     /// <summary>Where new things go: this station's inventory, or in space the hold of the ship flown.</summary>
@@ -262,7 +272,8 @@ public sealed class HangarState
         return (StoreAt(place)?.Volume ?? 0)
                + Items.Where(item => item.IsStored && item.At == place).Sum(item => (long)ItemCatalog.Get(item.Type).Volume)
                + Drones.Where(drone => drone.At == place).Sum(drone => (long)DroneCatalog.Get(drone.Type).Volume)
-               + Pets.Where(pet => pet.At == place).Sum(VolumeOf);
+               + Pets.Where(pet => pet.At == place).Sum(VolumeOf)
+               + Blueprints.Count(blueprint => blueprint.At == place) * (long)OwnedBlueprint.Volume;
     }
 
     /// <summary>What a pet takes in a hold, with what it carries itself.</summary>
@@ -398,9 +409,18 @@ public sealed class HangarState
     /// <summary>The raw materials in this station's inventory, which the refinery works with (none out in space).</summary>
     [JsonIgnore]
     public IReadOnlyDictionary<MaterialType, int> Depot => StoreAt(Place.AtStation(Station))?.Materials ?? [];
+    /// <summary>The parts in this station's inventory, which jobs started here take (none out in space).</summary>
+    [JsonIgnore]
+    public IReadOnlyDictionary<PartType, int> Parts => StoreAt(Place.AtStation(Station))?.Parts ?? [];
     public int PartCount(PartType type) => Parts.GetValueOrDefault(type);
-    /// <summary>The original blueprint of a product (null: not bought).</summary>
-    public OwnedBlueprint? BlueprintFor(Product product) => Blueprints.Find(owned => owned.Product == product && !owned.IsCopy);
+
+    public OwnedBlueprint? FindBlueprint(int id) => Blueprints.Find(blueprint => blueprint.Id == id);
+
+    /// <summary>The original blueprint of a product within reach (null: none here).</summary>
+    public OwnedBlueprint? BlueprintFor(Product product) => Blueprints.Find(owned => owned.Product == product && !owned.IsCopy && IsHere(owned.At));
+
+    /// <summary>Whether a job runs with a blueprint (a finished one too, until it is collected).</summary>
+    public bool IsInUse(OwnedBlueprint blueprint) => Jobs.Exists(job => job.Blueprint == blueprint.Id);
 
     /// <summary>Units in the hold of the ship flown: goods, items, drones and pets.</summary>
     [JsonIgnore]
@@ -455,7 +475,6 @@ public sealed class HangarState
         Items.RemoveAll(item => !ItemCatalog.IsKnown(item.Type)); // kinds the game no longer has
         if (!AmmoCatalog.IsRocket(SelectedRocket)) SelectedRocket = AmmoType.Rocket1;
         if (!AmmoCatalog.IsLaser(SelectedAmmo)) SelectedAmmo = AmmoType.Standard;
-        Store.Clean(Parts, RefineCatalog.IsKnown);
         Blueprints ??= [];
         Blueprints.RemoveAll(owned => !BlueprintCatalog.IsKnown(owned.Product));
         Jobs ??= [];
@@ -499,6 +518,8 @@ public sealed class HangarState
             }
         }
         NormalizeAmmo(home);
+        NormalizeIndustry(home);
+        NormalizeFittings();
         PickRocketInStock();
         Quests ??= new QuestState();
         Quests.Normalize();
@@ -605,12 +626,6 @@ public sealed class HangarState
         }
 
         bool Holds(ItemFit fit) => FindShip(fit.Ship) is { } ship && (fit.OnShip || (fit.Pet ? ship.Pet != 0 : ship.Drones.Contains(fit.Drone)));
-        bool Keeps(Place place) => place.Kind switch
-        {
-            PlaceKind.Station => IsStation(place.Id),
-            PlaceKind.Ship => Owns(new ShipId(place.Id)),
-            _ => false,
-        };
         foreach (var item in Items)
         {
             if (item.Fits is { } fits)
@@ -627,6 +642,47 @@ public sealed class HangarState
         foreach (var pet in Pets) pet.At = pets.Contains(pet.Id) ? default : Keeps(pet.At) ? pet.At : Place.AtStation(home);
         if (SchemaVersion is > 0 and < PlacesVersion)
             Notice = new MoveNotice { Station = home, Ships = first.Where(ship => emptied.ContainsKey(ship.Id)).Select(ship => new EmptiedShip(ship.Id, emptied[ship.Id])).ToList() };
+    }
+
+    /// <summary>Whether something can be kept in a place: a station there is, or the hold of a ship the pilot has.</summary>
+    private bool Keeps(Place place) => place.Kind switch
+    {
+        PlaceKind.Station => IsStation(place.Id),
+        PlaceKind.Ship => Owns(new ShipId(place.Id)),
+        _ => false,
+    };
+
+    /// <summary>
+    /// Parts, blueprints and jobs of hangars saved when they were in no place go to the base of map <paramref name="home"/>; a blueprint a job
+    /// runs with is where the job is.
+    /// </summary>
+    private void NormalizeIndustry(int home)
+    {
+        if (!IsBase(home)) home = DefaultHome;
+        Store.Clean(OldParts ??= new(), RefineCatalog.IsKnown);
+        if (SchemaVersion is >= PlacesVersion and < IndustryPlacesVersion && (OldParts.Count > 0 || Blueprints.Count > 0 || Jobs.Count > 0))
+            Notice ??= new MoveNotice { Station = home, OnlyIndustry = true };
+        foreach (var (type, count) in OldParts) StoreAt(Place.AtStation(home))!.Add(type, count);
+        OldParts = null;
+        foreach (var job in Jobs.Where(job => !IsBase(job.Station))) job.Station = home;
+        foreach (var blueprint in Blueprints)
+            if (Jobs.Find(job => job.Blueprint == blueprint.Id) is { } job) blueprint.At = Place.AtStation(job.Station);
+            else if (!Keeps(blueprint.At)) blueprint.At = Place.AtStation(home);
+    }
+
+    /// <summary>
+    /// The layout saved for all ships at once, of older hangars, becomes a named fitting for each ship it had something on; fittings lose what
+    /// the game no longer has.
+    /// </summary>
+    private void NormalizeFittings()
+    {
+        Fittings ??= [];
+        foreach (var fitting in Fittings) NextItemId = Math.Max(NextItemId, fitting.Id + 1);
+        Fittings.RemoveAll(fitting => !SavedFittingRules.Trim(fitting));
+        if (OldLayout is not { } layout) return;
+        OldLayout = null;
+        foreach (var ship in Ships)
+            if (SavedFittingRules.FromLayout(this, ship, layout) is { } fitting && Fittings.Count < SavedFittingRules.MaxFittings) Fittings.Add(fitting);
     }
 
     /// <summary>
@@ -762,12 +818,6 @@ public sealed class HangarState
         }
         writer.Put(Notice is not null);
         Notice?.Serialize(writer);
-        writer.Put((byte)Parts.Count);
-        foreach (var (type, count) in Parts)
-        {
-            writer.Put((byte)type);
-            writer.Put(count);
-        }
         writer.Put(JobSpeed);
         writer.Put((ushort)Blueprints.Count);
         foreach (var blueprint in Blueprints)
@@ -777,19 +827,14 @@ public sealed class HangarState
             writer.Put(blueprint.RunsLeft ?? -1);
             writer.Put((byte)blueprint.MaterialLevel);
             writer.Put((byte)blueprint.TimeLevel);
+            blueprint.At.Serialize(writer);
         }
         writer.Put((byte)Jobs.Count);
         foreach (var job in Jobs) job.Serialize(writer);
         Skills.Serialize(writer);
         Quests.Serialize(writer);
-        writer.Put(SavedLayout is not null);
-        if (SavedLayout is null) return;
-        writer.Put(SavedLayout.Count);
-        foreach (var place in SavedLayout)
-        {
-            writer.Put(place.Id);
-            PutFits(writer, place.Fits);
-        }
+        writer.Put((byte)Fittings.Count);
+        foreach (var fitting in Fittings) fitting.Serialize(writer);
     }
 
     /// <summary>The materials part (also sent alone in a <c>MaterialsPacket</c>).</summary>
@@ -886,8 +931,6 @@ public sealed class HangarState
         int stations = reader.GetByte();
         for (var i = 0; i < stations; i++) state.Stations[reader.GetInt()] = Store.Read(reader);
         if (reader.GetBool()) state.Notice = MoveNotice.Read(reader);
-        int parts = reader.GetByte();
-        for (var i = 0; i < parts; i++) state.Parts[(PartType)reader.GetByte()] = reader.GetInt();
         state.JobSpeed = reader.GetDouble();
         int blueprints = reader.GetUShort();
         for (var i = 0; i < blueprints; i++)
@@ -895,21 +938,15 @@ public sealed class HangarState
             {
                 Id = reader.GetInt(), Product = Product.FromId(reader.GetInt()),
                 RunsLeft = reader.GetInt() is >= 0 and var runs ? runs : null,
-                MaterialLevel = reader.GetByte(), TimeLevel = reader.GetByte(),
+                MaterialLevel = reader.GetByte(), TimeLevel = reader.GetByte(), At = Place.Read(reader),
             });
         int jobs = reader.GetByte();
         for (var i = 0; i < jobs; i++) state.Jobs.Add(IndustryJob.Read(reader));
         state.Skills = SkillState.Read(reader);
         state.Quests = QuestState.Read(reader);
-        if (!reader.GetBool()) return state;
-        var saved = reader.GetInt();
-        state.SavedLayout = new List<ItemPlacement>(saved);
-        for (var i = 0; i < saved; i++)
-            state.SavedLayout.Add(new ItemPlacement
-            {
-                Id = reader.GetInt(),
-                Fits = GetFits(reader),
-            });
+        int fittings = reader.GetByte();
+        for (var i = 0; i < fittings; i++) state.Fittings.Add(SavedFitting.Read(reader));
+        foreach (var fitting in state.Fittings) state.NextItemId = Math.Max(state.NextItemId, fitting.Id + 1);
         return state;
     }
 
@@ -978,26 +1015,12 @@ public sealed class HangarState
         return pet;
     }
 
-    private static void PutFits(NetDataWriter writer, List<ItemFit> fits)
-    {
-        writer.Put((ushort)fits.Count);
-        foreach (var fit in fits) PutFit(writer, fit);
-    }
-
     private static void PutFit(NetDataWriter writer, ItemFit fit)
     {
         writer.Put(fit.Ship.Value);
         writer.Put(fit.Drone);
         writer.Put(fit.Pet);
         writer.Put(fit.Order);
-    }
-
-    private static List<ItemFit> GetFits(NetDataReader reader)
-    {
-        int count = reader.GetUShort();
-        var fits = new List<ItemFit>(count);
-        for (var i = 0; i < count; i++) fits.Add(GetFit(reader));
-        return fits;
     }
 
     private static ItemFit GetFit(NetDataReader reader) =>

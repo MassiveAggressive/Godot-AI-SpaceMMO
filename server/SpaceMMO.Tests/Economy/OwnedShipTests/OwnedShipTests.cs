@@ -100,7 +100,7 @@ public class OwnedShipTests
     }
 
     [Fact]
-    public void The_saved_layout_puts_the_drones_and_the_pet_back_with_the_ship()
+    public void A_saved_fitting_puts_the_drones_and_the_pet_back_with_the_ship()
     {
         var (state, first, _) = TwoBastions();
         HangarRules.BuyDrone(state, DroneType.Spark);
@@ -110,13 +110,14 @@ public class OwnedShipTests
         HangarRules.SetShipPet(state, state.Pets[^1].Id, true, first);
         HangarRules.EquipDrone(state, state.Items[^1].Id, state.Drones[0].Id, first);
         HangarRules.EquipPet(state, state.Items[^2].Id, first);
-        HangarRules.SaveLayout(state);
+        var kept = state.Keep(first);
         HangarRules.SetShipDrone(state, 0, false, first);
         HangarRules.SetShipPet(state, 0, false, first);
-        Assert.True(HangarRules.RestoreLayout(state, first).Ok);
+        Assert.True(SavedFittingRules.Apply(state, kept, first).Ok);
         Assert.Single(state.DronesOf(first));
         Assert.NotNull(state.PetOf(first));
-        Assert.True(state.Items[^1].IsOnDrone(state.Drones[0].Id, first) && state.Items[^2].IsOnPet(first));
+        Assert.Single(state.ItemsOnDrone(state.Drones[0].Id, first));
+        Assert.Single(state.ItemsOnPet(first));
     }
 
     [Fact]
@@ -226,13 +227,15 @@ public class OwnedShipTests
             if (takes) HangarRules.SetShipPet(state, 0, false, type);
         }
 
-        // Nor does a layout saved while they did, or the loss of such a ship, put them back.
+        // Nor does a fitting, or the loss of such a ship, put them back.
         HangarRules.BuyItem(state, ItemType.Laser1, 2);
         var (onDrone, onPet) = (state.Items[^1], state.Items[^2]);
         onDrone.FitTo(ShipType.Lancer, state.Drones[0].Id);
         onPet.FitTo(ShipType.Lancer, pet: true);
-        HangarRules.SaveLayout(state);
-        HangarRules.RestoreLayout(state, ShipType.Lancer);
+        var fitting = SavedFittingRules.Of(state, ShipType.Lancer);
+        (fitting.Name, fitting.Pet) = ("Mızrak", true);
+        Assert.Equal(HangarError.NoFreeSlot, SavedFittingRules.Save(state, fitting).Error);
+        HangarRules.UnequipAll(state, ShipType.Lancer);
         Assert.False(onDrone.IsTakenIn(ShipType.Lancer) || onPet.IsTakenIn(ShipType.Lancer));
         Assert.Empty(state.DronesOf(ShipType.Lancer));
         state.Losses.Add(new ShipLoss

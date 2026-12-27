@@ -47,6 +47,15 @@ internal static class Hangars
     /// <summary>The goods in the inventory of the station the pilot is at.</summary>
     public static Store Here(this HangarState state) => state.StoreAt(Place.AtStation(state.Station))!;
 
+    /// <summary>Keeps what is on a ship (default: the one flown) as a named fitting; returns its id.</summary>
+    public static int Keep(this HangarState state, ShipId? ship = null, string name = "Deneme")
+    {
+        var fitting = SavedFittingRules.Of(state, ship ?? state.ActiveShip);
+        fitting.Name = name;
+        Assert.True(SavedFittingRules.Save(state, fitting).Ok);
+        return fitting.Id;
+    }
+
     /// <summary>Takes the levels of these skills away, for tests that count with the plain values.</summary>
     public static HangarState Without(this HangarState state, params SkillType[] skills)
     {

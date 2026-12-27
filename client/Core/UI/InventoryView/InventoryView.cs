@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.UI;
@@ -21,13 +22,12 @@ namespace SpaceMMO.Client.UI;
 public partial class InventoryView : CellPane
 {
     private const float PlacesWidth = 168f;
-    private static readonly ItemCategory[] Categories =
-        [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MiningLaser, ItemCategory.CrystalCutter];
-    private static readonly string[] Filters = ["Hepsi", "Silahlar", "Dronlar ve pet", "Cephane", "Hammaddeler"];
+    private static readonly string[] Filters = ["Hepsi", "Silahlar", "Dronlar ve pet", "Cephane", "Hammaddeler", "Parçalar ve planlar"];
     private const int Weapons = 1;
     private const int Helpers = 2;
     private const int Ammunition = 3;
     private const int Materials = 4;
+    private const int Production = 5;
 
     /// <summary>A place on the list: its name, its icon and whether it belongs to the one above it.</summary>
     private readonly record struct Entry(Place Place, string Name, string Icon, bool Under);
@@ -205,7 +205,7 @@ public partial class InventoryView : CellPane
             // What is let go on a place goes there.
             row.SetDragForwarding(
                 Callable.From((Vector2 _) => default(Variant)),
-                Callable.From((Vector2 _, Variant data) => ItemCell.Dragged(data) is { } drag && Desk.CanCarry(drag.Keys, drag.From, place)),
+                Callable.From((Vector2 _, Variant data) => ItemCell.Dragged(data) is { Trial: false } drag && Desk.CanCarry(drag.Keys, drag.From, place)),
                 Callable.From((Vector2 _, Variant data) =>
                 {
                     if (ItemCell.Dragged(data) is { } drag) Command(() => Desk.Carry(drag.Keys, drag.From, place));
@@ -279,6 +279,11 @@ public partial class InventoryView : CellPane
         AddCells("Hammaddeler", Materials, MaterialCatalog.All.Where(type => materials.GetValueOrDefault(type) > 0 && Named(MaterialCatalog.Get(type).Name))
             .Select(type => Stack(state, ItemCell.MaterialKey(type), materials[type])));
 
+        AddCells("Parçalar", Production, RefineCatalog.All.Where(type => state.StoreAt(here)?.Count(type) > 0 && Named(RefineCatalog.Get(type).Name))
+            .Select(type => Stack(state, ItemCell.PartKey(type), state.StoreAt(here)!.Count(type))));
+        AddCells("Planlar", Production, state.Blueprints.Where(plan => plan.At == here && Named(BlueprintCatalog.Name(plan.Product)))
+            .OrderBy(plan => plan.IsCopy).ThenBy(plan => plan.Product.ToId()).Select(plan => ItemCell.Of(state, plan.Id, false)));
+
         if (Sections.GetChildCount() == 0)
             Sections.AddChild(UiKit.Label(_search.Text.Length > 0 || _filter.Selected > 0 ? "Aradığın burada yok."
                 : here.Kind == PlaceKind.Station ? "Bu istasyonda eşyan yok. Mağazadan aldıkların buraya gelir (B)." : "Boş.", 12, UiStyle.TextDim, wrap: true));
@@ -318,35 +323,8 @@ public partial class InventoryView : CellPane
             grid.Free();
             return;
         }
-        AddSection(title, filter is Materials or Ammunition ? "" : $"{CellsIn(grid).Sum(cell => cell.Count)}", grid);
+        AddSection(title, filter is Materials or Ammunition || title == "Parçalar" ? "" : $"{CellsIn(grid).Sum(cell => cell.Count)}", grid);
     }
-
-    /// <summary>The squares grow a little so that a full row reaches the right edge, however wide the window is.</summary>
-    private void FitCells()
-    {
-        var width = Sections.Size.X;
-        if (width < ItemCell.CellSize) return;
-        var columns = Mathf.FloorToInt((width + Gap) / (ItemCell.CellSize + Gap));
-        var side = Mathf.Floor((width + Gap) / columns) - Gap;
-        foreach (var cell in CellsIn(Sections)) cell.CustomMinimumSize = new Vector2(side, side);
-    }
-
-    /// <summary>Strongest first, by what the item adds.</summary>
-    private static IEnumerable<OwnedItem> Strongest(IEnumerable<OwnedItem> items) => items.OrderByDescending(item =>
-    {
-        var stats = ItemCatalog.Get(item.Type);
-        var rocketsPerMinute = stats.ReloadMs > 0 ? 60_000f / stats.ReloadMs : 0f;
-        return stats.DamageMin + stats.DamageMax + rocketsPerMinute + stats.Yield;
-    });
-
-    private static string CategoryName(ItemCategory category) => category switch
-    {
-        ItemCategory.Laser => "Lazerler",
-        ItemCategory.RocketLauncher => "Roketatarlar",
-        ItemCategory.MiningLaser => "Maden lazerleri",
-        ItemCategory.CrystalCutter => "Kristal kesiciler",
-        _ => category.ToString(),
-    };
 
     // ---- Selling materials ----
 
@@ -379,6 +357,7 @@ public partial class InventoryView : CellPane
         var held = stack == 0 ? 0
             : ItemCell.MaterialOf(stack) is { } material ? state.MaterialsAt(_shown)?.GetValueOrDefault(material) ?? 0
             : ItemCell.AmmoOf(stack) is { } ammo ? state.StoreAt(_shown)?.Count(ammo) ?? 0
+            : ItemCell.PartOf(stack) is { } part ? state.StoreAt(_shown)?.Count(part) ?? 0
             : state.StoreAt(_shown)?.Count(LoadoutRules.ModuleOf(stack)) ?? 0;
         _amount.Visible = held > 1;
         if (held > 1)
@@ -417,7 +396,7 @@ public partial class InventoryView : CellPane
     protected override List<int> Movable(IReadOnlyList<int> keys) =>
         ShownDocked ? Desk.Fits(keys.Where(key => !ItemCell.IsSupply(key))) : [];
 
-    protected override bool Takes(int place, CellDrag drag) => Desk.CanCarry(drag.Keys, drag.From, _shown);
+    protected override bool Takes(int place, CellDrag drag) => !drag.Trial && Desk.CanCarry(drag.Keys, drag.From, _shown);
 
     protected override string Drop(int place, CellDrag drag) => Desk.Carry(drag.Keys, drag.From, _shown);
 }
