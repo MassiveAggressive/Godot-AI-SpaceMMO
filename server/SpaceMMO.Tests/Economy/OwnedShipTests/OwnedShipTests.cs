@@ -58,20 +58,20 @@ public class OwnedShipTests
         Assert.Equal(HangarError.PetNotOnShip, HangarRules.EquipPet(state, laser.Id).Error);
 
         Assert.True(HangarRules.SetShipDrone(state, state.Drones[0].Id, true, first).LoadoutChanged);
-        Assert.False(HangarRules.SetShipDrone(state, 0, true, second).LoadoutChanged); // all of them, on a ship not flown
+        Assert.False(HangarRules.SetShipDrone(state, 0, true, second).LoadoutChanged); // all that are left, on a ship not flown
         Assert.Equal(HangarError.AlreadyEquipped, HangarRules.SetShipDrone(state, state.Drones[0].Id, true).Error);
-        Assert.Equal([1, 3], [state.DronesOf(first).Count(), state.DronesOf(second).Count()]);
+        Assert.Equal(HangarError.OnOtherShip, HangarRules.SetShipDrone(state, state.Drones[1].Id, true).Error);
+        Assert.Equal([1, 2], [state.DronesOf(first).Count(), state.DronesOf(second).Count()]);
         Assert.Single(state.FlyingDrones);
         Assert.True(HangarRules.SetShipPet(state, state.Pets[^1].Id, true).Ok);
         Assert.True(state.CanUsePet);
         Assert.Null(state.PetOf(second));
 
-        // Off the ship its items come back; what it does on another ship stays.
+        // Off the ship its items come back to the station; until then they are on no other ship.
         Assert.True(HangarRules.EquipDrone(state, laser.Id, state.Drones[0].Id, first).Ok);
-        Assert.True(HangarRules.EquipDrone(state, laser.Id, state.Drones[1].Id, second).Ok);
+        Assert.Equal(HangarError.OnOtherShip, HangarRules.EquipDrone(state, laser.Id, state.Drones[1].Id, second).Error);
         Assert.True(HangarRules.SetShipDrone(state, state.Drones[0].Id, false).Ok);
-        Assert.False(laser.IsTakenIn(first));
-        Assert.True(laser.IsTakenIn(second));
+        Assert.Equal(Hangars.Home, laser.At);
         Assert.Equal(HangarError.DroneNotOnShip, HangarRules.SetShipDrone(state, 0, false).Error);
         Assert.True(HangarRules.EquipPet(state, laser.Id).Ok);
         Assert.True(HangarRules.SetShipPet(state, 0, false).Ok);
@@ -85,22 +85,22 @@ public class OwnedShipTests
     }
 
     [Fact]
-    public void A_ship_takes_ten_drones_and_what_is_sold_is_gone_from_every_ship()
+    public void A_ship_takes_ten_drones_and_what_is_sold_is_gone_from_it()
     {
         var (state, first, second) = TwoBastions();
         HangarRules.BuyDrone(state, DroneType.Spark, 10);
         HangarRules.BuyDrone(state, DroneType.Sentinel, 2);
         Assert.True(HangarRules.SetShipDrone(state, 0, true, first).Ok);
-        Assert.True(HangarRules.SetShipDrone(state, 0, true, second).Ok);
+        Assert.True(HangarRules.SetShipDrone(state, 0, true, second).Ok); // the two left
         Assert.Equal(HangarRules.MaxDronesPerShip, state.DronesOf(first).Count());
         Assert.Equal(2, state.DronesOf(first).Count(drone => drone.Type == DroneType.Sentinel)); // the best ones first
         Assert.Equal(HangarError.TooManyOnShip, HangarRules.SetShipDrone(state, 0, true, first).Error);
         HangarRules.SellDrone(state, state.Drones[^1].Id);
-        Assert.All(state.Ships.Skip(1), ship => Assert.Equal(9, ship.Drones.Count));
+        Assert.Equal([9, 2], state.Ships.Skip(1).Select(ship => ship.Drones.Count));
     }
 
     [Fact]
-    public void The_saved_layout_puts_the_drones_and_the_pet_back_with_the_ship()
+    public void A_saved_fitting_puts_the_drones_and_the_pet_back_with_the_ship()
     {
         var (state, first, _) = TwoBastions();
         HangarRules.BuyDrone(state, DroneType.Spark);
@@ -110,13 +110,14 @@ public class OwnedShipTests
         HangarRules.SetShipPet(state, state.Pets[^1].Id, true, first);
         HangarRules.EquipDrone(state, state.Items[^1].Id, state.Drones[0].Id, first);
         HangarRules.EquipPet(state, state.Items[^2].Id, first);
-        HangarRules.SaveLayout(state);
+        var kept = state.Keep(first);
         HangarRules.SetShipDrone(state, 0, false, first);
         HangarRules.SetShipPet(state, 0, false, first);
-        Assert.True(HangarRules.RestoreLayout(state).Ok);
+        Assert.True(SavedFittingRules.Apply(state, kept, first).Ok);
         Assert.Single(state.DronesOf(first));
         Assert.NotNull(state.PetOf(first));
-        Assert.True(state.Items[^1].IsOnDrone(state.Drones[0].Id, first) && state.Items[^2].IsOnPet(first));
+        Assert.Single(state.ItemsOnDrone(state.Drones[0].Id, first));
+        Assert.Single(state.ItemsOnPet(first));
     }
 
     [Fact]
@@ -142,12 +143,13 @@ public class OwnedShipTests
             Assert.Empty(copy.DronesOf(first));
             Assert.Equal(state.Drones[1].Id, Assert.Single(copy.DronesOf(second)).Id);
         }
+        load.State!.Station = state.Station;
         HangarRules.BuyShip(load.State!, ShipType.Bastion);
         Assert.Equal(4, load.State!.Ships.Select(ship => ship.Id).Distinct().Count());
     }
 
     [Fact]
-    public void A_hangar_saved_with_one_ship_of_a_model_keeps_its_drones_and_pet_on_every_ship_that_takes_them()
+    public void A_hangar_saved_with_one_ship_of_a_model_keeps_its_drones_and_pet_on_a_ship_that_takes_them()
     {
         const string old = """
             {"SchemaVersion":10,"ActiveShip":3,"Ships":[2,3],"NextItemId":9,"AutoRockets":false,
@@ -181,12 +183,13 @@ public class OwnedShipTests
         var load = HangarJson.Load(old, 100);
         Assert.Empty(load.Losses);
         var state = load.State!;
+        state.Station = HangarState.DefaultHome;
         var pet = Assert.Single(state.Pets);
         Assert.Same(pet, state.ActivePet);
         Assert.Null(state.PetOf(ShipType.Falcon));
         Assert.True(pet.Out);
         Assert.Equal([PetModule.Defense], pet.Fitted);
-        Assert.Equal(1, state.PetModules[PetModule.Collect]); // bought, but in no slot
+        Assert.Equal(1, state.Here().PetModules[PetModule.Collect]); // bought, but in no slot
         Assert.Equal(4, state.PetMaterialsHeld);
         Assert.True(state.Items[0].IsOnPet(ShipType.Bastion));
         var lost = state.Losses[0].Pet!;
@@ -220,21 +223,25 @@ public class OwnedShipTests
             Assert.Equal(takes ? HangarError.AlreadyEquipped : HangarError.ShipTooWeak, HangarRules.SetShipDrone(state, state.Drones[0].Id, true, type).Error);
             Assert.Equal(expected, HangarRules.SetShipPet(state, state.Pets[0].Id, true, type).Error);
             Assert.Equal(takes ? 2 : 0, state.DronesOf(type).Count());
+            if (takes) HangarRules.SetShipDrone(state, 0, false, type); // for the next ship
+            if (takes) HangarRules.SetShipPet(state, 0, false, type);
         }
 
-        // Nor does a layout saved while they did, or the loss of such a ship, put them back.
+        // Nor does a fitting, or the loss of such a ship, put them back.
         HangarRules.BuyItem(state, ItemType.Laser1, 2);
         var (onDrone, onPet) = (state.Items[^1], state.Items[^2]);
-        onDrone.Place(ShipType.Lancer, state.Drones[0].Id);
-        onPet.Place(ShipType.Lancer, pet: true);
-        HangarRules.SaveLayout(state);
-        HangarRules.RestoreLayout(state);
+        onDrone.FitTo(ShipType.Lancer, state.Drones[0].Id);
+        onPet.FitTo(ShipType.Lancer, pet: true);
+        var fitting = SavedFittingRules.Of(state, ShipType.Lancer);
+        (fitting.Name, fitting.Pet) = ("Mızrak", true);
+        Assert.Equal(HangarError.NoFreeSlot, SavedFittingRules.Save(state, fitting).Error);
+        HangarRules.UnequipAll(state, ShipType.Lancer);
         Assert.False(onDrone.IsTakenIn(ShipType.Lancer) || onPet.IsTakenIn(ShipType.Lancer));
         Assert.Empty(state.DronesOf(ShipType.Lancer));
         state.Losses.Add(new ShipLoss
         {
             Id = 5000, Ship = new ShipId(4000), Type = ShipType.Lancer, ShipDrones = [6000],
-            Drones = [new OwnedDrone { Id = 6000, Type = DroneType.Spark }], Pet = new OwnedPet { Id = 6001 },
+            Drones = [new OwnedDrone { Id = 6000, Type = DroneType.Spark, At = Hangars.Home }], Pet = new OwnedPet { Id = 6001 },
         });
         Assert.True(HangarRules.Rebuy(state, 5000).Ok);
         Assert.Equal((3, 2), (state.Drones.Count, state.Pets.Count));

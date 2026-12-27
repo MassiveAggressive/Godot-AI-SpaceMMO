@@ -78,7 +78,7 @@ public partial class BoostCell : Control
         var color = UiStyle.Heading;
         foreach (var material in MaterialCatalog.For(Use))
         {
-            color = MaterialsWindow.ColorOf(material);
+            color = UiStyle.MaterialColor(material);
             break;
         }
         DrawStyleBox(UiStyle.CellBox(filled: true, _hovered, InUse ? color : null), new Rect2(Vector2.Zero, Size));

@@ -21,6 +21,7 @@ public class MapLootTests
         var npc = map.AliveShips.Single();
         var hangar = Hangars.Veteran(credits: 100_000_000);
         for (var i = 0; i < 4; i++) HangarRules.BuyItem(hangar, ItemType.Laser3);
+        HangarRules.UnequipAll(hangar); // for the Bastion
         HangarRules.BuyShip(hangar, ShipType.Bastion);
         HangarRules.ActivateShip(hangar, ShipType.Bastion);
         foreach (var item in hangar.Items.Where(item => ItemCatalog.Get(item.Type).IsLaser).ToList())
@@ -67,7 +68,7 @@ public class MapLootTests
         var dropped = loot.Materials.Values.Sum();
         Assert.True(dropped >= 2);
         hangar.Materials.Clear();
-        hangar.Materials[MaterialType.Quartz] = hangar.CargoCapacity - 1; // room for one unit
+        hangar.Materials[MaterialType.Quartz] = hangar.CargoRoom - 1; // room for one unit
 
         player.Move = MoveState.Stationary(loot.Position, diedAt);
         map.CollectLoot(player, loot.Id, diedAt);
@@ -83,11 +84,11 @@ public class MapLootTests
         map.CollectLoot(player, loot.Id, again);
         for (var t = again + TickMs; t <= again + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
         Assert.Equal((loot.Id, true), Assert.Single(_events.LootGone));
-        Assert.Equal(dropped, hangar.MaterialsHeld);
+        Assert.Equal(dropped, hangar.Materials.Values.Sum());
     }
 
     [Fact]
-    public void A_blueprint_copy_in_the_box_is_taken_also_with_a_full_hold()
+    public void A_blueprint_copy_in_the_box_goes_into_the_hold_once_there_is_room()
     {
         var (map, player, diedAt) = Kill(ShipType.Ikarus, MapCatalog.Default.Id);
         var loot = _events.Loot[0];
@@ -98,7 +99,15 @@ public class MapLootTests
         player.Move = MoveState.Stationary(loot.Position, diedAt);
         map.CollectLoot(player, loot.Id, diedAt);
         for (var t = diedAt + TickMs; t <= diedAt + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
+        Assert.Empty(hangar.Blueprints); // full
+        Assert.NotNull(loot.Blueprint);
+
+        hangar.Materials[MaterialType.Quartz] -= hangar.CargoUsed - hangar.CargoCapacity + 1; // room for one unit
+        var again = diedAt + 3 * MaterialCatalog.LootGatherMs;
+        map.CollectLoot(player, loot.Id, again);
+        for (var t = again + TickMs; t <= again + 2 * MaterialCatalog.LootGatherMs; t += TickMs) map.Update(t);
         var copy = Assert.Single(hangar.Blueprints);
+        Assert.Equal(Place.InShip(hangar.ActiveShip), copy.At);
         Assert.Equal((ItemType.Laser3, 4), ((ItemType)copy.Product.Type, copy.RunsLeft));
         Assert.Equal("found:item:Laser3:4", Assert.Single(_events.Blueprints));
         Assert.Single(map.LootBoxes); // the materials did not fit

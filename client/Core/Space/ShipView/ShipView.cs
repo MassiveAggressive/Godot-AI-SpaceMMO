@@ -575,7 +575,7 @@ public partial class ShipView : Node3D
     }
 
     /// <summary>Size against the starter ship: a boss 1.35 times its kind, an uber 1.7 times.</summary>
-    private static float ScaleFor(ShipType type) => ShipCatalog.RankOf(type) switch
+    internal static float ScaleFor(ShipType type) => ShipCatalog.RankOf(type) switch
     {
         ShipRank.Boss => 1.35f * KindScale(ShipCatalog.KindOf(type)),
         ShipRank.Uber => 1.7f * KindScale(ShipCatalog.KindOf(type)),

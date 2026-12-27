@@ -169,7 +169,7 @@ public sealed class ZoneServer
                 var t3 = _clock.Elapsed;
                 _stats.AddTick((t1 - t0).TotalMilliseconds, (t2 - t1).TotalMilliseconds, (t3 - t2).TotalMilliseconds);
                 SaveDue(now);
-                ExpireBoosts(now);
+                CheckPilots(now);
                 RetryLoads(now);
                 ReportStats(now);
                 Tick++;
@@ -332,6 +332,12 @@ public sealed class ZoneServer
                     break;
                 case PacketType.HangarBulk:
                     HandleHangarBulk(session, HangarBulkPacket.Read(reader));
+                    break;
+                case PacketType.Storage:
+                    HandleStorage(session, StoragePacket.Read(reader));
+                    break;
+                case PacketType.SaveFitting:
+                    HandleSaveFitting(session, SaveFittingPacket.Read(reader));
                     break;
                 case PacketType.UnlockSelling:
                     HandleUnlockSelling(session, UnlockSellingPacket.Read(reader));
@@ -513,6 +519,7 @@ public sealed class ZoneServer
         Send(session, new SellLockPacket(session.SellUnlocked));
         host.Interest.AddObserver(session, now); // queues a spawn for everything in view, its own ship included
         foreach (var ore in host.OrePackets) Enqueue(session, ore); // ore is seen map-wide
+        foreach (var wreck in host.WreckPackets) Enqueue(session, wreck);
         Flush(session);
     }
 
@@ -765,10 +772,9 @@ public sealed class ZoneServer
     // ---- Hangar ----
 
     /// <summary>
-    /// A shop, hangar or ammunition command. Buying (ships, items, drones, ammunition), selling items and drones
-    /// (once selling is unlocked for the session), putting free XP into skills, choosing ammunition and materials, saving the layout
-    /// work anywhere; fitting (also emptying a ship and restoring the saved layout), changing ships and selling
-    /// materials need the ship at a station.
+    /// A shop, hangar or ammunition command. Buying formations, putting free XP into skills, choosing ammunition
+    /// and keeping named fittings work anywhere; what has a place (items, drones, pets) is bought and sold at a station, from
+    /// what is there and on the ship; ships are bought and changed, and things fitted, only at a base.
     /// The client always gets the resulting hangar back, with the error if the action was refused.
     /// </summary>
     private void HandleHangarAction(Session session, HangarActionPacket action)
@@ -785,6 +791,7 @@ public sealed class ZoneServer
             DevTeleport(session, action.Arg);
             return;
         }
+        Locate(session, now);
         HangarResult result;
         if (action.Action == HangarActionType.SelectAmmo)
             result = HangarRules.SelectAmmo(hangar, (AmmoType)action.Arg);
@@ -798,6 +805,13 @@ public sealed class ZoneServer
             result = DevTakeBackXp(session, action.Arg, action.Count);
         else if (action.Action == HangarActionType.DevGrantMaterials)
             result = DevGrantMaterials(session, action.Arg);
+        else if (action.Action == HangarActionType.DevBringAll)
+            result = DevBringAll(session);
+        else if (action.Action == HangarActionType.DismissMoveNotice)
+        {
+            hangar.Notice = null;
+            result = HangarError.None;
+        }
         else if (action.Action == HangarActionType.DevOpenLines)
             result = DevOpenLines(session, action.Count != 0);
         else if (ship.IsDead)
@@ -811,7 +825,9 @@ public sealed class ZoneServer
         else if (action.Action == HangarActionType.BuyItem)
             result = HangarRules.BuyItem(hangar, (ItemType)action.Arg, action.Count);
         else if (action.Action == HangarActionType.BuyAmmo)
-            result = HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count);
+            result = HangarRules.BuyAmmo(hangar, (AmmoType)action.Arg, action.Count, intoHold: action.Target == 1);
+        else if (action.Action == HangarActionType.SetRefill)
+            result = AmmoRules.SetRefill(hangar, (AmmoType)action.Arg, action.Count, action.Ship);
         else if (action.Action == HangarActionType.BuyFormation)
             result = HangarRules.BuyFormation(hangar, (FormationType)action.Arg);
         else if (action.Action == HangarActionType.SelectFormation)
@@ -860,23 +876,22 @@ public sealed class ZoneServer
             result = ClaimQuest(session, action.Arg);
         else if (action.Action == HangarActionType.UseMaterial)
             result = HangarRules.UseMaterial(hangar, (MaterialType)action.Arg, action.Count);
-        else if (action.Action == HangarActionType.SaveLayout)
-            result = HangarRules.SaveLayout(hangar);
+        else if (action.Action == HangarActionType.DeleteFitting)
+            result = SavedFittingRules.Delete(hangar, action.Arg);
         else if (action.Action == HangarActionType.SellMaterials)
             // Anywhere at a station (the outpost's too, where pirate materials turn into energy).
-            result = map.Definition.IsAtStation(ship.PositionAt(now))
+            result = hangar.Station != 0
                 ? HangarRules.SellMaterials(hangar, (MaterialType)action.Arg, action.Count, map.Definition.Outpost)
                 : HangarError.NotDocked;
         else if (action.Action == HangarActionType.PetTransfer)
             // A pet out in space has to be next to the ship; one put away (or being repaired) is aboard anyway.
-            result = map.PetOf(ship) is not { IsDead: false } pet
-                     || System.Numerics.Vector2.Distance(pet.PositionAt(now), ship.PositionAt(now)) <= PetCatalog.TransferRange
+            result = PetInReach(map, ship, now)
                 ? HangarRules.TransferMaterial(hangar, (MaterialType)action.Arg, action.Count, toPet: action.Target == 1)
                 : HangarError.PetTooFar;
-        else if (!map.Definition.IsAtStation(ship.PositionAt(now)))
+        else if (hangar.Station == 0)
             result = HangarError.NotDocked;
         else if (map.Definition.Outpost)
-            result = action.Action is HangarActionType.DepotStore or HangarActionType.DepotTake or HangarActionType.Refine
+            result = action.Action is HangarActionType.Refine
                 or HangarActionType.StartJob or HangarActionType.CollectJobs or HangarActionType.CancelJob
                 or HangarActionType.StartResearch or HangarActionType.CopyBlueprint or HangarActionType.Dismantle
                 ? HangarError.NoDepot
@@ -884,8 +899,6 @@ public sealed class ZoneServer
         else
             result = action.Action switch
             {
-                HangarActionType.DepotStore => IndustryRules.Store(hangar, (MaterialType)action.Arg, action.Count),
-                HangarActionType.DepotTake => IndustryRules.Withdraw(hangar, (MaterialType)action.Arg, action.Count),
                 HangarActionType.Refine => IndustryRules.Refine(hangar, (PartType)action.Arg, action.Count, XpFactor),
                 HangarActionType.StartJob => IndustryRules.StartJob(hangar, action.Arg, action.Count),
                 HangarActionType.CollectJobs => IndustryRules.Collect(hangar, action.Arg, XpFactor),
@@ -893,11 +906,13 @@ public sealed class ZoneServer
                 HangarActionType.StartResearch => IndustryRules.StartResearch(hangar, action.Arg, (JobKind)action.Target, action.Count),
                 HangarActionType.CopyBlueprint => IndustryRules.StartCopying(hangar, action.Arg, action.Count, action.Target),
                 HangarActionType.Dismantle => IndustryRules.Dismantle(hangar, (ItemType)action.Arg, action.Count),
+                HangarActionType.TakeStarter => HangarRules.TakeStarter(hangar),
                 HangarActionType.ActivateShip => HangarRules.ActivateShip(hangar, new ShipId(action.Arg)),
                 HangarActionType.Equip => HangarRules.Equip(hangar, action.Arg, action.Ship),
                 HangarActionType.Unequip => HangarRules.Unequip(hangar, action.Arg, action.Ship),
                 HangarActionType.UnequipAll => HangarRules.UnequipAll(hangar, action.Ship),
-                HangarActionType.RestoreLayout => HangarRules.RestoreLayout(hangar),
+                HangarActionType.ApplyFitting => SavedFittingRules.Apply(hangar, action.Arg, action.Ship),
+                HangarActionType.BuyMissing => SavedFittingRules.BuyMissing(hangar, action.Arg, action.Ship),
                 HangarActionType.Rebuy => HangarRules.Rebuy(hangar, action.Arg),
                 HangarActionType.EquipDrone => HangarRules.EquipDrone(hangar, action.Arg, action.Target, action.Ship),
                 HangarActionType.SetShipDrone => HangarRules.SetShipDrone(hangar, action.Arg, action.Count != 0, action.Ship),
@@ -935,13 +950,13 @@ public sealed class ZoneServer
         var ship = session.Ship!;
         var map = session.Host!.Map;
         var hangar = session.Hangar;
+        Locate(session, now);
         var error = HangarError.None;
         var missing = default(Requirement);
         var changed = false;
         if (ship.IsDead) error = HangarError.ShipDestroyed;
         else if (bulk.Action == HangarActionType.SellItem && !session.SellUnlocked) error = HangarError.SellLocked;
-        else if (bulk.Action != HangarActionType.SellItem && !map.Definition.IsAtStation(ship.PositionAt(now)))
-            error = HangarError.NotDocked;
+        else if (hangar.Station == 0) error = HangarError.NotDocked;
         else if (bulk.Action != HangarActionType.SellItem && map.Definition.Outpost)
             error = HangarError.NoHangar;
         else if (bulk.Action != HangarActionType.SellItem)
@@ -977,6 +992,69 @@ public sealed class ZoneServer
         Send(session, new HangarPacket(error, hangar, missing));
     }
 
+    /// <summary>Keeping a named fitting, a new one or in place of an older one (<see cref="SavedFittingRules.Save"/>); anywhere.</summary>
+    private void HandleSaveFitting(Session session, SaveFittingPacket packet)
+    {
+        var now = NowMs;
+        if (now - session.LastHangarActionMs < MinHangarActionIntervalMs) return; // too frequent: drop
+        session.LastHangarActionMs = now;
+        Locate(session, now);
+        var result = SavedFittingRules.Save(session.Hangar, packet.Fitting);
+        if (result.Ok)
+        {
+            session.HangarDirty = true;
+            Save(session, now);
+        }
+        Send(session, new HangarPacket(result.Error, session.Hangar, result.Missing));
+    }
+
+    /// <summary>
+    /// Moving things picked in the inventory, or selling the materials among them (<see cref="StorageRules"/>): between the holds of the
+    /// ship and its pet anywhere, with everything else where it is kept.
+    /// </summary>
+    private void HandleStorage(Session session, StoragePacket packet)
+    {
+        var now = NowMs;
+        if (now - session.LastHangarActionMs < MinHangarActionIntervalMs) return; // too frequent: drop
+        session.LastHangarActionMs = now;
+        var ship = session.Ship!;
+        var map = session.Host!.Map;
+        var hangar = session.Hangar;
+        Locate(session, now);
+        HangarResult result = HangarError.None;
+        if (ship.IsDead) result = HangarError.ShipDestroyed;
+        else if ((IsActivePet(packet.From) || IsActivePet(packet.To)) && !PetInReach(map, ship, now)) result = HangarError.PetTooFar;
+        else if (!hangar.AtBase && packet.Ids.Any(id => StorageRules.IsOnShip(hangar, id))) // things come off a ship only at a base
+            result = hangar.Station == 0 ? HangarError.NotDocked : HangarError.NoHangar;
+        if (result.Ok)
+            result = packet.Sell
+                ? StorageRules.Sell(hangar, packet.Goods, packet.From, map.Definition.Outpost)
+                : StorageRules.Move(hangar, packet.Ids, packet.Goods, packet.From, packet.To);
+        if (result.Ok)
+        {
+            session.HangarDirty = true;
+            Record(session, result);
+            if (result.LoadoutChanged) map.ApplyLoadout(ship, now);
+            else map.RefreshPet(ship);
+            Save(session, now);
+        }
+        Send(session, new HangarPacket(result.Error, hangar, result.Missing));
+
+        bool IsActivePet(Place place) => place.Kind == PlaceKind.Pet && place.Id == hangar.ActivePet?.Id;
+    }
+
+    /// <summary>Tells the pilot's hangar which station the ship is at, which decides what the pilot can reach: never the client's word.</summary>
+    private static void Locate(Session session, long now)
+    {
+        var map = session.Host!.Definition;
+        session.Hangar.Station = map.IsAtStation(session.Ship!.PositionAt(now)) ? map.Id : 0;
+    }
+
+    /// <summary>Whether materials can pass to and from the pet: one out in space has to be next to the ship, one put away is aboard.</summary>
+    private static bool PetInReach(Map map, ShipEntity ship, long now) =>
+        map.PetOf(ship) is not { IsDead: false } pet
+        || Vector2.Distance(pet.PositionAt(now), ship.PositionAt(now)) <= PetCatalog.TransferRange;
+
     /// <summary>
     /// Puts what a hangar action paid or received, in whatever currency, into the pilot's transaction log: a
     /// purchase is a purchase whether it was paid with credits, Eter or Energy.
@@ -993,7 +1071,7 @@ public sealed class ZoneServer
         var kind = result.Reference.StartsWith("quest:", StringComparison.Ordinal) ? PilotTransactionKinds.QuestReward
             : result.Spent.IsSpending ? PilotTransactionKinds.Purchase
             : PilotTransactionKinds.Sale;
-        session.UnsavedLedger.Add(new LedgerEntry(kind, -result.Spent, result.Reference));
+        session.UnsavedLedger.Add(new LedgerEntry(kind, -result.Spent, Cut(result.Reference)));
     }
 
     private void HandleUnlockSelling(Session session, UnlockSellingPacket unlock)
@@ -1040,15 +1118,25 @@ public sealed class ZoneServer
         return HangarError.None;
     }
 
-    /// <summary>Development servers only: that many units of every material into the station depot, wherever the ship is.</summary>
+    /// <summary>Development servers only: that many units of every material into the station's inventory, or out in space into the hold.</summary>
     private HangarResult DevGrantMaterials(Session session, int units)
     {
         if (!_options.DevMode) return HangarError.NotAllowed;
         if (units < 1 || units > MaxDevGrant) return HangarError.InvalidCount;
         var hangar = session.Hangar;
         foreach (var type in MaterialCatalog.All)
-            hangar.Depot[type] = (int)Math.Min(int.MaxValue, (long)hangar.DepotCount(type) + units);
+            hangar.StoreAt(hangar.Storage)!.Add(type, units);
         Log.Info($"Development grant: '{session.PlayerName}' +{units} of every material.");
+        return HangarError.None;
+    }
+
+    /// <summary>Development servers only: everything kept at other stations, and the ships parked there, comes to this base.</summary>
+    private HangarResult DevBringAll(Session session)
+    {
+        if (!_options.DevMode) return HangarError.NotAllowed;
+        if (!session.Hangar.AtBase) return session.Hangar.Station == 0 ? HangarError.NotDocked : HangarError.NoHangar;
+        StorageRules.BringAll(session.Hangar);
+        Log.Info($"Development: '{session.PlayerName}' brings everything to {session.Host!.Definition.Name}.");
         return HangarError.None;
     }
 
@@ -1170,7 +1258,7 @@ public sealed class ZoneServer
     {
         if (SessionOf(ship) is not { } session || NowMs < session.CargoFullNoticeMs) return;
         session.CargoFullNoticeMs = NowMs + 3000;
-        Send(session, new NoticePacket("Depo dolu: hammadde alınamıyor."));
+        Send(session, new NoticePacket("Depo dolu: daha fazlası alınamıyor."));
     }
 
     /// <summary>Skills or quests moved on in play: the pilot sees them, and they are kept with the hangar.</summary>
@@ -1226,6 +1314,20 @@ public sealed class ZoneServer
         Send(session, new HangarPacket(HangarError.None, session.Hangar));
     }
 
+    /// <summary>Things out of a wreck are in the pilot's hold now: saved at once, as what is bought.</summary>
+    internal void OnWreckTaken(ShipEntity taker, Wreck wreck, string reference)
+    {
+        if (SessionOf(taker) is not { } session) return;
+        Log.Info($"'{session.PlayerName}' took from the wreck of '{wreck.PilotName}': {reference}.");
+        session.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.Wreck, default, Cut($"wreck:{wreck.PilotName}:{reference}")));
+        session.HangarDirty = true;
+        Save(session, NowMs);
+        Send(session, new HangarPacket(HangarError.None, session.Hangar));
+        Send(session, new NoticePacket(wreck.PilotName == session.PlayerName ? "Enkazından alınanlar depoda." : $"{wreck.PilotName} adlı pilotun enkazından alınanlar depoda."));
+    }
+
+    private static string Cut(string reference) => reference.Length <= MaxReferenceLength ? reference : reference[..MaxReferenceLength];
+
     internal void OnMaterialsChanged(ShipEntity ship)
     {
         if (SessionOf(ship) is not { } session) return;
@@ -1233,16 +1335,38 @@ public sealed class ZoneServer
         Enqueue(session, new MaterialsPacket(session.Hangar));
     }
 
-    private long _nextBoostCheckMs;
+    private long _nextPilotCheckMs;
+
+    /// <summary>About once a second, what goes on for every pilot by itself: boosts end, and ships that reached a station fill up.</summary>
+    private void CheckPilots(long now)
+    {
+        if (now < _nextPilotCheckMs) return;
+        _nextPilotCheckMs = now + 1000;
+        ExpireBoosts(now);
+        foreach (var session in _sessionsByShip.Values) FillUp(session, now);
+    }
+
+    /// <summary>A ship that just reached a station takes the ammunition it wants from the pilot's inventory there (<see cref="AmmoRules.Refill"/>).</summary>
+    private void FillUp(Session session, long now)
+    {
+        if (session.Ship is not { IsDead: false } || session.Host is null) return;
+        Locate(session, now);
+        var station = session.Hangar.Station;
+        if (station == session.StationBefore) return;
+        session.StationBefore = station;
+        var loaded = AmmoRules.Refill(session.Hangar);
+        if (loaded.Count == 0) return;
+        session.HangarDirty = true;
+        Enqueue(session, new HangarPacket(HangarError.None, session.Hangar));
+        Enqueue(session, new NoticePacket("Depoya yüklendi: " + string.Join(", ", loaded.Select(one => $"{one.Value:N0} {AmmoCatalog.Get(one.Key).Name}")) + "."));
+    }
 
     /// <summary>
-    /// About once a second, ends the shield and speed boosts whose real time is up (they run out whether the pilot plays or
+    /// Ends the shield and speed boosts whose real time is up (they run out whether the pilot plays or
     /// not); one that ends changes the ship's values.
     /// </summary>
     private void ExpireBoosts(long now)
     {
-        if (now < _nextBoostCheckMs) return;
-        _nextBoostCheckMs = now + 1000;
         foreach (var session in _sessionsByShip.Values)
         {
             var hangar = session.Hangar;
@@ -1253,7 +1377,6 @@ public sealed class ZoneServer
         }
     }
 
-    /// <summary>The player's pet was destroyed: its hangar (the pet no longer out) goes to the client.</summary>
     /// <summary>The pilot was destroyed and lost its ship and all on it: it sees the new hangar, saved at once.</summary>
     internal void OnShipLost(ShipEntity ship, HangarResult result)
     {
@@ -1261,12 +1384,13 @@ public sealed class ZoneServer
         var (lost, insured) = (result.Reference, -result.Spent);
         Log.Info($"'{owner.PlayerName}' lost its ship ({lost}); the insurance paid {insured.Credits} credits, {insured.Eter} Eter.");
         owner.UnsavedLedger.Add(new LedgerEntry(PilotTransactionKinds.ShipLost, insured,
-            lost.Length <= MaxReferenceLength ? lost : lost[..MaxReferenceLength]));
+            Cut(lost)));
         owner.HangarDirty = true;
         Enqueue(owner, new HangarPacket(HangarError.None, owner.Hangar));
         Save(owner, NowMs);
     }
 
+    /// <summary>The player's pet was destroyed: its hangar (the pet no longer out) goes to the client.</summary>
     internal void OnPetLost(ShipEntity ship)
     {
         if (SessionOf(ship) is not { } owner) return;

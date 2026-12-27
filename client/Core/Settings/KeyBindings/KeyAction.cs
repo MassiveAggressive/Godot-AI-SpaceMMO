@@ -7,7 +7,7 @@ public enum KeyAction
     Equipment,
     Inventory,
     Shop,
-    Materials,
+    Assets,
     Boosts,
     Social,
     Map,

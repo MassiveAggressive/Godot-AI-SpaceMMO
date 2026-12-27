@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 
 namespace SpaceMMO.Client.UI;
 
@@ -79,6 +80,54 @@ public static class UiStyle
         ItemCategory.MiningLaser => "MiningLaser",
         ItemCategory.CrystalCutter => "CrystalCutter",
         _ => "RocketLauncher",
+    };
+
+    /// <summary>The colour energy is shown in.</summary>
+    public static readonly Color EnergyColor = new(1f, 0.85f, 0.3f);
+
+    /// <summary>Blueprints, originals and copies.</summary>
+    public static readonly Color BlueprintColor = new(0.5f, 0.75f, 1f);
+
+    /// <summary>The parts made in the refinery.</summary>
+    public static Color PartColor(PartType type) => type switch
+    {
+        PartType.HullPlate => new Color(0.72f, 0.78f, 0.9f),
+        PartType.CableLoom => new Color(0.95f, 0.55f, 0.3f),
+        PartType.PowerCell => new Color(0.55f, 1f, 0.6f),
+        PartType.FocusLens => new Color(0.6f, 0.85f, 1f),
+        PartType.ControlCircuit => new Color(0.4f, 0.95f, 0.85f),
+        _ => new Color(1f, 0.6f, 0.9f),
+    };
+
+    /// <summary>The colour a material is drawn in (boxes, crystals, the gains feed).</summary>
+    public static Color MaterialColor(MaterialType type) => type switch
+    {
+        MaterialType.Lumen => new Color(1f, 0.45f, 0.35f),
+        MaterialType.Pyrox => new Color(1f, 0.72f, 0.3f),
+        MaterialType.Aegit => new Color(0.72f, 0.78f, 0.9f),
+        MaterialType.Velox => new Color(0.45f, 0.7f, 1f),
+        MaterialType.Quartz => new Color(0.85f, 0.92f, 1f),
+        MaterialType.Amethyst => new Color(0.75f, 0.45f, 1f),
+        MaterialType.Iridium => new Color(1f, 0.35f, 0.55f),
+        MaterialType.Helium3 => new Color(0.6f, 1f, 0.85f),
+        MaterialType.Iron => new Color(0.62f, 0.5f, 0.45f),
+        MaterialType.Copper => new Color(0.95f, 0.5f, 0.25f),
+        MaterialType.Nickel => new Color(0.65f, 0.75f, 0.6f),
+        MaterialType.Gold => new Color(1f, 0.82f, 0.2f),
+        MaterialType.Platinum => new Color(0.9f, 0.9f, 0.95f),
+        MaterialType.Rhodium => new Color(1f, 0.4f, 0.9f),
+        _ => new Color(0.55f, 1f, 0.45f),
+    };
+
+    /// <summary>Tint of an ammunition's or a rocket's icon.</summary>
+    public static Color AmmoColor(AmmoType type) => type switch
+    {
+        AmmoType.Dense => new Color(0.45f, 0.9f, 0.5f),
+        AmmoType.Plasma => new Color(0.8f, 0.55f, 1f),
+        AmmoType.Rocket1 => new Color(0.75f, 0.85f, 1f),
+        AmmoType.Rocket2 => new Color(0.5f, 1f, 0.6f),
+        AmmoType.Rocket3 => new Color(1f, 0.78f, 0.35f),
+        _ => new Color(0.85f, 0.88f, 0.95f),
     };
 
     /// <summary>Tint of an item by its tier (the digit in its name: gray-blue, green, blue, violet, red); amber for Eter.</summary>
@@ -326,6 +375,26 @@ public static class UiStyle
         theme.SetConstant("side_margin", "TabContainer", 0);
         theme.SetStylebox("tabbar_background", "TabContainer", new StyleBoxEmpty());
         theme.SetStylebox("panel", "TabContainer", new StyleBoxEmpty { ContentMarginTop = 8 });
+
+        theme.SetStylebox("panel", "Tree", InsetBox(4));
+        theme.SetStylebox("focus", "Tree", new StyleBoxEmpty());
+        foreach (var state in new[] { "selected", "selected_focus" }) theme.SetStylebox(state, "Tree", Box(Accent with { A = 0.24f }));
+        foreach (var state in new[] { "hovered", "hovered_dimmed" }) theme.SetStylebox(state, "Tree", Box(Lift with { A = 0.08f }));
+        foreach (var state in new[] { "hovered_selected", "hovered_selected_focus" }) theme.SetStylebox(state, "Tree", Box(Accent with { A = 0.3f }));
+        foreach (var state in new[] { "normal", "hover", "pressed" })
+            theme.SetStylebox($"title_button_{state}", "Tree", Box(Colors.Transparent, marginX: 4, marginY: 2));
+        theme.SetIcon("arrow", "Tree", Icon("FoldOpen"));
+        theme.SetIcon("arrow_collapsed", "Tree", Icon("FoldClosed"));
+        theme.SetColor("font_color", "Tree", Text);
+        theme.SetColor("font_hovered_color", "Tree", Heading);
+        theme.SetColor("font_selected_color", "Tree", Heading);
+        theme.SetColor("title_button_color", "Tree", TextDim);
+        theme.SetColor("guide_color", "Tree", Colors.Transparent);
+        theme.SetConstant("draw_relationship_lines", "Tree", 0);
+        theme.SetConstant("v_separation", "Tree", 2);
+        theme.SetConstant("item_margin", "Tree", 16);
+        theme.SetFontSize("font_size", "Tree", 13);
+        theme.SetFontSize("title_button_font_size", "Tree", 12);
 
         var foldTitle = Box(Lift with { A = 0.06f }, marginX: 6, marginY: 2);
         var foldHover = Box(Lift with { A = 0.12f }, marginX: 6, marginY: 2);

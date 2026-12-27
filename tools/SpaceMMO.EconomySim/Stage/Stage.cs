@@ -60,7 +60,7 @@ internal sealed record Stage(int Level, bool Miner, ShipType Ship, ItemType Weap
             }
         }
         state.Ammo.Clear();
-        state.Ammo[Ammo] = 100_000_000;
+        state.Ammo[Ammo] = AmmoRules.DefaultRounds; // filled up again as it goes (PilotSim)
         state.SelectedAmmo = Ammo;
         return state;
     }

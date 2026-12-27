@@ -86,7 +86,7 @@ public partial class ShipStatsWindow : HudWindow
             _power.Text = $"{fitting.PowerUsed:N0} / {fitting.Power:N0}";
             _cpu.Text = $"{fitting.CpuUsed:N0} / {fitting.Cpu:N0}";
             _power.Modulate = _cpu.Modulate = fitting.AnyOffline ? new Color(1f, 0.5f, 0.4f) : Colors.White;
-            _cargo.Text = $"{hold.MaterialsHeld:N0} / {hold.CargoCapacity:N0}";
+            _cargo.Text = $"{hold.CargoUsed:N0} / {hold.CargoCapacity:N0}";
             _cargo.Modulate = hold.CargoRoom <= 0 ? new Color(1f, 0.5f, 0.4f) : Colors.White; // full
         }
     }

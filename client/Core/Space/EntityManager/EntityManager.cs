@@ -74,6 +74,7 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged += OnPilotTag;
         net.LootDropped += OnLootDropped;
         net.LootGone += OnLootGone;
+        net.WreckSpawned += OnWreckSpawned;
         net.OreSpawned += OnOreSpawned;
         net.OreGone += OnOreGone;
         net.Mining += OnMining;
@@ -99,6 +100,7 @@ public partial class EntityManager : Node3D
         net.PilotTagChanged -= OnPilotTag;
         net.LootDropped -= OnLootDropped;
         net.LootGone -= OnLootGone;
+        net.WreckSpawned -= OnWreckSpawned;
         net.OreSpawned -= OnOreSpawned;
         net.OreGone -= OnOreGone;
         net.Mining -= OnMining;
@@ -144,8 +146,8 @@ public partial class EntityManager : Node3D
             var middle = box.GlobalPosition;
             if (Camera.IsPositionBehind(middle)) continue;
             var distance = Camera.UnprojectPosition(middle).DistanceTo(screenPoint);
-            var reach = box.OreId != 0
-                ? Mathf.Max(radius, Camera.UnprojectPosition(middle + Camera.GlobalBasis.X * box.OreRadius).DistanceTo(Camera.UnprojectPosition(middle)))
+            var reach = box.ClickRadius > 0f
+                ? Mathf.Max(radius, Camera.UnprojectPosition(middle + Camera.GlobalBasis.X * box.ClickRadius).DistanceTo(Camera.UnprojectPosition(middle)))
                 : radius;
             if (distance > reach || distance >= bestDistance) continue;
             best = box;
@@ -374,7 +376,7 @@ public partial class EntityManager : Node3D
     /// <summary>A new map (or a first join): what was seen before is gone; the server sends the new view next.</summary>
     private void OnJoined(WelcomePacket welcome) => Clear();
 
-    /// <summary>Loot boxes the player may collect, by id.</summary>
+    /// <summary>Loot boxes the player may collect and the wrecks on the map.</summary>
     public IEnumerable<LootBox> LootBoxes => _loot.Values;
 
     private void OnLootDropped(LootPacket loot)
@@ -385,6 +387,17 @@ public partial class EntityManager : Node3D
         AddChild(box);
         box.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
         _loot[loot.LootId] = box;
+    }
+
+    /// <summary>A wreck is collected like a box, by anyone, and shares the boxes' ids.</summary>
+    private void OnWreckSpawned(WreckPacket wreck)
+    {
+        if (_loot.ContainsKey(wreck.WreckId)) return;
+        var at = new GameVector(wreck.X, wreck.Y);
+        var box = new LootBox { LootId = wreck.WreckId, WreckOf = wreck.PilotName, WreckShip = wreck.Ship, GamePosition = at, Name = $"Wreck{wreck.WreckId}" };
+        AddChild(box);
+        box.Position = WorldCoords.ToGodot(at, -LootBox.Depth);
+        _loot[wreck.WreckId] = box;
     }
 
     private void OnLootGone(LootGonePacket gone)

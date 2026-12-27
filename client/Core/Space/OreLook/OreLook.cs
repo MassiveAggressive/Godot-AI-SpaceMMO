@@ -39,7 +39,7 @@ public sealed class OreLook
 
     private OreLook(MaterialType type)
     {
-        var color = UI.MaterialsWindow.ColorOf(type);
+        var color = UI.UiStyle.MaterialColor(type);
         _crystals = MaterialCatalog.Get(type).Pirate;
         _stoneShader ??= GD.Load<Shader>("res://Core/Space/OreLook/OreStone.gdshader");
         var (light, dark, metal, veins, stain, stained) = type switch

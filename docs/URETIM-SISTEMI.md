@@ -17,10 +17,10 @@ Topla ──► İstasyon deposu ──► Rafineri ─────────�
 ```
 
 1. **Topla.** Cevher kazılır, yaratıklardan hammadde düşer. İkisi de geminin deposuna girer.
-2. **Depola.** Üste (x-1 ya da x-10) gelince hammadde istasyon deposuna aktarılır. Bugün böyle bir depo yok. Üretimin ilk şartı bu.
+2. **Depola.** Üste (x-1 ya da x-10) gelince hammadde o istasyonun envanterine aktarılır. Her üssün envanteri ayrıdır (`ENVANTER-SISTEMI.md`).
 3. **Rafine et.** Rafineri cevheri anında parçaya çevirir. Başta malzemenin %30'u boşa gider, yetenek geliştikçe bu %10'a iner.
 4. **Üret.** Plan, adet ve malzeme seçilip iş başlatılır. Malzeme ve iş ücreti o anda alınır.
-5. **Teslim al.** Süre dolunca ürün üste alınır ve hangara girer.
+5. **Teslim al.** Süre dolunca ürün, işin başladığı üste alınır ve o istasyonun envanterine girer.
 
 ## EVE'den alınanlar
 
@@ -55,8 +55,9 @@ Eski eşyalar da sökülür ve tarifindeki parçaların yarısını geri verir.
 
 ## Planlar
 
-- **Özgün plan** mağazadan alınır ve sınırsız kullanılır. Fiyatı silah ve dronda ürünün 10 katı, gemide 5 katıdır.
-- **Kopya plan** 1–10 kez kullanılır ve biter. Boss, uber ve korsanlardan düşer. Pilot kendi özgün planından da kopya çıkarabilir.
+- **Yeri.** Plan, parça ve iş bulundukları üssündür; başka üste kullanmak için plan ve parça gemiyle taşınır (1'er birim) ve gemi kaybedilirse deposundakiler de gider.
+- **Özgün plan** üste alınır, oraya gelir ve sınırsız kullanılır. Fiyatı silah ve dronda ürünün 10 katı, gemide 5 katıdır.
+- **Kopya plan** 1–10 kez kullanılır ve biter. Boss, uber ve korsanlardan düşer, geminin deposuna girer. Pilot kendi özgün planından da kopya çıkarabilir.
 - **Araştırma** özgün planı geliştirir: malzeme verimi en çok %10, süre verimi en çok %20 kazandırır. LZ-5 planını sonuna kadar araştırmak yaklaşık 3 gün, Amiral planını yaklaşık 3 hafta sürer.
 - Aynı anda tek araştırma ya da kopyalama yapılır; üretim yerlerinden yemez (EVE'deki gibi ayrıdır), yoksa haftalar süren araştırma üretimi durdururdu.
 - Araştırma ücreti, aynı süre boyunca üretim yapmanın ücreti kadardır. Kopyalamak, kopyanın üretim süresinin yarısı kadar sürer.
@@ -106,7 +107,7 @@ Bir modeli üretmek için onun kademesinde Üretim yeteneği yeter. LZ-4 üreten
 
 **Yeniden Al.** Ölen pilotun gemisini tek düğmeyle geri alması mağaza fiyatına dayanıyor. Mağazada olmayan modeller için düğme önce hangardaki yedekleri takar, eksikleri tek basışla üretim listesine yazar.
 
-**Sigorta.** Sigorta bugün ilk 100.000 kredinin %80'ini ödüyor. Usta pilot %60 civarına ürettiği için ucuz gemisini bilerek patlatıp az da olsa kâr edebilir. Oranın %55'e inmesi bunu kapatır (3. adımda; 2. adımdan beri bu küçük açık var: her şeyi araştırmış usta pilotta kayıp başına en çok ~18.000 kredi, 10.000 kredilik Mızrak'ta ~1.800). Satışta açık yok: satış fiyatı %50, en ucuz üretim yaklaşık %58.
+**Sigorta.** Sigorta bugün yalnızca geminin fiyatını, ilk 100.000 kredisinin %80'ini ödüyor. Usta pilot %60 civarına ürettiği için ucuz gemisini bilerek patlatıp az da olsa kâr edebilir. Oranın %55'e inmesi bunu kapatır (3. adımda; 2. adımdan beri bu küçük açık var: her şeyi araştırmış usta pilotta kayıp başına en çok ~18.000 kredi, 10.000 kredilik Mızrak'ta ~1.800). Satışta açık yok: satış fiyatı %50, en ucuz üretim yaklaşık %58.
 
 **Gelir dengesi.** Tarifler mağaza fiyatına bağlı olduğu için, gelir raporundaki ödül ve cevher fiyatı önerileri uygulanırsa tarifler de yeniden hesaplanır. Bu yüzden gelir ayarı mağaza daralmadan önce yapılmalı.
 
@@ -119,7 +120,8 @@ Yeni **Üretim penceresi**, U tuşu ve sol üstte bir düğme (Yükseltme pencer
 - **Planlar:** özgün ve kopya planlar, araştırma ve kopyalama. Özgün plan Üret sekmesinden satın alınır; kullanılacak plan da orada seçilir.
 - **Rafineri:** cevheri parçaya çevirme; sonuç basmadan önce görünür.
 - **Sökme:** hiçbir yere takılı olmayan eşyaları parçalarına ayırma.
-- **Depo:** istasyon deposu; gemiyle aktarma Hammaddeler penceresindeki pet aktarması gibi çalışır.
+
+Sekmeler bulunulan üssü gösterir; işlerin ve başka yerdeki planların yanında üsleri yazar. Hammadde, parça ve planlar Envanter penceresinden taşınır (ayrı Depo sekmesi yok).
 
 Biten iş ekranda ve Seyir Defteri'nde yazar.
 
@@ -130,7 +132,7 @@ Biten iş ekranda ve Seyir Defteri'nde yazar.
 - **Kayıt** pilotun hangarında (`jsonb`): istasyon deposu, planlar, işler. `CurrentSchemaVersion` artar. Planlar ve işler sahip olunan sayılır ve kayıt geçmişine girer, depo hammaddeler gibi girmez.
 - **Güvenlik:** malzeme iş başlarken düşülür, ürün teslimde tek kez verilir. İkisi de hemen kaydedilir ve `pilot_transactions`'a yazılır.
 - **İptal:** malzeme geri gelir, ücret gelmez.
-- **Ölüm** depoya, planlara ve işlere dokunmaz. Harita değişince `ShipCarry`'ye bir şey eklenmez, çünkü her şey veritabanındadır.
+- **Ölüm** istasyondakilere ve işlere dokunmaz; geminin deposundaki parça ve planlar kaybolur ya da enkaza düşer. Harita değişince `ShipCarry`'ye bir şey eklenmez, çünkü her şey veritabanındadır.
 - **Pazar** bütün envanteri tablolara taşımayı gerektirmez: aynı modelin kopyaları birbirinin aynısı (ustalık pilota ait), bu yüzden ilan “tür ve adet” olarak tutulur. Satılan mal ilan açılırken satıcıdan düşülür, para satıcının kendi sunucusunda teslim alınır. Böylece bir pilotun verisini yine tek sunucu yazar.
 - **Testler:** her tarifin en ucuz maliyetinin satış ve sigorta bedelinden yüksek kaldığını denetleyen bir test, iş sürelerini hızlandıran bir `--dev` ayarı (`TEST-NOTLARI.md`).
 
@@ -154,7 +156,7 @@ Her adımın sonunda oyun oynanabilir ve panelden denenebilir.
 **Başka bir şey denmezse böyle yapılacaklar:**
 
 3. Üretim gerçek saatle sürer, oyundan çıkınca devam eder.
-4. İstasyon deposu sınırsızdır, iki üste ortaktır (EVE'de her istasyonun deposu ayrıdır).
+4. İstasyon deposu sınırsızdır. (Önce iki üste ortaktı; envanter sistemiyle her istasyonunki ayrıldı: `ENVANTER-SISTEMI.md`.)
 5. Üretim hattı baştan açıktır. Madencilik hattı bugün gerçek oyunda kapalı ve açılış kuralı yok; öneri: Çaylak 1 olunca açılması. Açılmazsa üretim cevhersiz kalır.
 6. Sigortanın %80'lik payı 3. adımda %55'e iner.
 7. Formasyonlar yalnızca görünüş olduğu için, pet modülleri ise bir pette her türden bir tane kullanıldığı için üretilmez, mağazada kalır. Çaylak zaten bedava verilir.

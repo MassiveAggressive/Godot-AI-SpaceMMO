@@ -15,7 +15,7 @@
 [ext_resource type="PackedScene" path="res://Core/UI/SocialWindow/SocialWindow.tscn" id="6_social"]
 [ext_resource type="PackedScene" path="res://Core/UI/InvitePanel/InvitePanel.tscn" id="7_invites"]
 [ext_resource type="PackedScene" path="res://Core/UI/SettingsWindow/SettingsWindow.tscn" id="8_settings"]
-[ext_resource type="PackedScene" path="res://Core/UI/MaterialsWindow/MaterialsWindow.tscn" id="13_materials"]
+[ext_resource type="PackedScene" path="res://Core/UI/AssetsWindow/AssetsWindow.tscn" id="13_assets"]
 [ext_resource type="Script" uid="uid://cy60hyisbnvw3" path="res://Core/UI/GainFeed/GainFeed.cs" id="15_gains"]
 [ext_resource type="PackedScene" path="res://Core/UI/StarSystemWindow/StarSystemWindow.tscn" id="16_stars"]
 [ext_resource type="PackedScene" path="res://Core/UI/PetWindow/PetWindow.tscn" id="17_pet"]
@@ -26,7 +26,7 @@
 [ext_resource type="PackedScene" path="res://Core/UI/IndustryWindow/IndustryWindow.tscn" id="23_industry"]
 [ext_resource type="Script" uid="uid://qerqva3ox1tp" path="res://Core/UI/WindowLayer/WindowLayer.cs" id="26_layer"]
 
-[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "EquipmentWindow", "InventoryWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "MaterialsWindow", "StarSystemWindow", "PetWindow", "LogBookWindow", "BoostWindow", "QuestWindow", "SkillWindow", "IndustryWindow")]
+[node name="Hud" type="Control" node_paths=PackedStringArray("Combat", "Entities", "DeathLabel", "Gains", "NoticeLabel", "QuickBar", "Invites", "Bar", "Windows", "HangarWindow", "EquipmentWindow", "InventoryWindow", "ShopWindow", "Chat", "SocialWindow", "MapWindow", "ShipStatsWindow", "PlayerStatsWindow", "SettingsWindow", "AssetsWindow", "StarSystemWindow", "PetWindow", "LogBookWindow", "BoostWindow", "QuestWindow", "SkillWindow", "IndustryWindow")]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -52,7 +52,7 @@ MapWindow = NodePath("Windows/MapWindow")
 ShipStatsWindow = NodePath("Windows/ShipStatsWindow")
 PlayerStatsWindow = NodePath("Windows/PlayerStatsWindow")
 SettingsWindow = NodePath("Windows/SettingsWindow")
-MaterialsWindow = NodePath("Windows/MaterialsWindow")
+AssetsWindow = NodePath("Windows/AssetsWindow")
 BoostWindow = NodePath("Windows/BoostWindow")
 StarSystemWindow = NodePath("Windows/StarSystemWindow")
 PetWindow = NodePath("Windows/PetWindow")
@@ -253,12 +253,8 @@ layout_mode = 1
 [node name="SettingsWindow" parent="Windows" instance=ExtResource("8_settings")]
 layout_mode = 1
 
-[node name="MaterialsWindow" parent="Windows" instance=ExtResource("13_materials")]
+[node name="AssetsWindow" parent="Windows" instance=ExtResource("13_assets")]
 layout_mode = 1
-offset_left = 300.0
-offset_top = 120.0
-offset_right = 940.0
-offset_bottom = 500.0
 
 [node name="BoostWindow" parent="Windows" instance=ExtResource("19_boost")]
 layout_mode = 1

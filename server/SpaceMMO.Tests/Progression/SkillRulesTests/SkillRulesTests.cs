@@ -135,6 +135,6 @@ public class SkillRulesTests
         SkillRules.TakeBackAll(state);
         Assert.Equal([PetModule.Defense], state.ActivePet.Fitted);
         Assert.Equal(PetModule.None, state.ActivePet.ActiveModule);
-        Assert.Equal(1, state.PetModules[PetModule.Collect]); // back in the inventory
+        Assert.Equal(1, state.Here().PetModules[PetModule.Collect]); // back in the inventory
     }
 }

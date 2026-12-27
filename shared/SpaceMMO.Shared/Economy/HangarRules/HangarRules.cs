@@ -5,10 +5,10 @@ namespace SpaceMMO.Shared.Economy;
 
 /// <summary>
 /// Every change to a <see cref="HangarState"/>: buying, fitting (to ships, drones and the pet),
-/// ammunition. Every ship has one layout of its own.
-/// Items are a shared pool: fitting one to a ship does not take it off the other ships. The server applies them;
-/// the client uses the same checks to enable its buttons. Whether the pilot is at the station (needed for all but
-/// buying and ammunition) is the server's check, not part of these rules.
+/// ammunition. Everything is in one place, and only what the pilot can reach (<see cref="HangarState.Station"/>, set by the server from
+/// the ship's position) is fitted, sold or flown; what is bought comes into the station's inventory, and so does what comes off a ship. The server
+/// applies them; the client uses the same checks to enable its buttons. That fitting needs a station with a hangar is the
+/// server's check. Moving things is <see cref="StorageRules"/>'s.
 /// </summary>
 public static class HangarRules
 {
@@ -47,10 +47,15 @@ public static class HangarRules
     public static int UsedSlots(HangarState state, ShipId ship, ItemStats item) =>
         state.ItemsOn(ship).Count(other => ItemCatalog.Get(other.Type).Slot == item.Slot);
 
-    /// <summary>Buys a ship, also one more of a model the pilot has already. It comes without drones or the pet.</summary>
+    /// <summary>Why nothing that needs a place can be bought now (null: the pilot is at a station).</summary>
+    private static HangarError? NoShopHere(HangarState state) => state.Station == 0 ? HangarError.NotDocked : null;
+
+    /// <summary>Buys a ship, also one more of a model the pilot has already, at a base station. It comes without drones or the pet.</summary>
     public static HangarResult BuyShip(HangarState state, ShipType ship)
     {
         if (!ShipCatalog.IsPlayerShip(ship)) return HangarError.UnknownShip;
+        if (NoShopHere(state) is { } away) return away;
+        if (!state.AtBase) return HangarError.NoHangar;
         if (state.Ships.Count >= MaxShips) return HangarError.TooManyShips;
         if (Locked(state, Requirements.For(ship)) is { } locked) return locked;
         var price = ShipCatalog.Get(ship).Price;
@@ -60,31 +65,68 @@ public static class HangarRules
         return new HangarResult(HangarError.None, new Payment(Credits: price), $"ship:{ship}");
     }
 
+    /// <summary>Flies another of the ships at this station; the one flown until now is parked here, with what its hold carries.</summary>
     public static HangarResult ActivateShip(HangarState state, ShipId ship)
     {
         if (!state.Owns(ship)) return HangarError.NotOwned;
         if (state.ActiveShip == ship) return HangarError.None;
+        if (!state.ShipHere(ship)) return HangarError.NotHere;
         if (Locked(state, Requirements.For(state.TypeOf(ship))) is { } locked) return locked;
-        state.ActiveShip = ship;
+        Fly(state, state.FindShip(ship)!);
+        AmmoRules.Refill(state);
         return new HangarResult(HangarError.None, LoadoutChanged: true);
     }
 
     /// <summary>
+    /// Flies a starter ship parked at this base or, if there is none, a new one with its lasers and some ammunition, for free: so a pilot can
+    /// leave any ship here and still get to the ones elsewhere.
+    /// </summary>
+    public static HangarResult TakeStarter(HangarState state)
+    {
+        if (!state.AtBase) return state.Station == 0 ? HangarError.NotDocked : HangarError.NoHangar;
+        if (state.ActiveType == ShipType.Starter) return HangarError.None;
+        if (state.Ships.Count >= MaxShips && !state.Ships.Exists(ship => ship.Type == ShipType.Starter && state.ShipHere(ship.Id))) return HangarError.TooManyShips;
+        var (starter, isNew) = state.GiveStarterShip();
+        Fly(state, starter);
+        if (isNew) AmmoRules.LoadToFight(state);
+        else AmmoRules.Refill(state);
+        return new HangarResult(HangarError.None, LoadoutChanged: true);
+    }
+
+    /// <summary>
+    /// The pilot flies <paramref name="ship"/> from now on; the one flown until now (if there still is one) is parked here. Its ammunition is
+    /// unloaded for the next ship to take, unless it has a setting of its own (<see cref="OwnedShip.Refill"/>).
+    /// </summary>
+    private static void Fly(HangarState state, OwnedShip ship)
+    {
+        if (state.FindShip(state.ActiveShip) is { } old)
+        {
+            old.Station = state.Station;
+            if (old.Refill is null && old != ship && state.StoreAt(Place.AtStation(state.Station)) is { } here)
+            {
+                foreach (var (type, rounds) in old.Hold.Ammo) here.Add(type, rounds);
+                old.Hold.Ammo.Clear();
+            }
+        }
+        ship.Station = 0;
+        state.ActiveShip = ship.Id;
+    }
+
+    /// <summary>
     /// What would go with <paramref name="ship"/> (default: the active one) if it were destroyed now: the ship and
-    /// everything fitted to it, the drones that fly and its pet with what they carry. Changes nothing.
+    /// everything fitted to it, its drones and its pet with what they carry, but for the lasers given for free
+    /// (<see cref="OwnedItem.Free"/>). Changes nothing.
     /// </summary>
     public static ShipLoss LossOf(HangarState state, ShipId? ship = null)
     {
         var on = ShipFor(state, ship);
-        var drones = state.FlyingDronesOf(on).ToList();
         return new ShipLoss
         {
             Ship = on,
             Type = state.TypeOf(on),
             ShipDrones = state.DronesOf(on).Select(drone => drone.Id).ToList(),
-            Drones = drones,
-            Items = state.Items.Where(item => item.IsIn(on) || item.IsOnPet(on)
-                || (item.DroneIn(on) is { } id && drones.Exists(drone => drone.Id == id))).ToList(),
+            Drones = state.DronesOf(on).ToList(),
+            Items = state.Items.Where(item => item.IsTakenIn(on) && !item.Free).ToList(),
             Pet = state.PetOf(on) is { } pet
                 ? new OwnedPet { Id = pet.Id, Fitted = [.. pet.Fitted], ActiveModule = pet.ActiveModule, CollectGroups = pet.CollectGroups }
                 : null,
@@ -92,33 +134,13 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// <see cref="LossOf"/> without the lasers <see cref="HangarState.GiveStarterShip"/> would replace for free: what
-    /// the pilot would really be short of, and the insurance counts.
-    /// </summary>
-    public static ShipLoss PaidLossOf(HangarState state, ShipId? ship = null)
-    {
-        var loss = LossOf(state, ship);
-        var left = state.Items.Except(loss.Items).ToList();
-        var starters = state.Ships.Where(owned => owned.Type == ShipType.Starter && owned.Id != loss.Ship).ToList();
-        if (starters.Exists(starter => left.Exists(item => item.IsIn(starter.Id)))) return loss;
-        var spare = state.StarterPicks(left.Where(item => starters.Count == 0 || !item.IsTakenIn(starters[0].Id)));
-        RemoveReplaced(loss, HangarState.StarterLasers - spare.Count);
-        return loss;
-    }
-
-    private static void RemoveReplaced(ShipLoss loss, int given)
-    {
-        for (; given > 0; given--)
-            if (loss.Items.Find(item => item.Type == ItemType.Laser1) is { } replaced) loss.Items.Remove(replaced);
-    }
-
-    /// <summary>
     /// The active ship was destroyed: it is lost with everything on it (<see cref="LossOf"/>) and in its and the pet's
-    /// holds. Other ships, items not in use on it, drones that did not fly and pets not put with it are safe in the hangar. The insurance pays
-    /// (<see cref="Insurance"/>), the loss is kept to buy again, and the pilot goes on with its strongest ship
-    /// that is armed, or a starter ship (<see cref="HangarState.GiveStarterShip"/>). The reference names what was lost.
+    /// holds (some of it is left in a wreck: <see cref="Wreckage.Of"/>, asked before). What is kept at stations and the other ships are safe. The
+    /// insurance pays the ship (<see cref="Insurance"/>), the loss is kept to buy again, and the pilot goes on at the station of map <paramref name="home"/>, with the
+    /// strongest armed ship parked there, or a starter ship (<see cref="HangarState.GiveStarterShip"/>), and with
+    /// ammunition (<see cref="AmmoRules.LoadToFight"/>). The reference names what was lost.
     /// </summary>
-    public static HangarResult LoseShip(HangarState state)
+    public static HangarResult LoseShip(HangarState state, int home = HangarState.DefaultHome)
     {
         var loss = LossOf(state);
         var reference = "death:" + string.Join(',', new[] { loss.Type.ToString() }
@@ -126,49 +148,40 @@ public static class HangarRules
             .Concat(loss.Drones.GroupBy(drone => drone.Type).Select(group => $"{group.Key}x{group.Count()}"))
             .Concat(loss.Pet is null ? [] : ["pet"]));
         state.Ships.RemoveAll(owned => owned.Id == loss.Ship);
-        state.Items.RemoveAll(loss.Items.Contains);
-        foreach (var drone in loss.Drones) RemoveDrone(state, drone);
-        if (loss.Pet is { } pet)
-        {
-            state.Pets.RemoveAll(owned => owned.Id == pet.Id);
-            foreach (var owned in state.Ships.Where(owned => owned.Pet == pet.Id)) owned.Pet = 0;
-        }
-        state.TakeOffWhatIsGone();
-        state.Materials.Clear();
+        state.Items.RemoveAll(item => item.IsTakenIn(loss.Ship) || item.At.IsIn(loss.Ship));
+        state.Drones.RemoveAll(drone => loss.Drones.Contains(drone) || drone.At.IsIn(loss.Ship));
+        state.Pets.RemoveAll(pet => pet.Id == loss.Pet?.Id || pet.At.IsIn(loss.Ship));
+        state.Blueprints.RemoveAll(blueprint => blueprint.At.IsIn(loss.Ship));
 
-        // Lasers given for free replace as many lost ones: those are neither paid nor to be bought again.
-        RemoveReplaced(loss, state.GiveStarterShip());
-        state.ActiveShip = state.Ships.Where(ship => IsReady(state, ship)).MaxBy(ship => ShipCatalog.Get(ship.Type).Price)!.Id;
-
-        var insured = Insurance.For(Insurance.ValueOf(loss));
-        if (!insured.IsNone)
+        loss.Id = state.NextItemId++;
+        if (!RebuyPrice(loss).IsNone) // before a starter ship is given: that one gets another number than a lost one
         {
-            state.Credits += insured.Credits;
-            state.Eter += insured.Eter;
-            loss.Id = state.NextItemId++;
-            loss.InsuredCredits = insured.Credits;
-            loss.InsuredEter = insured.Eter;
             state.Losses.Add(loss);
             if (state.Losses.Count > HangarState.MaxLosses) state.Losses.RemoveAt(0);
         }
-        return new HangarResult(HangarError.None, -insured, reference, LoadoutChanged: true);
+        state.Station = home;
+        var next = state.Ships.Where(ship => state.ShipHere(ship.Id) && IsReady(state, ship)).MaxBy(ship => ShipCatalog.Get(ship.Type).Price);
+        Fly(state, next ?? state.GiveStarterShip().Ship);
+        AmmoRules.LoadToFight(state);
+
+        loss.InsuredCredits = Insurance.For(loss.Type);
+        state.Credits += loss.InsuredCredits;
+        return new HangarResult(HangarError.None, new Payment(Credits: -loss.InsuredCredits), reference, LoadoutChanged: true);
     }
 
-    /// <summary>Whether a ship can go on after a loss: the pilot may fly it and it has a weapon that works (the starter always).</summary>
+    /// <summary>Whether a ship can go on after a loss: the pilot may fly it and it has a weapon that works.</summary>
     private static bool IsReady(HangarState state, OwnedShip ship) =>
-        ship.Type == ShipType.Starter
-        || (Requirements.Meets(state.Skills, Requirements.For(ship.Type))
+        (Requirements.Meets(state.Skills, Requirements.For(ship.Type))
             && state.WorkingItems(ship.Id).Any(item => item.IsIn(ship.Id) && ItemCatalog.Get(item.Type) is { IsLaser: true } or { IsLauncher: true }));
 
     /// <summary>What buying a loss again costs, at shop prices: all of it (but for the starter ship, given anew).</summary>
-    public static Payment RebuyPrice(HangarState state, ShipLoss loss) =>
-        Insurance.Sum(state.Owns(loss.Ship) ? 0 : ShipCatalog.Get(loss.Type).Price, loss.Items, loss.Drones,
-            loss.Pet is { } pet ? Insurance.PetPrice(pet) : 0);
+    public static Payment RebuyPrice(ShipLoss loss) =>
+        new Payment(Credits: ShipCatalog.Get(loss.Type).Price) + Worth.Sum(loss.Items.Select(Worth.Of))
+        + Worth.Sum(loss.Drones.Select(drone => Worth.Of(drone.Type))) + (loss.Pet is { } pet ? Worth.Of(pet) : default);
 
     /// <summary>
     /// Buys everything of a loss again and puts it back where it was: the ship, its items, drones and pet, all or nothing;
-    /// the ship is the one flown then. What was fitted to that ship meanwhile (on it or the pet) goes to the inventory;
-    /// places on other ships taken since stay as they are. That the ship is at a base station is the server's check.
+    /// the ship is the one flown then, and the one flown until now is parked here. That it is a base station is the server's check.
     /// </summary>
     public static HangarResult Rebuy(HangarState state, int lossId)
     {
@@ -176,42 +189,53 @@ public static class HangarRules
         if (Locked(state, [.. Requirements.For(loss.Type), .. loss.Items.SelectMany(item => Requirements.For(item.Type)),
                 .. loss.Drones.SelectMany(drone => Requirements.For(drone.Type)),
                 .. loss.Pet is null ? [] : Requirements.Pet]) is { } locked) return locked;
-        var price = RebuyPrice(state, loss);
+        var price = RebuyPrice(loss);
         if (state.Credits < price.Credits) return HangarError.NotEnoughCredits;
         if (state.Eter < price.Eter) return HangarError.NotEnoughEter;
         state.Credits -= price.Credits;
         state.Eter -= price.Eter;
         state.Losses.Remove(loss);
 
-        var ship = state.FindShip(loss.Ship);
-        if (ship is null) state.Ships.Add(ship = new OwnedShip { Id = loss.Ship, Type = loss.Type });
-        var bays = ShipCatalog.Get(ship.Type);
+        var bays = ShipCatalog.Get(loss.Type);
+        var ship = new OwnedShip { Id = loss.Ship, Type = loss.Type, Station = state.Station };
+        state.Ships.Add(ship);
+        foreach (var drone in loss.Drones) drone.At = state.Storage;
         state.Drones.AddRange(loss.Drones);
-        ship.Drones = loss.ShipDrones.Concat(ship.Drones).Where(id => state.FindDrone(id) is not null).Distinct().Take(bays.DroneBays).ToList();
+        foreach (var drone in loss.Drones.Take(bays.DroneBays)) PutWith(ship, drone);
         if (loss.Pet is { } pet)
         {
+            pet.At = state.Storage;
             state.Pets.Add(pet);
+            if (bays.PetBay) PutWith(ship, pet);
             state.TrimPetModules();
-            if (bays.PetBay) ship.Pet = pet.Id;
         }
-        state.TakeOffWhatIsGone();
-        foreach (var item in state.Items.Where(item => item.IsIn(loss.Ship) || (loss.Pet is not null && item.IsOnPet(loss.Ship))))
-            item.TakeOff(loss.Ship);
-        var places = InFitOrder(loss.Items.SelectMany(item => item.Fits.Select(fit => (item, fit))));
+        var places = loss.Items.Select(item => (item, fit: item.Fit)).ToList();
         foreach (var item in loss.Items)
         {
-            item.Fits = [];
+            item.KeepAt(state.Storage);
             state.Items.Add(item);
         }
-        foreach (var (item, place) in places) // refused where the ship, the drone or the slot is gone
+        foreach (var (item, fit) in InFitOrder(places.Where(place => place.fit is not null).Select(place => (place.item, place.fit!))))
         {
-            PutAlong(state, place);
-            _ = place.Pet ? EquipPet(state, item.Id, place.Ship)
-                : place.Drone > 0 ? EquipDrone(state, item.Id, place.Drone, place.Ship)
-                : Equip(state, item.Id, place.Ship);
+            _ = fit.Pet ? EquipPet(state, item.Id, ship.Id) // refused where the slot is gone: it stays in the inventory
+                : fit.Drone > 0 ? EquipDrone(state, item.Id, fit.Drone, ship.Id)
+                : Equip(state, item.Id, ship.Id);
         }
-        state.ActiveShip = loss.Ship;
+        Fly(state, ship);
+        AmmoRules.Refill(state);
         return new HangarResult(HangarError.None, price, $"rebuy:{loss.Type}:{loss.Id}", LoadoutChanged: true);
+    }
+
+    private static void PutWith(OwnedShip ship, OwnedDrone drone)
+    {
+        ship.Drones.Add(drone.Id);
+        drone.At = default;
+    }
+
+    private static void PutWith(OwnedShip ship, OwnedPet pet)
+    {
+        ship.Pet = pet.Id;
+        pet.At = default;
     }
 
     /// <summary>
@@ -221,38 +245,29 @@ public static class HangarRules
     private static List<(OwnedItem Item, ItemFit Fit)> InFitOrder(IEnumerable<(OwnedItem Item, ItemFit Fit)> places) =>
         places.OrderBy(place => place.Fit.Order).ThenByDescending(place => ItemCatalog.Get(place.Item.Type).Power).ToList();
 
-    /// <summary>Puts the drone or a pet an item was on with that ship again, if it is owned and the ship has room.</summary>
-    private static void PutAlong(HangarState state, ItemFit place)
-    {
-        if (state.FindShip(place.Ship) is not { } ship) return;
-        var stats = ShipCatalog.Get(ship.Type);
-        if (place.Pet)
-        {
-            // Which pet it was is not kept with an item: any will do, one that is with no ship first.
-            if (ship.Pet == 0 && stats.PetBay)
-                ship.Pet = state.Pets.OrderBy(pet => state.Ships.Exists(owned => owned.Pet == pet.Id)).FirstOrDefault()?.Id ?? 0;
-        }
-        else if (place.Drone > 0 && state.FindDrone(place.Drone) is not null && !ship.Drones.Contains(place.Drone)
-                 && ship.Drones.Count < stats.DroneBays) ship.Drones.Add(place.Drone);
-    }
+    /// <summary>Whether a drone or a pet can be put with a ship here: it is with none, and within reach.</summary>
+    public static bool IsFree(HangarState state, OwnedDrone drone) => state.ShipWith(drone) is null && state.IsHere(drone);
+    public static bool IsFree(HangarState state, OwnedPet pet) => state.ShipWith(pet) is null && state.IsHere(pet);
 
-    /// <summary>A drone sold or lost: gone from every ship it was put with.</summary>
-    private static void RemoveDrone(HangarState state, OwnedDrone drone)
-    {
-        state.Drones.Remove(drone);
-        foreach (var ship in state.Ships) ship.Drones.Remove(drone.Id);
-    }
+    /// <summary>Why an item cannot be fitted to <paramref name="ship"/>, whatever the slots (None: it can): one of them is elsewhere, or it is in use.</summary>
+    private static HangarError Unreachable(HangarState state, OwnedItem item, ShipId ship) =>
+        !state.ShipHere(ship) ? HangarError.NotHere
+        : item.IsTakenIn(ship) ? HangarError.AlreadyEquipped
+        : !state.IsHere(item) ? HangarError.NotHere
+        : item.Fit is not null ? HangarError.OnOtherShip
+        : HangarError.None;
 
     /// <summary>
     /// Puts a drone with <paramref name="ship"/> (<paramref name="on"/>) or takes it off again, back to the hangar; what it
-    /// carried for that ship goes to the inventory then. <paramref name="droneId"/> 0: every drone there is room for,
-    /// those with the most slots first, or all off. Other ships keep it: only one ship flies at a time. Weak ships take none
+    /// carried goes to the inventory then. <paramref name="droneId"/> 0: every free drone here there is room for,
+    /// those with the most slots first, or all off. Weak ships take none
     /// (<see cref="ShipStats.DroneBays"/>).
     /// </summary>
     public static HangarResult SetShipDrone(HangarState state, int droneId, bool on, ShipId? ship = null)
     {
         var id = ShipFor(state, ship);
         if (state.FindShip(id) is not { } owned) return HangarError.NotOwned;
+        if (!state.ShipHere(id)) return HangarError.NotHere;
         if (droneId != 0 && state.FindDrone(droneId) is null) return HangarError.NotOwned;
         if (on)
         {
@@ -260,21 +275,22 @@ public static class HangarRules
             if (bays == 0) return HangarError.ShipTooWeak;
             if (droneId != 0 && owned.Drones.Contains(droneId)) return HangarError.AlreadyEquipped;
             if (owned.Drones.Count >= bays) return HangarError.TooManyOnShip;
+            if (droneId != 0 && !IsFree(state, state.FindDrone(droneId)!)) return state.IsHere(state.FindDrone(droneId)!) ? HangarError.OnOtherShip : HangarError.NotHere;
             if (droneId != 0 && Locked(state, Requirements.For(state.FindDrone(droneId)!.Type)) is { } locked) return locked;
-            var added = droneId != 0 ? [droneId]
-                : state.Drones.Where(drone => !owned.Drones.Contains(drone.Id) && Requirements.Meets(state.Skills, Requirements.For(drone.Type)))
+            var added = droneId != 0 ? [state.FindDrone(droneId)!]
+                : state.Drones.Where(drone => IsFree(state, drone) && Requirements.Meets(state.Skills, Requirements.For(drone.Type)))
                     .OrderByDescending(drone => DroneCatalog.Get(drone.Type).Slots)
-                    .Take(bays - owned.Drones.Count).Select(drone => drone.Id).ToList();
+                    .Take(bays - owned.Drones.Count).ToList();
             if (added.Count == 0) return HangarError.NotOwned;
-            foreach (var item in state.Items.Where(item => item.DroneIn(id) is { } was && added.Contains(was))) item.TakeOff(id);
-            owned.Drones.AddRange(added);
+            foreach (var drone in added) PutWith(owned, drone);
         }
         else
         {
             var removed = droneId != 0 ? owned.Drones.Where(drone => drone == droneId).ToList() : owned.Drones.ToList();
             if (removed.Count == 0) return HangarError.DroneNotOnShip;
-            foreach (var item in state.Items.Where(item => item.DroneIn(id) is { } was && removed.Contains(was))) item.TakeOff(id);
+            foreach (var item in state.Items.Where(item => item.DroneIn(id) is { } was && removed.Contains(was))) state.TakeOff(item);
             owned.Drones.RemoveAll(removed.Contains);
+            foreach (var drone in removed) state.FindDrone(drone)!.At = state.StorageFor(id);
         }
         return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, id));
     }
@@ -289,25 +305,30 @@ public static class HangarRules
     {
         var id = ShipFor(state, ship);
         if (state.FindShip(id) is not { } owned) return HangarError.NotOwned;
+        if (!state.ShipHere(id)) return HangarError.NotHere;
         if (!on)
         {
-            if (owned.Pet == 0) return HangarError.PetNotOnShip;
+            if (state.PetOf(id) is not { } off) return HangarError.PetNotOnShip;
             owned.Pet = 0;
+            off.At = state.StorageFor(id);
             state.TakeOffWhatIsGone();
             return HangarError.None;
         }
-        if (state.FindPet(petId) is null) return HangarError.NoPet;
+        if (state.FindPet(petId) is not { } pet) return HangarError.NoPet;
         if (!ShipCatalog.Get(owned.Type).PetBay) return HangarError.ShipTooWeak;
         if (owned.Pet == petId) return HangarError.AlreadyEquipped;
+        if (!IsFree(state, pet)) return state.IsHere(pet) ? HangarError.OnOtherShip : HangarError.NotHere;
         if (Locked(state, Requirements.Pet) is { } locked) return locked;
-        owned.Pet = petId;
+        if (state.PetOf(id) is { } before) before.At = state.StorageFor(id);
+        PutWith(owned, pet);
         return HangarError.None;
     }
 
-    /// <summary>Buys <paramref name="count"/> of an item into storage (0 counts as one).</summary>
+    /// <summary>Buys <paramref name="count"/> of an item into the station's inventory (0 counts as one).</summary>
     public static HangarResult BuyItem(HangarState state, ItemType type, int count = 1)
     {
         if (!ItemCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (NoShopHere(state) is { } away) return away;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
         if (Locked(state, Requirements.For(type)) is { } locked) return locked;
@@ -327,15 +348,15 @@ public static class HangarRules
 
     /// <summary>
     /// Fits an item to <paramref name="ship"/> (default: the active ship),
-    /// in a free slot of its kind; one the ship's power or CPU does not feed stays offline there (<see cref="Fitting"/>). Other ships do not matter; on that ship's drones or pet it is in use and refused
-    /// (an item is used once per ship).
+    /// in a free slot of its kind; one the ship's power or CPU does not feed stays offline there (<see cref="Fitting"/>). One in use, on
+    /// whichever ship, is refused.
     /// </summary>
     public static HangarResult Equip(HangarState state, int itemId, ShipId? ship = null)
     {
         var on = ShipFor(state, ship);
         if (!state.Owns(on)) return HangarError.NotOwned;
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
-        if (item.IsTakenIn(on)) return HangarError.AlreadyEquipped;
+        if (Unreachable(state, item, on) is not HangarError.None and var why) return why;
         if (Locked(state, Requirements.For(item.Type)) is { } locked) return locked;
         var stats = ItemCatalog.Get(item.Type);
         if (UsedSlots(state, on, stats) >= SlotsFor(state.TypeOf(on), stats)) return HangarError.NoFreeSlot;
@@ -345,8 +366,8 @@ public static class HangarRules
 
     /// <summary>
     /// Fits a laser to drone <paramref name="droneId"/>
-    /// of <paramref name="ship"/> (every ship has its own drone layout). It may move from another of that ship's
-    /// drones; on the ship itself or its pet there it is in use and refused.
+    /// of <paramref name="ship"/>. It may move from another of that ship's
+    /// drones; anywhere else in use it is refused.
     /// </summary>
     public static HangarResult EquipDrone(HangarState state, int itemId, int droneId, ShipId? ship = null)
     {
@@ -356,8 +377,8 @@ public static class HangarRules
             return HangarError.NotOwned;
         if (!state.DronesOf(on).Contains(drone)) return HangarError.DroneNotOnShip;
         if (!DroneCatalog.Carries(ItemCatalog.Get(item.Type).Category)) return HangarError.NotForDrone;
-        if (item.IsOnDrone(droneId, on) || item.IsIn(on) || item.IsOnPet(on))
-            return HangarError.AlreadyEquipped;
+        var moves = item.DroneIn(on) is { } from && from != droneId && state.ShipHere(on);
+        if (!moves && Unreachable(state, item, on) is not HangarError.None and var why) return why;
         if (Locked(state, [.. Requirements.For(drone.Type), .. Requirements.For(item.Type)]) is { } locked) return locked;
         if (state.ItemsOnDrone(droneId, on).Count() >= DroneCatalog.Get(drone.Type).Slots)
             return HangarError.NoFreeSlot;
@@ -380,33 +401,33 @@ public static class HangarRules
     }
 
     /// <summary>
-    /// Takes an item off <paramref name="ship"/> or its drones (other ships
-    /// keep theirs).
+    /// Takes an item off <paramref name="ship"/> or its drones, into the station's inventory.
     /// </summary>
     public static HangarResult Unequip(HangarState state, int itemId, ShipId? ship = null)
     {
         var on = ShipFor(state, ship);
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (item.FitOn(on) is not { Pet: false }) return HangarError.NotEquipped;
-        item.TakeOff(on);
+        if (!state.ShipHere(on)) return HangarError.NotHere;
+        state.TakeOff(item);
         return new HangarResult(HangarError.None, LoadoutChanged: Flies(state, on));
     }
 
     /// <summary>
-    /// Empties <paramref name="ship"/>: every item comes off it, its drones
-    /// and its pet (other ships keep theirs).
+    /// Empties <paramref name="ship"/>: every item comes off it, its drones and its pet.
     /// </summary>
     public static HangarResult UnequipAll(HangarState state, ShipId? ship = null)
     {
         var on = ShipFor(state, ship);
+        if (!state.ShipHere(on)) return HangarError.NotHere;
         var items = state.Items.Where(item => item.IsTakenIn(on)).ToList();
         var modules = state.PetOf(on) is { Fitted.Count: > 0 } pet ? pet : null;
         if (items.Count == 0 && modules is null) return HangarError.NotEquipped;
-        foreach (var item in items) item.TakeOff(on);
+        foreach (var item in items) state.TakeOff(item);
         // Every slot ends up empty, the pet's module slots included (modules are fitted on the pet itself).
         if (modules is not null)
         {
-            foreach (var module in modules.Fitted) state.StorePetModule(module);
+            foreach (var module in modules.Fitted) state.StoreFor(modules).Add(module, 1);
             modules.Fitted.Clear();
             modules.ActiveModule = PetModule.None;
         }
@@ -420,46 +441,19 @@ public static class HangarRules
     public static HangarResult SellDrone(HangarState state, int droneId)
     {
         if (state.FindDrone(droneId) is not { } drone) return HangarError.NotOwned;
-        foreach (var item in state.Items) item.TakeOffDrone(droneId);
-        RemoveDrone(state, drone);
+        if (!state.IsHere(drone)) return HangarError.NotHere;
+        if (state.ShipWith(drone) is { } ship) SetShipDrone(state, droneId, false, ship.Id);
+        state.Drones.Remove(drone);
         var price = SellPrice(drone.Type);
         state.Credits += price;
         return new HangarResult(HangarError.None, new Payment(Credits: -price), $"sell-drone:{drone.Type}", LoadoutChanged: true);
     }
 
-    /// <summary>Keeps where every item is fitted, on every ship, drone and pet (replacing an older save).</summary>
-    public static HangarResult SaveLayout(HangarState state)
-    {
-        state.SavedLayout = state.Items.Select(ItemPlacement.Of).ToList();
-        return HangarError.None;
-    }
-
-    /// <summary>
-    /// Puts every item back where <see cref="SaveLayout"/> kept it. Items bought since go to the inventory; drones and
-    /// the pet are put with the ships they had items on; places on drones or ships no longer owned are left empty.
-    /// </summary>
-    public static HangarResult RestoreLayout(HangarState state)
-    {
-        if (state.SavedLayout is not { } saved) return HangarError.NothingSaved;
-        var places = saved.GroupBy(place => place.Id).ToDictionary(group => group.Key, group => group.First());
-        foreach (var item in state.Items) item.Fits.Clear();
-        foreach (var (item, fit) in InFitOrder(state.Items.Where(item => places.ContainsKey(item.Id))
-                     .SelectMany(item => places[item.Id].Fits.Select(fit => (item, fit)))))
-        {
-            // One place per ship; ships, drones and the pet no longer owned leave it in the inventory.
-            if (!state.Owns(fit.Ship) || item.FitOn(fit.Ship) is not null) continue;
-            PutAlong(state, fit);
-            if (fit.Drone > 0 && !state.DronesOf(fit.Ship).Any(drone => drone.Id == fit.Drone)) continue;
-            if (fit.Pet && state.PetOf(fit.Ship) is null) continue;
-            state.Fit(item, fit.Ship, fit.Drone, fit.Pet);
-        }
-        return new HangarResult(HangarError.None, LoadoutChanged: true);
-    }
-
-    /// <summary>Buys <paramref name="count"/> drones (0 counts as one) into the hangar; <see cref="SetShipDrone"/> puts them with a ship.</summary>
+    /// <summary>Buys <paramref name="count"/> drones (0 counts as one) into the station's inventory; <see cref="SetShipDrone"/> puts them with a ship.</summary>
     public static HangarResult BuyDrone(HangarState state, DroneType type, int count = 1)
     {
         if (!DroneCatalog.IsKnown(type)) return HangarError.UnknownItem;
+        if (NoShopHere(state) is { } away) return away;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
         if (Locked(state, Requirements.For(type)) is { } locked) return locked;
@@ -495,12 +489,14 @@ public static class HangarRules
     }
 
     /// <summary>What selling <paramref name="item"/> brings back, in its currency.</summary>
-    public static long SellPrice(OwnedItem item) => (long)(ItemCatalog.Get(item.Type).Price * DroneSellShare);
+    public static long SellPrice(OwnedItem item) => item.Free ? 0 : (long)(ItemCatalog.Get(item.Type).Price * DroneSellShare);
 
-    /// <summary>Sells an item for <see cref="SellPrice(OwnedItem)"/>, taking it off every ship and drone first.</summary>
+    /// <summary>Sells an item for <see cref="SellPrice(OwnedItem)"/>, taking it off what it is fitted to first.</summary>
     public static HangarResult SellItem(HangarState state, int itemId)
     {
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
+        if (!state.IsHere(item)) return HangarError.NotHere;
+        if (item.Free) return HangarError.FreeItem;
         var wasInUse = state.ActiveItems.Contains(item);
         state.Items.Remove(item);
         var price = SellPrice(item);
@@ -543,26 +539,30 @@ public static class HangarRules
     /// outpost (<paramref name="atOutpost"/>). The pet's hold counts too: the ship's units go first. That the ship is at
     /// a station is the server's check.
     /// </summary>
-    public static HangarResult SellMaterials(HangarState state, MaterialType type, int count, bool atOutpost)
+    public static HangarResult SellMaterials(HangarState state, MaterialType type, int count, bool atOutpost) =>
+        SellMaterials(state, type, count, atOutpost, state.ActivePet is { } pet ? [state.Materials, pet.Materials] : [state.Materials]);
+
+    /// <summary>The same out of <paramref name="holds"/>, the first ones first.</summary>
+    internal static HangarResult SellMaterials(HangarState state, MaterialType type, int count, bool atOutpost,
+        IReadOnlyList<Dictionary<MaterialType, int>> holds)
     {
         if (type != 0 && !MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (type != 0 && !SellsHere(type, atOutpost)) return HangarError.NotAtOutpost;
         var types = type == 0
-            ? HeldMaterials(state).Where(t => SellsHere(t, atOutpost)).ToList()
+            ? MaterialCatalog.All.Where(t => SellsHere(t, atOutpost)).ToList()
             : [type];
         long credits = 0, energy = 0;
         var unitsSold = 0;
         foreach (var sold in types)
         {
-            var held = state.AllMaterialCount(sold);
+            var held = holds.Sum(hold => hold.GetValueOrDefault(sold));
             var units = type == 0 || count <= 0 ? held : Math.Min(count, held);
             if (units <= 0) continue;
             var stats = MaterialCatalog.Get(sold);
             credits += (long)stats.SellPrice * units;
             energy += (long)stats.Energy * units;
             unitsSold += units;
-            var left = Take(state.Materials, sold, units);
-            if (left > 0 && state.ActivePet is { } pet) Take(pet.Materials, sold, left);
+            foreach (var hold in holds) units -= Store.Take(hold, sold, units);
         }
         if (credits == 0 && energy == 0) return HangarError.NotOwned;
         QuestRules.Progress(state.Quests, QuestGoal.SellMaterials, 0, unitsSold);
@@ -570,16 +570,6 @@ public static class HangarRules
         state.Energy += energy;
         return new HangarResult(HangarError.None, new Payment(Credits: -credits, Energy: -energy),
             credits > 0 || energy > 0 ? "sell-materials" : "");
-    }
-
-    /// <summary>Takes up to <paramref name="units"/> of a material from a hold; returns how many it still lacked.</summary>
-    internal static int Take(Dictionary<MaterialType, int> hold, MaterialType type, int units)
-    {
-        var held = hold.GetValueOrDefault(type);
-        var taken = Math.Min(held, units);
-        if (taken == held) hold.Remove(type);
-        else hold[type] = held - taken;
-        return units - taken;
     }
 
     /// <summary>
@@ -598,8 +588,8 @@ public static class HangarRules
         var room = toPet ? state.PetCargoRoom : state.CargoRoom;
         if (room <= 0) return HangarError.HoldFull;
         var units = Math.Min(count == 0 ? held : Math.Min(count, held), room);
-        Take(from, type, units);
-        into[type] = into.GetValueOrDefault(type) + units;
+        Store.Take(from, type, units);
+        Store.Add(into, type, units);
         return HangarError.None;
     }
 
@@ -671,22 +661,35 @@ public static class HangarRules
         return ended;
     }
 
-    public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count)
+    /// <summary>
+    /// Buys ammunition at a station: into its inventory, or (<paramref name="intoHold"/>) into the hold of the ship flown as far as there is
+    /// room. The ship is filled up with what it wants of it (<see cref="AmmoRules.Refill"/>).
+    /// </summary>
+    public static HangarResult BuyAmmo(HangarState state, AmmoType type, int count, bool intoHold = false)
     {
         if (!AmmoCatalog.IsKnown(type)) return HangarError.UnknownAmmo;
+        if (NoShopHere(state) is { } away) return away;
+        var here = state.StoreAt(Place.AtStation(state.Station))!;
         if (Locked(state, Requirements.For(type)) is { } locked) return locked;
-        if (count < 1 || count > MaxAmmoPerPurchase || state.AmmoCount(type) + (long)count > MaxAmmo)
+        if (count < 1 || count > MaxAmmoPerPurchase || here.Count(type) + (long)count > MaxAmmo)
             return HangarError.InvalidCount;
         var price = AmmoCatalog.Get(type).PricePerRound * count;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
-        state.Ammo[type] = state.AmmoCount(type) + count;
+        here.Add(type, count);
+        if (intoHold)
+        {
+            var room = state.RoomAt(Place.InShip(state.ActiveShip));
+            StorageRules.MoveAmmo(here, state.Hold, type, count, ref room, out _);
+        }
+        AmmoRules.Refill(state);
         return new HangarResult(HangarError.None, new Payment(Credits: price), $"ammo:{type}:{count}");
     }
 
     /// <summary>
     /// Chooses the laser ammunition for the next shots, or the rockets for the launchers. Allowed with none left:
-    /// lasers then take another ammunition in stock, launchers wait.
+    /// lasers then take another ammunition in stock, launchers wait. At a station the ship is filled up with it
+    /// (<see cref="AmmoRules.Refill"/>).
     /// </summary>
     public static HangarResult SelectAmmo(HangarState state, AmmoType type)
     {
@@ -702,19 +705,12 @@ public static class HangarRules
             default:
                 return HangarError.UnknownAmmo;
         }
+        AmmoRules.Refill(state);
         return HangarError.None;
     }
 
     /// <summary>Takes up to <paramref name="wanted"/> rounds of <paramref name="type"/>; returns how many there were.</summary>
-    public static int Take(HangarState state, AmmoType type, int wanted)
-    {
-        if (wanted <= 0) return 0;
-        var left = state.AmmoCount(type);
-        var taken = Math.Min(left, wanted);
-        if (taken == left) state.Ammo.Remove(type);
-        else state.Ammo[type] = left - taken;
-        return taken;
-    }
+    public static int Take(HangarState state, AmmoType type, int wanted) => Store.Take(state.Ammo, type, wanted);
 
     /// <summary>
     /// Takes <paramref name="rounds"/> of the selected ammunition for one shot and returns its damage multiplier.
@@ -746,6 +742,7 @@ public static class HangarRules
     /// <summary>Buys <paramref name="count"/> pets (0 counts as one), without modules, into the hangar; <see cref="SetShipPet"/> puts one with a ship.</summary>
     public static HangarResult BuyPet(HangarState state, int count = 1)
     {
+        if (NoShopHere(state) is { } away) return away;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
         if (Locked(state, Requirements.Pet) is { } locked) return locked;
@@ -760,13 +757,14 @@ public static class HangarRules
     public static HangarResult BuyPetModule(HangarState state, PetModule module, int count = 1)
     {
         if (!PetCatalog.IsKnown(module)) return HangarError.UnknownItem;
+        if (NoShopHere(state) is { } away) return away;
         if (count == 0) count = 1;
         if (count < 1 || count > MaxItemsPerPurchase) return HangarError.InvalidCount;
         if (Locked(state, Requirements.For(module)) is { } locked) return locked;
         var price = PetCatalog.ModulePrice(module) * count;
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
-        state.StorePetModule(module, count);
+        state.StoreAt(state.Storage)!.Add(module, count);
         return new HangarResult(HangarError.None, new Payment(Credits: price), count == 1 ? $"pet-module:{module}" : $"pet-module:{module}:{count}");
     }
 
@@ -776,20 +774,20 @@ public static class HangarRules
     /// </summary>
     public static HangarResult FitPetModule(HangarState state, PetModule module, bool fit, ShipId? ship = null)
     {
+        if (!state.ShipHere(ShipFor(state, ship))) return HangarError.NotHere;
         if (state.PetOf(ShipFor(state, ship)) is not { } pet) return NoActivePet(state);
         if (!fit)
         {
             if (!pet.Fitted.Remove(module)) return HangarError.NotEquipped;
-            state.StorePetModule(module);
+            state.StoreFor(pet).Add(module, 1);
             if (pet.ActiveModule == module) pet.ActiveModule = PetModule.None;
             return HangarError.None;
         }
         if (pet.Fitted.Contains(module)) return HangarError.AlreadyEquipped;
-        if (state.PetModules.GetValueOrDefault(module) is var spare && spare <= 0) return HangarError.NotOwned;
+        if (state.StoresHere().FirstOrDefault(store => store.Count(module) > 0) is not { } spare) return HangarError.NotOwned;
         if (Locked(state, Requirements.For(module)) is { } locked) return locked;
         if (pet.Fitted.Count >= PetCatalog.ModuleSlots(state.PetLevel)) return HangarError.NoFreeSlot;
-        if (spare == 1) state.PetModules.Remove(module);
-        else state.PetModules[module] = spare - 1;
+        Store.Take(spare.PetModules, module, 1);
         pet.Fitted.Add(module);
         return HangarError.None;
     }
@@ -814,8 +812,7 @@ public static class HangarRules
 
     /// <summary>
     /// Fits a laser to the pet of
-    /// <paramref name="ship"/> (every ship has its own pet layout), in a free slot of its kind. On that ship or its
-    /// drones there it is in use and refused.
+    /// <paramref name="ship"/>, in a free slot of its kind. One in use, on whichever ship, is refused.
     /// </summary>
     public static HangarResult EquipPet(HangarState state, int itemId, ShipId? ship = null)
     {
@@ -825,7 +822,7 @@ public static class HangarRules
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         var category = ItemCatalog.Get(item.Type).Category;
         if (!PetCatalog.Carries(category)) return HangarError.NotForDrone;
-        if (item.IsTakenIn(on)) return HangarError.AlreadyEquipped;
+        if (Unreachable(state, item, on) is not HangarError.None and var why) return why;
         if (Locked(state, [.. Requirements.Pet, .. Requirements.For(item.Type)]) is { } locked) return locked;
         var used = state.ItemsOnPet(on).Count(other => ItemCatalog.Get(other.Type).Category == category);
         if (used >= PetCatalog.SlotsFor(category, state.PetLevel)) return HangarError.NoFreeSlot;
@@ -839,7 +836,8 @@ public static class HangarRules
         var on = ShipFor(state, ship);
         if (state.FindItem(itemId) is not { } item) return HangarError.NotOwned;
         if (!item.IsOnPet(on)) return HangarError.NotEquipped;
-        item.TakeOff(on);
+        if (!state.ShipHere(on)) return HangarError.NotHere;
+        state.TakeOff(item);
         return HangarError.None;
     }
 
@@ -863,7 +861,7 @@ public static class HangarRules
         HangarError.MaxLevel => "Zaten en yüksek seviyede.",
         HangarError.InventoryFull => "Envanterde yer yok.",
         HangarError.InvalidCount => "Geçersiz miktar.",
-        HangarError.NotDocked => "Bunun için üs istasyonunda olmalısın.",
+        HangarError.NotDocked => "Bunun için istasyonda olmalısın.",
         HangarError.NotAllowed => "Bu sunucuda izin verilmiyor.",
         HangarError.ShipDestroyed => "Gemin yok edilmişken olmaz.",
         HangarError.TooSoon => "Biraz bekle.",
@@ -873,7 +871,6 @@ public static class HangarRules
         HangarError.ShipTooWeak => "Bu gemi dron ve pet taşıyamaz; daha güçlü bir gemi gerekir.",
         HangarError.DroneNotOnShip => "Bu dron o gemiye ekli değil.",
         HangarError.PetNotOnShip => "Bu gemide pet yok; üs istasyonunda envanterden geminin ekipman penceresine sürükleyerek ekleyebilirsin.",
-        HangarError.NothingSaved => "Kayıtlı bir dizilim yok; önce Kaydet'e bas.",
         HangarError.NotEnoughEter => "Eterin yetmiyor.",
         HangarError.SellLocked => "Satış kilitli; önce şifreni gir.",
         HangarError.NoSuchMap => "Böyle bir harita yok.",
@@ -885,19 +882,29 @@ public static class HangarRules
         HangarError.NotForSale => "Gemiler satılamaz.",
         HangarError.NoPet => "Petin yok; mağazanın Pet bölümünden alabilirsin.",
         HangarError.PetTooFar => $"Hammadde aktarmak için petin dışarıda ve en fazla {PetCatalog.TransferRange:0} m yakınında olmalı.",
-        HangarError.HoldFull => "Aktarılacak depoda yer yok.",
-        HangarError.NoDepot => "Bu istasyonda depo, rafineri ve üretim yok; hepsi üslerde.",
-        HangarError.NotEnoughMaterials => "İstasyon deposundaki hammadde buna yetmiyor.",
+        HangarError.HoldFull => "Orada yeterli yer yok.",
+        HangarError.NoDepot => "Bu istasyonda rafineri ve üretim yok; ikisi de üslerde.",
+        HangarError.NotEnoughMaterials => "Bu istasyondaki hammadde buna yetmiyor.",
         HangarError.NoBlueprint => "Bunun planı sende yok.",
         HangarError.BlueprintInUse => "Bu plan başka bir işte kullanılıyor.",
         HangarError.NoJobSlot => "Başka iş başlatamazsın; önce süren işi bitir ve teslim al.",
-        HangarError.NotEnoughParts => "Depodaki parçalar buna yetmiyor.",
+        HangarError.NotEnoughParts => "Bu istasyondaki parçalar buna yetmiyor.",
         HangarError.NoSuchJob => "Böyle bir iş yok.",
         HangarError.JobNotDone => "İş henüz bitmedi.",
         HangarError.NotOriginal => "Kopya plan araştırılamaz ve kopyalanamaz.",
         HangarError.NotEnoughRuns => "Bu kopya o kadar üretime yetmiyor.",
         HangarError.NoResearchSlot => "Aynı anda tek araştırma ya da kopyalama yapılır; önce süreni bitir ve teslim al.",
         HangarError.TooManyCopies => $"En fazla {Industry.ResearchCatalog.MaxCopies} kopya planın olabilir.",
+        HangarError.NotHere => "Bu başka bir istasyonda; kullanmak için orada olmalısın.",
+        HangarError.OnOtherShip => "Bu başka bir gemide takılı; önce oradan çıkar.",
+        HangarError.AlreadyThere => "Zaten orada.",
+        HangarError.NoSuchFitting => "Böyle bir dizilim yok.",
+        HangarError.TooManyFittings => $"En fazla {SavedFittingRules.MaxFittings} dizilim saklanır; önce birini sil.",
+        HangarError.WrongShip => "Bu dizilim başka bir gemi modeli için.",
+        HangarError.NothingMissing => "Eksik bir şey yok.",
+        HangarError.InvalidName => "Dizilime bir ad ver.",
+        HangarError.OnlyMaterials => "Petin deposu yalnızca hammadde taşır.",
+        HangarError.FreeItem => "Çaylak'la bedava gelen lazer satılmaz ve sökülmez.",
         HangarError.CannotDismantle => "Bu eşya sökülemez.",
         HangarError.AmmoFull => $"Bir cephaneden en fazla {MaxAmmo:N0} taşınır.",
         HangarError.QuestUnavailable => $"Bu görev alınamaz (en fazla {Progression.QuestCatalog.MaxActive} görev birden alınır, biten görev yeniden alınmaz).",

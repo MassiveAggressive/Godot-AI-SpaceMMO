@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Gameplay;
 using GameVector = System.Numerics.Vector2;
 
 namespace SpaceMMO.Client.Space;
@@ -12,6 +14,10 @@ namespace SpaceMMO.Client.Space;
 /// Ore (<see cref="Ore"/> set) is not picked up but targeted and mined from a distance, by anyone (<see cref="MiningBeam"/>): a slowly
 /// tumbling clump of stones with what it holds showing in it (<see cref="OreLook"/>), small or large by how much that is,
 /// shrinking as it is mined.
+/// </para>
+/// <para>
+/// A wreck (<see cref="WreckOf"/> set) is what is left of a pilot's ship (<see cref="WreckLook"/>). It is collected like a box, by
+/// anyone; the overlay writes whose it was under it.
 /// </para>
 /// </summary>
 [GlobalClass]
@@ -28,6 +34,7 @@ public partial class LootBox : Node3D
     private InstanceBatch? _cube;
     private InstanceBatch? _glow;
     private OreLook? _look;
+    private WreckLook? _wreck;
     private float _phase;
 
     /// <summary>
@@ -39,6 +46,9 @@ public partial class LootBox : Node3D
     public int LootId { get; set; }
     /// <summary>A blueprint copy is in the box: it shines in another color.</summary>
     public bool Blueprint { get; set; }
+    /// <summary>The pilot whose ship this was (null: not a wreck), and the model of that ship.</summary>
+    public string? WreckOf { get; set; }
+    public ShipType WreckShip { get; set; }
     /// <summary>The ore's id (0: a loot box).</summary>
     public int OreId { get; set; }
     /// <summary>What the ore is (only with <see cref="OreId"/>).</summary>
@@ -51,6 +61,9 @@ public partial class LootBox : Node3D
 
     /// <summary>The radius (m) ore is drawn with and clicked in: 40 units 2, 150 units 2.7, 1000 units 4.3, 2500 units 5.4.</summary>
     public float OreRadius => 0.5f + 0.55f * Mathf.Pow(OreAmount, 0.28f);
+
+    /// <summary>The radius (m) it can be clicked in, however far the camera is; 0: small, only the usual reach of the pointer.</summary>
+    public float ClickRadius => OreId != 0 ? OreRadius : _wreck?.Radius ?? 0f;
 
     /// <summary>Where it lies, in game coordinates.</summary>
     public GameVector GamePosition { get; set; }
@@ -77,8 +90,18 @@ public partial class LootBox : Node3D
         Claimed = box;
     }
 
+    /// <summary>The wrecks in the scene tree, for <see cref="SpaceOverlay"/> and the minimap.</summary>
+    public static IReadOnlyList<LootBox> Wrecks => LiveWrecks;
+    private static readonly List<LootBox> LiveWrecks = [];
+
+    public override void _EnterTree()
+    {
+        if (WreckOf is not null) LiveWrecks.Add(this);
+    }
+
     public override void _ExitTree()
     {
+        LiveWrecks.Remove(this);
         if (Claimed == this) Claimed = null;
     }
 
@@ -137,6 +160,11 @@ public partial class LootBox : Node3D
             _look = OreLook.Of(Ore);
             return;
         }
+        if (WreckOf is not null)
+        {
+            _wreck = new WreckLook(WreckShip, LootId);
+            return;
+        }
         _box ??= new BoxMesh { Size = Vector3.One * Size };
         _halo ??= new SphereMesh { Radius = Size * 1.3f, Height = Size * 2.6f, RadialSegments = 16, Rings = 8 };
         var (box, halo) = Blueprint ? _withBlueprint ??= Materials(BlueprintColor) : _plain ??= Materials(BoxColor);
@@ -171,6 +199,11 @@ public partial class LootBox : Node3D
         {
             var tumble = Basis.FromEuler(new Vector3(_phase * 0.11f + OreId, _phase * 0.17f, OreId * 1.7f));
             _look.Draw(at * new Transform3D(tumble.Scaled(Vector3.One * OreRadius), Vector3.Zero), OreId);
+            return;
+        }
+        if (_wreck is not null)
+        {
+            _wreck.Draw(at, _phase);
             return;
         }
         var cube = new Transform3D(Basis.FromEuler(new Vector3(0.6f, _phase * 1.4f, 0.3f)),

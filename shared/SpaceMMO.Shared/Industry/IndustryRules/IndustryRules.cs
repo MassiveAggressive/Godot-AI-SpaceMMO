@@ -5,9 +5,9 @@ using SpaceMMO.Shared.Progression;
 namespace SpaceMMO.Shared.Industry;
 
 /// <summary>
-/// The station depot (<see cref="HangarState.Depot"/>, without a limit, the same one at both bases), the refinery,
-/// which turns materials in the depot into parts at once, and the jobs that build things of the parts with a blueprint
-/// (<see cref="IndustryJob"/>, in real time). All but buying blueprints works only at a base station; that the ship is at
+/// The refinery, which turns materials in the inventory of the station the pilot is at (<see cref="HangarState.Depot"/>) into parts at once, and the jobs that build things of the parts with a blueprint
+/// (<see cref="IndustryJob"/>, in real time). Parts, blueprints and jobs are at one station, as everything a pilot owns: a job takes the parts of the
+/// base the pilot is at, and what it makes comes into that base's inventory. All of it works only at a base station; that the ship is at
 /// one is the server's check.
 /// </summary>
 public static class IndustryRules
@@ -42,55 +42,18 @@ public static class IndustryRules
     };
 
     /// <summary>
-    /// Puts <paramref name="count"/> units (0: all) of a material (<paramref name="type"/> 0: of every one) from the holds
-    /// into the depot. The ship's units go first, then the pet's.
-    /// </summary>
-    public static HangarResult Store(HangarState state, MaterialType type, int count)
-    {
-        if (type != 0 && !MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
-        if (count < 0) return HangarError.InvalidCount;
-        var types = type == 0 ? HangarRules.HeldMaterials(state).ToList() : [type];
-        var stored = false;
-        foreach (var material in types)
-        {
-            var units = state.AllMaterialCount(material);
-            if (type != 0 && count > 0) units = Math.Min(units, count);
-            units = Math.Min(units, int.MaxValue - state.DepotCount(material));
-            if (units <= 0) continue;
-            var left = HangarRules.Take(state.Materials, material, units);
-            if (left > 0 && state.ActivePet is { } pet) HangarRules.Take(pet.Materials, material, left);
-            state.Depot[material] = state.DepotCount(material) + units;
-            stored = true;
-        }
-        return stored ? HangarError.None : HangarError.NotOwned;
-    }
-
-    /// <summary>Takes <paramref name="count"/> units (0: all) of a material out of the depot, as many as the ship's hold has room for.</summary>
-    public static HangarResult Withdraw(HangarState state, MaterialType type, int count)
-    {
-        if (!MaterialCatalog.IsKnown(type)) return HangarError.UnknownItem;
-        if (count < 0) return HangarError.InvalidCount;
-        var held = state.DepotCount(type);
-        if (held <= 0) return HangarError.NotOwned;
-        if (state.CargoRoom <= 0) return HangarError.HoldFull;
-        var units = Math.Min(count == 0 ? held : Math.Min(count, held), state.CargoRoom);
-        HangarRules.Take(state.Depot, type, units);
-        state.Materials[type] = state.MaterialCount(type) + units;
-        return HangarError.None;
-    }
-
-    /// <summary>
-    /// Makes <paramref name="count"/> of a part from the materials in the depot: all of them or none. The refining skill
+    /// Makes <paramref name="count"/> of a part from the materials in this station's inventory: all of them or none. The refining skill
     /// learns by what they are worth.
     /// </summary>
     public static HangarResult Refine(HangarState state, PartType type, int count, double xpFactor = 1)
     {
         if (!RefineCatalog.IsKnown(type)) return HangarError.UnknownItem;
         if (count <= 0 || count > int.MaxValue - state.PartCount(type)) return HangarError.InvalidCount;
+        if (state.StoreAt(Place.AtStation(state.Station)) is not { } store) return HangarError.NotDocked;
         var yield = YieldPercent(state);
         if (count > RefineCatalog.MaxParts(type, state.Depot, yield)) return HangarError.NotEnoughMaterials;
-        foreach (var (material, units) in RefineCatalog.Cost(type, count, yield)) HangarRules.Take(state.Depot, material, (int)units);
-        state.Parts[type] = state.PartCount(type) + count;
+        foreach (var (material, units) in RefineCatalog.Cost(type, count, yield)) Economy.Store.Take(store.Materials, material, (int)units);
+        store.Add(type, count);
         Learn(state, SkillType.Refining, RefineCatalog.ValueOf(type) * (double)count * SupportXpPerCredit * xpFactor);
         return HangarError.None;
     }
@@ -99,25 +62,23 @@ public static class IndustryRules
     public static IReadOnlyList<(PartType Part, int Count)> PartsBack(ItemType type) => !BlueprintCatalog.IsKnown(type) ? []
         : BlueprintCatalog.Get(type).Parts.Select(part => (part.Part, part.Count * DismantlePercent / 100)).Where(part => part.Item2 > 0).ToList();
 
-    /// <summary>The items of a model that can be taken apart: those fitted nowhere.</summary>
+    /// <summary>The items of a model that can be taken apart: those within reach that are fitted to nothing.</summary>
     public static IEnumerable<OwnedItem> Spare(HangarState state, ItemType type) =>
-        state.Items.Where(item => item.Type == type && item.Fits.Count == 0);
+        state.Items.Where(item => item.Type == type && item.IsStored && !item.Free && state.IsHere(item));
 
-    /// <summary>Takes <paramref name="count"/> unfitted items of a model apart: half of their parts go into the depot.</summary>
+    /// <summary>Takes <paramref name="count"/> unfitted items of a model apart: half of their parts go into the station's inventory.</summary>
     public static HangarResult Dismantle(HangarState state, ItemType type, int count)
     {
+        if (state.StoreAt(Place.AtStation(state.Station)) is not { } store) return HangarError.NotDocked;
         var parts = PartsBack(type);
         if (parts.Count == 0) return HangarError.CannotDismantle;
         if (count < 1) return HangarError.InvalidCount;
         var items = Spare(state, type).Take(count).ToHashSet();
         if (items.Count < count) return HangarError.NotOwned;
         state.Items.RemoveAll(items.Contains);
-        foreach (var (part, back) in parts) AddParts(state, part, (long)back * count);
+        foreach (var (part, back) in parts) store.Add(part, (long)back * count);
         return new HangarResult(HangarError.None, Reference: $"{DismantledReference}{(Product)type}:{count}");
     }
-
-    private static void AddParts(HangarState state, PartType part, long count) =>
-        state.Parts[part] = (int)Math.Min(int.MaxValue, state.PartCount(part) + count);
 
     private static void Learn(HangarState state, SkillType skill, double xp)
     {
@@ -127,7 +88,7 @@ public static class IndustryRules
     /// <summary>The most runs one job builds with a blueprint: a copy not more than it is good for.</summary>
     public static int MaxRuns(OwnedBlueprint blueprint) => Math.Min(MaxRuns(blueprint.Product), blueprint.RunsLeft ?? int.MaxValue);
 
-    /// <summary>The runs the parts in the depot are enough for (not more than one job takes).</summary>
+    /// <summary>The runs the parts at this station are enough for (not more than one job takes).</summary>
     public static int RunsInStock(HangarState state, OwnedBlueprint blueprint) =>
         Math.Min(MaxRuns(blueprint), BlueprintCatalog.RunsFrom(state.Parts, blueprint.Product, blueprint.MaterialLevel));
 
@@ -153,26 +114,33 @@ public static class IndustryRules
         return Math.Max(1000, (long)Math.Round(BlueprintCatalog.Get(product).Minutes * 60_000 * builds * faster / state.JobSpeed));
     }
 
-    /// <summary>Buys an original blueprint (once).</summary>
+    /// <summary>Buys an original blueprint into this station's inventory, unless one is within reach already.</summary>
     public static HangarResult BuyBlueprint(HangarState state, Product product)
     {
         if (!BlueprintCatalog.IsKnown(product)) return HangarError.UnknownItem;
+        if (state.Station == 0) return HangarError.NotDocked;
+        if (!state.AtBase) return HangarError.NoHangar;
         if (state.BlueprintFor(product) is not null) return HangarError.AlreadyOwned;
         if (HangarRules.Locked(state, BlueprintCatalog.Needs(product)) is { } locked) return locked;
         var price = BlueprintCatalog.Price(product);
         if (state.Credits < price) return HangarError.NotEnoughCredits;
         state.Credits -= price;
-        state.Blueprints.Add(new OwnedBlueprint { Id = state.NextItemId++, Product = product });
+        state.Blueprints.Add(new OwnedBlueprint { Id = state.NextItemId++, Product = product, At = state.Storage });
         return new HangarResult(HangarError.None, new Payment(Credits: price), $"blueprint:{product}");
     }
 
-    /// <summary>Starts building <paramref name="runs"/> runs of a blueprint: takes the parts, the fee and, of a copy, the runs now.</summary>
+    /// <summary>
+    /// Starts building <paramref name="runs"/> runs of a blueprint here: takes the parts, the fee and, of a copy, the runs now. A blueprint out of a
+    /// ship's hold is put into the station's inventory for it.
+    /// </summary>
     public static HangarResult StartJob(HangarState state, int blueprintId, int runs)
     {
-        if (state.Blueprints.Find(owned => owned.Id == blueprintId) is not { } blueprint) return HangarError.NoBlueprint;
+        if (state.StoreAt(Place.AtStation(state.Station)) is not { } store) return HangarError.NotDocked;
+        if (state.FindBlueprint(blueprintId) is not { } blueprint) return HangarError.NoBlueprint;
+        if (!state.IsHere(blueprint.At)) return HangarError.NotHere;
         var product = blueprint.Product;
         if (HangarRules.Locked(state, BlueprintCatalog.Needs(product)) is { } locked) return locked;
-        if (state.Jobs.Exists(job => job.Blueprint == blueprintId)) return HangarError.BlueprintInUse;
+        if (state.IsInUse(blueprint)) return HangarError.BlueprintInUse;
         if (runs < 1 || runs > MaxRuns(product)) return HangarError.InvalidCount;
         if (runs > blueprint.RunsLeft) return HangarError.NotEnoughRuns;
         if (state.Jobs.Count(job => job.IsBuild) >= JobSlots(state)) return HangarError.NoJobSlot;
@@ -184,18 +152,16 @@ public static class IndustryRules
 
         state.Credits -= fee;
         blueprint.RunsLeft -= runs; // (an original has none to count)
+        blueprint.At = Place.AtStation(state.Station);
         var duration = DurationMs(state, product, runs, blueprint.TimeLevel);
         var job = new IndustryJob
         {
-            Id = state.NextItemId++, Blueprint = blueprintId, Product = product, Runs = runs, Count = count,
+            Id = state.NextItemId++, Station = state.Station, Blueprint = blueprintId, Product = product, Runs = runs, Count = count,
             DurationMs = duration, EndsMs = HangarState.UtcNowMs() + duration,
         };
         foreach (var (part, taken) in BlueprintCatalog.Cost(product, runs, blueprint.MaterialLevel))
         {
-            var left = state.PartCount(part) - taken;
-            if (left > 0) state.Parts[part] = left;
-            else state.Parts.Remove(part);
-            job.Parts[part] = taken;
+            job.Parts[part] = Economy.Store.Take(store.Parts, part, taken);
         }
         state.Jobs.Add(job);
         return new HangarResult(HangarError.None, new Payment(Credits: fee), $"job:{product}:{count}");
@@ -232,11 +198,13 @@ public static class IndustryRules
     /// <summary>Whether a blueprint can be researched or copied now.</summary>
     private static HangarResult Studied(HangarState state, int blueprintId, out OwnedBlueprint blueprint)
     {
-        blueprint = state.Blueprints.Find(owned => owned.Id == blueprintId)!;
+        blueprint = state.FindBlueprint(blueprintId)!;
+        if (state.Station == 0) return HangarError.NotDocked;
         if (blueprint is null) return HangarError.NoBlueprint;
+        if (!state.IsHere(blueprint.At)) return HangarError.NotHere;
         if (blueprint.IsCopy) return HangarError.NotOriginal;
         if (HangarRules.Locked(state, BlueprintCatalog.Needs(blueprint.Product)) is { } locked) return locked;
-        if (state.Jobs.Exists(job => job.Blueprint == blueprintId)) return HangarError.BlueprintInUse;
+        if (state.IsInUse(blueprint)) return HangarError.BlueprintInUse;
         return state.Jobs.Count(job => !job.IsBuild) >= ResearchSlots ? HangarError.NoResearchSlot : HangarError.None;
     }
 
@@ -245,30 +213,38 @@ public static class IndustryRules
         var fee = ResearchFee(blueprint.Product, builds);
         if (state.Credits < fee) return HangarError.NotEnoughCredits;
         state.Credits -= fee;
+        blueprint.At = Place.AtStation(state.Station);
         var duration = ResearchMs(state, blueprint.Product, builds);
         var job = new IndustryJob
         {
-            Id = state.NextItemId++, Kind = kind, Blueprint = blueprint.Id, Product = blueprint.Product, Runs = runs, Count = count,
+            Id = state.NextItemId++, Station = state.Station, Kind = kind, Blueprint = blueprint.Id, Product = blueprint.Product, Runs = runs, Count = count,
             DurationMs = duration, EndsMs = HangarState.UtcNowMs() + duration,
         };
         state.Jobs.Add(job);
         return new HangarResult(HangarError.None, new Payment(Credits: fee), $"job:{Describe(job)}");
     }
 
-    /// <summary>Throws a copy away (not one a job is running with).</summary>
+    /// <summary>Throws a copy within reach away (not one a job is running with).</summary>
     public static HangarResult DiscardCopy(HangarState state, int blueprintId)
     {
-        if (state.Blueprints.Find(owned => owned.Id == blueprintId) is not { } blueprint) return HangarError.NoBlueprint;
+        if (state.FindBlueprint(blueprintId) is not { } blueprint) return HangarError.NoBlueprint;
         if (!blueprint.IsCopy) return HangarError.NotAllowed;
-        if (state.Jobs.Exists(job => job.Blueprint == blueprintId)) return HangarError.BlueprintInUse;
+        if (!state.IsHere(blueprint.At)) return HangarError.NotHere;
+        if (state.IsInUse(blueprint)) return HangarError.BlueprintInUse;
         state.Blueprints.Remove(blueprint);
         return new HangarResult(HangarError.None, Reference: $"{DiscardedReference}{blueprint.Product}:{blueprint.RunsLeft}");
     }
 
-    /// <summary>A copy found in a creature's box: into the pilot's blueprints. Returns what the transaction log says.</summary>
+    /// <summary>Whether a copy found out in space can be taken: the ship's hold has room (<see cref="CopyRoom"/> is asked when it drops).</summary>
+    public static bool HasRoomForCopy(HangarState state) => state.CargoRoom >= OwnedBlueprint.Volume;
+
+    /// <summary>
+    /// A copy found in a creature's box: into the ship's hold (<see cref="HasRoomForCopy"/> is asked before). Returns what the transaction
+    /// log says.
+    /// </summary>
     public static string AddFoundCopy(HangarState state, Product product, int runs)
     {
-        state.Blueprints.Add(new OwnedBlueprint { Id = state.NextItemId++, Product = product, RunsLeft = runs });
+        state.Blueprints.Add(new OwnedBlueprint { Id = state.NextItemId++, Product = product, RunsLeft = runs, At = Place.InShip(state.ActiveShip) });
         return $"{FoundReference}{product}:{runs}";
     }
 
@@ -282,16 +258,21 @@ public static class IndustryRules
     };
 
     /// <summary>
-    /// Collects a finished job (<paramref name="jobId"/> 0: every one): what it built, copied or found out goes into the hangar,
+    /// Collects a finished job (<paramref name="jobId"/> 0: every one) of this station: what it built, copied or found out comes into the station's inventory,
     /// once, and the skills learn: production and mass production by what a build's parts were worth, research by how much building time it
     /// took (times <paramref name="xpFactor"/>, for test servers). A job there is no room for waits.
     /// </summary>
     public static HangarResult Collect(HangarState state, int jobId, double xpFactor = 1)
     {
-        if (jobId != 0 && !state.Jobs.Exists(job => job.Id == jobId)) return HangarError.NoSuchJob;
+        if (state.Station == 0) return HangarError.NotDocked;
+        if (jobId != 0 && state.Jobs.Find(job => job.Id == jobId) is var one)
+        {
+            if (one is null) return HangarError.NoSuchJob;
+            if (one.Station != state.Station) return HangarError.NotHere;
+        }
         var error = HangarError.JobNotDone;
         var delivered = new List<string>();
-        foreach (var job in state.Jobs.Where(job => (jobId == 0 || job.Id == jobId) && job.IsDone).ToList())
+        foreach (var job in state.Jobs.Where(job => (jobId == 0 || job.Id == jobId) && job.Station == state.Station && job.IsDone).ToList())
         {
             if (job.IsBuild && NoRoomFor(state, job.Product, job.Count) is var full && full != HangarError.None)
             {
@@ -300,7 +281,7 @@ public static class IndustryRules
             }
             state.Jobs.Remove(job);
             delivered.Add(Describe(job));
-            var blueprint = state.Blueprints.Find(owned => owned.Id == job.Blueprint);
+            var blueprint = state.FindBlueprint(job.Blueprint);
             if (!job.IsBuild)
             {
                 if (blueprint is not null) FinishStudy(state, job, blueprint, xpFactor);
@@ -326,7 +307,7 @@ public static class IndustryRules
                 state.Blueprints.Add(new OwnedBlueprint
                 {
                     Id = state.NextItemId++, Product = job.Product, RunsLeft = job.Runs,
-                    MaterialLevel = blueprint.MaterialLevel, TimeLevel = blueprint.TimeLevel,
+                    MaterialLevel = blueprint.MaterialLevel, TimeLevel = blueprint.TimeLevel, At = Place.AtStation(job.Station),
                 });
         }
         else
@@ -339,13 +320,14 @@ public static class IndustryRules
         Learn(state, SkillType.Research, worth * SupportXpPerCredit * xpFactor);
     }
 
-    /// <summary>Calls a job off, finished or not: the parts and the runs of a copy come back, the fee does not.</summary>
+    /// <summary>Calls a job of this station off, finished or not: the parts and the runs of a copy come back, the fee does not.</summary>
     public static HangarResult Cancel(HangarState state, int jobId)
     {
         if (state.Jobs.Find(job => job.Id == jobId) is not { } job) return HangarError.NoSuchJob;
+        if (job.Station != state.Station || state.StoreAt(Place.AtStation(job.Station)) is not { } store) return HangarError.NotHere;
         state.Jobs.Remove(job);
-        foreach (var (part, count) in job.Parts) AddParts(state, part, count);
-        if (job.IsBuild && state.Blueprints.Find(owned => owned.Id == job.Blueprint) is { } blueprint) blueprint.RunsLeft += job.Runs;
+        foreach (var (part, count) in job.Parts) store.Add(part, count);
+        if (job.IsBuild && state.FindBlueprint(job.Blueprint) is { } blueprint) blueprint.RunsLeft += job.Runs;
         return new HangarResult(HangarError.None, Reference: $"{CancelledReference}{Describe(job)}");
     }
 
@@ -372,7 +354,7 @@ public static class IndustryRules
     private static HangarError NoRoomFor(HangarState state, Product product, int count) => product.Kind switch
     {
         ProductKind.Ship when state.Ships.Count + count > HangarRules.MaxShips => HangarError.TooManyShips,
-        ProductKind.Ammo when state.AmmoCount((AmmoType)product.Type) + count > HangarRules.MaxAmmo => HangarError.AmmoFull,
+        ProductKind.Ammo when state.StoreAt(state.Storage)!.Count((AmmoType)product.Type) + (long)count > HangarRules.MaxAmmo => HangarError.AmmoFull,
         _ => HangarError.None,
     };
 
@@ -390,7 +372,7 @@ public static class IndustryRules
                 for (var i = 0; i < count; i++) state.AddDrone((DroneType)product.Type);
                 break;
             case ProductKind.Ammo:
-                state.Ammo[(AmmoType)product.Type] = state.AmmoCount((AmmoType)product.Type) + count;
+                state.StoreAt(state.Storage)!.Add((AmmoType)product.Type, count);
                 break;
             case ProductKind.Pet:
                 for (var i = 0; i < count; i++) state.AddPet();

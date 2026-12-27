@@ -141,6 +141,25 @@ public partial class WindowTest : Node
         Check("and goes back", hangar.GetRect() == restore, $"{hangar.GetRect()} {restore}");
         hangar.Close();
 
+        // The inventory opens more windows of its own, gone when closed.
+        var inventory = (InventoryWindow)Window("InventoryWindow");
+        inventory.Open();
+        await Frames(3);
+        var count = _layer.Windows.Count();
+        var row = inventory.View.FindChildren("*", nameof(Button), true, false).OfType<Button>().First(button => button.TooltipText.Contains("ayrı pencerede"));
+        HoldShift(true);
+        await Frames(2);
+        await Click(row.GetGlobalRect().GetCenter());
+        HoldShift(false);
+        await Frames(3);
+        var extra = _layer.Windows.OfType<InventoryWindow>().FirstOrDefault(window => window != inventory);
+        Check("Shift on a place opens another inventory", extra is { Visible: true, IsActive: true } && _layer.Windows.Count() == count + 1, "");
+        await Picture("inventories");
+        extra?.Close();
+        await Frames(3);
+        Check("closed, it is gone", _layer.Windows.Count() == count && inventory.IsOpen, _layer.Windows.Count());
+        inventory.Close();
+
         // The bar.
         var bar = _layer.GetParent().GetNode<WindowBar>("WindowBar");
         Vector2 Icon(HudWindow window) => bar.ButtonOf(window)!.GetGlobalRect().GetCenter();
@@ -246,6 +265,9 @@ public partial class WindowTest : Node
             GetViewport().PushInput(new InputEventKey { Keycode = key, Pressed = down, CtrlPressed = ctrl, ShiftPressed = shift }, true);
         await Frames(2);
     }
+
+    /// <summary>For what asks the keyboard itself instead of the event.</summary>
+    private static void HoldShift(bool down) => Input.ParseInputEvent(new InputEventKey { Keycode = Godot.Key.Shift, PhysicalKeycode = Godot.Key.Shift, Pressed = down });
 
     private async Task Frames(int count)
     {

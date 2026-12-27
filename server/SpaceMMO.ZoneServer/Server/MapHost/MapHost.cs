@@ -179,6 +179,23 @@ public sealed class MapHost : IMapEvents, IInterestEvents
 
     private static OrePacket OrePacketOf(Ore ore) => new(ore.Id, ore.Type, ore.Position.X, ore.Position.Y, ore.Amount, ore.Rock);
 
+    void IMapEvents.WreckLeft(Wreck wreck)
+    {
+        ToEveryone(WreckPacketOf(wreck));
+        foreach (var ship in Map.Ships)
+            if (ship.IsPlayer && ship.Name == wreck.PilotName && _server.SessionOf(ship) is { } owner)
+                _server.Enqueue(owner, new NoticePacket($"Enkazın {Definition.Name} haritasında {Map.WreckLifetimeMs / 60_000} dakika kalır; ilk alan alır."));
+    }
+
+    void IMapEvents.WreckTaken(ShipEntity taker, Wreck wreck, string reference) => _server.OnWreckTaken(taker, wreck, reference);
+
+    void IMapEvents.WreckGone(Wreck wreck, bool collected) => ToEveryone(new LootGonePacket(wreck.Id, collected));
+
+    /// <summary>The wrecks on the map, for a pilot who just arrived.</summary>
+    public IEnumerable<WreckPacket> WreckPackets => Map.Wrecks.Select(WreckPacketOf);
+
+    private static WreckPacket WreckPacketOf(Wreck wreck) => new(wreck.Id, wreck.PilotName, wreck.Ship, wreck.Position.X, wreck.Position.Y);
+
     private void ToEveryone<T>(T packet) where T : IPacket
     {
         foreach (var ship in Map.Ships)

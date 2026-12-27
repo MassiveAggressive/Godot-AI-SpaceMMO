@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Progression;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.UI;
 
@@ -21,6 +22,24 @@ public static class UiKit
     /// <summary>An amount with its currency's name: "1.200 kredi", "600 Eter".</summary>
     public static string Money(long amount, Currency currency) =>
         currency == Currency.Eter ? $"{amount:N0} Eter" : $"{amount:N0} kredi";
+
+    /// <summary>An amount in every currency it has: "1.200 kredi + 600 Eter".</summary>
+    public static string Money(Payment amount)
+    {
+        var parts = new List<string>();
+        if (amount.Credits != 0 || (amount.Eter == 0 && amount.Energy == 0)) parts.Add(Money(amount.Credits, Currency.Credits));
+        if (amount.Eter != 0) parts.Add(Money(amount.Eter, Currency.Eter));
+        if (amount.Energy != 0) parts.Add($"{amount.Energy:N0} Enerji");
+        return string.Join(" + ", parts);
+    }
+
+    /// <summary>A place in words: "1-1 istasyonu", "Mızrak deposu".</summary>
+    public static string PlaceName(HangarState state, Place place) => place.Kind switch
+    {
+        PlaceKind.Station => $"{MapCatalog.Get(place.Id).Name} istasyonu",
+        PlaceKind.Ship => $"{state.ShipName(new ShipId(place.Id))} deposu",
+        _ => "Pet deposu",
+    };
 
     /// <summary>
     /// The first requirement not met in words, with the XP towards it: "Lazer 4 gerekir (1.240 / 75.000)". Null when

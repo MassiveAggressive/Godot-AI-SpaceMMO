@@ -26,6 +26,9 @@ internal sealed class SimEvents(SimResult result) : IMapEvents
 
     public void LootDropped(ShipEntity owner, Loot loot) { }
     public void LootGone(ShipEntity? owner, Loot loot, bool collected) { }
+    public void WreckLeft(Wreck wreck) { }
+    public void WreckTaken(ShipEntity taker, Wreck wreck, string reference) { }
+    public void WreckGone(Wreck wreck, bool collected) { }
     public void BlueprintFound(ShipEntity owner, string reference) { }
     public void MaterialsChanged(ShipEntity ship) { }
     public void ProgressChanged(ShipEntity ship, IReadOnlyCollection<SpaceMMO.Shared.Progression.SkillType> raised, IReadOnlyCollection<SpaceMMO.Shared.Economy.ItemType> mastered) { }

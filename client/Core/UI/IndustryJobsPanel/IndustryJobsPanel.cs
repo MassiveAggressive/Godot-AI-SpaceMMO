@@ -5,12 +5,13 @@ using SpaceMMO.Client.Economy;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Protocol;
+using SpaceMMO.Shared.World;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
 /// The "İşler" tab of the production window: a row for each job (what it builds, a bar with the time left, collect or
-/// call off), and one button that collects everything finished. Calling off asks for a second press.
+/// call off, both only at the base it is at), and one button that collects everything finished here. Calling off asks for a second press.
 /// </summary>
 [GlobalClass]
 public partial class IndustryJobsPanel : VBoxContainer
@@ -39,7 +40,7 @@ public partial class IndustryJobsPanel : VBoxContainer
         _slots = UiKit.Label("", 13, UiStyle.TextDim);
         _slots.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         bottom.AddChild(_slots);
-        _collectAll = UiKit.Button("Hepsini Teslim Al", () => _hangar.Send(HangarActionType.CollectJobs, 0));
+        _collectAll = UiKit.Button("Buradakileri Teslim Al", () => _hangar.Send(HangarActionType.CollectJobs, 0));
         bottom.AddChild(_collectAll);
         AddChild(bottom);
     }
@@ -55,13 +56,15 @@ public partial class IndustryJobsPanel : VBoxContainer
             var row = _jobs[job.Id];
             UiKit.SetBar(row.Bar, job.DurationMs - job.LeftMs, job.DurationMs);
             row.Left.Text = job.IsDone ? "Hazır" : IndustryBuildPanel.Time(job.LeftMs);
-            row.Collect.Disabled = !atBase || !job.IsDone;
-            row.Cancel.Disabled = !atBase;
+            var here = atBase && job.Station == state.Station;
+            row.Collect.Disabled = !here || !job.IsDone;
+            row.Collect.TooltipText = here ? "" : $"{MapCatalog.Get(job.Station).Name} istasyonunda teslim alınır.";
+            row.Cancel.Disabled = !here;
             row.Cancel.Text = _askedCancel == job.Id ? "Emin misin?" : "İptal Et";
         }
         _slots.Text = $"Üretim: {state.Jobs.Count(job => job.IsBuild)} / {IndustryRules.JobSlots(state)}     "
                       + $"Araştırma ve kopyalama: {state.Jobs.Count(job => !job.IsBuild)} / {IndustryRules.ResearchSlots}";
-        _collectAll.Disabled = !atBase || !state.Jobs.Exists(job => job.IsDone);
+        _collectAll.Disabled = !atBase || !state.Jobs.Exists(job => job.IsDone && job.Station == state.Station);
     }
 
     private void BuildRows(HangarState state)
@@ -84,7 +87,7 @@ public partial class IndustryJobsPanel : VBoxContainer
             });
             var middle = UiKit.Column(3);
             middle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            middle.AddChild(UiKit.Label(IndustryBuildPanel.Text(job), 14));
+            middle.AddChild(UiKit.Label($"{IndustryBuildPanel.Text(job)} · {MapCatalog.Get(job.Station).Name} istasyonu", 14));
             var (bar, left) = UiKit.TextBar(UiStyle.Accent, 16, 11);
             middle.AddChild(bar);
             row.AddChild(middle);

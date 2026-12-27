@@ -28,7 +28,7 @@ var lines = new List<string>
     "kind;level;ship;gear;gear_eter;map;net;low;high;bounty;loot;ore;ammo;losses;eter;losses_eter;kills;deaths;retreats;units;trips;away_min;best",
 };
 // What the ship and everything on it cost in the shop.
-var worth = Stages.All.ToDictionary(stage => stage, stage => Insurance.ValueOf(HangarRules.PaidLossOf(stage.Build())));
+var worth = Stages.All.ToDictionary(stage => stage, stage => HangarRules.RebuyPrice(HangarRules.LossOf(stage.Build())));
 foreach (var row in results)
 {
     var hour = row.Hour;

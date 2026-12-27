@@ -69,6 +69,8 @@ public partial class NetworkClient : Node
     public event Action<PilotTagPacket>? PilotTagChanged;
     public event Action<LootPacket>? LootDropped;
     public event Action<LootGonePacket>? LootGone;
+    /// <summary>A destroyed pilot's wreck lies on the map; <see cref="LootGone"/> tells when it is gone.</summary>
+    public event Action<WreckPacket>? WreckSpawned;
     public event Action<MaterialsPacket>? MaterialsChanged;
     /// <summary>The pilot's skills and quests moved on in play.</summary>
     public event Action<ProgressPacket>? ProgressChanged;
@@ -414,6 +416,9 @@ public partial class NetworkClient : Node
                 break;
             case PacketType.Loot:
                 LootDropped?.Invoke(LootPacket.Read(reader));
+                break;
+            case PacketType.Wreck:
+                WreckSpawned?.Invoke(WreckPacket.Read(reader));
                 break;
             case PacketType.LootGone:
                 LootGone?.Invoke(LootGonePacket.Read(reader));

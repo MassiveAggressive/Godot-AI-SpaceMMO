@@ -101,7 +101,7 @@ public class LoadoutRulesTests
         Assert.Equal(HangarError.ShipTooWeak, LoadoutRules.PutOn(state, [pet], ship: ShipType.Starter).Error);
         Assert.Equal(HangarError.AlreadyEquipped, LoadoutRules.WhyNot(state, drone).Error);
         state.Skills.Xp.Remove(SkillType.Laser);
-        state.Items.Add(new OwnedItem { Id = 9999, Type = ItemType.Laser5 });
+        state.Items.Add(new OwnedItem { Id = 9999, Type = ItemType.Laser5, At = Hangars.Home });
         const int strong = 9999;
         Assert.Equal(HangarError.SkillTooLow, LoadoutRules.WhyNot(state, strong, ShipType.Starter).Error);
     }
@@ -123,7 +123,7 @@ public class LoadoutRulesTests
         Assert.True(LoadoutRules.TakeOff(state, [pet.Id, module, state.Drones[0].Id, onShip]).Ok);
         Assert.Null(state.ActivePet);
         Assert.Empty(pet.Fitted);
-        Assert.Equal(1, state.PetModules[PetModule.Defense]);
+        Assert.Equal(1, state.Here().PetModules[PetModule.Defense]);
         Assert.Equal([state.Drones[1].Id], state.DronesOf(state.ActiveShip).Select(drone => drone.Id));
         Assert.True(state.FindItem(onDrone)!.IsStored);
         Assert.True(state.FindItem(onShip)!.IsStored);

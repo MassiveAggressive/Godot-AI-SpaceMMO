@@ -2,6 +2,23 @@
 
 Tarih: 2026-12-24. Araç: `tools/SpaceMMO.EconomySim`. Ödüllere ve fiyatlara dokunulmadı. Sayılar, güçsüz gemilerin (Çaylak, Mızrak, Köstebek) dron taşımadığı ve yaratıkların hedefini gördüğü sürece kovaladığı son hâlle yeniden ölçüldü.
 
+## Envanter sisteminden sonra (2026-12-27)
+
+Eşyaların istasyona bağlanması, yalnızca gemiyi ödeyen sigorta ve enkazla aynı simülasyon yeniden çalıştırıldı. "Önce", aşağıdaki "Warp'tan sonra" ölçümüdür.
+
+| Seviye | Savaşçı | Harita | Önce → şimdi | Madenci | Harita | Önce → şimdi |
+|---|---|---|---|---|---|---|
+| 0 | Çaylak | 1-2 | 0,70 → 0,71 M | Çaylak | 1-1 | 0,10 → 0,10 M |
+| 1 | Mızrak | 1-3 | 2,1 → 2,1 M | Köstebek | 4-1 | 3,7 → 3,7 M |
+| 2 | Kale | 1-4 | 12,9 → 12,9 M | Katır | 4-2 | 6,5 → 6,7 M |
+| 3 | Şahin | 1-5 | 24,5 → 24,5 M | Katır | 4-2 | 9,1 → 9,0 M |
+| 4 | Titan | 1-7 (önce 4-2) | 73,5 → 74,4 M | Mamut | 4-3 | 23,6 → 24,9 M |
+| 5 | Amiral | 5-1 | 144,1 → 145,4 M | Mamut | 4-6-1 | 51,4 → 50,7 M |
+
+- **Gelir değişmedi:** farkların hepsi denemeler arasındaki oynaklığın içinde. Ödüllere dokunulmadı.
+- Kayıp pahalandı, ama en iyi haritalarda az ölünüyor. En çok ödeyen Mamut (4-3): saatte 0,6 ölümle 1,4 M, gelirinin yaklaşık %6'sı.
+- **Kapsamadığı:** pilotun enkazını hep geri aldığı sayıldı (eşyaların yarısı); enkazı başkası alırsa kayıp büyür. Eşyayı üsler arasında taşımak ve cephane için dönmek ölçülmedi, simülasyonda cephane kendiliğinden dolar.
+
 ## Warp'tan sonra (2026-12-26)
 
 Sistem içi warp gelince (yolculuk süresi olmadan, portalda 3 sn hazırlıkla) aynı simülasyon yeniden çalıştırıldı. Aşağıdaki bölümler warp'tan önceki ölçümdür.
@@ -99,4 +116,4 @@ Yapay pilotlar ağ olmadan sunucunun kendi haritalarında oynadı: gerçek yarat
 - **Oynaklık:** çoğu sonuç denemeler arasında %10 oynar; tehlikeli haritalarda daha çok (Köstebek 4-1: 1,7–3,0 M; Mamut 4-4: 25–39 M).
 - Savaşçı deposu dolunca kutu toplamayı bırakır; hammaddenin değeri ödüllerin yanında çok küçük.
 
-Yeniden çalıştırmak (yaklaşık 30 sn): `dotnet run -c Release --project tools/SpaceMMO.EconomySim -- --hours 2 --runs 6 --out gelir.csv`. Aşamalar `Stages/Stages.cs`'te.
+Yeniden çalıştırmak (yaklaşık 30 sn, bulutta 2 dk): `dotnet run -c Release --project tools/SpaceMMO.EconomySim -- --hours 2 --runs 6 --out gelir.csv`. Aşamalar `Stages/Stages.cs`'te.

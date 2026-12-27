@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.ZoneServer;
@@ -35,8 +36,8 @@ public static class HangarJson
         nameof(HangarState.Credits), nameof(HangarState.Eter), nameof(HangarState.Energy),
         nameof(HangarState.ActiveShip), nameof(HangarState.Ammo), nameof(HangarState.SelectedAmmo),
         nameof(HangarState.SelectedRocket),
-        nameof(HangarState.Materials), nameof(HangarState.BoostEndsMs),
-        nameof(HangarState.Depot), nameof(HangarState.Parts),
+        "Materials", "Depot", "Parts", // of hangars saved before things had a place
+        nameof(HangarState.Stations), nameof(HangarState.Notice), nameof(HangarState.BoostEndsMs),
         nameof(HangarState.LaserBoostRounds), nameof(HangarState.RocketBoostRounds),
         nameof(HangarState.ActiveFormation),
         .. Retired,
@@ -45,7 +46,7 @@ public static class HangarJson
     ];
 
     private static readonly string[] VolatilePet =
-        [nameof(OwnedPet.Out), nameof(OwnedPet.Materials), nameof(OwnedPet.ActiveModule), nameof(OwnedPet.CollectGroups)];
+        [nameof(OwnedPet.Out), nameof(OwnedPet.Materials), nameof(OwnedPet.ActiveModule), nameof(OwnedPet.CollectGroups), nameof(OwnedPet.At)];
 
     public static string Write(HangarState state)
     {
@@ -72,13 +73,14 @@ public static class HangarJson
     /// are listed in <see cref="HangarLoad.Losses"/>. One older than <see cref="HangarState.OldestKeptVersion"/> starts over
     /// (<see cref="HangarLoad.Reset"/>). A hangar that cannot be read at all throws.
     /// </summary>
-    public static HangarLoad Load(string? json, long credits)
+    /// <param name="home">The map of the station things without a place are put at (all of an older hangar's).</param>
+    public static HangarLoad Load(string? json, long credits, int home = HangarState.DefaultHome)
     {
         if (string.IsNullOrEmpty(json))
         {
             var starter = HangarState.CreateStarter();
             starter.Credits = credits + HangarState.StarterCredits;
-            starter.Normalize();
+            starter.Normalize(home);
             return new HangarLoad(starter, HangarState.CurrentSchemaVersion, []);
         }
 
@@ -103,7 +105,7 @@ public static class HangarJson
         var state = JsonSerializer.Deserialize<HangarState>(json, Options) ?? HangarState.CreateStarter();
         state.Credits = credits;
         var before = Census(state);
-        state.Normalize(); // hangars saved by older versions
+        state.Normalize(home); // hangars saved by older versions
         var after = Census(state);
         foreach (var (what, count) in before)
             if (after.GetValueOrDefault(what) < count) losses.Add($"{what}: {count} → {after.GetValueOrDefault(what)}");
@@ -130,10 +132,33 @@ public static class HangarJson
     {
         var node = JsonNode.Parse(json);
         if (node is not JsonObject hangar) return node;
+        var stations = hangar[nameof(HangarState.Stations)];
         foreach (var name in Volatile) hangar.Remove(name);
         if (hangar[nameof(HangarState.Pets)] is JsonArray pets)
             foreach (var pet in pets.OfType<JsonObject>())
                 foreach (var name in VolatilePet) pet.Remove(name);
+        // Moving things changes nothing owned: where they are does not count, and pet modules in no pet only in all.
+        var modules = new Dictionary<string, long>();
+        void Count(JsonNode? store)
+        {
+            foreach (var (module, count) in store?[nameof(Store.PetModules)] as JsonObject ?? [])
+                modules[module] = modules.GetValueOrDefault(module) + (count?.GetValue<long>() ?? 0);
+        }
+        foreach (var store in (stations as JsonObject)?.Select(pair => pair.Value) ?? []) Count(store);
+        if (hangar[nameof(HangarState.Ships)] is JsonArray ships)
+            foreach (var ship in ships.OfType<JsonObject>())
+            {
+                Count(ship[nameof(OwnedShip.Hold)]);
+                ship.Remove(nameof(OwnedShip.Hold));
+                ship.Remove(nameof(OwnedShip.Station));
+                ship.Remove(nameof(OwnedShip.Refill));
+            }
+        if (modules.Count > 0) hangar["SpareModules"] = JsonSerializer.SerializeToNode(new SortedDictionary<string, long>(modules));
+        foreach (var kind in new[] { nameof(HangarState.Items), nameof(HangarState.Drones) })
+            if (hangar[kind] is JsonArray things)
+                foreach (var thing in things.OfType<JsonObject>()) thing.Remove(nameof(OwnedItem.At));
+        if (hangar[nameof(HangarState.Blueprints)] is JsonArray blueprints)
+            foreach (var blueprint in blueprints.OfType<JsonObject>()) blueprint.Remove(nameof(OwnedBlueprint.At));
         if (hangar[nameof(HangarState.Skills)] is JsonObject skills)
         {
             // XP comes in all the time: only a level gained (or lost) counts as a change.
@@ -188,6 +213,13 @@ public static class HangarJson
     private static IEnumerable<OwnedPet> AllPets(HangarState state) =>
         (state.Pets ?? []).Concat(state.OnlyPet is { } only ? [only] : []);
 
+    private static IEnumerable<Store> Stores(HangarState state) => state.Stations.Values.Concat(state.Ships.Select(ship => ship.Hold));
+
+    private static int AmmoKinds(HangarState state) => Stores(state).SelectMany(store => store.Ammo).Concat(state.OldAmmo ?? [])
+        .Where(held => held.Value > 0).Select(held => held.Key).Distinct().Count();
+
+    private static long Goods<T>(Dictionary<T, int>? goods) where T : notnull => goods?.Values.Where(count => count > 0).Sum(count => (long)count) ?? 0;
+
     /// <summary>How much of each kind of thing a hangar holds: what loading must not lose.</summary>
     private static Dictionary<string, long> Census(HangarState state) => new()
     {
@@ -195,15 +227,15 @@ public static class HangarJson
         ["eşya"] = state.Items.Count,
         ["dron"] = state.Drones.Count,
         ["formasyon"] = state.Formations.Where(type => type != FormationType.Default).Distinct().Count(),
-        ["cephane türü"] = state.Ammo.Count(pair => pair.Value > 0),
-        ["hammadde türü"] = state.Materials.Count(pair => pair.Value > 0)
-                            + AllPets(state).Sum(pet => pet.Materials.Count(pair => pair.Value > 0)),
-        ["depodaki hammadde türü"] = state.Depot.Count(pair => pair.Value > 0),
-        ["parça türü"] = state.Parts.Count(pair => pair.Value > 0),
+        ["cephane türü"] = AmmoKinds(state),
+        ["hammadde"] = Goods(state.OldMaterials) + Goods(state.OldDepot) + Stores(state).Sum(store => Goods(store.Materials))
+                       + AllPets(state).Sum(pet => Goods(pet.Materials)),
+        ["parça türü"] = Stores(state).SelectMany(store => store.Parts).Concat(state.OldParts ?? [])
+            .Where(held => held.Value > 0).Select(held => held.Key).Distinct().Count(),
         ["plan"] = state.Blueprints.Count,
         ["üretim işi"] = state.Jobs.Count,
         ["pet"] = AllPets(state).Count(),
-        ["pet modülü"] = (state.PetModules?.Values.Sum() ?? 0) + AllPets(state).Sum(pet => (pet.Modules ?? pet.Fitted).Distinct().Count()),
+        ["pet modülü"] = Goods(state.OldPetModules) + Stores(state).Sum(store => Goods(store.PetModules)) + AllPets(state).Sum(pet => (pet.Modules ?? pet.Fitted).Distinct().Count()),
         ["yetenek seviyeleri"] = state.Skills?.Xp.Keys.Where(SkillCatalog.IsKnown).Sum(state.Skills.Level) ?? 0,
         ["ustalık seviyeleri"] = state.Skills?.Mastery?.Values.Sum(Mastery.LevelAt) ?? 0,
         ["açılmış hat"] = state.Skills?.Lines.Distinct().Count() ?? 0,

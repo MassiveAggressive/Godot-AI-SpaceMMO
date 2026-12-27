@@ -3,23 +3,25 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using SpaceMMO.Shared.Economy;
+using SpaceMMO.Shared.Industry;
 using SpaceMMO.Shared.Progression;
 
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// A window of <see cref="ItemCell"/>s, the <see cref="EquipmentWindow"/> or the <see cref="InventoryWindow"/>: a header,
-/// the cells in a list that scrolls, and at the bottom what is picked, with its buttons. Things are dragged between the
-/// two windows (let go anywhere on the other one), double pressed, or picked and moved with the button.
+/// A pane of <see cref="ItemCell"/>s in a window, what is on a ship (<see cref="EquipmentPane"/>) or what is kept in a place
+/// (<see cref="InventoryView"/>): a header, the cells in a list that scrolls, and at the bottom what is picked, with its
+/// buttons. Things are dragged between the panes (let go anywhere on the other one), double pressed, or picked and moved
+/// with a button. The window that shows it calls <see cref="Opened"/>.
 /// <para>
 /// A press picks one thing (and drops what was picked), Ctrl one more, Shift every thing like it (same model; picked when
 /// the button comes up); Shift and a drag draws a box that picks everything it touches (with Ctrl too, in addition to
 /// those picked). What is picked moves together: dragged, or with a double press on one of them.
 /// </para>
-/// Changes are made only at the station (the server checks again); the refusals show at the bottom of the window that
-/// asked.
+/// A ship's equipment changes only at a base station (the server checks again); the refusals show at the bottom of the
+/// pane that asked.
 /// </summary>
-public abstract partial class CellWindow : HudWindow
+public abstract partial class CellPane : VBoxContainer
 {
     /// <summary>A press must move this far (px) to draw a box rather than be a click.</summary>
     private const float BoxThreshold = 5f;
@@ -30,10 +32,9 @@ public abstract partial class CellWindow : HudWindow
     protected HangarDesk Desk { get; private set; } = null!;
     /// <summary>What scrolls: the sections of cells.</summary>
     protected VBoxContainer Sections { get; private set; } = null!;
-    /// <summary>Whether the last build was at the station, where things can be moved.</summary>
+    /// <summary>Whether the last build was at a base station, where the ship's equipment can be changed.</summary>
     protected bool ShownDocked { get; private set; }
 
-    private Control _content = null!;
     private ScrollContainer _scroll = null!;
     private int _shownVersion = -1;
     /// <summary>The sections the player folded (by title): they stay so when the window is built again.</summary>
@@ -61,33 +62,53 @@ public abstract partial class CellWindow : HudWindow
     protected Vector2 Pointer => _pointer;
     private List<int> _boxBase = new();
 
+    /// <summary>It was built again (what is owned, in reach or fitted changed).</summary>
+    public event Action<HangarState>? Filled;
+
+    /// <summary>The hangar whose things it shows (the pilot's; that of the fitting tried out in some panes).</summary>
+    protected virtual HangarState? Shown => Desk.State;
+    /// <summary>Whether what is on a ship can be changed now.</summary>
+    protected virtual bool CanChange => Desk.Docked;
+    /// <summary>Whether it shows a fitting tried out, not things the pilot has: they stay in the equipment window and are not sold.</summary>
+    protected virtual bool IsTrial => false;
+
     /// <summary>What is above the cells.</summary>
     protected abstract Control BuildHeader();
     protected abstract void Fill(HangarState state);
-    /// <summary>The window's own move, of its button and a double press: onto the ship or off it. Returns a refusal, if any.</summary>
+    /// <summary>The pane's own move, of its button: onto the ship or off it. Returns a refusal, if any.</summary>
     protected abstract string Move(IReadOnlyCollection<int> keys);
+    /// <summary>What a double press does.</summary>
+    protected virtual string DoublePress(IReadOnlyCollection<int> keys) => Move(keys);
     protected abstract string MoveText { get; }
     /// <summary>Which of these the button can move now.</summary>
     protected abstract List<int> Movable(IReadOnlyList<int> keys);
-    protected abstract bool Takes(int place, IReadOnlyList<int> keys, bool fitted);
-    protected abstract string Drop(int place, IReadOnlyList<int> keys, bool fitted);
+    /// <summary>Whether a drag may end here: on a cell's <see cref="ItemCell.Place"/>, or <see cref="LoadoutRules.Anywhere"/>.</summary>
+    protected abstract bool Takes(int place, CellDrag drag);
+    protected abstract string Drop(int place, CellDrag drag);
+    /// <summary>Whether cells can be dragged out now.</summary>
+    protected virtual bool CanDrag => ShownDocked;
+    /// <summary>Where a drag from here says its things are.</summary>
+    protected virtual Place From => default;
+    /// <summary>What shows of the hangar changed without its <see cref="Economy.PlayerHangar.Version"/> changing (goods collected).</summary>
+    protected virtual bool IsStale(HangarState state) => false;
+    /// <summary>More of the bottom: buttons and texts of the pane's own.</summary>
+    protected virtual void FillMore(HangarState state) { }
     /// <summary>What the bottom says while nothing is picked.</summary>
     protected abstract string Hint { get; }
 
     public override void _Ready()
     {
-        base._Ready();
-        var main = UiKit.Column(8);
-        _content = main;
-        Frame.GetNode<Control>("Body").AddChild(main);
-        main.AddChild(BuildHeader());
+        AddThemeConstantOverride("separation", 8);
+        SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        SizeFlagsVertical = SizeFlags.ExpandFill;
+        AddChild(BuildHeader());
         Sections = UiKit.Column(10);
         _scroll = UiKit.Scroll(Sections);
         // Its room is kept while there is nothing to scroll, so the cells do not jump.
         _scroll.VerticalScrollMode = ScrollContainer.ScrollMode.Reserve;
-        main.AddChild(_scroll);
-        main.AddChild(new HSeparator());
-        main.AddChild(BuildDetail());
+        AddChild(_scroll);
+        AddChild(new HSeparator());
+        AddChild(BuildDetail());
 
         // A refusal floats over the bottom of the window while there is one: it takes no room.
         _message = UiKit.Label("", 13, UiStyle.Bad);
@@ -104,26 +125,28 @@ public abstract partial class CellWindow : HudWindow
         AddChild(_box);
     }
 
-    public void Setup(HangarDesk desk)
+    public virtual void Setup(HangarDesk desk)
     {
         Desk = desk;
         Desk.Hangar.Changed += OnHangarChanged;
         Desk.Hangar.Refused += ShowMessage;
         Desk.Selling.Refused += ShowMessage;
         Desk.ShipChanged += OnShipChanged;
+        Desk.TrialChanged += Refresh;
     }
 
     public override void _ExitTree()
     {
-        base._ExitTree();
         if (Desk is null) return;
         Desk.Hangar.Changed -= OnHangarChanged;
         Desk.Hangar.Refused -= ShowMessage;
         Desk.Selling.Refused -= ShowMessage;
         Desk.ShipChanged -= OnShipChanged;
+        Desk.TrialChanged -= Refresh;
     }
 
-    protected override void OnOpened()
+    /// <summary>The window was opened.</summary>
+    public virtual void Opened()
     {
         _message.Text = "";
         Refresh();
@@ -131,7 +154,7 @@ public abstract partial class CellWindow : HudWindow
 
     public override void _Process(double delta)
     {
-        if (Visible && Desk is not null && Desk.Docked != ShownDocked) Refresh();
+        if (IsVisibleInTree() && Desk is not null && CanChange != ShownDocked) Refresh();
         PlaceMessage();
     }
 
@@ -149,15 +172,15 @@ public abstract partial class CellWindow : HudWindow
     /// </summary>
     private void OnHangarChanged()
     {
-        if (!Visible) return;
-        if (Desk.State is not { } state || Desk.Hangar.Version != _shownVersion) Refresh();
+        if (!IsVisibleInTree()) return;
+        if (Shown is not { } state || Desk.Hangar.Version != _shownVersion || IsStale(state)) Refresh();
         else FillDetail(state);
     }
 
     protected void Refresh()
     {
-        if (!Visible || Desk?.State is not { } state) return;
-        ShownDocked = Desk.Docked;
+        if (!IsVisibleInTree() || Desk is null || Shown is not { } state) return;
+        ShownDocked = CanChange;
         _shownVersion = Desk.Hangar.Version;
         UiKit.Clear(Sections);
         Fill(state);
@@ -165,7 +188,8 @@ public abstract partial class CellWindow : HudWindow
         _picked.RemoveAll(key => !there.Contains(key));
         foreach (var cell in Cells()) cell.Selected = _picked.Contains(cell.Key);
         FillDetail(state);
-        ForwardDrops(_content);
+        ForwardDrops(this);
+        Filled?.Invoke(state);
     }
 
     // ---- Building ----
@@ -173,7 +197,7 @@ public abstract partial class CellWindow : HudWindow
     private Control BuildDetail()
     {
         var detail = UiKit.Column(2);
-        detail.CustomMinimumSize = new Vector2(0, 62);
+        detail.CustomMinimumSize = new Vector2(0, 66);
         var top = UiKit.Row(6);
         _name = UiKit.Label("", 14, UiStyle.Heading);
         _name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -190,6 +214,7 @@ public abstract partial class CellWindow : HudWindow
             button.AddThemeFontSizeOverride("font_size", 13);
             top.AddChild(button);
         }
+        BuildButtons(top);
         detail.AddChild(top);
         _info = UiKit.Label("", 12, UiStyle.TextDim, wrap: true);
         _info.VerticalAlignment = VerticalAlignment.Top;
@@ -197,6 +222,9 @@ public abstract partial class CellWindow : HudWindow
         detail.AddChild(_info);
         return detail;
     }
+
+    /// <summary>Adds the pane's own buttons to those at the bottom.</summary>
+    protected virtual void BuildButtons(HBoxContainer row) { }
 
     /// <summary>
     /// Adds a section that folds when its title is pressed: <paramref name="title"/> with <paramref name="note"/> after it,
@@ -224,16 +252,49 @@ public abstract partial class CellWindow : HudWindow
         return flow;
     }
 
+    /// <summary>The squares grow a little so that a full row reaches the right edge, however wide the window is.</summary>
+    protected void FitCells()
+    {
+        var width = Sections.Size.X;
+        if (width < ItemCell.CellSize) return;
+        var columns = Mathf.FloorToInt((width + Gap) / (ItemCell.CellSize + Gap));
+        var side = Mathf.Floor((width + Gap) / columns) - Gap;
+        foreach (var cell in CellsIn(Sections)) cell.CustomMinimumSize = new Vector2(side, side);
+    }
+
+    /// <summary>Strongest first, by what the item adds.</summary>
+    protected static IEnumerable<OwnedItem> Strongest(IEnumerable<OwnedItem> items) => items.OrderByDescending(item =>
+    {
+        var stats = ItemCatalog.Get(item.Type);
+        var rocketsPerMinute = stats.ReloadMs > 0 ? 60_000f / stats.ReloadMs : 0f;
+        return stats.DamageMin + stats.DamageMax + rocketsPerMinute + stats.Yield;
+    });
+
+    /// <summary>The items' sections, in the order shown.</summary>
+    protected static readonly ItemCategory[] Categories =
+        [ItemCategory.Laser, ItemCategory.RocketLauncher, ItemCategory.MiningLaser, ItemCategory.CrystalCutter];
+
+    protected static string CategoryName(ItemCategory category) => category switch
+    {
+        ItemCategory.Laser => "Lazerler",
+        ItemCategory.RocketLauncher => "Roketatarlar",
+        ItemCategory.MiningLaser => "Maden lazerleri",
+        ItemCategory.CrystalCutter => "Kristal kesiciler",
+        _ => category.ToString(),
+    };
+
     /// <summary>Adds a cell and connects it to the window.</summary>
     protected ItemCell Add(Container grid, ItemCell cell)
     {
-        cell.DragEnabled = ShownDocked;
+        cell.DragEnabled = CanDrag;
+        cell.From = From;
+        cell.Trial = IsTrial;
         cell.Pressed += OnCellPressed;
         cell.Released += OnCellReleased;
         cell.DoublePressed += OnCellDoublePressed;
         cell.DragKeys = DraggedWith;
-        cell.CanAccept = (at, keys, fitted) => Desk.Docked && Takes(at.Place, keys, fitted);
-        cell.Accepted = (at, keys, fitted) => Dropped(at.Place, keys, fitted);
+        cell.CanAccept = (at, drag) => Takes(at.Place, drag);
+        cell.Accepted = (at, drag) => Dropped(at.Place, drag);
         grid.AddChild(cell);
         return cell;
     }
@@ -258,46 +319,48 @@ public abstract partial class CellWindow : HudWindow
         return button;
     }
 
-    /// <summary>Things let go anywhere on the window count, not only on a cell.</summary>
+    /// <summary>Things let go anywhere on the pane count, not only on a cell.</summary>
     private void ForwardDrops(Control root)
     {
-        if (root is ItemCell) return; // cells handle drops themselves
+        if (root is ItemCell || TakesDropsItself(root)) return; // cells handle drops themselves
         root.SetDragForwarding(
             Callable.From((Vector2 _) => default(Variant)),
-            Callable.From((Vector2 _, Variant data) => Desk.Docked && ItemCell.Dragged(data) is { } dragged
-                                                       && Takes(LoadoutRules.Anywhere, dragged.Keys, dragged.Fitted)),
+            Callable.From((Vector2 _, Variant data) => ItemCell.Dragged(data) is { } dragged && Takes(LoadoutRules.Anywhere, dragged)),
             Callable.From((Vector2 _, Variant data) =>
             {
-                if (ItemCell.Dragged(data) is { } dragged) Dropped(LoadoutRules.Anywhere, dragged.Keys, dragged.Fitted);
+                if (ItemCell.Dragged(data) is { } dragged) Dropped(LoadoutRules.Anywhere, dragged);
             }));
         foreach (var child in root.GetChildren())
             if (child is Control control) ForwardDrops(control);
     }
 
+    /// <summary>Whether a control of the header takes drops of its own.</summary>
+    protected virtual bool TakesDropsItself(Control control) => false;
+
     // ---- Commands and messages ----
 
-    private void Command(Func<string> command)
+    protected void Command(Func<string> command)
     {
         Desk.Speaker = this;
         _message.Text = "";
         _message.Text = command();
     }
 
-    private void Dropped(int place, IReadOnlyList<int> keys, bool fitted)
+    private void Dropped(int place, CellDrag drag)
     {
         _collapseTo = null;
-        Command(() => Drop(place, keys, fitted));
+        Command(() => Drop(place, drag));
     }
 
     private void ShowMessage(string message)
     {
-        if (Visible && Desk.Speaker == this) _message.Text = message;
+        if (IsVisibleInTree() && Desk.Speaker == this) _message.Text = message;
     }
 
-    /// <summary>The message box, while there is a message: centered near the window's bottom edge.</summary>
+    /// <summary>The message box, while there is a message: centered near the pane's bottom edge.</summary>
     private void PlaceMessage()
     {
-        _message.Visible = Visible && _message.Text.Length > 0;
+        _message.Visible = IsVisibleInTree() && _message.Text.Length > 0;
         if (!_message.Visible) return;
         _message.ResetSize();
         var size = _message.GetCombinedMinimumSize();
@@ -318,13 +381,24 @@ public abstract partial class CellWindow : HudWindow
         _moveButton.Disabled = !ShownDocked;
         _moveButton.TooltipText = ShownDocked ? "" : "Yalnızca üs istasyonunda.";
         var sold = SellPrompt.Sellable(state, _picked).Count;
-        _sellButton.Visible = sold > 0;
+        _sellButton.Visible = sold > 0 && state.Station != 0 && !IsTrial;
         _sellButton.Text = sold > 1 ? $"Sat ({sold})" : "Sat";
+        FillMore(state);
+    }
+
+    /// <summary>What is picked, in the order picked.</summary>
+    protected IReadOnlyList<int> Picked => _picked;
+
+    protected void PickAll()
+    {
+        _picked.Clear();
+        _picked.AddRange(Cells().Select(cell => cell.Key));
+        ShowPicked();
     }
 
     private (string Name, string Info) Describe(HangarState state)
     {
-        if (_picked.Count == 0) return ("", ShownDocked ? Hint : "Donanım yalnızca üs istasyonunda değiştirilir.");
+        if (_picked.Count == 0) return ("", Hint);
         var items = _picked.Select(state.FindItem).OfType<OwnedItem>().ToList();
         if (_picked.Count > 1)
             return ($"{_picked.Count} eşya seçili", items.Count == 0 ? ""
@@ -332,6 +406,12 @@ public abstract partial class CellWindow : HudWindow
 
         var key = _picked[0];
         var ship = Desk.Ship(state);
+        if (ItemCell.MaterialOf(key) is { } material)
+            return (MaterialCatalog.Get(material).Name, $"{MaterialCell.Use(material)}\n{MaterialCell.PriceText(material)}");
+        if (ItemCell.AmmoOf(key) is { } ammo)
+            return (AmmoCatalog.Get(ammo).Name, WithLock(state, Requirements.For(ammo), ItemCell.AmmoText(ammo)));
+        if (ItemCell.PartOf(key) is { } part) return (RefineCatalog.Get(part).Name, ItemCell.PartText);
+        if (state.FindBlueprint(key) is { } plan) return (IndustryPlansPanel.PlanName(plan), ItemCell.BlueprintText(plan));
         if (LoadoutRules.ModuleOf(key) is not PetModule.None and var module)
             return (PetCatalog.ModuleName(module), WithLock(state, Requirements.For(module), PetCatalog.ModuleText(module)));
         if (items.Count == 1)
@@ -387,7 +467,7 @@ public abstract partial class CellWindow : HudWindow
     private void ShowPicked()
     {
         foreach (var cell in Cells()) cell.Selected = _picked.Contains(cell.Key);
-        if (Desk.State is { } state) FillDetail(state);
+        if (Shown is { } state) FillDetail(state);
     }
 
     private void PickOnly(int key)
@@ -463,7 +543,7 @@ public abstract partial class CellWindow : HudWindow
         else if (!_picked.Contains(cell.Key)) PickOnly(cell.Key);
         _collapsedFrom.Clear();
         ShowPicked();
-        Command(() => Move(_picked.ToList()));
+        Command(() => DoublePress(_picked.ToList()));
     }
 
     // ---- Picking with a box ----
@@ -475,8 +555,7 @@ public abstract partial class CellWindow : HudWindow
     /// </summary>
     public override void _Input(InputEvent @event)
     {
-        base._Input(@event);
-        if (!Visible) return;
+        if (!IsVisibleInTree()) return;
         // The pointer as the event has it (not asked from the system), in this window's canvas.
         if (@event is InputEventMouse mouse) _pointer = GetCanvasTransform().AffineInverse() * mouse.Position;
         switch (@event)
@@ -507,7 +586,7 @@ public abstract partial class CellWindow : HudWindow
     {
         var mouse = _pointer;
         if (!_scroll.GetGlobalRect().HasPoint(mouse)) return;
-        // Only on this window (not on another one over it), and not where the press does something else: titles fold,
+        // Only on this pane (not on another one over it), and not where the press does something else: titles fold,
         // buttons press, scroll bars scroll.
         var hovered = GetViewport().GuiGetHoveredControl();
         if (hovered is null || !IsAncestorOf(hovered)) return;

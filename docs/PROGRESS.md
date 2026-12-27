@@ -650,11 +650,33 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Tekerlek yıldızlar arasında imlece en yakın yıldıza gider; uzaklaşınca sistem yıldız haritasındaki yerine döner. Yıldıza basınca olan uçuş yavaş başlar.
 - Yalnızca istemci değişti. Pencere sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
 
-### Pencere sistemi EVE gibi (2026-12-27, dal `claude/project-thread-jvhnb8`, birleştirilmedi)
+### Gemi ve istasyon envanteri, 1. adım (2026-12-26, `claude/project-thread-0c0z7v` dalında)
+- Her silah, dron, pet, modül ve hammadde tek yerdedir: bir istasyonda, bir geminin deposunda ya da bir gemide takılı. Yalnızca bulunulan istasyondaki ve uçulan gemideki şeyler kullanılır, takılır, satılır, sökülür; başka istasyona gemiyle taşınır. Uçulmayan gemiler bırakıldıkları istasyonda, depolarıyla durur.
+- Pencereler: Envanter (R; yerlerin listesi, arama, filtre, sürükleyerek taşıma, ayrı pencerede açma), Ekipman (E; solda envanter, ortada gemi, sağda değerler), yeni Varlıklar (A; her istasyonda ne var, arama, haritada gösterme). Hangar yalnızca buradaki gemileri gösterir. Hammaddeler (K) penceresi ve Üretim'in Depo sekmesi kalktı, işleri Envanter'e geçti.
+- Eski kayıtlar ilk girişte kendiliğinden taşınır, eşya silinmez; ortak takılı eşyalar tek gemide kalır, bir pencere bunu anlatır.
+- Ölünce doğulan istasyonda duran en pahalı silahlı gemiyle çıkılır, orada yoksa Çaylak verilir.
+- Protokol 61, kayıt sürümü 17. Testler: 472. Ayrı veritabanıyla gerçek istemcide eski bir kaydın açılması, takma, çıkarma, taşıma, gemi değiştirme, öbür üsse geçince eşyaların geride kalması ve gemi kaybı denendi.
+
+### Cephane depoda, enkaz ve sigorta: envanterin 2. adımı (2026-12-26, `claude/project-thread-0c0z7v` dalında)
+- Gemi yalnızca kendi deposundaki cephaneyi atar (1.000 mermi ya da 100 roket 1 birim yer tutar). İstasyona gelince oradaki cephaneden kendiliğinden tamamlanır; miktar Ekipman'ın yeni "Cephane" bölümünden ayarlanır. Cephane yalnızca istasyonda alınır ve oranın envanterine gelir; hızlı satın alma geminin deposuna koyar.
+- Yok olan geminin üstündekilerin ve deposundakilerin her biri yarı olasılıkla enkazda kalır; enkaz 10 dakika durur, ilk alanındır. Sigorta yalnızca geminin kendisini öder, "Yeniden Al" mağaza fiyatıyla alır.
+- Hangar'da bedava "Çaylak Al". Bedava verilen LZ-1'ler satılmaz, sökülmez, enkaza düşmez.
+- Kaybı geri kazanma süresi (ideal avla, enkaz alınınca / alınmayınca): Mızrak 4 / 7, Kale 3 / 6, Şahin 5 / 11, Titan 8 / 16, Amiral 4 / 7 dakika. Gelir simülasyonu uyarlandı ama yeniden çalıştırılmadı (3. adımda).
+- Protokol 62, kayıt sürümü 18. Testler: 485. Ayrı veritabanıyla iki gerçek istemcide eski bir kaydın açılması, cephane taşıma, doldurma ayarı, istasyona dönünce doldurma, hızlı satın alma, gemi kaybı, enkazı başka pilotun alması, Yeniden Al ve Çaylak Al denendi.
+
+### Adlı dizilimler, deneme modu ve üslere bağlı üretim: envanterin 3. adımı (2026-12-27, `claude/project-thread-0c0z7v` dalında)
+- Parça, plan ve üretim işleri artık bulundukları üssün. Başka üste kullanmak için parça ve plan gemiyle taşınır (1'er birim), iş başladığı üste teslim alınır. Özgün plan üste alınır; düşen kopyalar geminin deposuna girer. Gemi kaybedilirse deposundaki plan ve parçalar da kaybolur ya da enkaza düşer.
+- Ekipman'ın solunda Dizilimler sekmesi: donanım adla kaydedilir (en çok 50), o modeldeki her gemiye takılır, eksikler tek düğmeyle alınıp takılır. Eski "Kaydet" ve "Geri Yükle" kalktı.
+- Deneme modu: istenen gemi modeli mağazadaki her eşyayla, almadan ve her yerde donatılıp değerleri görülür, dizilim olarak kaydedilebilir.
+- Envanter parça ve planları, Varlıklar planları ve süren işleri üslerinin altında gösterir. Eski kayıtların parça, plan ve işleri tek üsse iner, eski kayıtlı dizilim adlı dizilime döner.
+- Protokol 63, kayıt sürümü 19. Testler: 505. Ayrı veritabanıyla gerçek istemcide eski bir kaydın açılması, dizilim kaydetme, eksikleri alma, deneme, planı başka üsse taşıma, iptal ve araştırma denendi. Gelir yeniden ölçüldü, değişmedi (`GELIR-RAPORU.md`).
+
+### Pencere sistemi EVE gibi (2026-12-27, dal `claude/project-thread-jvhnb8`, `main`'e birleştirilmedi)
 - Pencere düğmeleri sol üstten sol kenardaki dikey çubuğa geçti: üstte bütün pencerelerin menüsü, altta warp, çıkış ve saat. İkonlar sürüklenerek sıralanır, sağ tıkla kaldırılır.
 - Pencereler ekran kenarlarına ve birbirine ancak bırakınca yapışır; sürüklerken imleci izler, yapışacağı yeri küçük oklar gösterir (Alt yapıştırmaz), Shift ile bitişik olanlar birlikte taşınır.
 - Pencerelerin birbirine sekme olması da yapılmıştı; kullanıcı istemedi, kaldırıldı.
 - Pencere menüsü: kilitle, saydam zemin, katla, tam ekran, sıfırla. Başlığa çift basmak artık tam ekran değil, katlar. Ctrl+W ve Ctrl+Shift+W kapatır.
 - Arkada kalan pencerenin tuşu onu kapatmaz, öne getirir. Biten üretim, tamamlanan görev ve özel mesaj ilgili ikonu yakar.
 - Ayarlar ▸ Arayüz: pencere zemininin koyuluğu ve pencereleri ilk yerlerine getirme.
-- Yalnızca istemci değişti; protokol ve kayıt sürümü aynı. Testler: 460. Ayrı veritabanıyla gerçek istemcide `--window-test` geçti (38 denetim).
+- Yalnızca istemci değişti; protokol ve kayıt sürümü aynı. Ayrı veritabanıyla gerçek istemcide `--window-test` geçti.
+- Kullanıcının isteğiyle (2026-12-27) envanter dalı `claude/project-thread-0c0z7v` (`581af59`) bu dala alındı: Envanter, Ekipman ve Varlıklar yeni pencere sistemiyle çalışır; protokol 63, kayıt sürümü 19. `main`'e birleştirilmedi.

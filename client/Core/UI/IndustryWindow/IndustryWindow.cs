@@ -10,11 +10,10 @@ using SpaceMMO.Shared.Protocol;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Production (U), in six tabs: what can be built (<see cref="IndustryBuildPanel"/>), the blueprints, researched and copied
+/// Production (U), in five tabs: what can be built (<see cref="IndustryBuildPanel"/>), the blueprints, researched and copied
 /// there (<see cref="IndustryPlansPanel"/>), the jobs running
-/// (<see cref="IndustryJobsPanel"/>), the refinery (a row for each part: what the amount set takes, what the depot has of
-/// it, "Rafine Et"), items taken apart (<see cref="IndustryDismantlePanel"/>) and the station depot (a row for each material held or stored, moved between the holds and the depot
-/// by the amount set). It opens anywhere, to look; but for buying blueprints the buttons work only at a base station (the
+/// (<see cref="IndustryJobsPanel"/>), the refinery (a row for each part: what the amount set takes, what this station's
+/// inventory has of it, "Rafine Et") and items taken apart (<see cref="IndustryDismantlePanel"/>). It opens anywhere, to look; the buttons work only at a base station (the
 /// server checks it too).
 /// </summary>
 [GlobalClass]
@@ -38,14 +37,7 @@ public partial class IndustryWindow : HudWindow
     private readonly IndustryDismantlePanel _dismantle = new();
     private Label _waste = null!;
     private Label _where = null!;
-    private GridContainer _depotRows = null!;
-    private Label _depotEmpty = null!;
-    private Label _hold = null!;
-    private Button _storeAll = null!;
-    private readonly Dictionary<MaterialType, DepotRow> _materials = new();
     private readonly Dictionary<PartType, PartRow> _parts = new();
-
-    private sealed record DepotRow(Label Held, Label Stored, AmountPicker Amount, Button Store, Button Take);
 
     private sealed record PartRow(Label Owned, IReadOnlyList<Label> Cost, AmountPicker Amount, Button Refine);
 
@@ -57,7 +49,7 @@ public partial class IndustryWindow : HudWindow
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
         Frame.GetNode<Control>("Body").AddChild(column);
 
-        _where = Note("Üretim, rafineri ve depo yalnızca üs istasyonunda çalışır; plan her yerde alınır.", UiStyle.Amber);
+        _where = Note("Üretim, rafineri, sökme ve plan alma yalnızca üs istasyonunda çalışır. Her üssün hammaddesi, parçaları ve işleri kendinindir.", UiStyle.Amber);
         column.AddChild(_where);
         _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         column.AddChild(_tabs);
@@ -66,12 +58,11 @@ public partial class IndustryWindow : HudWindow
         AddTab("İşler", _jobs);
         AddTab("Rafineri", BuildRefinery());
         AddTab("Sökme", _dismantle);
-        AddTab("Depo", BuildDepot());
         _message = UiKit.Label("", 13, UiStyle.Bad);
         _message.CustomMinimumSize = new Vector2(0, 18);
         column.AddChild(_message);
         if (OS.IsDebugBuild())
-            column.AddChild(UiKit.Button($"Test: depoya her hammaddeden +{DevGrantUnits:N0}",
+            column.AddChild(UiKit.Button($"Test: istasyona her hammaddeden +{DevGrantUnits:N0}",
                 () => _hangar.Send(HangarActionType.DevGrantMaterials, DevGrantUnits), 28));
     }
 
@@ -79,29 +70,6 @@ public partial class IndustryWindow : HudWindow
     {
         content.Name = title;
         _tabs.AddChild(content);
-    }
-
-    private Control BuildDepot()
-    {
-        var column = UiKit.Column(8);
-        column.AddChild(Note("Depo sınırsızdır, iki üssünde de aynıdır ve gemin yok edilse de güvendedir.", UiStyle.TextDim));
-        _depotRows = new GridContainer { Columns = 6 };
-        _depotRows.AddThemeConstantOverride("h_separation", 10);
-        _depotRows.AddThemeConstantOverride("v_separation", 4);
-        var list = UiKit.Column(6);
-        list.AddChild(_depotRows);
-        _depotEmpty = Note("Gemide de depoda da hammadde yok. Maden kaz ya da yaratıkların bıraktığı kutuları topla.", UiStyle.TextDim);
-        list.AddChild(_depotEmpty);
-        column.AddChild(UiKit.Scroll(list));
-        var bottom = UiKit.Row(10);
-        _hold = UiKit.Label("", 13, UiStyle.TextDim);
-        _hold.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        bottom.AddChild(_hold);
-        _storeAll = UiKit.Button("Hepsini Depoya Koy", () => _hangar.Send(HangarActionType.DepotStore, 0));
-        _storeAll.TooltipText = "Geminin ve petin deposundaki bütün hammaddeleri istasyon deposuna koyar.";
-        bottom.AddChild(_storeAll);
-        column.AddChild(bottom);
-        return column;
     }
 
     private Control BuildRefinery()
@@ -112,7 +80,7 @@ public partial class IndustryWindow : HudWindow
         var rows = new GridContainer { Columns = 5 };
         rows.AddThemeConstantOverride("h_separation", 10);
         rows.AddThemeConstantOverride("v_separation", 8);
-        foreach (var title in new[] { "Parça", "Eldeki", "Gereken (depodaki)", "Adet", "" }) rows.AddChild(UiKit.Label(title, 12, UiStyle.TextDim));
+        foreach (var title in new[] { "Parça", "Burada", "Gereken (istasyondaki)", "Adet", "" }) rows.AddChild(UiKit.Label(title, 12, UiStyle.TextDim));
         foreach (var type in RefineCatalog.All)
         {
             var part = type;
@@ -187,7 +155,7 @@ public partial class IndustryWindow : HudWindow
         _hangar.Refused -= OnRefused;
     }
 
-    /// <summary>Opens the window on a tab (0 build, 1 blueprints, 2 jobs, 3 refinery, 4 taking apart, 5 depot).</summary>
+    /// <summary>Opens the window on a tab (0 build, 1 blueprints, 2 jobs, 3 refinery, 4 taking apart).</summary>
     public void OpenTab(int tab)
     {
         if (tab >= 0 && tab < _tabs.GetTabCount()) _tabs.CurrentTab = tab;
@@ -218,68 +186,13 @@ public partial class IndustryWindow : HudWindow
         _plans.Refresh(state, atBase);
         _jobs.Refresh(state, atBase);
         _dismantle.Refresh(state, atBase);
-        RefreshDepot(state, atBase);
         RefreshRefinery(state, atBase);
-    }
-
-    private void RefreshDepot(HangarState state, bool atBase)
-    {
-        var shown = MaterialCatalog.All.Where(type => state.AllMaterialCount(type) > 0 || state.DepotCount(type) > 0).ToList();
-        if (!shown.SequenceEqual(_materials.Keys)) BuildDepotRows(shown);
-        _depotRows.Visible = shown.Count > 0;
-        _depotEmpty.Visible = shown.Count == 0;
-        foreach (var (type, row) in _materials)
-        {
-            var held = state.AllMaterialCount(type);
-            var stored = state.DepotCount(type);
-            row.Held.Text = held.ToString("N0");
-            row.Stored.Text = stored.ToString("N0");
-            // The amount follows the larger of the two until the player picks another; each button takes what there is.
-            var all = row.Amount.Value == row.Amount.Max;
-            row.Amount.Max = Math.Max(1, Math.Max(held, stored));
-            if (all) row.Amount.Value = row.Amount.Max;
-            row.Store.Disabled = !atBase || held == 0;
-            row.Take.Disabled = !atBase || stored == 0 || state.CargoRoom == 0;
-            row.Take.TooltipText = state.CargoRoom == 0 ? "Geminin deposu dolu." : "Geminin deposuna sığdığı kadarını alır.";
-        }
-        _hold.Text = $"Geminin deposu: {state.MaterialsHeld:N0} / {state.CargoCapacity:N0}";
-        _storeAll.Disabled = !atBase || !HangarRules.HeldMaterials(state).Any();
-    }
-
-    private void BuildDepotRows(IReadOnlyList<MaterialType> shown)
-    {
-        UiKit.Clear(_depotRows);
-        _materials.Clear();
-        if (shown.Count == 0) return;
-        foreach (var title in new[] { "Hammadde", "Gemide", "Depoda", "Adet", "", "" })
-        {
-            var heading = UiKit.Label(title, 12, UiStyle.TextDim);
-            if (title is "Gemide" or "Depoda") heading.HorizontalAlignment = HorizontalAlignment.Right;
-            _depotRows.AddChild(heading);
-        }
-        foreach (var type in shown)
-        {
-            var material = type;
-            var name = UiKit.Label(MaterialCatalog.Get(type).Name, 13, MaterialsWindow.ColorOf(type));
-            name.CustomMinimumSize = new Vector2(96, 0);
-            name.TooltipText = MaterialsWindow.Describe(type);
-            name.MouseFilter = MouseFilterEnum.Pass;
-            var held = Number(UiStyle.Text);
-            held.TooltipText = "Geminin ve petin deposunda";
-            held.MouseFilter = MouseFilterEnum.Pass;
-            var stored = Number(UiStyle.Amber);
-            var amount = new AmountPicker { Presets = AmountPicker.SellAmounts, UpToMax = true, CustomMinimumSize = new Vector2(90, 0), Max = 1 };
-            var store = UiKit.Button("Depoya Koy", () => _hangar.Send(HangarActionType.DepotStore, (int)material, amount.Current()), 28);
-            var take = UiKit.Button("Gemiye Al", () => _hangar.Send(HangarActionType.DepotTake, (int)material, amount.Current()), 28);
-            foreach (var part in new Control[] { name, held, stored, amount, store, take }) _depotRows.AddChild(part);
-            _materials[type] = new DepotRow(held, stored, amount, store, take);
-        }
     }
 
     private void RefreshRefinery(HangarState state, bool atBase)
     {
         var yield = IndustryRules.YieldPercent(state);
-        _waste.Text = $"İstasyon deposundaki hammaddeyi parçaya çevirir. Rafinerinin verimi %{yield}: gerisi boşa gider, yazan miktarlar bunu içerir.";
+        _waste.Text = $"Bu istasyonun envanterindeki hammaddeyi parçaya çevirir. Rafinerinin verimi %{yield}: gerisi boşa gider, yazan miktarlar bunu içerir.";
         foreach (var (type, row) in _parts)
         {
             var most = RefineCatalog.MaxParts(type, state.Depot, yield);
@@ -287,7 +200,7 @@ public partial class IndustryWindow : HudWindow
             row.Amount.Max = Math.Max(1, most); // with too little for one, the row still shows what one takes
             row.Amount.Disabled = most == 0;
             row.Refine.Disabled = !atBase || most == 0;
-            row.Refine.TooltipText = most == 0 ? "Depodaki hammadde bir parçaya yetmiyor." : $"Depodaki hammadde {most:N0} parçaya yeter.";
+            row.Refine.TooltipText = most == 0 ? "Bu istasyondaki hammadde bir parçaya yetmiyor." : $"Bu istasyondaki hammadde {most:N0} parçaya yeter.";
             foreach (var ((material, units), label) in RefineCatalog.Cost(type, row.Amount.Value, yield).Zip(row.Cost))
             {
                 var have = state.DepotCount(material);
