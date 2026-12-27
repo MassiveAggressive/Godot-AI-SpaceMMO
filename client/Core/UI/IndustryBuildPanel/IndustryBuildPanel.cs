@@ -318,7 +318,7 @@ public partial class IndustryBuildPanel : HBoxContainer
             var price = BlueprintCatalog.Price(_selected);
             _start.Text = $"Planı Satın Al ({UiKit.Money(price, Currency.Credits)})";
             _why.Text = locked is not null ? "" : !atBase ? "Plan üs istasyonunda alınır ve orada kalır." : state.Credits < price ? "Kredin plana yetmiyor."
-                : Elsewhere(state, _selected) is null ? "" : "Bu planın var ama başka yerde; oradan getirebilir ya da yenisini alabilirsin.";
+                : Elsewhere(state, _selected) is null ? "" : "Planın başka yerde: getir ya da burada yenisini al.";
             _start.Disabled = !atBase || locked is not null || state.Credits < price;
             return;
         }

@@ -85,7 +85,9 @@ public partial class EquipmentPane : CellPane
         top.AddChild(_clearButton);
         top.AddChild(_tryButton);
         header.AddChild(top);
-        _trialNote = UiKit.Inset(UiKit.Label("DENEME: hiçbir şey alınmaz, takılmaz ya da çıkarılmaz. Beğenirsen Dizilimler'den kaydet.", 12, UiStyle.Amber, wrap: true), 5);
+        var note = UiKit.Label("DENEME: hiçbir şey alınmaz, takılmaz ya da çıkarılmaz. Beğenirsen Dizilimler'den kaydet.", 12, UiStyle.Amber, wrap: true);
+        note.CustomMinimumSize = new Vector2(280, 0); // (its height is right from the start)
+        _trialNote = UiKit.Inset(note, 5);
         header.AddChild(_trialNote);
 
         _tabs = new TabBar { FocusMode = FocusModeEnum.None, ClipTabs = false, SwitchOnDragHover = false };

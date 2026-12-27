@@ -2,7 +2,7 @@
 
 Her eşyanın oyunda bir yeri olur: ya bir istasyonda ya da bir gemide. İstasyondaki eşya yalnızca o istasyondayken kullanılır, başka yere ancak gemiyle taşınır.
 
-Durum (2026-12-26): **1. ve 2. adım kodlandı** (dal `claude/project-thread-0c0z7v`, `main`'de değil; protokol 62, kayıt sürümü 18), 3. adım duruyor. Sayıların hepsi ilk tahmindir, denenince ayarlanır. Okunması kolay hâli: [Claude Doc](https://claude.ai/artifact/UcRTVuEM9PHP2qnkdieK2i).
+Durum (2026-12-27): **üç adımın hepsi kodlandı** (dal `claude/project-thread-0c0z7v`, `main`'de değil; protokol 63, kayıt sürümü 19). Sayıların hepsi ilk tahmindir, denenince ayarlanır. Okunması kolay hâli: [Claude Doc](https://claude.ai/artifact/UcRTVuEM9PHP2qnkdieK2i).
 
 ## 1. Kararlar
 
@@ -102,8 +102,9 @@ Hammadde bugünkü gibi adet başına 1 birimdir; depo boyları değişmez.
 
 - Rafineri, sökme ve üretim bulunulan üssün envanterinden alır ve oraya koyar.
 - İş, başlatıldığı üste sürer ve orada teslim alınır. İş sayısı sınırı pilot başınadır, üs başına değil.
-- Planların da yeri vardır: araştırılmış LZ-5 planı x-1'deyse x-10'da kullanılmaz. Özgün plan da gemiyle taşınabilir, ama gemiyle kaybolur; pencere bunu uyarır.
-- Özgün planlar yalnızca üste alınır. Düşen kopya planlar geminin deposuna girer.
+- Planların da yeri vardır: araştırılmış LZ-5 planı x-1'deyse x-10'da kullanılmaz. Özgün plan da gemiyle taşınabilir, ama gemiyle kaybolur ya da enkaza düşer.
+- Özgün planlar yalnızca üste alınır ve oraya gelir. Aynı planın bir özgünü başka üste de alınabilir. Düşen kopya planlar geminin deposuna girer; yer yoksa kutuda kalır.
+- İş başlayınca kullanılan plan üssün envanterine iner ve iş bitene kadar taşınmaz. Başka üsteki iş oradan alınır ya da iptal edilir.
 - Üretim yol haritasının sırası değişmez. Oyuncu pazarı gelince mallar istasyonlarda satılır; bu sistem onun da altyapısıdır.
 
 ## 7. Pencereler
@@ -150,12 +151,13 @@ EVE'nin fitting ekranı gibi üç sütun: solda envanter, ortada gemi, sağda de
 - Eşya soldan slota sürüklenir ya da çift basılır; slottan sola sürüklenince iner. Ortadaki Depo çubuğunun üstüne bırakılan, geminin deposuna gider.
 - **Dizilimler** sekmesi kayıtlı dizilimleri gösterir (aşağıda). Sol sütun bir düğmeyle gizlenir.
 - Yalnızca bulunulan üsteki gemiler donatılır. Uzayda pencere açılır, ama yalnızca bakılır ve denenir.
-- **Deneme modu** (EVE'deki simülasyon): her yerde, sahip olunmayan eşyalarla da gemi donatılır; değerler, güç ve CPU görünür, gerçek gemi değişmez.
+- **Deneme modu** (EVE'deki simülasyon, "Dene" düğmesi): her yerde, sahip olunmayan eşyalarla ve istenen gemi modeliyle donatılır; solda envanterin yerinde mağazadaki her şeyin kataloğu durur. Değerler, güç ve CPU görünür, gerçek gemi değişmez. Denenen donanım dizilim olarak kaydedilebilir.
 
 ### Kayıtlı dizilimler
 
 - Dizilim ada ve gemi modeline göre kaydedilir: hangi modelden kaç tane, nerede. Belirli eşyalara değil modellere bağlıdır, bu yüzden her istasyonda ve o modelden her gemide kullanılır.
-- Seçilince istasyondaki ve depodaki eşyalardan takılır. Eksikler listelenir; tek düğmeyle mağazadan alınabilir.
+- "Tak" istasyondaki ve depodaki eşyalardan takar, dizilimde olmayanlar istasyona iner. Eksikler kırmızı listelenir; "Eksikleri al ve tak" hepsini mağazadan alıp takar (hepsi alınamıyorsa hiçbiri alınmaz).
+- Kaydetmek, ad değiştirmek, silmek ve denemek her yerde, takmak yalnızca üste olur. En çok 50 dizilim tutulur.
 - Bugünkü Kaydet ve Geri Yükle'nin yerini alır.
 
 ### Varlıklar (A)
@@ -207,10 +209,10 @@ Kimsenin eşyası silinmez; pilot ilk girişinde kendiliğinden taşınır. Önc
 - **Sunucu.** Hangi istasyonda olunduğunu istemci söylemez; sunucu geminin konumundan bulur (`MapDefinition.IsAtStation`). Bugün istasyon işlemlerinin hepsi tek yerde (`ZoneServer`) denetlendiği için değişiklik orada toplanır.
 - **Enkaz.** Yeni `World/Wreck`: `Loot` gibi haritada durur, ama sahibi yoktur ve içinde eşya, dron, pet ve sayılan mallar bulunur. Eşya başka pilotun hangarına geçince o hangarda yeni kimlik alır. Kutularla aynı numaraları ve toplama paketini kullanır (`WreckPacket`, `CollectLootPacket`). Enkaz yalnızca bellektedir; sunucu kapanırsa içindekiler kaybolur. Kim ne aldı, `pilot_transactions`'a yazılır.
 - **İstemci.** Envanterin içi tek bir `InventoryView` bileşenidir; Envanter penceresi, ondan ayrılan pencereler ve Ekipman'ın sol sütunu aynısını kullanır. Varlıklar (`AssetsWindow`) sunucudan ek bir şey istemez, çünkü bütün hangar zaten istemcidedir.
-- **Dizilimler.** `HangarState.SavedLayout` yerine `Fittings` listesi (ad, gemi modeli, yerleriyle modeller). Deneme modu istemcide, `HangarState`'in bir kopyası ve aynı `LoadoutMath` ile çalışır; sunucuya gitmez.
+- **Dizilimler.** `HangarState.SavedLayout` yerine `Fittings` listesi (`SavedFitting`: ad, gemi modeli, yerleriyle modeller; `SavedFittingRules`, `SaveFittingPacket`). Deneme modu (`FittingTrial`) istemcide, kendi `HangarState`'i ve aynı `LoadoutRules` ile `LoadoutMath`'le çalışır; sunucuya gitmez.
 - **Savaş.** `Map` cephaneyi geminin deposundan harcar. Bitince ateş bugünkü gibi kesilir.
 - **Paketler.** `StoragePacket` (kimlikler, sayılan mallar, kaynak, hedef; hammadde satışı da) eklendi. `DepotStore`, `DepotTake` artık kullanılmaz, numaraları yeniden verilmez. Protokol sürümü artar.
-- **Kayıt.** Her şey `pilots.hangar` içinde kalır, yeni tablo gerekmez. `CurrentSchemaVersion` 1. adımda 17, 2. adımda 18 oldu. Yalnızca yer değiştirmek sahipliği değiştirmediği için `hangar_history`'ye kopya yazdırmaz (`HangarJson.SameOwnership`).
+- **Kayıt.** Her şey `pilots.hangar` içinde kalır, yeni tablo gerekmez. `CurrentSchemaVersion` 1. adımda 17, 2. adımda 18, 3. adımda 19 oldu. Yalnızca yer değiştirmek sahipliği değiştirmediği için `hangar_history`'ye kopya yazdırmaz (`HangarJson.SameOwnership`).
 - **Sunucular arası geçiş.** Yerler veritabanında durduğundan `ShipCarry`'ye bir şey eklenmez.
 - **Araçlar.** Gelir simülasyonu ve yük botları cephaneyi depodan kullanacak şekilde uyarlanır, gelir yeniden ölçülür. `ShipLossTests` depodaki cephaneyi de sayar.
 
@@ -222,9 +224,7 @@ Büyük ve geri alınması zor bir değişiklik olduğu için ayrı dalda yapıl
 
 1. **Yerler ve pencereler.** ✅ (dalda) Her şeyin tek yeri, istasyon envanterleri, her geminin kendi deposu, eşyanın taşınması, kayıtların taşınması; Envanter, Hangar, Varlıklar ve içinde envanter olan Ekipman penceresi.
 2. **Cephane ve gemi kaybı.** ✅ (dalda) Cephane depoda, kendiliğinden doldurma, satın almanın istasyona bağlanması, bedava Çaylak, enkaz, sigorta ve Yeniden Al.
-3. **Dizilimler ve üretim.** Adlı dizilimler, eksikleri alma, deneme modu; parça, plan ve işlerin üslere bağlanması; gelir ölçümü.
-
-2. adımdan sonra henüz olmayanlar: parça, plan ve işler hâlâ pilotundur (depoda yer tutmaz, her üste kullanılır); kayıtlı dizilim bugünkü hâliyle, bulunulan üste çalışır; Ekipman'ın Dizilimler sekmesi ve deneme modu yok; Varlıklar üretim işlerini istasyonlara dağıtmadan sayar.
+3. **Dizilimler ve üretim.** ✅ (dalda) Adlı dizilimler, eksikleri alma, deneme modu; parça, plan ve işlerin üslere bağlanması; gelir ölçümü.
 
 Test kolaylığı olarak `--dev` sunucusunda Envanter'e "Test: her şeyi buraya getir" düğmesi konur (`TEST-NOTLARI.md`).
 

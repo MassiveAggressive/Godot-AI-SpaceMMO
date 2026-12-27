@@ -663,3 +663,10 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Hangar'da bedava "Çaylak Al". Bedava verilen LZ-1'ler satılmaz, sökülmez, enkaza düşmez.
 - Kaybı geri kazanma süresi (ideal avla, enkaz alınınca / alınmayınca): Mızrak 4 / 7, Kale 3 / 6, Şahin 5 / 11, Titan 8 / 16, Amiral 4 / 7 dakika. Gelir simülasyonu uyarlandı ama yeniden çalıştırılmadı (3. adımda).
 - Protokol 62, kayıt sürümü 18. Testler: 485. Ayrı veritabanıyla iki gerçek istemcide eski bir kaydın açılması, cephane taşıma, doldurma ayarı, istasyona dönünce doldurma, hızlı satın alma, gemi kaybı, enkazı başka pilotun alması, Yeniden Al ve Çaylak Al denendi.
+
+### Adlı dizilimler, deneme modu ve üslere bağlı üretim: envanterin 3. adımı (2026-12-27, `claude/project-thread-0c0z7v` dalında)
+- Parça, plan ve üretim işleri artık bulundukları üssün. Başka üste kullanmak için parça ve plan gemiyle taşınır (1'er birim), iş başladığı üste teslim alınır. Özgün plan üste alınır; düşen kopyalar geminin deposuna girer. Gemi kaybedilirse deposundaki plan ve parçalar da kaybolur ya da enkaza düşer.
+- Ekipman'ın solunda Dizilimler sekmesi: donanım adla kaydedilir (en çok 50), o modeldeki her gemiye takılır, eksikler tek düğmeyle alınıp takılır. Eski "Kaydet" ve "Geri Yükle" kalktı.
+- Deneme modu: istenen gemi modeli mağazadaki her eşyayla, almadan ve her yerde donatılıp değerleri görülür, dizilim olarak kaydedilebilir.
+- Envanter parça ve planları, Varlıklar planları ve süren işleri üslerinin altında gösterir. Eski kayıtların parça, plan ve işleri tek üsse iner, eski kayıtlı dizilim adlı dizilime döner.
+- Protokol 63, kayıt sürümü 19. Testler: 505. Ayrı veritabanıyla gerçek istemcide eski bir kaydın açılması, dizilim kaydetme, eksikleri alma, deneme, planı başka üsse taşıma, iptal ve araştırma denendi. Gelir yeniden ölçüldü, değişmedi (`GELIR-RAPORU.md`).

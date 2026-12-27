@@ -316,9 +316,9 @@ public partial class ItemCell : Control
         }
         ShiftHeld = button.ShiftPressed;
         CtrlHeld = button.CtrlPressed || button.MetaPressed;
+        AcceptEvent(); // first: the window may build its cells again, and an event of a cell that is gone would steer the ship
         if (button.DoubleClick) DoublePressed?.Invoke(this);
         else Pressed?.Invoke(this);
-        AcceptEvent();
     }
 
     public override Variant _GetDragData(Vector2 atPosition)

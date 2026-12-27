@@ -81,6 +81,7 @@ public partial class FittingsPanel : VBoxContainer
         _detail = UiKit.Inset(detail, 6);
         AddChild(_detail);
         _message = UiKit.Label("", 12, UiStyle.Bad, wrap: true);
+        _message.CustomMinimumSize = new Vector2(220, 0); // without a width it is laid out a word a line first and the window keeps that height
         AddChild(_message);
         VisibilityChanged += Opened;
     }
