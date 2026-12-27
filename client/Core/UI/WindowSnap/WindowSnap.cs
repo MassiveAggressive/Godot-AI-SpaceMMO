@@ -17,11 +17,23 @@ public static class WindowSnap
     /// <summary>A window no farther than this from an edge of the area keeps its distance to it when the area changes.</summary>
     private const float KeepsEdge = 120f;
 
-    /// <summary>A small arrow that shows a line an edge would catch: it touches it at <paramref name="Tip"/>, pointing <paramref name="Way"/>.</summary>
-    public readonly record struct Arrow(Vector2 Tip, Vector2 Way);
+    /// <summary>
+    /// A small open arrowhead that shows a line an edge would catch: its tip is at <paramref name="Tip"/>, just short of
+    /// the line, and points <paramref name="Way"/>.
+    /// </summary>
+    public readonly record struct Mark(Vector2 Tip, Vector2 Way)
+    {
+        /// <summary>How far (px) the arms go back from the tip, and to each side.</summary>
+        private const float Back = 5f, Aside = 5f;
+
+        public Vector2[] Points => [Tip - Way * Back + Way.Orthogonal() * Aside, Tip, Tip - Way * Back - Way.Orthogonal() * Aside];
+    }
+
+    /// <summary>The marks' tips stay this far (px) from the line, so that two that meet can be told apart.</summary>
+    private const float MarkGap = 3f;
 
     /// <summary>How far <paramref name="rect"/> has to go for its edges to catch what is near them (0: nothing near).</summary>
-    public static Vector2 Move(Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Arrow> arrows)
+    public static Vector2 Move(Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Mark> marks)
     {
         var offset = Vector2.Zero;
         for (var axis = 0; axis < 2; axis++)
@@ -31,7 +43,7 @@ public static class WindowSnap
             var best = near is { } n && (far is not { } f || Mathf.Abs(n.Offset) <= Mathf.Abs(f.Offset)) ? near : far;
             if (best is not { } caught) continue;
             offset[axis] = caught.Offset;
-            arrows.AddRange(caught.Arrows);
+            marks.AddRange(caught.Marks);
         }
         return offset;
     }
@@ -40,18 +52,18 @@ public static class WindowSnap
     /// How far one edge of <paramref name="rect"/> has to go to catch a line (0: none near): along
     /// <paramref name="axis"/>, the left or upper one (<paramref name="side"/> -1) or the right or lower one (1).
     /// </summary>
-    public static float Edge(int side, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Arrow> arrows)
+    public static float Edge(int side, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Mark> marks)
     {
         if (Nearest(side, axis, rect, others, area) is not { } caught) return 0f;
-        arrows.AddRange(caught.Arrows);
+        marks.AddRange(caught.Marks);
         return caught.Offset;
     }
 
-    private static (float Offset, Arrow[] Arrows)? Nearest(int side, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area)
+    private static (float Offset, Mark[] Marks)? Nearest(int side, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area)
     {
         var edge = side < 0 ? rect.Position[axis] : rect.End[axis];
         var across = 1 - axis;
-        (float Offset, Arrow[] Arrows)? best = null;
+        (float Offset, Mark[] Marks)? best = null;
         Try(0f, null, 0);
         Try(area[axis], null, 0);
         foreach (var other in others)
@@ -72,7 +84,7 @@ public static class WindowSnap
                 best = (offset, [At(line, rect.GetCenter()[across], side)]);
                 return;
             }
-            // Side by side the two arrows meet; windows only level with each other have one each.
+            // Side by side the two marks meet; windows only level with each other have one each.
             var from = Mathf.Max(rect.Position[across], beside.Position[across]);
             var to = Mathf.Min(rect.End[across], beside.End[across]);
             var shared = to - from > Distance * 2;
@@ -83,9 +95,9 @@ public static class WindowSnap
             ]);
         }
 
-        Arrow At(float line, float along, int way) => axis == 0
-            ? new Arrow(new Vector2(line, along), new Vector2(way, 0))
-            : new Arrow(new Vector2(along, line), new Vector2(0, way));
+        Mark At(float line, float along, int way) => axis == 0
+            ? new Mark(new Vector2(line - way * MarkGap, along), new Vector2(way, 0))
+            : new Mark(new Vector2(along, line - way * MarkGap), new Vector2(0, way));
     }
 
     /// <summary>Whether two windows sit edge to edge (not one over the other).</summary>

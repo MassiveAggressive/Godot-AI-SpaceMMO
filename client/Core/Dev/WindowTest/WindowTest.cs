@@ -8,7 +8,7 @@ namespace SpaceMMO.Client.Dev;
 
 /// <summary>
 /// Test helper: with <c>--window-test</c> (debug builds) handles the HUD's windows with synthetic input events, the way a
-/// player does, once in game: catching on edges, joining as tabs and pulling them apart, folding, locking, resizing, moving
+/// player does, once in game: catching on edges, folding, locking, resizing, moving
 /// together, filling the screen, the keys, another screen size. Each thing checked is a <c>[WindowTest] OK</c> or <c>FAIL</c> line, the last line
 /// is <c>RESULT</c>; then the game closes. <c>--window-test=folder</c> also saves pictures there (needs a window).
 /// It moves the player's windows about, so it starts and ends by putting them all back. Added by <see cref="Autopilot"/>.
@@ -79,37 +79,23 @@ public partial class WindowTest : Node
         Check("and catches the screen's when let go", Mathf.IsEqualApprox(log.GetRect().End.Y, _layer.Size.Y) && log.Position == before.Position, log.GetRect());
         await DragBy(log.GlobalPosition + new Vector2(log.Size.X / 2, log.Size.Y - 2), new Vector2(0, -free));
 
-        // Joining and pulling apart.
-        var place = log.GetRect();
-        await DragOnto(quests, log, picture: "joining");
-        Check("dropped on a title bar it becomes a tab", quests.Stack == log.Stack && quests.Visible && !log.Visible && log.IsOpen, "");
-        Check("the tab takes the place", quests.Position == place.Position, quests.GetRect());
+        // Windows stay on their own, also when one is dropped on another's title bar.
+        var alone = log.GetRect();
+        quests.BringToFront();
+        await DragBy(Title(quests), log.TitleArea.GlobalPosition + new Vector2(24, 10) - Title(quests));
+        Check("dropped on a title bar it stays a window", quests.Visible && log.Visible && log.GetRect() == alone, log.GetRect());
         skills.Open();
-        await Frames(3);
-        await DragOnto(skills, quests);
-        await Picture("tabs");
-        Check("a third tab", log.Stack.OpenCount == 3, log.Stack.OpenCount);
-        await Click(TabCentre(skills, log));
-        Check("a press shows the tab", log.Visible && !skills.Visible && !quests.Visible, "");
-        await DragBy(TabCentre(log, log), TabCentre(log, quests) + new Vector2(20, 0) - TabCentre(log, log));
-        Check("a tab dragged along the bar changes places", log.Stack.Members.IndexOf(quests) == 0 && log.Stack.OpenCount == 3, string.Join(',', log.Stack.Members.Select(member => member.Name)));
-        log.Close();
-        await Frames(2);
-        Check("closing a tab shows the next", !log.IsOpen && (quests.Visible ^ skills.Visible), "");
-        log.Toggle();
-        await Frames(2);
-        Check("an opened tab comes back to its place", log.Visible && log.Stack.OpenCount == 3, "");
-        await DragBy(TabCentre(log, log), new Vector2(40, 200));
-        Check("a tab pulled off is a window", log.Stack.Members.Count == 1 && log.Visible && quests.Stack == skills.Stack && (quests.Visible ^ skills.Visible), log.GetRect());
+        log.BringToFront();
+        await DragTitle(log, new Vector2(40, 60));
 
         // Folding.
         var height = log.Size.Y;
-        await DoubleClick(log.Tabs.GetGlobalRect().Position + new Vector2(30, 10));
+        await DoubleClick(log.TitleArea.GetGlobalRect().Position + new Vector2(30, 10));
         await Picture("folded");
-        Check("a double press folds it up", log.Stack.Collapsed && log.Size.Y <= log.TitleHeight + 4, log.Size);
+        Check("a double press folds it up", log.Collapsed && log.Size.Y <= log.TitleHeight + 4, log.Size);
         log.Toggle();
         await Frames(3);
-        Check("its key unfolds it", !log.Stack.Collapsed && log.Visible && Mathf.IsEqualApprox(log.Size.Y, height), log.Size);
+        Check("its key unfolds it", !log.Collapsed && log.Visible && Mathf.IsEqualApprox(log.Size.Y, height), log.Size);
         var chatBottom = chat.GetRect().End.Y;
         chat.ToggleCollapsed();
         await Frames(3);
@@ -119,7 +105,7 @@ public partial class WindowTest : Node
         Check("and unfolds up", Mathf.IsEqualApprox(chat.GetRect().End.Y, chatBottom), chat.GetRect());
 
         // Locking.
-        log.Stack.Pinned = true;
+        log.Pinned = true;
         var locked = log.Position;
         await DragTitle(log, new Vector2(50, 50));
         Check("a locked window stays", log.Position == locked, log.Position);
@@ -133,7 +119,7 @@ public partial class WindowTest : Node
         Check("Ctrl+Shift+W leaves the locked and the always-on ones", log.IsOpen && !quests.IsOpen && !skills.IsOpen && map.IsOpen && ship.IsOpen, "");
         log.ResetPlace();
         await Frames(2);
-        Check("put back where it was", log.GetRect() == logHome && !log.Stack.Pinned, log.GetRect());
+        Check("put back where it was", log.GetRect() == logHome && !log.Pinned, log.GetRect());
 
         // Covered windows come to the front with their key instead of closing.
         hangar.Open();
@@ -154,9 +140,6 @@ public partial class WindowTest : Node
         await Frames(3);
         Check("and goes back", hangar.GetRect() == restore, $"{hangar.GetRect()} {restore}");
         hangar.Close();
-        await DragOnto(pilot, ship);
-        await Frames(3);
-        Check("small panels join too", pilot.Stack == ship.Stack && pilot.Visible, pilot.GetRect());
 
         // The bar.
         var bar = _layer.GetParent().GetNode<WindowBar>("WindowBar");
@@ -193,7 +176,7 @@ public partial class WindowTest : Node
         Check("wants attention until opened", quests.WantsAttention, "");
         quests.Open();
         Check("opened, it does no longer", !quests.WantsAttention, "");
-        await Click(quests.Tabs.GetGlobalRect().Position + new Vector2(30, 10), MouseButton.Right);
+        await Click(quests.TitleArea.GetGlobalRect().Position + new Vector2(30, 10), MouseButton.Right);
         await Frames(5);
         await Picture("menu");
         GetViewport().GuiReleaseFocus();
@@ -201,25 +184,13 @@ public partial class WindowTest : Node
 
     private HudWindow Window(string name) => _layer.GetNode<HudWindow>(name);
 
-    /// <summary>The middle of <paramref name="tab"/>'s tab on the bar of <paramref name="shown"/>.</summary>
-    private static Vector2 TabCentre(HudWindow shown, HudWindow tab) =>
-        shown.Tabs.GlobalPosition + shown.Tabs.Layout().First(entry => entry.Window == tab).Rect.GetCenter();
-
     /// <summary>A free spot of the title bar: right of the tabs' names.</summary>
-    private static Vector2 Title(HudWindow window) => window.Tabs.GlobalPosition + new Vector2(window.Tabs.Size.X - 6, window.Tabs.Size.Y / 2);
+    private static Vector2 Title(HudWindow window) => window.TitleArea.GlobalPosition + new Vector2(window.TitleArea.Size.X - 6, window.TitleArea.Size.Y / 2);
 
     private Task DragTitle(HudWindow window, Vector2 by, bool alt = false, bool shift = false, string picture = "", HudWindow? held = null)
     {
         window.BringToFront();
         return DragBy(Title(window), by, alt, shift, picture, held);
-    }
-
-    private Task DragOnto(HudWindow window, HudWindow onto, string picture = "")
-    {
-        window.BringToFront();
-        // The two may overlap: the target's title is found under the dragged window.
-        var from = Title(window);
-        return DragBy(from, onto.Tabs.GlobalPosition + new Vector2(24, 10) - from, picture: picture);
     }
 
     /// <summary>Presses, moves and lets go; <paramref name="picture"/> is taken just before that.</summary>

@@ -155,13 +155,6 @@ public static class ClientSettings
         if (WindowFlag(name, flag) != on) Set("windows", $"{name}_{flag}", on);
     }
 
-    /// <summary>The HUD windows that share a place as tabs: one text for each place, the names in tab order with "|" between.</summary>
-    public static string[] WindowStacks
-    {
-        get => File.GetValue("windows", "stacks", System.Array.Empty<string>()).AsStringArray();
-        set => Set("windows", "stacks", value);
-    }
-
     public static event System.Action? WindowOpacityChanged;
 
     /// <summary>How solid the HUD windows' backgrounds are, in percent of their usual.</summary>

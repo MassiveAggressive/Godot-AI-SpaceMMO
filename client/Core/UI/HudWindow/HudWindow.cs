@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Godot;
 using SpaceMMO.Client.Settings;
 
@@ -13,22 +12,20 @@ namespace SpaceMMO.Client.UI;
 /// up to its title bar. The <see cref="WindowBar"/> along the left edge opens and closes every window with its icon.
 /// <list type="bullet">
 /// <item>Windows live in a <see cref="WindowLayer"/>, which moves and resizes them (catching on each other's and the
-/// screen's edges) and joins them: windows dropped on each other's title bar share a place as tabs
-/// (<see cref="WindowStack"/>).</item>
+/// screen's edges).</item>
 /// <item><see cref="Resizable"/> windows are resized by dragging any edge or corner (the cursor shows where); the
 /// opposite edge or corner stays put, never below what the content needs; with
-/// <see cref="KeepAspect"/> they keep their proportions (the map; such a window stays alone).</item>
+/// <see cref="KeepAspect"/> they keep their proportions (the map).</item>
 /// <item><see cref="Maximizable"/> windows have a button that fills the screen with them and puts them back.</item>
 /// <item><see cref="Compact"/> windows have a lower title bar (small always-on panels).</item>
-/// <item>The menu (its button, or a right press on the title) locks the window in place, makes its background see-through, takes it out of a
-/// stack and puts it back where it was the first time.</item>
+/// <item>The menu (its button, or a right press on the title) locks the window in place, makes its background see-through
+/// and puts it back where it was the first time.</item>
 /// </list>
 /// <para>
 /// The scene's root is the window and has one child, <c>Frame</c> (a <see cref="VBoxContainer"/>); the title bar is
 /// put on top of it, the content goes below. Where the player put a window, its size and how it is set are
 /// remembered (<see cref="ClientSettings"/>), and with <see cref="RememberOpen"/> whether it was open too. Windows
-/// stay inside the screen. A window behind another tab of its stack is open but not <c>Visible</c>; its content is
-/// refreshed (<see cref="OnOpened"/>) when it shows again.
+/// stay inside the screen.
 /// </para>
 /// </summary>
 [GlobalClass]
@@ -97,21 +94,27 @@ public partial class HudWindow : PanelContainer
     private Vector2 _defaultArea;
     private bool _placed;
 
-    /// <summary>The place this window has, alone or with others as tabs.</summary>
-    public WindowStack Stack { get; set; } = null!;
+    /// <summary>Cannot be moved or resized, and stays when all windows are closed.</summary>
+    public bool Pinned { get; set; }
+    /// <summary>The background lets most of space through.</summary>
+    private bool _light;
+    /// <summary>Only the title bar is there.</summary>
+    public bool Collapsed { get; private set; }
+    /// <summary>How tall the window is when not folded up.</summary>
+    private float _fullHeight;
+    /// <summary>Where the window goes back to when it no longer fills the screen.</summary>
+    private Rect2 _restore;
     public WindowLayer Layer { get; private set; } = null!;
-    public WindowTabs Tabs { get; private set; } = null!;
+    /// <summary>The part of the title bar with the name; it is dragged by it.</summary>
+    public WindowTitle TitleArea { get; private set; } = null!;
 
-    /// <summary>Open, though maybe behind another tab of its stack (then it is not <c>Visible</c>).</summary>
     public bool IsOpen { get; private set; }
-    public bool IsMaximized => Stack.Maximized;
+    public bool IsMaximized { get; private set; }
     public bool IsActive => Layer.Active == this;
     /// <summary>Something happened in it that the player has not seen (<see cref="CallAttention"/>).</summary>
     public bool WantsAttention { get; private set; }
     /// <summary>The window wants attention, or was looked at.</summary>
     public event Action? AttentionChanged;
-    /// <summary>Whether it can share a place with others: not one that keeps its proportions.</summary>
-    public bool CanStack => !KeepAspect;
 
     public float TitleHeight => Compact ? 20f : 26f;
 
@@ -126,11 +129,8 @@ public partial class HudWindow : PanelContainer
     public override void _Ready()
     {
         Layer = GetParent<WindowLayer>();
-        Stack = new WindowStack(this)
-        {
-            Pinned = ClientSettings.WindowFlag(Name, "pinned"),
-            Light = ClientSettings.WindowFlag(Name, "light"),
-        };
+        Pinned = ClientSettings.WindowFlag(Name, "pinned");
+        _light = ClientSettings.WindowFlag(Name, "light");
         MouseFilter = MouseFilterEnum.Stop;
         Frame = GetNode<VBoxContainer>("Frame");
         Frame.AddThemeConstantOverride("separation", 0);
@@ -164,7 +164,7 @@ public partial class HudWindow : PanelContainer
     }
 
     private void UpdateFrame() =>
-        AddThemeStyleboxOverride("panel", UiStyle.WindowFrame(BackgroundAlpha * ClientSettings.WindowOpacityPercent / 100f * (Stack.Light ? LightShare : 1f)));
+        AddThemeStyleboxOverride("panel", UiStyle.WindowFrame(BackgroundAlpha * ClientSettings.WindowOpacityPercent / 100f * (_light ? LightShare : 1f)));
 
     /// <summary>The title bar, the frame and the handles as the window's state wants them.</summary>
     public void UpdateLook()
@@ -173,14 +173,14 @@ public partial class HudWindow : PanelContainer
         _buttons.Modulate = IsActive || Layer.IsHovered(this) ? Colors.White : Colors.Transparent;
         if (_maximizeButton is not null)
         {
-            _maximizeButton.Icon = UiStyle.Icon(Stack.Maximized ? "Restore" : "Maximize");
-            _maximizeButton.TooltipText = Stack.Maximized ? "Eski boyutuna getir" : "Tam ekran";
+            _maximizeButton.Icon = UiStyle.Icon(IsMaximized ? "Restore" : "Maximize");
+            _maximizeButton.TooltipText = IsMaximized ? "Eski boyutuna getir" : "Tam ekran";
         }
-        _titleBar.MouseDefaultCursorShape = Stack.Pinned || Stack.Maximized ? CursorShape.Arrow : CursorShape.Move;
-        Tabs.MouseDefaultCursorShape = _titleBar.MouseDefaultCursorShape;
-        _resizeHandles.Visible = Stack.Resizable && !Stack.Pinned && !Stack.Maximized && !Stack.Collapsed;
+        _titleBar.MouseDefaultCursorShape = Pinned || IsMaximized ? CursorShape.Arrow : CursorShape.Move;
+        TitleArea.MouseDefaultCursorShape = _titleBar.MouseDefaultCursorShape;
+        _resizeHandles.Visible = Resizable && !Pinned && !IsMaximized && !Collapsed;
         UpdateFrame();
-        Tabs.Refresh();
+        TitleArea.QueueRedraw();
         QueueRedraw();
     }
 
@@ -188,7 +188,7 @@ public partial class HudWindow : PanelContainer
     {
         // A maximized window whose content needed more room for a moment (while laying out) grew past the screen;
         // controls never shrink back by themselves, so fit it again.
-        if (what == NotificationResized && Stack is { Maximized: true } && Layer is not null && Size != Layer.Size)
+        if (what == NotificationResized && IsMaximized && Layer is not null && Size != Layer.Size)
             CallDeferred(MethodName.FillScreen);
     }
 
@@ -223,13 +223,13 @@ public partial class HudWindow : PanelContainer
     public void FitArea()
     {
         if (!_placed || Layer.Size.X < 1 || Layer.Size.Y < 1) return;
-        if (Stack.Maximized)
+        if (IsMaximized)
         {
             FillScreen();
             return;
         }
-        var stretch = Stack.Resizable && !KeepAspect;
-        var home = Stack.Resizable ? _home : _home with { Size = GetCombinedMinimumSize() };
+        var stretch = Resizable && !KeepAspect;
+        var home = Resizable ? _home : _home with { Size = GetCombinedMinimumSize() };
         TakePlace(WindowSnap.Adapt(home, _homeArea, Layer.Size, stretch));
     }
 
@@ -237,41 +237,26 @@ public partial class HudWindow : PanelContainer
     public void TakePlace(Rect2 place)
     {
         Position = place.Position;
-        if (Stack.Collapsed) Stack.FullHeight = place.Size.Y;
+        if (Collapsed) _fullHeight = place.Size.Y;
         else ApplySize(place.Size);
         KeepOnScreen();
     }
 
-    /// <summary>The player let go of the window: this is its place now, and that of the tabs it shares it with.</summary>
+    /// <summary>The player let go of the window: this is its place now.</summary>
     public void Settle()
     {
-        var place = new Rect2(Position, Stack.Collapsed ? new Vector2(Size.X, Stack.FullHeight) : Size);
-        foreach (var member in Stack.Members)
-        {
-            (member._home, member._homeArea) = (place, Layer.Size);
-            ClientSettings.SetWindowPlace(member.Name, place, Layer.Size);
-        }
+        var place = new Rect2(Position, Collapsed ? new Vector2(Size.X, _fullHeight) : Size);
+        (_home, _homeArea) = (place, Layer.Size);
+        ClientSettings.SetWindowPlace(Name, place, Layer.Size);
     }
 
-    /// <summary>Out of its stack, over <paramref name="place"/>: as big as that if it can be sized, else as its content.</summary>
-    public void PlaceAlone(Rect2 place)
-    {
-        if (!Resizable) place.Size = Vector2.Zero;
-        TakePlace(place);
-        Visible = IsOpen;
-        if (IsOpen) OnOpened();
-        UpdateLook();
-        Settle();
-    }
-
-    /// <summary>Alone, unlocked, where and as big as it was the first time.</summary>
+    /// <summary>Unlocked, where and as big as it was the first time.</summary>
     public void ResetPlace()
     {
         Expand();
-        if (Stack.Maximized) ToggleMaximized();
-        Layer.Detach(this);
-        Stack.Light = false;
-        Stack.Pinned = false;
+        if (IsMaximized) ToggleMaximized();
+        _light = false;
+        Pinned = false;
         SaveFlags();
         (_home, _homeArea) = (_defaultPlace, _defaultArea);
         ClientSettings.ForgetWindowPlace(Name);
@@ -281,11 +266,8 @@ public partial class HudWindow : PanelContainer
 
     private void SaveFlags()
     {
-        foreach (var member in Stack.Members)
-        {
-            ClientSettings.SetWindowFlag(member.Name, "pinned", Stack.Pinned);
-            ClientSettings.SetWindowFlag(member.Name, "light", Stack.Light);
-        }
+        ClientSettings.SetWindowFlag(Name, "pinned", Pinned);
+        ClientSettings.SetWindowFlag(Name, "light", _light);
     }
 
     /// <summary>Changes the title (e.g. the map window shows the map's name).</summary>
@@ -293,16 +275,16 @@ public partial class HudWindow : PanelContainer
     {
         if (Title == title) return;
         Title = title;
-        foreach (var member in Stack.Members) member.Tabs.Refresh(); // the tab bars of the others show it too
+        TitleArea.QueueRedraw();
     }
 
     /// <summary>
-    /// What the window's key and icon do: opens it, or closes it if it can be seen; one folded up, behind another tab
-    /// or under other windows comes to the front instead.
+    /// What the window's key and icon do: opens it, or closes it if it can be seen; one folded up or
+    /// under other windows comes to the front instead.
     /// </summary>
     public void Toggle()
     {
-        if (!Visible || Stack.Collapsed || Layer.IsCovered(this)) Open();
+        if (!IsOpen || Collapsed || Layer.IsCovered(this)) Open();
         else Close();
     }
 
@@ -310,95 +292,57 @@ public partial class HudWindow : PanelContainer
     {
         var wasOpen = IsOpen;
         IsOpen = true;
-        Reveal();
-        BringToFront();
-        if (wasOpen) return;
-        if (RememberOpen) ClientSettings.SetWindowOpen(Name, true);
-        UpdateStack();
-        OpenChanged?.Invoke(true);
-    }
-
-    /// <summary>Shows this window's content in its stack's place, unfolded.</summary>
-    public void Reveal()
-    {
-        var before = Stack.Shown;
-        before.Expand();
-        if (before != this)
-        {
-            var place = Stack.Rect;
-            if (before.Visible) before.Hidden();
-            Stack.Shown = this;
-            Visible = true;
-            if (Stack.Maximized) FillScreen();
-            else TakePlace(place);
-        }
-        else
-        {
-            Visible = true;
-            if (!Stack.Resizable && !Stack.Maximized) ResetSize(); // as small as the content: it may have needed more before
-            KeepOnScreen();
-        }
+        Expand();
+        Visible = true;
+        if (!Resizable && !IsMaximized) ResetSize(); // as small as the content: it may have needed more before
+        KeepOnScreen();
         if (WantsAttention)
         {
             WantsAttention = false;
             AttentionChanged?.Invoke();
         }
         OnOpened();
-        UpdateStack();
-    }
-
-    private void Hidden()
-    {
-        Visible = false;
-        GetViewport()?.GuiReleaseFocus();
-        OnClosed();
-    }
-
-    private void UpdateStack()
-    {
-        foreach (var member in Stack.Members) member.UpdateLook();
+        BringToFront();
+        UpdateLook();
+        if (wasOpen) return;
+        if (RememberOpen) ClientSettings.SetWindowOpen(Name, true);
+        OpenChanged?.Invoke(true);
     }
 
     public void Close()
     {
         if (!IsOpen) return;
         Expand();
-        if (Stack.Maximized && Stack.OpenCount == 1) ToggleMaximized();
+        if (IsMaximized) ToggleMaximized();
         IsOpen = false;
-        var wasShown = Visible;
-        if (wasShown) Hidden();
+        Visible = false;
+        GetViewport()?.GuiReleaseFocus();
+        OnClosed();
         if (IsActive) Layer.Activate(null);
-        // The tab beside it takes its place.
-        if (wasShown && Stack.Members.Skip(Stack.Members.IndexOf(this)).Concat(Stack.Members).FirstOrDefault(member => member.IsOpen) is { } next)
-        {
-            next.Reveal();
-            next.BringToFront();
-        }
-        UpdateStack();
         if (RememberOpen) ClientSettings.SetWindowOpen(Name, false);
         OpenChanged?.Invoke(false);
     }
 
-    /// <summary>Something happened in the window: unless the player is looking at it, its icon in the bar and its tab light up until it is opened.</summary>
+    /// <summary>Something happened in the window: unless the player is looking at it, its icon in the bar and its title light up until it is opened.</summary>
     public void CallAttention()
     {
-        if (Visible && !Stack.Collapsed || WantsAttention) return;
+        if (Visible && !Collapsed || WantsAttention) return;
         WantsAttention = true;
-        UpdateStack();
+        UpdateLook();
         AttentionChanged?.Invoke();
     }
 
     /// <summary>Folds the window up to its title bar, or unfolds it. One at the bottom of the screen folds down to it.</summary>
     public void ToggleCollapsed()
     {
-        if (Stack.Collapsed)
+        if (Collapsed)
         {
             Expand();
             return;
         }
-        if (Stack.Maximized) ToggleMaximized();
-        Stack.FullHeight = Size.Y;
-        Stack.Collapsed = true;
+        if (IsMaximized) ToggleMaximized();
+        _fullHeight = Size.Y;
+        Collapsed = true;
         _contentMinimum = CustomMinimumSize;
         foreach (var child in Frame.GetChildren())
             if (child is Control { Visible: true } content && content != _titleBar)
@@ -419,19 +363,14 @@ public partial class HudWindow : PanelContainer
     /// <summary>Unfolds the window, if it was folded up.</summary>
     public void Expand()
     {
-        if (!Stack.Collapsed) return;
-        if (Stack.Shown != this)
-        {
-            Stack.Shown.Expand();
-            return;
-        }
-        Stack.Collapsed = false;
+        if (!Collapsed) return;
+        Collapsed = false;
         foreach (var content in _folded) content.Visible = true;
         _folded.Clear();
         CustomMinimumSize = _contentMinimum;
         var bottom = Position.Y + Size.Y;
         var atBottom = bottom >= Layer.Size.Y - KeepsBottom;
-        Size = Stack.Resizable ? new Vector2(Size.X, Stack.FullHeight) : new Vector2(Size.X, 0);
+        Size = Resizable ? new Vector2(Size.X, _fullHeight) : new Vector2(Size.X, 0);
         if (atBottom) Position = new Vector2(Position.X, bottom - Size.Y);
         KeepOnScreen();
         if (RememberOpen) ClientSettings.SetWindowFlag(Name, "collapsed", false);
@@ -441,55 +380,43 @@ public partial class HudWindow : PanelContainer
     /// <summary>Fills the screen with the window, or puts it back where and as big as it was.</summary>
     public void ToggleMaximized()
     {
-        if (Stack.Maximized)
+        if (IsMaximized)
         {
-            Stack.Maximized = false;
-            TakePlace(Stack.Restore);
+            IsMaximized = false;
+            TakePlace(_restore);
         }
         else
         {
             if (!Maximizable) return;
             Expand();
-            Stack.Restore = Stack.Rect;
-            Stack.Maximized = true;
+            _restore = GetRect();
+            IsMaximized = true;
             FillScreen();
         }
-        UpdateStack();
+        UpdateLook();
     }
 
-    /// <summary>The window's menu: how it sits on the screen, leaving its stack, closing.</summary>
+    /// <summary>The window's menu: how it sits on the screen, closing.</summary>
     public void OpenMenu(Vector2 at) => Layer.OpenMenu(at, menu =>
     {
-        menu.Check("Kilitle", Stack.Pinned, () =>
+        menu.Check("Kilitle", Pinned, () =>
         {
-            Stack.Pinned = !Stack.Pinned;
+            Pinned = !Pinned;
             SaveFlags();
-            UpdateStack();
+            UpdateLook();
         });
-        menu.Check("Saydam zemin", Stack.Light, () =>
+        menu.Check("Saydam zemin", _light, () =>
         {
-            Stack.Light = !Stack.Light;
+            _light = !_light;
             SaveFlags();
-            UpdateStack();
+            UpdateLook();
         });
         menu.AddSeparator();
-        menu.Item(Stack.Collapsed ? "Aç" : "Katla", ToggleCollapsed);
-        if (Maximizable || Stack.Maximized) menu.Item(Stack.Maximized ? "Eski boyutuna getir" : "Tam ekran", ToggleMaximized);
+        menu.Item(Collapsed ? "Aç" : "Katla", ToggleCollapsed);
+        if (Maximizable || IsMaximized) menu.Item(IsMaximized ? "Eski boyutuna getir" : "Tam ekran", ToggleMaximized);
         menu.Item("Yerini ve boyutunu sıfırla", ResetPlace);
-        if (Stack.OpenCount > 1) menu.Item("Sekmeden ayır", () =>
-        {
-            Layer.Detach(this);
-            Position += new Vector2(24, 24);
-            KeepOnScreen();
-            Settle();
-            BringToFront();
-        });
         menu.AddSeparator();
         menu.Item(ShortcutText.Length > 0 ? $"Kapat ({ShortcutText})" : "Kapat", Close);
-        if (Stack.OpenCount > 1) menu.Item("Bütün sekmeleri kapat", () =>
-        {
-            foreach (var member in Stack.Open.ToList()) member.Close();
-        });
     });
 
     /// <summary>Called whenever the content comes into view (also on <see cref="Open"/> when already open): refresh it.</summary>
@@ -497,7 +424,7 @@ public partial class HudWindow : PanelContainer
     {
     }
 
-    /// <summary>The content is out of view: closed, or behind another tab.</summary>
+    /// <summary>The window was closed.</summary>
     protected virtual void OnClosed()
     {
     }
@@ -518,8 +445,8 @@ public partial class HudWindow : PanelContainer
         var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         row.AddThemeConstantOverride("separation", 0);
         bar.AddChild(row);
-        Tabs = new WindowTabs(this);
-        row.AddChild(Tabs);
+        TitleArea = new WindowTitle(this);
+        row.AddChild(TitleArea);
 
         _buttons = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         _buttons.AddThemeConstantOverride("separation", 0);
@@ -660,7 +587,7 @@ public partial class HudWindow : PanelContainer
     /// </summary>
     private Vector2 FitSize(Vector2 wanted, Vector2 room, bool byHeight)
     {
-        var min = Stack.MinimumSize;
+        var min = GetCombinedMinimumSize();
         var max = new Vector2(Mathf.Max(min.X, room.X), Mathf.Max(min.Y, room.Y));
         var width = Mathf.Clamp(wanted.X, min.X, max.X);
         var height = Mathf.Clamp(wanted.Y, min.Y, max.Y);
@@ -687,7 +614,7 @@ public partial class HudWindow : PanelContainer
 
     private void FillScreen()
     {
-        if (!Stack.Maximized) return;
+        if (!IsMaximized) return;
         Position = Vector2.Zero;
         Size = Layer.Size;
     }

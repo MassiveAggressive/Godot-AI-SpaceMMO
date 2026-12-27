@@ -273,7 +273,7 @@ public partial class SettingsWindow : HudWindow
         _showFps = Toggle(grid, "FPS göster", "Saniyedeki kare sayısını sağ alt köşede gösterir.");
         _showFps.Toggled += on => ClientSettings.ShowFps = on;
         var reset = UiKit.Button("Pencereleri ilk yerlerine getir", () => Layer.ResetAll(), 30);
-        reset.TooltipText = "Bütün pencerelerin yerini ve boyutunu sıfırlar, sekmeleri ayırır, kilitleri açar.";
+        reset.TooltipText = "Bütün pencerelerin yerini ve boyutunu sıfırlar, kilitlerini açar.";
         reset.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         tab.AddChild(reset);
     }
