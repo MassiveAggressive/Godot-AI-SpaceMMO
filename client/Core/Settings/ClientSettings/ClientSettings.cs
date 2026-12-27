@@ -123,13 +123,71 @@ public static class ClientSettings
     public static Vector2? WindowPosition(string name) =>
         File.HasSectionKey("windows", $"{name}_position") ? File.GetValue("windows", $"{name}_position").AsVector2() : null;
 
-    public static void SetWindowPosition(string name, Vector2 position) => Set("windows", $"{name}_position", position);
-
     /// <summary>The size the player gave the resizable HUD window <paramref name="name"/>, or null if never.</summary>
     public static Vector2? PanelSize(string name) =>
         File.HasSectionKey("windows", $"{name}_size") ? File.GetValue("windows", $"{name}_size").AsVector2() : null;
 
-    public static void SetPanelSize(string name, Vector2 size) => Set("windows", $"{name}_size", size);
+    /// <summary>How big the screen (the room for windows) was when the place was kept, or null for places kept before that was.</summary>
+    public static Vector2? WindowArea(string name) =>
+        File.HasSectionKey("windows", $"{name}_area") ? File.GetValue("windows", $"{name}_area").AsVector2() : null;
+
+    /// <summary>Keeps where the player put a HUD window, how big it is and how big the screen was.</summary>
+    public static void SetWindowPlace(string name, Rect2 place, Vector2 area)
+    {
+        File.SetValue("windows", $"{name}_position", place.Position);
+        File.SetValue("windows", $"{name}_size", place.Size);
+        Set("windows", $"{name}_area", area);
+    }
+
+    /// <summary>The window is back at its first place and size.</summary>
+    public static void ForgetWindowPlace(string name)
+    {
+        foreach (var key in new[] { "position", "size", "area" })
+            if (File.HasSectionKey("windows", $"{name}_{key}")) File.EraseSectionKey("windows", $"{name}_{key}");
+        Save();
+    }
+
+    /// <summary>A way the player set a HUD window: "pinned", "light" (see-through), "collapsed".</summary>
+    public static bool WindowFlag(string name, string flag) => Get("windows", $"{name}_{flag}", false);
+
+    public static void SetWindowFlag(string name, string flag, bool on)
+    {
+        if (WindowFlag(name, flag) != on) Set("windows", $"{name}_{flag}", on);
+    }
+
+    /// <summary>The HUD windows that share a place as tabs: one text for each place, the names in tab order with "|" between.</summary>
+    public static string[] WindowStacks
+    {
+        get => File.GetValue("windows", "stacks", System.Array.Empty<string>()).AsStringArray();
+        set => Set("windows", "stacks", value);
+    }
+
+    public static event System.Action? WindowOpacityChanged;
+
+    /// <summary>How solid the HUD windows' backgrounds are, in percent of their usual.</summary>
+    public static int WindowOpacityPercent
+    {
+        get => File.GetValue("interface", "window_opacity", 100).AsInt32();
+        set
+        {
+            Set("interface", "window_opacity", value);
+            WindowOpacityChanged?.Invoke();
+        }
+    }
+
+    /// <summary>The window bar's icons in the player's order (window names), empty if never changed.</summary>
+    public static string[] BarOrder
+    {
+        get => File.GetValue("windows", "bar_order", System.Array.Empty<string>()).AsStringArray();
+        set => Set("windows", "bar_order", value);
+    }
+
+    /// <summary>The windows whose icons the player took off the window bar.</summary>
+    public static string[] BarHidden
+    {
+        get => File.GetValue("windows", "bar_hidden", System.Array.Empty<string>()).AsStringArray();
+        set => Set("windows", "bar_hidden", value);
+    }
 
     /// <summary>The quick bar of pilot <paramref name="pilot"/>: an action id per slot ("" when empty), or null if never set.</summary>
     public static string[]? QuickBar(string pilot) =>

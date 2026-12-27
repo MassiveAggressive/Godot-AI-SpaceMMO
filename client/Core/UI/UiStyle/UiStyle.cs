@@ -181,6 +181,15 @@ public static class UiStyle
         return box;
     }
 
+    /// <summary>An icon of the window bar along the left edge; an open window's has a line on its outer side.</summary>
+    public static StyleBoxFlat BarButtonBox(string state)
+    {
+        var box = IconButtonBox(state);
+        if (state is not ("pressed" or "hover_pressed")) return box;
+        (box.BorderWidthBottom, box.BorderWidthLeft) = (0, 2);
+        return box;
+    }
+
     /// <summary>A row or card to choose from (<see cref="RowButton"/>); the chosen one has the accent and a line on its left.</summary>
     private static StyleBoxFlat RowBox(string state)
     {

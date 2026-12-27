@@ -21,7 +21,7 @@ namespace SpaceMMO.Client.UI;
 /// pop-ups and short notices (the server's too). J opens the <see cref="WarpMenu"/>
 /// (a digit takes a planet, J again or Esc closes it; Esc also calls off a warp being made ready: <see cref="WarpBar"/>). There is no target panel (the locked target shows only in space, with its ring and bars).
 /// <para>
-/// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> in the top left corner or
+/// Everything else is a <see cref="HudWindow"/>, opened from the <see cref="WindowBar"/> along the left edge or
 /// with its key: hangar (H), equipment (E), inventory (R), shop (B), chat (Enter), social (O), map (M), ship (G), pilot (I), pet (L) and settings
 /// (F12), P launches or calls back the pet (keys can be changed in the settings, <see cref="KeyBindings"/>); the
 /// ship's hull and shield and the pilot's name, level and credits are in the small "Gemi" and "Pilot" windows. The
@@ -132,7 +132,7 @@ public partial class Hud : Control
         HangarWindow.EditRequested += ship => EditShip(ship);
         HangarWindow.Selected += ship =>
         {
-            if (EquipmentWindow.Visible) _desk.Edit(ship);
+            if (EquipmentWindow.IsOpen) _desk.Edit(ship);
         };
         // Opened on its own the equipment is that of the ship flown.
         EquipmentWindow.OpenChanged += open =>
@@ -166,12 +166,14 @@ public partial class Hud : Control
         {
             ShowNotice($"Görev tamamlandı: {quest.Title}. Ödülünü Görevler penceresinden ({KeyBindings.Label(KeyAction.Quests)}) al.");
             LogBookWindow.Add($"Görev tamamlandı: {quest.Title}", UiStyle.Good);
+            QuestWindow.CallAttention();
         };
         Hangar.JobFinished += job =>
         {
             var text = $"{(job.IsBuild ? "Üretim" : job.Kind == JobKind.Copy ? "Kopyalama" : "Araştırma")} bitti: {IndustryBuildPanel.Text(job)}";
             ShowNotice($"{text}. Üssünde Üretim penceresinden ({KeyBindings.Label(KeyAction.Industry)}) teslim al.");
             LogBookWindow.Add(text, UiStyle.Good);
+            IndustryWindow.CallAttention();
         };
         Hangar.JobCollected += job => Gain($"Teslim alındı: {IndustryBuildPanel.Text(job)}", UiStyle.Good);
         Hangar.BlueprintFound += plan => Gain($"Bulundu: {IndustryBuildPanel.CopyText(plan.Product, plan.RunsLeft ?? 0)}", UiStyle.Accent);
@@ -194,7 +196,7 @@ public partial class Hud : Control
         _warpMenu = new WarpMenu { Name = "WarpMenu" };
         _warpMenu.Setup(_warp);
         AddChild(_warpMenu);
-        _warpButton = Bar.AddAction("Warp", "", () => _warpMenu.OpenAt(_warpButton.GetGlobalRect().Position + new Vector2(0, WindowBar.ButtonSize + 2)));
+        _warpButton = Bar.AddAction("Warp", "", () => _warpMenu.OpenAt(_warpButton.GetGlobalRect().Position + new Vector2(WindowBar.ButtonSize + 3, 0)));
         Bar.AddAction("Logout", "Çıkış Yap", OnLogoutPressed);
         DeathLabel.Visible = false;
         NoticeLabel.Visible = false;

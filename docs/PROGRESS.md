@@ -649,3 +649,12 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Yıldız haritasındaki yıldız noktaları yarı boya indi (`StarDot`); sistemin içindeki yıldızın boyu aynı.
 - Tekerlek yıldızlar arasında imlece en yakın yıldıza gider; uzaklaşınca sistem yıldız haritasındaki yerine döner. Yıldıza basınca olan uçuş yavaş başlar.
 - Yalnızca istemci değişti. Pencere sunucusuz bir deneme sahnesinde sahte fare olaylarıyla denendi.
+
+### Pencere sistemi EVE gibi (2026-12-27, dal `claude/project-thread-jvhnb8`, birleştirilmedi)
+- Pencere düğmeleri sol üstten sol kenardaki dikey çubuğa geçti: üstte bütün pencerelerin menüsü, altta warp, çıkış ve saat. İkonlar sürüklenerek sıralanır, sağ tıkla kaldırılır.
+- Pencereler ekran kenarlarına ve birbirine yapışır (Alt serbest bırakır), Shift ile bitişik olanlar birlikte taşınır.
+- Başlığı başka bir pencerenin başlığına bırakılan pencere sekme olur; sekme çekilince ayrılır.
+- Pencere menüsü: kilitle, saydam zemin, katla, tam ekran, sıfırla, sekmeden ayır. Başlığa çift basmak artık tam ekran değil, katlar. Ctrl+W ve Ctrl+Shift+W kapatır.
+- Arkada kalan pencerenin tuşu onu kapatmaz, öne getirir. Biten üretim, tamamlanan görev ve özel mesaj ilgili ikonu yakar.
+- Ayarlar ▸ Arayüz: pencere zemininin koyuluğu ve pencereleri ilk yerlerine getirme.
+- Yalnızca istemci değişti; protokol ve kayıt sürümü aynı. Testler: 460. Ayrı veritabanıyla gerçek istemcide `--window-test` geçti (35 denetim).

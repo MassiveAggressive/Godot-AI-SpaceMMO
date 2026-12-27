@@ -140,6 +140,7 @@ public partial class ChatPanel : HudWindow
         else
             line = $"[color={color}][{ChannelName(message.Channel)}] [b]{Escape(message.From)}[/b]: {text}[/color]";
         AddLine(line);
+        if (message.Channel == ChatChannel.Private && !_social.IsMe(message.From)) CallAttention();
     }
 
     private void AddLine(string bbcode)

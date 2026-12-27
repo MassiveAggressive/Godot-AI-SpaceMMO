@@ -65,6 +65,7 @@ public static class KeyBindings
     [
         ("Ctrl", "Lazer ateşini aç / kes (tek başına basılıp bırakılınca)"),
         ("Enter", "Sohbet"),
+        ("Ctrl+W", "Etkin pencereyi kapat (Ctrl+Shift+W: hepsini)"),
         ("Esc", "Warp hazırlığından vazgeç, yoksa hedefi bırak"),
     ];
 
