@@ -11,8 +11,9 @@ namespace SpaceMMO.Client.UI;
 /// way EVE Online's windows behave:
 /// <list type="bullet">
 /// <item>Which window is active, and which are in front.</item>
-/// <item>Dragging: a window catches on the edges of the screen and of the windows beside it (<see cref="WindowSnap"/>;
-/// a line shows where; Alt lets it go anywhere). With Shift the windows touching it come along.</item>
+/// <item>Dragging: a window goes exactly with the pointer. Near an edge of the screen or of a window beside it small
+/// arrows show where it would catch (<see cref="WindowSnap"/>), and it does when let go; with Alt it stays where it is
+/// dropped. With Shift the windows touching it come along.</item>
 /// <item>Dropped with the pointer on another window's title bar, it joins that one as a tab
 /// (<see cref="WindowStack"/>); a tab pulled off the bar is a window of its own again.</item>
 /// <item>Resizing from any edge or corner, with the same catching.</item>
@@ -34,7 +35,12 @@ public partial class WindowLayer : Control
 
     private enum Drag { None, Move, Tab, Resize }
 
-    private readonly List<WindowSnap.Guide> _guides = [];
+    /// <summary>The size (px) of the arrows that show where a window would catch: along their way, and half across.</summary>
+    private const float ArrowLength = 8f, ArrowHalf = 6f;
+
+    private readonly List<WindowSnap.Arrow> _arrows = [];
+    /// <summary>How far the dragged window or edge goes when let go, to where the arrows show.</summary>
+    private Vector2 _catch;
     private Control _overlay = null!;
     private WindowMenu _menu = null!;
     private Drag _drag;
@@ -246,8 +252,8 @@ public partial class WindowLayer : Control
                 if (WindowOf(GetViewport().GuiGetHoveredControl()) is { } pressed) pressed.BringToFront();
                 else Activate(null);
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Left }:
-                EndDrag(drop: true);
+            case InputEventMouseButton { ButtonIndex: MouseButton.Left } release:
+                EndDrag(drop: true, free: release.AltPressed);
                 break;
             case InputEventMouseMotion motion when _drag != Drag.None:
                 if ((motion.ButtonMask & MouseButtonMask.Left) == 0) EndDrag(drop: false); // let go outside the game
@@ -265,7 +271,8 @@ public partial class WindowLayer : Control
             _moved = true;
             if (_drag == Drag.Move && together) AddTouching();
         }
-        _guides.Clear();
+        _arrows.Clear();
+        _catch = Vector2.Zero;
         switch (_drag)
         {
             case Drag.Tab:
@@ -275,7 +282,8 @@ public partial class WindowLayer : Control
                 MoveTo(window, pointer, free);
                 break;
             case Drag.Resize:
-                window.ResizeFrom(_side, _moving[0].Rect, SnapEdges(window, pointer - _from, free));
+                window.ResizeFrom(_side, _moving[0].Rect, pointer - _from);
+                if (!free) CatchEdges(window);
                 break;
         }
         _overlay.QueueRedraw();
@@ -315,26 +323,33 @@ public partial class WindowLayer : Control
         var start = _moving[0].Rect;
         var rect = start with { Position = start.Position + pointer - _from };
         DropOn(_moving.Count == 1 ? TitleUnder(window, pointer - GlobalPosition) : null);
-        if (!free && _dropOn is null) rect.Position = WindowSnap.Move(rect, Others(), Size, _guides);
         // The windows moved together stay on screen together.
         var all = _moving.Skip(1).Aggregate(rect, (union, other) => union.Merge(other.Rect with { Position = other.Rect.Position + rect.Position - start.Position }));
         var shift = rect.Position - start.Position + WindowSnap.Inside(all, Size) - all.Position;
         foreach (var (moving, from) in _moving) moving.Position = (from.Position + shift).Round();
+        if (!free && _dropOn is null) _catch = WindowSnap.Move(window.GetRect(), Others(), Size, _arrows);
     }
 
-    /// <summary>How far the dragged edges go: with the pointer, or to the line they catch.</summary>
-    private Vector2 SnapEdges(HudWindow window, Vector2 delta, bool free)
+    /// <summary>Which lines the dragged edges would catch.</summary>
+    private void CatchEdges(HudWindow window)
     {
-        if (free) return delta;
-        var from = _moving[0].Rect;
         var others = Others();
         for (var axis = 0; axis < 2; axis++)
+            if (_side[axis] != 0) _catch[axis] = WindowSnap.Edge(_side[axis], axis, window.GetRect(), others, Size, _arrows);
+    }
+
+    /// <summary>Let go: the window, or its dragged edges, go to where the arrows showed.</summary>
+    private void Catch(Drag drag, HudWindow window)
+    {
+        if (_catch == Vector2.Zero) return;
+        if (drag == Drag.Resize) window.ResizeFrom(_side, window.GetRect(), _catch);
+        else
         {
-            if (_side[axis] == 0) continue;
-            var edge = (_side[axis] < 0 ? from.Position[axis] : from.End[axis]) + delta[axis];
-            delta[axis] += WindowSnap.Edge(edge, axis, window.GetRect(), others, Size, _guides);
+            // All by the same way, so that those moved together stay together, and on screen.
+            var all = _moving.Aggregate(window.GetRect(), (union, other) => union.Merge(other.Window.GetRect()));
+            var shift = WindowSnap.Inside(all with { Position = all.Position + _catch }, Size) - all.Position;
+            foreach (var (moving, _) in _moving) moving.Position = (moving.Position + shift).Round();
         }
-        return delta;
     }
 
     private List<Rect2> Others() => Windows.Where(window => window.Visible && _moving.All(moving => moving.Window != window))
@@ -366,16 +381,21 @@ public partial class WindowLayer : Control
         if (_dragged is not null) _dragged.Modulate = window is null ? Colors.White : new Color(1, 1, 1, 0.55f);
     }
 
-    private void EndDrag(bool drop)
+    private void EndDrag(bool drop, bool free = false)
     {
         if (_drag == Drag.None) return;
-        var (window, onto, moved) = (_dragged, _dropOn, _moved);
+        var (drag, window, onto, moved) = (_drag, _dragged, _dropOn, _moved);
         DropOn(null);
         _drag = Drag.None;
         _dragged = null;
-        _guides.Clear();
+        _arrows.Clear();
         _overlay.QueueRedraw();
-        if (moved && drop && window is not null && onto is not null) Join(window, onto);
+        if (moved && drop && window is not null)
+        {
+            if (onto is not null) Join(window, onto);
+            else if (!free) Catch(drag, window);
+        }
+        _catch = Vector2.Zero;
         if (moved)
             foreach (var (settled, _) in _moving)
                 if (IsInstanceValid(settled)) settled.Stack.Shown.Settle();
@@ -384,7 +404,13 @@ public partial class WindowLayer : Control
 
     private void DrawOverlay()
     {
-        foreach (var guide in _guides) _overlay.DrawLine(guide.From, guide.To, UiStyle.Accent with { A = 0.8f }, 1f);
+        foreach (var (tip, way) in _arrows)
+        {
+            // Dark around it, so that it shows over any content.
+            var across = way.Orthogonal();
+            _overlay.DrawColoredPolygon([tip + way, tip - way * (ArrowLength + 2) + across * (ArrowHalf + 3), tip - way * (ArrowLength + 2) - across * (ArrowHalf + 3)], Colors.Black with { A = 0.7f });
+            _overlay.DrawColoredPolygon([tip, tip - way * ArrowLength + across * ArrowHalf, tip - way * ArrowLength - across * ArrowHalf], UiStyle.Accent);
+        }
         if (_dropOn is not { } window) return;
         var title = new Rect2(window.Position, window.Size.X, window.TitleHeight);
         _overlay.DrawRect(title, UiStyle.Accent with { A = 0.3f });

@@ -4,7 +4,7 @@ using Godot;
 namespace SpaceMMO.Client.UI;
 
 /// <summary>
-/// Where windows catch while they are dragged or resized: the edges of the area they live in and the edges of the
+/// Where windows catch when they are let go after a drag or a resize: the edges of the area they live in and the edges of the
 /// windows beside them (edge to edge, or level with each other). Also how a window's place is carried over when the
 /// area changes size. Geometry only, it knows nothing of the windows themselves.
 /// </summary>
@@ -17,56 +17,75 @@ public static class WindowSnap
     /// <summary>A window no farther than this from an edge of the area keeps its distance to it when the area changes.</summary>
     private const float KeepsEdge = 120f;
 
-    /// <summary>A line an edge caught, to be shown: from one point to the other.</summary>
-    public readonly record struct Guide(Vector2 From, Vector2 To);
+    /// <summary>A small arrow that shows a line an edge would catch: it touches it at <paramref name="Tip"/>, pointing <paramref name="Way"/>.</summary>
+    public readonly record struct Arrow(Vector2 Tip, Vector2 Way);
 
-    /// <summary>The position of <paramref name="rect"/> once its edges have caught what is near them.</summary>
-    public static Vector2 Move(Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Guide> guides)
+    /// <summary>How far <paramref name="rect"/> has to go for its edges to catch what is near them (0: nothing near).</summary>
+    public static Vector2 Move(Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Arrow> arrows)
     {
-        var position = rect.Position;
+        var offset = Vector2.Zero;
         for (var axis = 0; axis < 2; axis++)
         {
-            var near = Nearest(rect.Position[axis], axis, rect, others, area);
-            var far = Nearest(rect.End[axis], axis, rect, others, area);
+            var near = Nearest(-1, axis, rect, others, area);
+            var far = Nearest(1, axis, rect, others, area);
             var best = near is { } n && (far is not { } f || Mathf.Abs(n.Offset) <= Mathf.Abs(f.Offset)) ? near : far;
             if (best is not { } caught) continue;
-            position[axis] += caught.Offset;
-            guides.Add(caught.Guide);
+            offset[axis] = caught.Offset;
+            arrows.AddRange(caught.Arrows);
         }
-        return position;
+        return offset;
     }
 
-    /// <summary>How far the edge of <paramref name="rect"/> at <paramref name="edge"/> has to go to catch a line (0: none near).</summary>
-    public static float Edge(float edge, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Guide> guides)
+    /// <summary>
+    /// How far one edge of <paramref name="rect"/> has to go to catch a line (0: none near): along
+    /// <paramref name="axis"/>, the left or upper one (<paramref name="side"/> -1) or the right or lower one (1).
+    /// </summary>
+    public static float Edge(int side, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area, List<Arrow> arrows)
     {
-        if (Nearest(edge, axis, rect, others, area) is not { } caught) return 0f;
-        guides.Add(caught.Guide);
+        if (Nearest(side, axis, rect, others, area) is not { } caught) return 0f;
+        arrows.AddRange(caught.Arrows);
         return caught.Offset;
     }
 
-    private static (float Offset, Guide Guide)? Nearest(float edge, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area)
+    private static (float Offset, Arrow[] Arrows)? Nearest(int side, int axis, Rect2 rect, IReadOnlyList<Rect2> others, Vector2 area)
     {
-        (float Offset, Guide Guide)? best = null;
+        var edge = side < 0 ? rect.Position[axis] : rect.End[axis];
         var across = 1 - axis;
-        Try(0f, 0f, area[across]);
-        Try(area[axis], 0f, area[across]);
+        (float Offset, Arrow[] Arrows)? best = null;
+        Try(0f, null, 0);
+        Try(area[axis], null, 0);
         foreach (var other in others)
         {
             // Only windows beside this one: a line far away would catch it for no visible reason.
             if (rect.Position[across] > other.End[across] + Distance || rect.End[across] < other.Position[across] - Distance) continue;
-            var from = Mathf.Min(rect.Position[across], other.Position[across]);
-            var to = Mathf.Max(rect.End[across], other.End[across]);
-            Try(other.Position[axis], from, to);
-            Try(other.End[axis], from, to);
+            Try(other.Position[axis], other, -1);
+            Try(other.End[axis], other, 1);
         }
         return best;
 
-        void Try(float line, float from, float to)
+        void Try(float line, Rect2? other, int otherSide)
         {
             var offset = line - edge;
             if (Mathf.Abs(offset) > Distance || (best is { } b && Mathf.Abs(b.Offset) <= Mathf.Abs(offset))) return;
-            best = (offset, axis == 0 ? new Guide(new Vector2(line, from), new Vector2(line, to)) : new Guide(new Vector2(from, line), new Vector2(to, line)));
+            if (other is not { } beside)
+            {
+                best = (offset, [At(line, rect.GetCenter()[across], side)]);
+                return;
+            }
+            // Side by side the two arrows meet; windows only level with each other have one each.
+            var from = Mathf.Max(rect.Position[across], beside.Position[across]);
+            var to = Mathf.Min(rect.End[across], beside.End[across]);
+            var shared = to - from > Distance * 2;
+            best = (offset,
+            [
+                At(line, shared ? (from + to) / 2 : rect.GetCenter()[across], side),
+                At(line, shared ? (from + to) / 2 : beside.GetCenter()[across], otherSide),
+            ]);
         }
+
+        Arrow At(float line, float along, int way) => axis == 0
+            ? new Arrow(new Vector2(line, along), new Vector2(way, 0))
+            : new Arrow(new Vector2(along, line), new Vector2(0, way));
     }
 
     /// <summary>Whether two windows sit edge to edge (not one over the other).</summary>

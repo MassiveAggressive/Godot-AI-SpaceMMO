@@ -19,6 +19,8 @@ public partial class WindowTest : Node
     private Vector2 _pointer;
     private int _passed;
     private int _failed;
+    /// <summary>Where the window asked for was just before it was let go.</summary>
+    private Vector2 _held, _heldEnd;
 
     public override async void _Ready()
     {
@@ -54,7 +56,8 @@ public partial class WindowTest : Node
         await Frames(3);
         await DragTitle(log, new Vector2(6, 6) - log.Position);
         Check("catches the screen's corner", log.Position == Vector2.Zero, log.Position);
-        await DragTitle(quests, new Vector2(log.GetRect().End.X + 7, 5) - quests.Position, picture: "catching");
+        await DragTitle(quests, new Vector2(log.GetRect().End.X + 7, 5) - quests.Position, picture: "catching", held: quests);
+        Check("not before it is let go", _held == new Vector2(log.GetRect().End.X + 7, 5), _held);
         Check("catches the window beside it", quests.Position == new Vector2(log.GetRect().End.X, 0), quests.Position);
         await DragTitle(quests, new Vector2(7, 7), alt: true);
         Check("Alt lets it go anywhere", quests.Position == new Vector2(log.GetRect().End.X + 7, 7), quests.Position);
@@ -68,6 +71,13 @@ public partial class WindowTest : Node
         var before = log.GetRect();
         await DragBy(log.GlobalPosition + new Vector2(log.Size.X / 2, log.Size.Y - 2), new Vector2(0, 60));
         Check("resizes by its lower edge", log.Position == before.Position && Mathf.IsEqualApprox(log.Size.Y, before.Size.Y + 60), log.GetRect());
+
+        var free = _layer.Size.Y - log.GetRect().End.Y;
+        // Nearer to the screen's edge than to the lower edge of the chat.
+        await DragBy(log.GlobalPosition + new Vector2(log.Size.X / 2, log.Size.Y - 2), new Vector2(0, free - 2), picture: "resizing", held: log);
+        Check("a dragged edge follows the pointer", Mathf.IsEqualApprox(_heldEnd.Y, _layer.Size.Y - 2), _heldEnd);
+        Check("and catches the screen's when let go", Mathf.IsEqualApprox(log.GetRect().End.Y, _layer.Size.Y) && log.Position == before.Position, log.GetRect());
+        await DragBy(log.GlobalPosition + new Vector2(log.Size.X / 2, log.Size.Y - 2), new Vector2(0, -free));
 
         // Joining and pulling apart.
         var place = log.GetRect();
@@ -198,10 +208,10 @@ public partial class WindowTest : Node
     /// <summary>A free spot of the title bar: right of the tabs' names.</summary>
     private static Vector2 Title(HudWindow window) => window.Tabs.GlobalPosition + new Vector2(window.Tabs.Size.X - 6, window.Tabs.Size.Y / 2);
 
-    private Task DragTitle(HudWindow window, Vector2 by, bool alt = false, bool shift = false, string picture = "")
+    private Task DragTitle(HudWindow window, Vector2 by, bool alt = false, bool shift = false, string picture = "", HudWindow? held = null)
     {
         window.BringToFront();
-        return DragBy(Title(window), by, alt, shift, picture);
+        return DragBy(Title(window), by, alt, shift, picture, held);
     }
 
     private Task DragOnto(HudWindow window, HudWindow onto, string picture = "")
@@ -213,7 +223,7 @@ public partial class WindowTest : Node
     }
 
     /// <summary>Presses, moves and lets go; <paramref name="picture"/> is taken just before that.</summary>
-    private async Task DragBy(Vector2 from, Vector2 by, bool alt = false, bool shift = false, string picture = "")
+    private async Task DragBy(Vector2 from, Vector2 by, bool alt = false, bool shift = false, string picture = "", HudWindow? held = null)
     {
         await Move(from, false);
         await Frames(2);
@@ -222,7 +232,8 @@ public partial class WindowTest : Node
         const int steps = 8;
         for (var i = 1; i <= steps; i++) await Move(from + by * i / steps, true, alt, shift);
         if (picture.Length > 0) await Picture(picture);
-        Press(MouseButton.Left, false);
+        if (held is not null) (_held, _heldEnd) = (held.Position, held.GetRect().End);
+        Press(MouseButton.Left, false, alt: alt);
         await Frames(3);
     }
 
@@ -253,9 +264,9 @@ public partial class WindowTest : Node
         await Frames(1);
     }
 
-    private void Press(MouseButton button, bool down, bool twice = false) => GetViewport().PushInput(new InputEventMouseButton
+    private void Press(MouseButton button, bool down, bool twice = false, bool alt = false) => GetViewport().PushInput(new InputEventMouseButton
     {
-        Position = _pointer, GlobalPosition = _pointer, ButtonIndex = button, Pressed = down, DoubleClick = twice, ButtonMask = down ? MouseButtonMask.Left : 0,
+        Position = _pointer, GlobalPosition = _pointer, ButtonIndex = button, Pressed = down, DoubleClick = twice, AltPressed = alt, ButtonMask = down ? MouseButtonMask.Left : 0,
     }, true);
 
     private async Task Key(Key key, bool ctrl = false, bool shift = false)
