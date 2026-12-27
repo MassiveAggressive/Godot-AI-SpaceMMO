@@ -593,7 +593,8 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Protokol ve kayıt sürümü aynı. Testler: 437. Menü gerçek istemcide denendi.
 
 ### Küçük dönüşlerde gemi yatmıyor (2026-12-24)
-- Yatma artık dönülen açıya da bağlı: yaklaşık 30 dereceye kadar düz, 90 derecede eskisi gibi (`ShipView.LevelTurn`, `FullBankTurn`). Açı açı hesaplandı, oyunda gözle denenmedi.
+- Yatma artık dönülen açıya da bağlı: yaklaşık 30 dereceye kadar düz, 90 derecede eskisi gibi (`ShipView`). Açı açı hesaplandı, oyunda gözle denenmedi.
+- Geri alındı (2026-12-27): gemi yeniden küçük dönüşlerde de yatıyor; yatma yalnızca dönüş hızına bağlı.
 
 ### Yıldız haritası EVE gibi yakınlaşıyor (2026-12-26, `main`'e birleştirildi)
 - Yıldız Sistemi penceresinde (Y) uzaklaştıkça gezegenler, uydular, yörüngeler ve sistem içi bağlantılar yavaşça kaybolur; yalnızca yıldız noktaları, adları ve aralarındaki bağlantılar kalır. Yaklaşınca geri gelirler.
