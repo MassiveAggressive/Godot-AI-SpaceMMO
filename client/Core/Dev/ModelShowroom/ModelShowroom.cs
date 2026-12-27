@@ -6,10 +6,10 @@ using SpaceMMO.Client.Space;
 namespace SpaceMMO.Client.Dev;
 
 /// <summary>
-/// Editor-only model showroom: cycles the player's ship through the local test models in <see cref="Folder"/>
-/// (PageUp / PageDown or the on-screen arrows; the panel at the top folds away). Only the look changes; the server, stats and shop know nothing of
-/// it. The folder is git-ignored and never shipped: outside the editor, or without the folder, the node removes
-/// itself. The last choice is kept in <see cref="SettingsPath"/>.
+/// Editor-only model showroom: cycles the player's ship through the <see cref="TestShips"/> and then the local test
+/// models in <see cref="Folder"/> (PageUp / PageDown or the on-screen arrows; the panel at the top folds away). Only the
+/// look changes; the server, stats and shop know nothing of it. The folder is git-ignored and may be missing; outside
+/// the editor, or without any model, the node removes itself. The last choice is kept in <see cref="SettingsPath"/>.
 /// </summary>
 [GlobalClass]
 public partial class ModelShowroom : CanvasLayer
@@ -17,9 +17,24 @@ public partial class ModelShowroom : CanvasLayer
     private const string Folder = "res://Assets/_Reference/Showroom";
     private const string SettingsPath = "user://dev_showroom.cfg";
 
+    /// <summary>
+    /// The ships modelled from sketches 1-21, tried out on this branch: folder and file name under Assets/Ships, and
+    /// the name shown. Listed in the order of the sketches.
+    /// </summary>
+    private static readonly (string File, string Name)[] TestShips =
+    [
+        ("Tolga", "Tolga"), ("Kizak", "Kızak"), ("Zipkin", "Zıpkın"), ("Mors", "Mors"), ("Tekkanat", "Tekkanat"),
+        ("Pence", "Pençe"), ("Mantis", "Mantis"), ("Akbaba", "Akbaba"), ("Marti", "Martı"), ("Tirpan", "Tırpan"),
+        ("Kirkayak", "Kırkayak"), ("Yabanarisi", "Yaban Arısı"), ("Turna", "Turna"), ("Manta", "Manta"),
+        ("Katar", "Katar"), ("Katamaran", "Katamaran"), ("Kanca", "Kanca"), ("Kiskac", "Kıskaç"), ("Pece", "Peçe"),
+        ("Kondor", "Kondor"), ("Albatros", "Albatros"),
+    ];
+
     [Export] public EntityManager Entities { get; set; } = null!;
 
     private readonly List<string> _paths = [];
+    /// <summary>The name shown for each of <see cref="_paths"/>.</summary>
+    private readonly List<string> _names = [];
     private readonly Dictionary<string, PackedScene> _scenes = [];
     /// <summary>Index into <see cref="_paths"/>; -1 shows the ship's own model.</summary>
     private int _index = -1;
@@ -31,20 +46,34 @@ public partial class ModelShowroom : CanvasLayer
 
     public override void _Ready()
     {
-        if (!OS.HasFeature("editor") || !DirAccess.DirExistsAbsolute(Folder))
+        if (!OS.HasFeature("editor"))
         {
             QueueFree();
             return;
         }
-        foreach (var file in DirAccess.GetFilesAt(Folder))
-            if (file.EndsWith(".glb", StringComparison.OrdinalIgnoreCase))
+        for (var i = 0; i < TestShips.Length; i++)
+        {
+            var path = $"res://Assets/Ships/{TestShips[i].File}/{TestShips[i].File}.glb";
+            if (!ResourceLoader.Exists(path)) continue;
+            _paths.Add(path);
+            _names.Add($"{i + 1:00} {TestShips[i].Name}");
+        }
+        if (DirAccess.DirExistsAbsolute(Folder))
+        {
+            var files = new List<string>(DirAccess.GetFilesAt(Folder));
+            files.Sort(StringComparer.Ordinal);
+            foreach (var file in files)
+            {
+                if (!file.EndsWith(".glb", StringComparison.OrdinalIgnoreCase)) continue;
                 _paths.Add($"{Folder}/{file}");
+                _names.Add(file.GetBaseName());
+            }
+        }
         if (_paths.Count == 0)
         {
             QueueFree();
             return;
         }
-        _paths.Sort(StringComparer.Ordinal);
         BuildPanel();
         LoadChoice();
         ShowPanel();
@@ -159,7 +188,7 @@ public partial class ModelShowroom : CanvasLayer
     {
         _label.Text = _index < 0
             ? $"Showroom: kendi modeli  (0/{_paths.Count})"
-            : $"Showroom: {_paths[_index].GetFile().GetBaseName()}  ({_index + 1}/{_paths.Count})";
+            : $"Showroom: {_names[_index]}  ({_index + 1}/{_paths.Count})";
         _label.TooltipText = _label.Text;
     }
 

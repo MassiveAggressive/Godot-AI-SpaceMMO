@@ -6,9 +6,11 @@ Oyunun son hâlinden önce kaldırılacak ya da geri alınacak şeyler. Yeni bir
 
 - **Pet modeli olarak piranha.** Petin kendi modeli yok. Yalnızca editörden çalışırken showroom'daki `piranha.glb` kullanılıyor (`ShipView.DevPetModel`). Pete model yapılınca bu kısım ve `DevPetModelScale` silinir.
 
+- **21 deneme gemisi** (yalnızca test dalında, `main`'de yok). Eskizlerden modellenen gemiler `client/Assets/Ships/<Ad>/` altında; model showroom'un listesinde (`ModelShowroom.TestShips`) sırayla durur. Yalnızca oyuncunun kendi ekranındaki görünüşü değiştirir. Hangi gemi türünün hangi modeli kullanacağı kararlaştırılınca modeller `ShipView`'e bağlanır, kalanlar ve liste silinir.
+
 ## Yalnızca geliştirmede çalışanlar (çıktıda kapalı, istenirse tamamen silinir)
 
-- **Model showroom** (`Core/Dev/ModelShowroom`) ve modelleri (`Assets/_Reference/Showroom/`, git'e girmez): yalnızca editörden çalışırken açılır.
+- **Model showroom** (`Core/Dev/ModelShowroom`) ve yerel modelleri (`Assets/_Reference/Showroom/`, git'e girmez): yalnızca editörden çalışırken açılır.
 - **Debug argümanları** (`--name`, `--open-*`, `--zoom`, `--maximize`; `Hud`, `LoginScreen`, `SpaceCamera`, `ShopWindow`): yalnızca debug derlemede çalışır.
 - **Otopilot** (`Core/Dev/Autopilot`, `--autopilot`, `--autopilot=jump`, `--autopilot=mine`, `--autopilot=rockets`), **FPS testi** (`Core/Dev/DroneBenchmark`), **formasyon editörü** (`Core/Dev/FormationEditor` ve yardımcıları).
 - **Sunucunun `--dev` bayrağı**: test kredisi verir. Canlı sunucu bu bayrak olmadan çalıştırılır.
