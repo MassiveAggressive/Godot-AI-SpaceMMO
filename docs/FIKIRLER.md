@@ -9,7 +9,7 @@ Bunlar fikir değil, oyunun eksik kalan kararları; bir gün mutlaka verilmesi g
 - **Kapalı hatlar nasıl açılacak:** Roketatar, Dronlar, Pet ve Madencilik yetenekleri kapalı başlıyor ve ilk açılışlarının kuralı yok. Kural gelene kadar gerçek oyunda roketatar, dron ve pet alınamaz, maden kazılamaz (test sunucusunda hepsi açık).
 - **Hangi gemi kaç dron ve hangi peti taşıyacak:** şimdilik Çaylak, Mızrak ve Köstebek hiç taşımıyor, öbür gemilerin hepsi 10 dron ve bir pet taşıyor (`ShipStats.DroneBays`, `PetBay`). Gemi başına ayrıntılar sonra belirlenecek.
 - **Enerji ne işe yarayacak:** korsan hammaddeleri karakolda Enerjiye çevriliyor ama Enerjiyle henüz hiçbir şey alınmıyor.
-- **Savaş ve madencilik geliri:** savaş çoğu aşamada 2–5 kat çok kazandırıyor ve para genel olarak bol (`GELIR-RAPORU.md`, öneriler orada). Ödüller ve maden fiyatları değişecek mi?
+- **Savaş ve madencilik geliri:** savaş çoğu aşamada 2–5 kat çok kazandırıyor ve para genel olarak bol (`GELIR-RAPORU.md`; saat saat gelişme ve denenmiş bir öneri paketi `OYNANIS-RAPORU.md`). Ödüller ve maden fiyatları değişecek mi? Değişirse bir gemi kaybı kaç dakikada toplanmalı (bugünkü kural 1–15 / 1–30)?
 - **Düşman nereye warp yapabilecek:** warp gelince şimdilik her yer herkese açık (`WARP-SISTEMI.md`). Düşmanın x-1 ve x-10'a, uydularına ya da başka yerlere warp yapması sonradan sınırlanacak mı? Açık kalırsa düşman x-5'ten x-1'e tek adımda gelip yeni oyunculara saldırabilir.
 - **Para kazanma modeli:** premium para olup olmayacağı. Ekonomi kodu yeni bir para birimine hazır.
 

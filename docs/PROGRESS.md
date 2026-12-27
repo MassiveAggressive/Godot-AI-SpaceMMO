@@ -700,3 +700,6 @@ Kötü senaryo: herkes aynı 2000×1200 m haritada, durmadan haritanın bir ucun
 - Ayarlar ▸ Arayüz: pencere zemininin koyuluğu ve pencereleri ilk yerlerine getirme.
 - Yalnızca istemci değişti; protokol ve kayıt sürümü aynı. Ayrı veritabanıyla gerçek istemcide `--window-test` geçti.
 - Kullanıcının isteğiyle (2026-12-27) envanter dalı `claude/project-thread-0c0z7v` (`581af59`) bu dala alındı: Envanter, Ekipman ve Varlıklar yeni pencere sistemiyle çalışır; protokol 63, kayıt sürümü 19. Aynı gün ikisi birden `main`'e birleştirildi (Sunucu ekranı ve gemi modelleriyle birlikte).
+
+### Oynanış raporu (2026-12-27)
+- `SpaceMMO.EconomySim --careers`: yapay pilot sıfırdan başlayıp savaşarak, kazarak ya da karma oynar; saat saat para, deneyim ve açılanlar yazılır. Sonuç ve denenmiş denge paketi `docs/OYNANIS-RAPORU.md`. Oyunun değerleri değişmedi; paket kullanıcının kararını bekliyor (`FIKIRLER.md`).

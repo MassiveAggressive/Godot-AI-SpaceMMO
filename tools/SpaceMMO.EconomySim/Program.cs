@@ -7,12 +7,27 @@ using SpaceMMO.Shared.World;
 
 // How much a pilot earns in an hour, fighting or mining, played on the server's own maps without a network.
 // --hours N (simulated, per run), --runs N (each with other random numbers), --out file.csv
+// --careers folder: instead, pilots from their first minute on (Career), --hours long; what happened when goes into events.csv,
+// their progress hour by hour into hours.csv, what building things costs into industry.csv. --plan name: only that one (CareerPlan).
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 string? Arg(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
 var hours = double.Parse(Arg("--hours") ?? "1");
 var runs = int.Parse(Arg("--runs") ?? "3");
 
 var clock = Stopwatch.StartNew();
+if (Arg("--careers") is { } folder)
+{
+    var careers = CareerPlan.All.Where(plan => Arg("--plan") is not { } only || plan.Name == only)
+        .SelectMany(plan => Enumerable.Range(1, runs), (plan, seed) => (plan, seed)).AsParallel().AsOrdered()
+        .WithDegreeOfParallelism(Environment.ProcessorCount).WithMergeOptions(ParallelMergeOptions.NotBuffered)
+        .Select(run => Career.Run(run.plan, run.seed, hours)).ToList();
+    Directory.CreateDirectory(folder);
+    File.WriteAllLines(Path.Combine(folder, "events.csv"), careers.SelectMany(career => career.Events).Prepend(Career.EventsHeader));
+    File.WriteAllLines(Path.Combine(folder, "hours.csv"), careers.SelectMany(career => career.Hours).Prepend(Career.HoursHeader));
+    File.WriteAllLines(Path.Combine(folder, "industry.csv"), IndustryTable.Lines());
+    Console.Error.WriteLine($"{careers.Count} careers of {hours} h in {clock.Elapsed.TotalSeconds:0} s");
+    return;
+}
 var jobs = Stages.All.SelectMany(stage => stage.Maps, (stage, map) => (stage, map)).ToList();
 var results = jobs.SelectMany(job => Enumerable.Range(1, runs), (job, seed) => (job.stage, job.map, seed))
     .AsParallel().WithDegreeOfParallelism(Math.Max(1, Environment.ProcessorCount / 2))

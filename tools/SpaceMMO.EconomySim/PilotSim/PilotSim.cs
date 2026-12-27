@@ -2,6 +2,7 @@ using System.Numerics;
 using SpaceMMO.Shared.Combat;
 using SpaceMMO.Shared.Economy;
 using SpaceMMO.Shared.Gameplay;
+using SpaceMMO.Shared.Progression;
 using SpaceMMO.Shared.World;
 using SpaceMMO.ZoneServer;
 
@@ -12,7 +13,8 @@ namespace SpaceMMO.EconomySim;
 /// creature that pays best for the time it takes and can be survived, keeps out of its reach where its own range allows,
 /// gives up on what repairs itself faster than it can be hurt, takes the loot, and flees to a warp tower and home to repair when nearly destroyed. A miner digs the ore that brings most for the
 /// time, fights back with its drones, flees as well and sells whenever the hold is full. Flights beyond the map are
-/// reckoned (<see cref="Travel"/>), not flown, and nobody attacks there. Skills stay as they are.
+/// reckoned (<see cref="Travel"/>), not flown, and nobody attacks there. Skills stay as they are, unless it learns
+/// (<see cref="Career"/>): then they rise by the server's own rules, and its flight goes on as long as wanted (<see cref="Fly"/>).
 /// </summary>
 internal sealed class PilotSim
 {
@@ -26,10 +28,12 @@ internal sealed class PilotSim
     /// <summary>It keeps its target this share of its laser range away.</summary>
     private const float KeepAt = 0.92f;
 
-    private readonly Stage _stage;
+    private readonly bool _miner;
+    private readonly bool _learns;
+    private readonly AmmoType _ammo;
     private readonly HangarState _template;
     private readonly Map _map;
-    private readonly SimResult _result = new();
+    private SimResult _result = new();
     private readonly Payment _netLoss;
     private HangarState _hangar;
     private ShipEntity? _ship;
@@ -43,17 +47,21 @@ internal sealed class PilotSim
     private readonly Dictionary<int, long> _leftAloneUntil = new();
     private const int LeaveAloneMs = 600_000;
 
-    private PilotSim(Stage stage, int mapId, int seed)
+    /// <param name="template">What it flies with; bought again after every loss.</param>
+    /// <param name="learns">Its skills and quests go on in <paramref name="template"/>.</param>
+    public PilotSim(HangarState template, bool miner, int mapId, int seed, bool learns)
     {
-        _stage = stage;
-        _template = stage.Build();
-        _hangar = Stage.Copy(_template);
+        _miner = miner;
+        _learns = learns;
+        _template = template;
+        _ammo = template.SelectedAmmo;
+        _hangar = Outfit();
         var definition = MapCatalog.Get(mapId);
-        _map = new Map(new SimEvents(_result), new Random(seed), MapLayout.For(definition), definition,
+        _map = new Map(new SimEvents(() => _result), new Random(seed), MapLayout.For(definition), definition,
             oreFields: MapLayout.OreFieldsFor(definition), richOre: MapContents.RichOre(definition))
         {
             SafeZones = true,
-            XpFactor = 0,
+            XpFactor = learns ? 1 : 0,
         };
         // The insurance pays part of the ship; the pilot flies back and takes from the wreck what it left of the rest.
         var loss = HangarRules.LossOf(_template);
@@ -64,12 +72,21 @@ internal sealed class PilotSim
         _backAt = definition.Towers[0].Position;
     }
 
-    public static SimResult Run(Stage stage, int mapId, int seed, double hours) => new PilotSim(stage, mapId, seed).Run(hours);
+    public static SimResult Run(Stage stage, int mapId, int seed, double hours) => new PilotSim(stage.Build(), stage.Miner, mapId, seed, learns: false).Run(hours);
 
-    private SimResult Run(double hours)
+    /// <summary>Flies this long and sells what is in the hold then.</summary>
+    public SimResult Run(double hours)
     {
-        var end = (long)(hours * 3_600_000);
-        for (_now = 0; _now < end; _now += TickMs)
+        Fly(hours);
+        Sell();
+        return _result;
+    }
+
+    /// <summary>Flies on for this long; returns what that brought (what is in the hold counts once it is sold).</summary>
+    public SimResult Fly(double hours)
+    {
+        _result = new SimResult { Hours = hours };
+        for (var end = _now + (long)(hours * 3_600_000); _now < end; _now += TickMs)
         {
             _map.Update(_now);
             if (_ship is null)
@@ -79,10 +96,16 @@ internal sealed class PilotSim
             }
             else if (_now % ThinkMs == 0) Think(_ship);
         }
-        Sell();
         CountAmmo();
-        _result.Hours = hours;
         return _result;
+    }
+
+    /// <summary>A new set of what it flies with; the skills and quests of a pilot that learns are the same ones on.</summary>
+    private HangarState Outfit()
+    {
+        var hangar = Stage.Copy(_template);
+        if (_learns) (hangar.Skills, hangar.Quests) = (_template.Skills, _template.Quests);
+        return hangar;
     }
 
     private void Think(ShipEntity ship)
@@ -92,7 +115,7 @@ internal sealed class PilotSim
             Died(ship);
             return;
         }
-        if (_hangar.AmmoCount(_stage.Ammo) < AmmoRules.DefaultRounds / 2) CountAmmo();
+        if (_hangar.AmmoCount(_ammo) < AmmoRules.DefaultRounds / 2) CountAmmo();
         var at = ship.PositionAt(_now);
         var health = (float)(ship.Hull + ship.Shield) / (ship.Stats.MaxHull + ship.Stats.MaxShield);
         if (_fleeing || _selling)
@@ -109,7 +132,7 @@ internal sealed class PilotSim
             Leave(ship, at);
             return;
         }
-        if (_stage.Miner) Mine(ship, at, health, attackers);
+        if (_miner) Mine(ship, at, health, attackers);
         else Hunt(ship, at, health, attackers);
     }
 
@@ -166,7 +189,7 @@ internal sealed class PilotSim
 
     private double KillSeconds(ShipEntity ship, ShipEntity npc)
     {
-        var damage = (ship.Stats.LaserDamageMin + ship.Stats.LaserDamageMax) / 2.0 * AmmoCatalog.Get(_stage.Ammo).DamageMultiplier
+        var damage = (ship.Stats.LaserDamageMin + ship.Stats.LaserDamageMax) / 2.0 * AmmoCatalog.Get(_ammo).DamageMultiplier
                      * ship.Stats.HitChance * 1000 / ship.Stats.FireIntervalMs;
         return damage <= 0 ? double.PositiveInfinity : (npc.Hull + npc.Shield) / damage;
     }
@@ -293,7 +316,7 @@ internal sealed class PilotSim
         _result.LossesEter += _netLoss.Eter;
         CountAmmo(); // the hold's contents are gone
         _map.RemovePlayerShip(ship);
-        _hangar = Stage.Copy(_template);
+        _hangar = Outfit();
         var home = MapCatalog.Get(MapCatalog.RespawnMapFor(Faction.Helion, _map.Definition.Id));
         var back = home.Id == _map.Definition.Id
             ? (Seconds: 0, Map: home.Id, At: home.StationPosition)
@@ -309,11 +332,13 @@ internal sealed class PilotSim
         _backMs = _now + (long)(seconds * 1000);
     }
 
-    private void Sell()
+    /// <summary>Sells what is in the hold.</summary>
+    public void Sell()
     {
         foreach (var (type, count) in _hangar.Materials)
         {
             var stats = MaterialCatalog.Get(type);
+            if (_learns) QuestRules.Progress(_template.Quests, QuestGoal.SellMaterials, (int)type, count);
             if (stats.Use != MaterialUse.None) _result.Loot += (double)count * stats.SellPrice;
             else
             {
@@ -327,7 +352,7 @@ internal sealed class PilotSim
     /// <summary>Counts what was fired since the last time and fills the hold up again.</summary>
     private void CountAmmo()
     {
-        _result.Ammo += (_template.AmmoCount(_stage.Ammo) - _hangar.AmmoCount(_stage.Ammo)) * (double)AmmoCatalog.Get(_stage.Ammo).PricePerRound;
-        _hangar.Ammo[_stage.Ammo] = _template.AmmoCount(_stage.Ammo);
+        _result.Ammo += (_template.AmmoCount(_ammo) - _hangar.AmmoCount(_ammo)) * (double)AmmoCatalog.Get(_ammo).PricePerRound;
+        _hangar.Ammo[_ammo] = _template.AmmoCount(_ammo);
     }
 }

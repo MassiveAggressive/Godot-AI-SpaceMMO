@@ -4,8 +4,8 @@ using SpaceMMO.ZoneServer;
 
 namespace SpaceMMO.EconomySim;
 
-/// <summary>What the simulated map tells: only rewards count here.</summary>
-internal sealed class SimEvents(SimResult result) : IMapEvents
+/// <summary>What the simulated map tells: only rewards and what creatures leave count here.</summary>
+internal sealed class SimEvents(Func<SimResult> current) : IMapEvents
 {
     public void ShipSpawned(ShipEntity ship) { }
     public void ShipMoved(ShipEntity ship) { }
@@ -19,12 +19,19 @@ internal sealed class SimEvents(SimResult result) : IMapEvents
     public void CombatStateChanged(ShipEntity ship) { }
     public void Rewarded(ShipEntity player, int xp, int credits, int eter)
     {
+        var result = current();
         result.Bounty += credits;
+        result.PilotXp += xp;
         result.Eter += eter;
         result.Kills++;
     }
 
-    public void LootDropped(ShipEntity owner, Loot loot) { }
+    public void LootDropped(ShipEntity owner, Loot loot)
+    {
+        var dropped = current().Dropped;
+        foreach (var (type, units) in loot.Materials) dropped[type] = dropped.GetValueOrDefault(type) + units;
+    }
+
     public void LootGone(ShipEntity? owner, Loot loot, bool collected) { }
     public void WreckLeft(Wreck wreck) { }
     public void WreckTaken(ShipEntity taker, Wreck wreck, string reference) { }

@@ -88,7 +88,7 @@ internal sealed record Stage(int Level, bool Miner, ShipType Ship, ItemType Weap
         }
     }
 
-    private static void Check(HangarResult result)
+    public static void Check(HangarResult result)
     {
         if (!result.Ok) throw new InvalidOperationException($"Not possible in the game: {result.Error}");
     }
